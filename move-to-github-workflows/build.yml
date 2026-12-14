@@ -48,12 +48,20 @@ jobs:
           $vsPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           Import-Module "$vsPath\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
-          # Use the clang-cl that ships with Visual Studio. The runner also has a
-          # separate, older LLVM on PATH, and Visual Studio's C++ library refuses
-          # to compile with a clang older than the one it was released with.
-          $env:PATH = "$vsPath\VC\Tools\Llvm\x64\bin;$env:PATH"
-          if ("${{ matrix.preset }}" -eq "windows-clang") { clang-cl --version }
-          cmake --preset ${{ matrix.preset }} -DRETRICKY_WARNINGS_AS_ERRORS=ON
+          # For windows-clang, use the clang-cl that ships with Visual Studio, given by
+          # its full path. The runner also has a separate LLVM in C:\Program Files\LLVM
+          # that is older than Visual Studio's C++ library accepts (error STL1000).
+          $compilerArgs = @()
+          if ("${{ matrix.preset }}" -eq "windows-clang") {
+            $clang = "$vsPath\VC\Tools\Llvm\x64\bin\clang-cl.exe"
+            if (-not (Test-Path $clang)) {
+              Write-Error "Visual Studio's clang-cl was not found at $clang"
+              exit 1
+            }
+            & $clang --version
+            $compilerArgs = @("-DCMAKE_C_COMPILER=$clang", "-DCMAKE_CXX_COMPILER=$clang")
+          }
+          cmake --preset ${{ matrix.preset }} -DRETRICKY_WARNINGS_AS_ERRORS=ON @compilerArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build --preset ${{ matrix.preset }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

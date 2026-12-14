@@ -11,3 +11,8 @@ spike/
 build/
 out/
 dist/
+# Editor and IDE files
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json

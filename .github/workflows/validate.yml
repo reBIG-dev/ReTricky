@@ -1,0 +1,24 @@
+# Quick checks that need no compiler: code style and no game data.
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No game data in the repository
+        run: python3 tools/ci/check_no_game_data.py
+
+      - name: Code style (clang-format)
+        run: |
+          files=$(git ls-files '*.c' '*.cpp' '*.h' '*.hpp')
+          if [ -n "$files" ]; then
+            clang-format --dry-run --Werror $files
+          fi

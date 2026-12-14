@@ -1,6 +1,6 @@
 # ReTricky — Project status
 
-Last updated: 2026-12-14 · Phase: **0.5 done (feasibility spike passed); Phase 1 approved, starting**
+Last updated: 2026-12-14 · Phase: **1 — milestone 1.1 (repository and build skeleton) ready for review**
 
 Status values: **Not started** · **Designed** (documented, not built) · **In progress** · **Works** (with evidence) · **Tested** (evidence + where/who).
 "Builds on CI" is never listed as "Works".
@@ -14,12 +14,12 @@ No ReTricky code exists yet and no repository has been created. Phase 0 document
 | Subsystem | Status | What works | What's incomplete | Tested on |
 |---|---|---|---|---|
 | Architecture & decisions | Designed | All decisions D-001–D-010 approved | — | — |
-| Repository & build system | In progress | Initial commit prepared | Private GitHub repo ReTricky to be created | — |
+| Repository & build system | In progress (1.1) | Private repo created; CMake build with presets for Windows (MSVC, clang-cl), Linux (GCC, Clang) and macOS; warnings-as-errors option; style config; CI workflows written | CI not yet run on GitHub; Windows and macOS builds not yet run anywhere | Linux GCC 13 and Clang 18 build + unit tests pass (local, 2026-12-14) |
 | ISO verification & extraction | Designed (spike prototype) | Throwaway reader extracted `default.xbe` and listed all 254 files from the owner's disc | Production code; full-ISO hash | Owner's disc, Linux VM, 2026-12-14 |
 | XBE parser | Designed (spike prototype) | Sections, entry, 114 kernel imports, XDK versions read | Production code | Owner's disc, 2026-12-14 |
 | Lifter (x86 → C) | Spike passed | xboxrecomp v0.19.0 translated 6,689/6,689 functions; output compiles (gcc, x86_64, -O0) | Integration into rtinstall; clang/zig/MSVC; ARM | Owner's PC (Linux VM), 2026-12-14 |
 | Install-time toolchain | Designed | Build cost measured with gcc | Choose clang vs zig cc; bundle | — |
-| Runtime: core / memory | Designed | — | — | — |
+| Runtime: core / memory | In progress | `retricky_core`: version, platform, architecture and compiler info, with unit tests | Guest memory, logging, timing | Linux GCC/Clang unit tests pass (local, 2026-12-14) |
 | Runtime: kernel | Designed | — | Imported-function list unknown | — |
 | Runtime: VFS | Designed | — | — | — |
 | Runtime: graphics | Designed | — | XDK version, shader approach | — |
@@ -36,7 +36,7 @@ No ReTricky code exists yet and no repository has been created. Phase 0 document
 | Mods: JUKEBOX | Designed | — | Music hook unverified | — |
 | Mods: maps | Designed | — | Course loading unverified | — |
 | Discord presence | Designed | — | Discord app id; probes | — |
-| CI/CD | Designed | — | — | — |
+| CI/CD | In progress | `validate.yml` (game-data check, clang-format) and `build.yml` (Linux ×2, Windows ×2, macOS on main only) written | First run on GitHub | Game-data check verified locally to reject a `.big` file |
 | Packaging | Designed | — | Unsigned/ad-hoc approach (D-009) to document | — |
 
 ## Platforms

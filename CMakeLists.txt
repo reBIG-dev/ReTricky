@@ -1,0 +1,32 @@
+# ReTricky top-level build.
+# See docs/building/README.md for how to configure and build on each platform.
+
+cmake_minimum_required(VERSION 3.24)
+
+project(ReTricky
+    VERSION 0.1.0
+    DESCRIPTION "Everything that makes SSX Tricky great, rebuilt independently for modern PCs."
+    LANGUAGES C CXX)
+
+# Language standards: C++20 for our code, C11 for generated game code.
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+# Lets editors and clang-tidy find include paths.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(RETRICKY_BUILD_TESTS "Build the unit tests" ON)
+option(RETRICKY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(CompilerWarnings)
+
+add_subdirectory(runtime)
+
+if(RETRICKY_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

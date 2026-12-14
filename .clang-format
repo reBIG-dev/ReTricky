@@ -1,0 +1,10 @@
+# Code style for ReTricky's C and C++ code. CI checks it.
+# Format a file with: clang-format -i <file>
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+PointerAlignment: Left
+IncludeBlocks: Preserve

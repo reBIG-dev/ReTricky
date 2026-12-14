@@ -27,6 +27,12 @@ so the compiler is found.
 
 Build output goes to `build/<preset>/`, which Git ignores.
 
+**windows-clang:** use the clang-cl that comes with Visual Studio (the "C++ Clang tools"
+component). A separately installed LLVM is often older than Visual Studio's C++ library
+accepts, which fails with `error STL1000: Unexpected compiler version`. In a Developer
+PowerShell, `where.exe clang-cl` should list the Visual Studio copy
+(`...\VC\Tools\Llvm\x64\bin\clang-cl.exe`) first.
+
 Presets build in Debug. For a Release build add `-DCMAKE_BUILD_TYPE=Release` to the
 configure command.
 

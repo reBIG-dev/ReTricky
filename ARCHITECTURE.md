@@ -1,0 +1,120 @@
+# ReTricky Architecture
+
+> Status: **Phase 0 proposal, awaiting review.** Nothing in this document is implemented yet.
+> Phase 0 deliverable 1 (project architecture). Last updated 2026-12-14.
+
+ReTricky is a game project first, a launcher second and a modding platform third. The three are designed together here and built in that order.
+
+## 1. Guiding rules
+
+1. **Nothing from the original game ships with ReTricky.** No disc image, no game code (original or translated), no textures, models, music, video, voice, character art or text. Everything game-derived is produced on the user's machine, from the user's own USA Xbox disc image, at install time.
+2. **ReTricky's own code is written by us.** OpenTricky (GPL-3.0) and other community projects are studied for *behaviour and requirements only*. No source, functions, classes or file layouts are copied. Any third-party library is listed in `docs/decisions.md` with its licence and is used only after approval.
+3. **The original game is the foundation.** Default settings reproduce the original Xbox experience. Every PC extra is an option, off in the "Original Xbox" preset.
+4. **Components talk through documented interfaces only**: files with a schema, or a versioned IPC protocol. No component reads another's private state.
+5. **No claim without evidence.** A feature is "working" only when a test or a recorded manual check says so (see `PROJECT_STATUS.md`).
+
+## 2. The components
+
+```
+                 ┌──────────────────────────── user's machine ─────────────────────────────┐
+                 │                                                                          │
+  user's ISO ──► │  rtinstall (install pipeline)                                            │
+                 │    verify ISO ─► extract files ─► lift default.xbe ─► compile game ──┐   │
+                 │                     │                                                │   │
+                 │                     ▼                                                ▼   │
+                 │            game-data/ (original files,              retricky-game executable
+                 │             never redistributed)                    (built locally, never shipped)
+                 │                                                                          │
+                 │  ┌───────────── Launcher ─────────────┐      GameLink IPC     ┌─────────┴────────┐
+                 │  │ UI (skin)                          │◄────────────────────►│ Game process      │
+                 │  │ services: install, update,         │  (local socket,       │  runtime (gfx,    │
+                 │  │   settings, mods, presence         │   versioned JSON)     │  audio, input,    │
+                 │  └──────┬───────────────┬─────────────┘                       │  kernel, VFS)     │
+                 │         │               │ writes                              │  mod loader       │
+                 │         │ Discord IPC   ▼                                     │  state probes     │
+                 │         ▼        settings/*.toml, mods/loadplan.json ────────►│                   │
+                 │   Discord client                         (read at start)      └───────────────────┘
+                 └──────────────────────────────────────────────────────────────────────────┘
+```
+
+| Component | Lives in | Responsibility | Talks to |
+|---|---|---|---|
+| **Install pipeline** (`rtinstall`) | `tools/` | Verify ISO, extract files, lift and compile the game | Called by the launcher (or CLI) |
+| **Lifter** | `tools/lifter/` | Turn `default.xbe` x86 code into portable C | Called by the install pipeline |
+| **Runtime** | `runtime/` | Everything the Xbox provided: memory, kernel calls, Direct3D 8 / GPU, audio, input, file system | Linked into the game executable |
+| **Game layer** | `game/` | Game-specific glue: function patches, PC improvements, state probes, mod hook points | Runtime, mod loader, GameLink |
+| **Mod core** | `modding/core/` | Manifests, validation, dependencies, conflicts, load order, the load plan | Used by launcher (to manage) and game (to load) |
+| **Mod types** | `modding/types/` | Models, textures, JUKEBOX music, maps: each a plugin to mod core | Mod core |
+| **Settings** | `settings/` | One schema for every option; read, validate, migrate | Launcher (edits), game (reads) |
+| **GameLink** | `ipc/` | Versioned local IPC between game and launcher | Game, launcher |
+| **Presence** | `integrations/discord/` | Turns GameLink state into Discord Rich Presence | Launcher, Discord |
+| **Launcher** | `launcher/` | Install, launch, settings, mods, updates, news, skin | Everything above via its services |
+
+## 3. How the pieces communicate
+
+### 3.1 Launcher → game: files at start-up
+The launcher never patches the game while it runs. Before launch it writes:
+
+* `settings/game.toml`: every game setting, validated against the schema.
+* `mods/loadplan.json`: the resolved list of active mods, in load order, with each file override it causes. The game does not resolve dependencies or conflicts; it only applies the plan.
+
+It then starts the game with `--settings <path> --loadplan <path> --gamelink <endpoint>`.
+The game can also be run without the launcher: it falls back to defaults and an empty load plan, and logs that it did so.
+
+### 3.2 Game ↔ launcher: GameLink IPC
+A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON. Full spec: `docs/phase0/07-discord-rich-presence.md` §3.
+
+* **Game → launcher:** `hello` (protocol and build version), `state` (menu / mode / course / character / players), `log` (warnings the launcher should surface), `bye`.
+* **Launcher → game:** `hello`, `ping`, and later, settings that are safe to change live (for example volumes).
+* The game sends state **only when it changes**, from a background thread, through a lock-free queue. The game thread never waits on IPC. If the launcher is not listening, messages are dropped and the game carries on.
+
+### 3.3 Launcher → Discord
+The launcher's presence service is the only code that talks to Discord. It turns GameLink `state` messages into Rich Presence activity, using Discord's local IPC socket. When the GameLink connection closes (the game exits or crashes), the activity is cleared. The game process never loads Discord code. Details: `docs/phase0/07-discord-rich-presence.md`.
+
+### 3.4 Game → files: the virtual file system and mod loader
+Every file the game opens goes through the runtime's virtual file system (VFS):
+
+1. The VFS checks the load plan's override table for that path.
+2. If a mod overrides it, the mod's file is opened instead (after the mod type's validator has accepted it at install time).
+3. Otherwise the original file from `game-data/` is opened.
+
+Mod types that need more than file replacement (adding a new map without replacing an existing course, adding JUKEBOX tracks, adding a character model to a selector) use **hook points** in the game layer: named, documented places where the game asks the mod loader "is there anything extra here?". Each hook point is listed in `docs/modding/hooks.md` (to be written in Phase 4) and covered by a test.
+
+## 4. Process and data layout on the user's machine
+
+Paths are resolved by `runtime/platform`, never hardcoded:
+
+| Purpose | Windows | Linux | macOS |
+|---|---|---|---|
+| Install (launcher, runtime, toolchain) | `%LOCALAPPDATA%\ReTricky\app` or chosen folder | `~/.local/share/retricky/app` or AppImage / Flatpak | `/Applications/ReTricky.app` |
+| Built game + extracted data | `%LOCALAPPDATA%\ReTricky\game` (configurable) | `$XDG_DATA_HOME/retricky/game` | `~/Library/Application Support/ReTricky/game` |
+| Settings | `%APPDATA%\ReTricky\settings` | `$XDG_CONFIG_HOME/retricky` | `~/Library/Application Support/ReTricky/settings` |
+| Mods | `<data>/mods` (configurable) | same | same |
+| Saves | `<data>/saves` | same | same |
+| Logs | `<data>/logs` | `$XDG_STATE_HOME/retricky/logs` | `~/Library/Logs/ReTricky` |
+
+A **portable mode** (a `portable.txt` next to the launcher) keeps everything beside the launcher.
+
+## 5. Technology choices (proposed, see `docs/decisions.md`)
+
+| Area | Proposal | Why |
+|---|---|---|
+| Language | C++20 for runtime, launcher and mod core; C for lifted game code; Python 3 for the offline lifting tools | One systems language across all shipped parts; generated C compiles everywhere |
+| Build | CMake + Ninja, `CMakePresets.json` per platform | Standard, cross-platform, works with every IDE |
+| Window, input, audio, GPU | SDL3 (zlib licence), including SDL_GPU | One dependency covers Windows, Linux and macOS; native D3D12, Vulkan and Metal; wide controller support |
+| Launcher UI | RmlUi (MIT) on SDL3, fully custom skin | HTML/CSS-like layouts make the orange SSX-style look easy to iterate; small and portable |
+| Settings, manifests | TOML (toml++, MIT) | Human-editable, supports comments |
+| IPC, load plan | JSON (one small JSON library, to be chosen) | Easy to debug, easy for other tools to read |
+| Recompiler | **Decision needed**, see `docs/decisions.md` D-001 | Largest single choice in the project |
+
+## 6. What is deliberately not in the design
+
+* No online services run by ReTricky. Update checks read GitHub Releases; nothing else leaves the machine unless the user opts in (Discord).
+* No telemetry. Bug reports are zipped locally and attached by the user.
+* No runtime code injection or DLL patching of an original executable. The game is rebuilt from source; mods are data plus declared hook points.
+
+## 7. Related documents
+
+* `PROJECT_STATUS.md`: what exists, what works, what has been tested.
+* `docs/phase0/`: the Phase 0 deliverables 2–10.
+* `docs/decisions.md`: architecture decisions, proposed and approved.

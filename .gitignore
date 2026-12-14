@@ -1,0 +1,13 @@
+# Never commit anything from the game disc
+ISO Files/
+*.iso
+*.xiso
+*.xbe
+game-data/
+game/recomp/
+# Throwaway feasibility spike
+spike/
+# Build output
+build/
+out/
+dist/

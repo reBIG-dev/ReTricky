@@ -23,3 +23,6 @@ retricky_add_unit_test(core_sha256_test unit/core/sha256_test.cpp
 
 retricky_add_unit_test(iso_disc_image_test unit/iso/disc_image_test.cpp
     LIBRARIES retricky::iso)
+
+retricky_add_unit_test(xbe_file_test unit/xbe/xbe_file_test.cpp
+    LIBRARIES retricky::xbe)

@@ -3,6 +3,7 @@
 // Usage:
 //   rtinstall identify <disc image>               Check that the disc is supported
 //   rtinstall list     <disc image>               List the files on the disc
+//   rtinstall xbe      <disc image>               Show the layout of the game executable
 //   rtinstall extract  <disc image> <folder>      Copy the game files into a folder
 //   rtinstall verify   <folder>                   Check extracted files against their manifest
 //
@@ -14,6 +15,7 @@
 #include "retricky/iso/disc_image.h"
 #include "retricky/iso/extract.h"
 #include "retricky/iso/known_discs.h"
+#include "retricky/xbe/xbe_file.h"
 
 #include <cstdio>
 #include <exception>
@@ -29,6 +31,7 @@ void printUsage() {
     std::printf("Usage:\n"
                 "  rtinstall identify <disc image>\n"
                 "  rtinstall list     <disc image>\n"
+                "  rtinstall xbe      <disc image>\n"
                 "  rtinstall extract  <disc image> <folder>\n"
                 "  rtinstall verify   <folder>\n");
 }
@@ -61,6 +64,41 @@ int list(const std::string& imagePath) {
         }
     }
     std::printf("%d files, %llu bytes\n", fileCount, static_cast<unsigned long long>(totalBytes));
+    return 0;
+}
+
+int showXbe(const std::string& imagePath) {
+    iso::DiscImage image(imagePath);
+    const iso::DiscFile* executable = image.find("default.xbe");
+    if (executable == nullptr) {
+        std::fprintf(stderr, "The disc image has no default.xbe\n");
+        return 1;
+    }
+    const xbe::XbeFile xbe(image.readWholeFile(*executable));
+    const xbe::Certificate& certificate = xbe.certificate();
+
+    std::printf("Title:          %s\n", certificate.titleName.c_str());
+    std::printf("Title ID:       %s\n", xbe.titleIdText().c_str());
+    std::printf("Version:        %u\n", certificate.version);
+    std::printf("Region flags:   0x%X\n", certificate.gameRegion);
+    std::printf("Build:          %s\n",
+                xbe.buildKind() == xbe::BuildKind::Retail ? "retail" : "debug");
+    std::printf("Base address:   0x%08X\n", xbe.baseAddress());
+    std::printf("Entry point:    0x%08X\n", xbe.entryPoint());
+    std::printf("Kernel imports: %zu\n", xbe.kernelImports().size());
+
+    std::printf("\nSections:\n");
+    for (const xbe::Section& section : xbe.sections()) {
+        std::printf("  %-10s  address 0x%08X  size %8u  %s%s\n", section.name.c_str(),
+                    section.virtualAddress, section.virtualSize, section.writable ? "W" : "-",
+                    section.executable ? "X" : "-");
+    }
+
+    std::printf("\nLibraries:\n");
+    for (const xbe::LibraryVersion& library : xbe.libraries()) {
+        std::printf("  %-8s  %u.%u.%u\n", library.name.c_str(), library.major, library.minor,
+                    library.build);
+    }
     return 0;
 }
 
@@ -109,6 +147,9 @@ int main(int argc, char** argv) {
         }
         if (args.size() == 2 && args[0] == "list") {
             return list(args[1]);
+        }
+        if (args.size() == 2 && args[0] == "xbe") {
+            return showXbe(args[1]);
         }
         if (args.size() == 3 && args[0] == "extract") {
             return extract(args[1], args[2]);

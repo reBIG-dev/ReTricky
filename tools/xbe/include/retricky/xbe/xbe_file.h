@@ -62,6 +62,14 @@ class XbeFile {
     std::uint32_t baseAddress() const {
         return baseAddress_;
     }
+    // Size of the headers, which are loaded at baseAddress() along with the sections.
+    std::uint32_t headerSize() const {
+        return headerSize_;
+    }
+    // The whole file, for loading the headers and section data into memory.
+    const std::vector<char>& bytes() const {
+        return bytes_;
+    }
     std::uint32_t entryPoint() const {
         return entryPoint_;
     }
@@ -80,6 +88,11 @@ class XbeFile {
     // Kernel functions the game imports, by ordinal number, in table order.
     const std::vector<std::uint32_t>& kernelImports() const {
         return kernelImports_;
+    }
+    // Virtual address of the kernel import table. Before the game starts, each
+    // entry is replaced with the address of the matching kernel function or variable.
+    std::uint32_t kernelImportTableAddress() const {
+        return kernelImportTableAddress_;
     }
 
     // The section containing a virtual address, or nullptr.
@@ -108,6 +121,7 @@ class XbeFile {
     std::vector<Section> sections_;
     std::vector<LibraryVersion> libraries_;
     std::vector<std::uint32_t> kernelImports_;
+    std::uint32_t kernelImportTableAddress_ = 0;
 };
 
 } // namespace retricky::xbe

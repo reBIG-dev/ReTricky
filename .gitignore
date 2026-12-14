@@ -18,3 +18,5 @@ dist/
 CMakeUserPresets.json
 # Python bytecode caches
 __pycache__/
+# Logs and crash reports written when running the game from the repository
+logs/

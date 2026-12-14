@@ -53,6 +53,8 @@ void decodesRetailEntryPointAndImports() {
     CHECK(xbe.buildKind() == BuildKind::Retail);
     CHECK_EQUAL(xbe.entryPoint(), test_xbe::kEntryPoint);
     CHECK(xbe.kernelImports() == std::vector<std::uint32_t>({1, 49, 187}));
+    CHECK_EQUAL(xbe.kernelImportTableAddress(), test_xbe::kDataAddress);
+    CHECK_EQUAL(xbe.headerSize(), test_xbe::kHeaderSize);
 }
 
 void decodesDebugEntryPoint() {

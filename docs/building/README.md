@@ -79,6 +79,16 @@ cmake --preset windows-msvc -DRETRICKY_BUILD_GAME=ON
 cmake --build --preset windows-msvc
 ```
 
+Then start it from the ReTricky folder:
+
+```
+.\build\windows-msvc\game\retricky.exe --game-data game-data
+```
+
+For now the game stops at the first Xbox kernel function ReTricky does not
+implement yet and says which one. Logs and crash reports go into `logs\`
+(ignored by Git). Add `--verbose` to log every kernel call.
+
 On Linux and macOS, use the matching preset and `/` in paths.
 
 `lift.py` downloads the pinned lifter (xboxrecomp v0.19.0) and checks it against a

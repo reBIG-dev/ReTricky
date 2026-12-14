@@ -1,0 +1,45 @@
+// The runtime's stand-in for the Xbox kernel.
+//
+// Before the game starts, installKernel() fills in the XBE's kernel import
+// table: each function entry gets a made-up address that the translated code
+// routes back here, and each variable entry gets the address of a copy of that
+// variable in guest memory. When the game later calls a kernel function, the
+// call arrives in callKernelFunction(), which runs the runtime's version of it
+// or, if there is none yet, stops the game with a message naming the function.
+#pragma once
+
+#include "retricky/core/guest_memory.h"
+#include "retricky/xbe/xbe_file.h"
+
+#include <cstdint>
+#include <stdexcept>
+
+namespace retricky::kernel {
+
+class KernelSetupError : public std::runtime_error {
+  public:
+    using std::runtime_error::runtime_error;
+};
+
+// A function of the translated code, or a stand-in for one: it takes and
+// returns everything through the guest CPU registers and stack.
+using GuestFunction = void (*)();
+
+// Prepares the kernel for this XBE, which must already be loaded into memory.
+// Throws KernelSetupError if the game imports something ReTricky does not know.
+void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe);
+
+// The stand-in for the kernel function at this made-up address, or nullptr if
+// the address is not one of them.
+GuestFunction lookupKernelFunction(std::uint32_t address);
+
+// The guest address of an imported kernel variable, or 0 if the game does not import it.
+std::uint32_t kernelVariableAddress(std::uint32_t ordinal);
+
+// The guest memory given to installKernel(), or nullptr before then.
+core::GuestMemory* installedMemory();
+
+// Runs one call from the game to kernel function number ordinal.
+void callKernelFunction(std::uint32_t ordinal);
+
+} // namespace retricky::kernel

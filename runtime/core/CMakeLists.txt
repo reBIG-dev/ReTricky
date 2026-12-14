@@ -1,6 +1,5 @@
 # retricky_core: basic facts about the build and the platform it runs on,
-# and SHA-256 hashing.
-# Later milestones add guest memory, logging and timing here.
+# SHA-256 hashing, logging, crash reports and the game's (guest) memory.
 
 configure_file(
     src/version.h.in
@@ -9,6 +8,9 @@ configure_file(
 
 add_library(retricky_core
     src/build_info.cpp
+    src/crash_handler.cpp
+    src/guest_memory.cpp
+    src/log.cpp
     src/sha256.cpp)
 
 add_library(retricky::core ALIAS retricky_core)

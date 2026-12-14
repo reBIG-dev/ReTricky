@@ -5,9 +5,8 @@
 #   1. rtinstall extract <disc image> game-data
 #   2. python tools/lifter/lift.py --xbe game-data/default.xbe --work build/lift
 #
-# For now (milestone 1.3) this compiles the translated code into a library, to
-# prove it builds with each compiler. Linking it into a runnable game needs the
-# runtime from milestone 1.4.
+# Produces the `retricky` executable: the translated code, linked with the
+# runtime through game/main/lifted_code_bridge.c.
 
 set(RETRICKY_RECOMP_DIR "${PROJECT_SOURCE_DIR}/game/recomp/generated"
     CACHE PATH "Folder holding the C files written by tools/lifter/lift.py")
@@ -19,13 +18,21 @@ if(NOT RECOMP_SOURCES)
         "Run tools/lifter/lift.py first (see game/CMakeLists.txt).")
 endif()
 
+# The translated code. It is machine-generated: warnings in it are not ours to
+# fix, and its files are large.
 add_library(retricky_game_recomp STATIC ${RECOMP_SOURCES})
 target_include_directories(retricky_game_recomp PRIVATE "${RETRICKY_RECOMP_DIR}")
-
-# The translated code is machine-generated: warnings in it are not ours to fix,
-# and its files are large.
 if(MSVC)
     target_compile_options(retricky_game_recomp PRIVATE /w /bigobj)
 else()
     target_compile_options(retricky_game_recomp PRIVATE -w)
+    target_link_libraries(retricky_game_recomp PUBLIC m)
 endif()
+
+add_executable(retricky
+    main/main.cpp
+    main/lifted_code_bridge.c)
+target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel)
+# SYSTEM: the bridge includes the generated header, whose warnings are not ours.
+target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")
+retricky_set_warnings(retricky)

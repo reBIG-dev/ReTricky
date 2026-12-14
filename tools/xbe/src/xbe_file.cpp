@@ -198,7 +198,8 @@ void XbeFile::decodeEntryPointAndImports() {
 
     const std::uint32_t importKey =
         buildKind_ == BuildKind::Retail ? kRetailImportKey : kDebugImportKey;
-    std::uint32_t position = fileOffsetOf(encodedImports ^ importKey);
+    kernelImportTableAddress_ = encodedImports ^ importKey;
+    std::uint32_t position = fileOffsetOf(kernelImportTableAddress_);
 
     while (true) {
         const std::uint32_t value = read32(position);

@@ -1,0 +1,4 @@
+# Install-time tooling. Nothing here is linked into the game.
+
+add_subdirectory(iso)
+add_subdirectory(rtinstall)

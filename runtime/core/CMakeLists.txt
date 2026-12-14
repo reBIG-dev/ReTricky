@@ -1,4 +1,5 @@
-# retricky_core: basic facts about the build and the platform it runs on.
+# retricky_core: basic facts about the build and the platform it runs on,
+# and SHA-256 hashing.
 # Later milestones add guest memory, logging and timing here.
 
 configure_file(
@@ -7,7 +8,8 @@ configure_file(
     @ONLY)
 
 add_library(retricky_core
-    src/build_info.cpp)
+    src/build_info.cpp
+    src/sha256.cpp)
 
 add_library(retricky::core ALIAS retricky_core)
 

@@ -25,6 +25,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 
 add_subdirectory(runtime)
+add_subdirectory(tools)
 
 if(RETRICKY_BUILD_TESTS)
     enable_testing()

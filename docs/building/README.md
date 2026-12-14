@@ -1,7 +1,8 @@
 # Building ReTricky
 
-This builds ReTricky's own code (the runtime libraries and their tests). Building the
-game itself from a disc image comes later in Phase 1 (milestones 1.2 and 1.3).
+The first part builds ReTricky's own code (the runtime libraries, tools and tests).
+The second part, "Building the game code", translates and compiles the game from your
+own disc. The game is not runnable yet; that needs the runtime from milestone 1.4.
 
 ## What you need
 
@@ -51,3 +52,36 @@ clang-format --dry-run --Werror <changed .cpp/.h files>
 ```
 
 CI runs both, plus the build and tests on Windows, Linux and macOS (see `.github/workflows/`).
+
+## Building the game code from your disc
+
+You need your own SSX Tricky (Xbox, USA) disc image, Python 3.10+ and Git.
+Everything this produces stays on your machine: `game-data/`, `build/` and
+`game/recomp/` are ignored by Git and **must never be committed or shared**,
+because they contain the game's files and code translated from it.
+
+Windows example. Open **Developer PowerShell for VS** from the Start menu (a normal
+PowerShell window cannot find `cmake`), then `cd` to the ReTricky folder:
+
+```
+# 1. Build ReTricky's tools
+cmake --preset windows-msvc
+cmake --build --preset windows-msvc
+
+# 2. Check the disc and copy its files out (about 3 GB)
+.\build\windows-msvc\tools\rtinstall\rtinstall.exe extract "ISO Files\your-xbox-disc.iso" game-data
+
+# 3. Translate the game's executable into C (about 4 minutes; safe to stop and re-run)
+python .\tools\lifter\lift.py --xbe game-data\default.xbe --work build\lift
+
+# 4. Compile the translated code
+cmake --preset windows-msvc -DRETRICKY_BUILD_GAME=ON
+cmake --build --preset windows-msvc
+```
+
+On Linux and macOS, use the matching preset and `/` in paths.
+
+`lift.py` downloads the pinned lifter (xboxrecomp v0.19.0) and checks it against a
+fixed hash, so every install translates the game the same way. It writes
+`game/recomp/generated/lift.json` with the versions and the hash of every generated
+file; two installs from the same disc should have identical `files` lists.

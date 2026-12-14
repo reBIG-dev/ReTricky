@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Translates the game's executable (default.xbe) into C source code.
+
+ReTricky uses the xboxrecomp lifter for this step (docs/decisions.md, D-001).
+The lifter is pinned to one exact version so every install produces the same
+code. This script:
+
+  1. fetch      Downloads the pinned lifter (needs git), or checks a copy you already have.
+  2. parse      Reads the XBE layout.
+  3. disasm     Disassembles the code and finds every function.
+  4. classify   Sorts functions into game code, Xbox libraries and C runtime.
+  5. translate  Writes the C source code.
+
+Each step records that it finished, so if the script is stopped it carries on
+from where it left off. Use --force to start again.
+
+Typical use, after `rtinstall extract` has put the game files in game-data/:
+
+    python tools/lifter/lift.py --xbe game-data/default.xbe --work build/lift
+
+The C files end up in game/recomp/generated/ (ignored by Git: they are
+translated game code and must never be committed or shared). A summary with
+the versions and hashes of everything involved is written to
+game/recomp/generated/lift.json, so two installs can be compared.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# The pinned lifter. Changing any of these is a decision to record in docs/decisions.md.
+LIFTER_NAME = "xboxrecomp"
+LIFTER_REPOSITORY = "https://github.com/sp00nznet/xboxrecomp.git"
+LIFTER_TAG = "v0.19.0"
+LIFTER_COMMIT = "e71693bb389e604cefd2f39dc35cc18b1a8ff5c2"
+# SHA-256 over the lifter's tools/ folder (see tree_hash below). This lets a copy
+# that was not obtained with git, such as a release download, be checked too.
+LIFTER_TOOLS_HASH = "806007806c065fbb462b94363cb2e2f1a3f1c5e6b8f215f1728803aa57a3e089"
+CAPSTONE_VERSION = "5.0.9"
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_OUTPUT = REPOSITORY_ROOT / "game" / "recomp" / "generated"
+STEPS = ["fetch", "parse", "disasm", "classify", "translate"]
+
+
+class LiftError(Exception):
+    """A step failed. The message says what went wrong and what to do."""
+
+
+def tree_hash(folder: Path) -> str:
+    """SHA-256 over every file in a folder: its path relative to the folder, then its bytes.
+
+    Files are sorted by their relative path as plain text (forward slashes, case
+    sensitive), so the order is the same on every operating system. Python bytecode
+    caches are skipped, so the result only depends on the folder's real contents.
+    """
+    digest = hashlib.sha256()
+    files = {
+        path.relative_to(folder).as_posix(): path
+        for path in folder.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    for relative in sorted(files):
+        digest.update(relative.encode("utf-8") + b"\0")
+        digest.update(files[relative].read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def file_hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def run(command: list, working_directory: Path, log_path: Path) -> None:
+    """Runs a command, writing its output to a log file. Raises LiftError if it fails."""
+    with log_path.open("w", encoding="utf-8") as log:
+        result = subprocess.run(command, cwd=working_directory, stdout=log,
+                                stderr=subprocess.STDOUT)
+    if result.returncode != 0:
+        raise LiftError(f"{' '.join(str(part) for part in command[:4])} failed "
+                        f"(exit code {result.returncode}). See {log_path}")
+
+
+class Lift:
+    def __init__(self, xbe: Path, work: Path, output: Path, lifter_dir: Path):
+        self.xbe = xbe
+        self.work = work
+        self.output = output
+        self.lifter_dir = lifter_dir
+        self.venv_dir = work / "python"
+        self.analysis_dir = work / "analysis"
+        self.logs_dir = work / "logs"
+        self.done_file = work / "steps_done.json"
+        self.timings = {}
+
+    # ----- bookkeeping -----
+
+    def steps_done(self) -> list:
+        if self.done_file.exists():
+            return json.loads(self.done_file.read_text(encoding="utf-8"))
+        return []
+
+    def mark_done(self, step: str) -> None:
+        done = self.steps_done()
+        if step not in done:
+            done.append(step)
+        self.done_file.write_text(json.dumps(done), encoding="utf-8")
+
+    def python(self) -> str:
+        scripts = "Scripts" if platform.system() == "Windows" else "bin"
+        return str(self.venv_dir / scripts / "python")
+
+    def lifter_module(self, module: str, *arguments) -> list:
+        return [self.python(), "-m", f"tools.{module}", *[str(a) for a in arguments]]
+
+    # ----- steps -----
+
+    def fetch(self) -> None:
+        if not (self.lifter_dir / "tools").is_dir():
+            if shutil.which("git") is None:
+                raise LiftError("git is needed to download the lifter. Install git, or pass "
+                                "--lifter-dir with a copy of xboxrecomp " + LIFTER_TAG)
+            self.lifter_dir.parent.mkdir(parents=True, exist_ok=True)
+            # autocrlf=false keeps the files byte-identical on Windows, so the hash check works.
+            run(["git", "-c", "core.autocrlf=false", "clone", "--depth", "1",
+                 "--branch", LIFTER_TAG, LIFTER_REPOSITORY,
+                 str(self.lifter_dir)], self.work, self.logs_dir / "fetch.log")
+
+        actual = tree_hash(self.lifter_dir / "tools")
+        if actual != LIFTER_TOOLS_HASH:
+            raise LiftError(f"The lifter in {self.lifter_dir} is not {LIFTER_NAME} {LIFTER_TAG} "
+                            f"(tools/ hash {actual}). Delete that folder and run again to "
+                            "download the right version.")
+
+        if not Path(self.python()).exists():
+            run([sys.executable, "-m", "venv", str(self.venv_dir)],
+                self.work, self.logs_dir / "venv.log")
+        run([self.python(), "-m", "pip", "install", "--disable-pip-version-check",
+             f"capstone=={CAPSTONE_VERSION}"], self.work, self.logs_dir / "pip.log")
+
+    def parse(self) -> None:
+        shutil.copyfile(self.xbe, self.analysis_dir / "default.xbe")
+        run(self.lifter_module("xbe_parser", self.analysis_dir / "default.xbe",
+                               "--json", self.analysis_dir / "default_analysis.json",
+                               "--quiet"),
+            self.lifter_dir, self.logs_dir / "parse.log")
+
+    def disasm(self) -> None:
+        run(self.lifter_module("disasm", self.analysis_dir / "default.xbe",
+                               "--output", self.analysis_dir / "disasm",
+                               "--analysis-json", self.analysis_dir / "default_analysis.json"),
+            self.lifter_dir, self.logs_dir / "disasm.log")
+
+    def classify(self) -> None:
+        disasm = self.analysis_dir / "disasm"
+        run(self.lifter_module("func_id", self.analysis_dir / "default.xbe",
+                               "--functions", disasm / "functions.json",
+                               "--strings", disasm / "strings.json",
+                               "--xrefs", disasm / "xrefs.json",
+                               "--output", self.analysis_dir / "func_id"),
+            self.lifter_dir, self.logs_dir / "classify.log")
+
+    def translate(self) -> None:
+        if self.output.exists():
+            shutil.rmtree(self.output)
+        self.output.mkdir(parents=True)
+        run(self.lifter_module("recomp", self.analysis_dir / "default.xbe",
+                               "--game-name", "ReTricky", "--all", "--split", "1000",
+                               "--output-dir", self.analysis_dir / "recomp",
+                               "--gen-dir", self.output,
+                               "--disasm-dir", self.analysis_dir / "disasm",
+                               "--func-id-dir", self.analysis_dir / "func_id"),
+            self.lifter_dir, self.logs_dir / "translate.log")
+        self.write_summary()
+
+    def write_summary(self) -> None:
+        generated = sorted(p for p in self.output.iterdir() if p.suffix in (".c", ".h"))
+        # The lifter writes Windows line endings on Windows. Use \n everywhere so the
+        # files, and the hashes below, are identical on every operating system.
+        for path in generated:
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+        if not any(p.suffix == ".c" for p in generated):
+            raise LiftError(f"The lifter produced no C files. See {self.logs_dir / 'translate.log'}")
+        summary = {
+            "lifter": {"name": LIFTER_NAME, "tag": LIFTER_TAG, "tools_hash": LIFTER_TOOLS_HASH},
+            "capstone": CAPSTONE_VERSION,
+            "python": platform.python_version(),
+            "xbe_sha256": file_hash(self.xbe),
+            "files": {p.name: file_hash(p) for p in generated},
+        }
+        (self.output / "lift.json").write_text(json.dumps(summary, indent=2) + "\n",
+                                               encoding="utf-8")
+
+    # ----- driver -----
+
+    def run_all(self, force: bool) -> None:
+        for folder in (self.work, self.analysis_dir, self.logs_dir):
+            folder.mkdir(parents=True, exist_ok=True)
+        if force and self.done_file.exists():
+            self.done_file.unlink()
+
+        for step in STEPS:
+            if step in self.steps_done():
+                print(f"  {step:10} already done")
+                continue
+            print(f"  {step:10} ...", end="", flush=True)
+            started = time.monotonic()
+            getattr(self, step)()
+            self.mark_done(step)
+            print(f" done in {time.monotonic() - started:.0f} s")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--xbe", type=Path, required=True,
+                        help="the game's default.xbe (from `rtinstall extract`)")
+    parser.add_argument("--work", type=Path, required=True,
+                        help="folder for downloads, analysis files and logs")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
+                        help=f"where to write the C files (default: {DEFAULT_OUTPUT})")
+    parser.add_argument("--lifter-dir", type=Path,
+                        help="an existing copy of the pinned lifter (default: <work>/xboxrecomp)")
+    parser.add_argument("--force", action="store_true", help="redo every step")
+    arguments = parser.parse_args()
+
+    if not arguments.xbe.is_file():
+        print(f"Error: {arguments.xbe} does not exist. Run `rtinstall extract` first.",
+              file=sys.stderr)
+        return 1
+
+    work = arguments.work.resolve()
+    lift = Lift(xbe=arguments.xbe.resolve(), work=work, output=arguments.output.resolve(),
+                lifter_dir=(arguments.lifter_dir or work / "xboxrecomp").resolve())
+    print(f"Translating {arguments.xbe} with {LIFTER_NAME} {LIFTER_TAG}")
+    try:
+        lift.run_all(arguments.force)
+    except LiftError as error:
+        print(f"\nError: {error}", file=sys.stderr)
+        return 1
+    print(f"C source written to {lift.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

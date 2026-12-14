@@ -20,12 +20,17 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(RETRICKY_BUILD_TESTS "Build the unit tests" ON)
 option(RETRICKY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(RETRICKY_BUILD_GAME "Build the game from translated code (needs tools/lifter/lift.py to have run)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 
 add_subdirectory(runtime)
 add_subdirectory(tools)
+
+if(RETRICKY_BUILD_GAME)
+    add_subdirectory(game)
+endif()
 
 if(RETRICKY_BUILD_TESTS)
     enable_testing()

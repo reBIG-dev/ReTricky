@@ -1,13 +1,13 @@
 # ReTricky — Project status
 
-Last updated: 2026-12-15 · Phase: **1 — milestones 1.1–1.3 done; milestone 1.4 (runtime skeleton) part 3 ready for review**
+Last updated: 2026-12-15 · Phase: **1 — milestones 1.1–1.3 done; milestone 1.4 (runtime skeleton) part 3 and controller set-up ready for review**
 
 Status values: **Not started** · **Designed** (documented, not built) · **In progress** · **Works** (with evidence) · **Tested** (evidence + where/who).
 "Builds on CI" is never listed as "Works".
 
 ## Summary
 
-The game's code is translated from the user's own disc, compiled, and linked with ReTricky's runtime into a `retricky` executable. It starts the game, which creates its threads, allocates memory, sets up timers, reads the console settings, creates its save folders and save icon on the virtual hard disk and sets up its cache drive, until the first kernel function ReTricky does not implement yet (currently IoCreateDevice: the Xbox's controller driver starting up), where it stops with a clear message and a crash report. Nothing is drawn yet.
+The game's code is translated from the user's own disc, compiled, and linked with ReTricky's runtime into a `retricky` executable. It starts the game, which creates its threads, allocates memory, sets up timers, reads the console settings, creates its save folders and save icon on the virtual hard disk and sets up its cache drive, and starts its controller support (replaced by ReTricky's own: no controller is plugged in yet). It then creates its Direct3D device, which is now ReTricky's own (milestone 1.5, started): the game's Direct3D calls are accepted but nothing is drawn yet. It goes on to start its sound, which talks to the Xbox audio chip; that is where it stops for now.
 
 ## Subsystems
 
@@ -20,11 +20,11 @@ The game's code is translated from the user's own disc, compiled, and linked wit
 | Lifter (x86 → C) | In progress (1.3) | `tools/lifter/lift.py`: pinned xboxrecomp v0.19.0 (hash-checked), private Python env with capstone 5.0.9, resumable steps, `lift.json` with versions and output hashes. `RETRICKY_BUILD_GAME` CMake option compiles the output into a library | clang-cl not yet tried; ARM; bundled compiler (D-003) | Real disc, Linux VM, 2026-12-14: full run ~3.5 min, resume after interruption works, two runs give identical analysis and identical C output; all 8 generated files compile with gcc -O0 (about 1 min on 4 cores). Owner's Windows PC, 2026-12-14: lift.py + RETRICKY_BUILD_GAME build with MSVC (Build Tools 2026) succeeds; output identical to the Linux run |
 | Install-time toolchain | Designed | Build cost measured with gcc | Choose clang vs zig cc; bundle | — |
 | Runtime: core / memory | In progress (1.4) | `retricky_core`: build info, SHA-256, logging (console + file + recent lines), crash reports (Windows exceptions, POSIX signals, fatal errors) with the game's registers, 4 GiB guest address space with page commit/decommit | Timing, threads | Unit tests (GCC, Clang, ASan/UBSan, local, 2026-12-14) |
-| Runtime: kernel | In progress (1.4) | `retricky_kernel`: XBE loading, all 114 imports connected; 82 of 105 kernel functions implemented: threads (one game thread runs at a time, as on the Xbox's single CPU, with 2 ms time slices), thread-local storage (same layout as the console), events, waits with timeouts, critical sections, handles, virtual/contiguous memory and pool, timers and DPCs, clocks and dates, console settings (USA, English), files, folders, volumes, drive letters, hard-disk partition queries. Unimplemented ones stop with the function's name and arguments | Controller driver (IoCreateDevice and friends), graphics/audio/interrupt functions, SHA-1, NtPulseEvent, completion routines (APCs) for file I/O | Unit tests (local, GCC/Clang/ASan). Real game, Linux VM, 2026-12-15: creates its save folders, writes its save icon, picks and formats its cache drive (fresh and existing hard disk), then stops at IoCreateDevice |
+| Runtime: kernel | In progress (1.4) | `retricky_kernel`: XBE loading, all 114 imports connected; 82 of 105 kernel functions implemented: threads (one game thread runs at a time, as on the Xbox's single CPU, with 2 ms time slices), thread-local storage (same layout as the console), events, waits with timeouts, critical sections, handles, virtual/contiguous memory and pool, timers and DPCs, clocks and dates, console settings (USA, English), files, folders, volumes, drive letters, hard-disk partition queries. Unimplemented ones stop with the function's name and arguments | Graphics/audio/interrupt functions (the USB driver functions are no longer needed: see input), SHA-1, NtPulseEvent, completion routines (APCs) for file I/O | Unit tests (local, GCC/Clang/ASan). Real game, Linux VM, 2026-12-15: creates its save folders, writes its save icon, picks and formats its cache drive (fresh and existing hard disk), then reaches graphics set-up |
 | Runtime: VFS | In progress (1.4) | Xbox device paths mapped to host folders: disc (`\Device\CdRom0`, D:) to `game-data`, read-only; hard-disk partitions to `user-data/harddisk/partition1..5`, partition 0 (settings and cache table) to a 512 KiB file. Drive letters the game creates (T:, U:, Z:) are followed. Case-insensitive lookup on every host. Cache formatting is accepted without touching the host folder | Mod overrides (Phase 4), reading game files from the disc in practice (the game has not got that far yet) | Unit tests (paths, case, links, wildcards, open/read/write/list through the kernel functions). Real game, Linux VM, 2026-12-15 |
-| Runtime: graphics | Designed | — | XDK version, shader approach | — |
+| Runtime: graphics | In progress (1.5) | Approach decided 2026-12-15: replace the game's Direct3D (not emulate the graphics chip), see docs/graphics/direct3d-replacement.md. Device creation, back buffer and vertex buffer locking replaced; 24 more functions that would talk to the chip are accepted and ignored | SDL3 window, textures, shaders, drawing, Present; naming the last 14 functions | Real game, Linux VM, 2026-12-15: gets past graphics set-up and makes its first Clear and Present calls |
 | Runtime: audio | Designed | — | Music format, voice routing unknown | — |
-| Runtime: input | Designed | — | — | — |
+| Runtime: input | In progress (1.4) | Approach decided 2026-12-15: ReTricky replaces the game's controller functions instead of emulating the Xbox USB chip. `lift.py` leaves the replaced functions out of the translation (REPLACED_FUNCTIONS) and `game/main/replaced_functions.cpp` supplies them. Done: XInitDevices (the USB driver never starts; no controllers are reported) | Real gamepads through SDL3 (XGetDevices, XInputOpen/GetState/SetState) once there is a window; memory units | Real game, Linux VM, 2026-12-15: gets past controller set-up |
 | Game layer: patches | Not started | — | — | — |
 | Game layer: state probes | Not started | — | Needs reverse engineering | — |
 | Settings | Designed | — | — | — |
@@ -35,6 +35,7 @@ The game's code is translated from the user's own disc, compiled, and linked wit
 | Mods: models | Designed | — | Model format unverified | — |
 | Mods: JUKEBOX | Designed | — | Music hook unverified | — |
 | Mods: maps | Designed | — | Course loading unverified | — |
+| Mods: GameBanana downloads | Planned | — | Browse, download and update mods from GameBanana in the Mod Manager (requested 2026-12-15; see docs/phase0/06 §8) | — |
 | Discord presence | Designed | — | Discord app id; probes | — |
 | CI/CD | In progress | `validate.yml` and `build.yml` running on GitHub; green on Linux ×2 and Windows ×2 | macOS job waiting for a runner | Game-data check verified locally to reject a `.big` file |
 | Packaging | Designed | — | Unsigned/ad-hoc approach (D-009) to document | — |

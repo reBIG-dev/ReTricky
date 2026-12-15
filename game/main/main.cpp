@@ -76,6 +76,13 @@ void addCpuDetails(std::string& report) {
     retricky_describe_cpu(text, sizeof(text));
     report += text;
     report += "\n";
+
+    // Lets a host address in the report be turned back into a game address.
+    if (const core::GuestMemory* memory = kernel::installedMemory()) {
+        std::snprintf(text, sizeof(text), "Game memory starts at host address %p\n",
+                      static_cast<const void*>(memory->hostBase()));
+        report += text;
+    }
 }
 
 int run(const Options& options) {

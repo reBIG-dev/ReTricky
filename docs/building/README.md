@@ -79,6 +79,10 @@ cmake --preset windows-msvc -DRETRICKY_BUILD_GAME=ON
 cmake --build --preset windows-msvc
 ```
 
+After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4
+for you (double-click it, or run `build-game.bat run` to start the game as well).
+It loads the build tools itself, so a normal Command Prompt or PowerShell works.
+
 Then start it from the ReTricky folder:
 
 ```

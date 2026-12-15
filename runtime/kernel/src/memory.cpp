@@ -4,6 +4,7 @@
 #include "kernel_functions.h"
 
 #include "retricky/core/log.h"
+#include "retricky/kernel/kernel.h"
 
 #include <algorithm>
 
@@ -52,6 +53,10 @@ std::uint32_t allocateContiguous(std::uint32_t size, std::uint32_t lowestPhysica
 }
 
 } // namespace
+
+std::uint32_t allocateContiguousMemory(std::uint32_t size) {
+    return allocateContiguous(size, 0, 0xFFFFFFFF, kPageSize);
+}
 
 // ---- Virtual memory ----
 

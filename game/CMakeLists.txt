@@ -31,7 +31,9 @@ endif()
 
 add_executable(retricky
     main/main.cpp
-    main/lifted_code_bridge.c)
+    main/lifted_code_bridge.c
+    main/replaced_functions.cpp
+    main/replaced_direct3d.cpp)
 target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel)
 # SYSTEM: the bridge includes the generated header, whose warnings are not ours.
 target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")

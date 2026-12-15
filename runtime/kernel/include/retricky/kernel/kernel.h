@@ -46,6 +46,11 @@ std::uint32_t kernelVariableAddress(std::uint32_t ordinal);
 // The guest memory given to installKernel(), or nullptr before then.
 core::GuestMemory* installedMemory();
 
+// Allocates zeroed, page-aligned memory the way MmAllocateContiguousMemory
+// does for the game, for runtime code that builds objects the game will use.
+// Returns the guest address, or 0 if there is no room.
+std::uint32_t allocateContiguousMemory(std::uint32_t size);
+
 // Runs one call from the game to kernel function number ordinal.
 void callKernelFunction(std::uint32_t ordinal);
 

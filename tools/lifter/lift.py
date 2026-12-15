@@ -56,6 +56,47 @@ STEPS = ["fetch", "parse", "disasm", "classify", "translate"]
 #     Xbox's single CPU; see runtime/kernel/src/guest_cpu.h).
 TRANSLATE_OPTIONS = ["--back-edge-yield"]
 
+# Game functions ReTricky supplies itself instead of translating them, by their
+# address in the USA default.xbe. The translated code calls ReTricky's version,
+# named here, wherever the game called the original. The replacements are in
+# game/main/replaced_functions.cpp. Changing this list also redoes the
+# translate step.
+REPLACED_FUNCTIONS = {
+    # Controllers: the game's USB driver talks to the Xbox's USB chip, which
+    # does not exist on a PC. ReTricky reads controllers through the host instead.
+    "0x0017FF2C": "replaced_XInitDevices",  # XInitDevices(count, device types)
+    # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
+    # ReTricky replaces the functions that do so and draws through the host.
+    # See docs/graphics/direct3d-replacement.md.
+    "0x00166FE0": "replaced_SetRenderState_Simple",
+    "0x00167170": "replaced_SetRenderState_CullMode",
+    "0x00167300": "replaced_SetRenderState_Unknown167300",
+    "0x00167450": "replaced_SetRenderState_FillMode",
+    "0x00167C90": "replaced_SetRenderState_ZEnable",
+    "0x00167D00": "replaced_SetRenderState_StencilEnable",
+    "0x00167D80": "replaced_SetRenderState_StencilFail",
+    "0x001688D0": "replaced_Present",
+    "0x00168A60": "replaced_Clear",
+    "0x00168E30": "replaced_SetGammaRamp",
+    "0x00169100": "replaced_Reset",
+    "0x00169420": "replaced_GetBackBuffer",
+    "0x00169460": "replaced_SetViewport",
+    "0x001695C0": "replaced_SetTexture",
+    "0x00169720": "replaced_BeginVisibilityTest",
+    "0x00169750": "replaced_EndVisibilityTest",
+    "0x00169A00": "replaced_DrawVertices",
+    "0x00169AA0": "replaced_DrawIndexedVertices",
+    "0x00169D10": "replaced_SetVertexData4f",
+    "0x0016A530": "replaced_SetShaderConstantMode",
+    "0x0016A770": "replaced_SetVertexShader",
+    "0x0016A850": "replaced_SetVertexShaderConstant",
+    "0x0016A8F0": "replaced_Unknown16A8F0",
+    "0x0016AB90": "replaced_SetPixelShader",
+    "0x0016B070": "replaced_VertexBuffer_Lock",
+    "0x0016B0E0": "replaced_Direct3D_CreateDevice",
+    "0x0016B680": "replaced_MakeCommandBufferSpace",
+}
+
 
 class LiftError(Exception):
     """A step failed. The message says what went wrong and what to do."""
@@ -188,9 +229,16 @@ class Lift:
                                "--gen-dir", self.output,
                                "--disasm-dir", self.analysis_dir / "disasm",
                                "--func-id-dir", self.analysis_dir / "func_id",
+                               "--manual-functions", self.write_replaced_functions(),
                                *TRANSLATE_OPTIONS),
             self.lifter_dir, self.logs_dir / "translate.log")
         self.write_summary()
+
+    def write_replaced_functions(self) -> Path:
+        """Writes REPLACED_FUNCTIONS as the JSON file the lifter reads."""
+        path = self.analysis_dir / "replaced_functions.json"
+        path.write_text(json.dumps(REPLACED_FUNCTIONS, indent=2) + "\n", encoding="utf-8")
+        return path
 
     def write_summary(self) -> None:
         generated = sorted(p for p in self.output.iterdir() if p.suffix in (".c", ".h"))
@@ -203,6 +251,7 @@ class Lift:
         summary = {
             "lifter": {"name": LIFTER_NAME, "tag": LIFTER_TAG, "tools_hash": LIFTER_TOOLS_HASH},
             "translate_options": TRANSLATE_OPTIONS,
+            "replaced_functions": REPLACED_FUNCTIONS,
             "capstone": CAPSTONE_VERSION,
             "python": platform.python_version(),
             "xbe_sha256": file_hash(self.xbe),
@@ -214,12 +263,14 @@ class Lift:
     # ----- driver -----
 
     def translate_is_current(self) -> bool:
-        """True if the C files were written with today's TRANSLATE_OPTIONS."""
+        """True if the C files were written with today's TRANSLATE_OPTIONS and
+        REPLACED_FUNCTIONS."""
         summary = self.output / "lift.json"
         if not summary.exists():
             return False
-        recorded = json.loads(summary.read_text(encoding="utf-8")).get("translate_options", [])
-        return recorded == TRANSLATE_OPTIONS
+        recorded = json.loads(summary.read_text(encoding="utf-8"))
+        return (recorded.get("translate_options", []) == TRANSLATE_OPTIONS
+                and recorded.get("replaced_functions", {}) == REPLACED_FUNCTIONS)
 
     def run_all(self, force: bool) -> None:
         for folder in (self.work, self.analysis_dir, self.logs_dir):

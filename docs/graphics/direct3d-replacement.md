@@ -1,0 +1,98 @@
+# Replacing the game's Direct3D
+
+Decided 2026-12-15: ReTricky draws the game by supplying its own versions of the
+Direct3D functions the game calls, and renders through SDL3. The graphics chip
+(NV2A) is not emulated.
+
+## Why this works for SSX Tricky
+
+- The game's own code (.text) never touches the graphics chip registers
+  (0xFD000000 and up) and never touches the command buffer pointer. Only the
+  Direct3D library (the D3D section, 0x00166F80 to 0x001777D8) does.
+- The game calls 44 functions in the D3D, D3DX and XGRPH sections, from 480
+  places.
+- The game also writes some Direct3D state straight into memory, without a
+  call. Our replacement must read these cells when it draws (see "State the game
+  writes directly").
+
+## Direct3D data in game memory
+
+| Address | What it is |
+|---------|------------|
+| 0x001776C0 | Pointer to the device (always 0x00174B30 once created) |
+| 0x00174B30 | The device. Offset 0 is the command buffer write pointer, offset 4 its limit |
+| 0x00174B38 | Dirty flags for the deferred states below |
+| 0x001746B0 | Deferred render states, 4 bytes each, indexed by state number |
+| 0x001744B0 | Deferred texture stage states: (stage * 32 + state) * 4 |
+| 0x001776C8, 0x001776CC | Command buffer sizes (default 0x8000 and 0x80000) |
+
+## State the game writes directly
+
+The game writes to 0x00174794 to 0x001747D4 (inside the deferred render state
+table) from functions 0x000B1370, 0x000FAAE0, 0x00104330, 0x00104880,
+0x00104F00 and 0x001000E0. The values are already in the chip's encoding, for
+example 0x302/0x303 for alpha blending and 0x203 for "less or equal".
+
+## The functions the game calls
+
+Names are worked out from what each function does (mostly the graphics chip
+commands it emits). "?" marks a name that still needs checking.
+
+Calling convention: "fast" means the arguments come in ecx and edx; "stack N"
+means N bytes of arguments on the stack, removed by the function.
+
+| Address | Calls | Arguments | Name |
+|---------|------:|-----------|------|
+| 0x00166FE0 | 53 | fast | SetRenderState, immediate form (writes one chip command) |
+| 0x00167010 | 10 | fast | SetRenderState, deferred form (table at 0x001746B0) |
+| 0x00167090 | 83 | fast + stack 4 | SetTextureStageState, deferred form (table at 0x001744B0) |
+| 0x00167170 | 4 | stack 4 | SetRenderState_CullMode |
+| 0x00167300 | 2 | stack 4 | ? (waits for idle, then sets 0x1D8C) |
+| 0x00167450 | 3 | stack 4 | SetRenderState_FillMode |
+| 0x00167C90 | 4 | stack 4 | SetRenderState_ZEnable |
+| 0x00167D00 | 2 | stack 4 | SetRenderState_StencilEnable |
+| 0x00167D80 | 2 | stack 4 | SetRenderState_StencilFail ? |
+| 0x001688D0 | 5 | stack 16 | Present |
+| 0x00168A60 | 8 | stack 24 | Clear |
+| 0x00168E30 | 1 | stack 8 | SetGammaRamp |
+| 0x00169010 | 2 | stack 12 | ? (returns a Direct3D error code on bad input) |
+| 0x00169100 | 5 | stack 4 | Reset (takes presentation parameters, then clears) |
+| 0x00169420 | 2 | stack 12 | GetBackBuffer |
+| 0x00169460 | 7 | stack 4 | SetViewport ? |
+| 0x001695C0 | 17 | stack 8 | SetTexture |
+| 0x00169720 | 1 | none | BeginVisibilityTest ? |
+| 0x00169750 | 1 | stack 4 | EndVisibilityTest ? |
+| 0x00169A00 | 11 | stack 12 | DrawVertices |
+| 0x00169AA0 | 7 | stack 12 | DrawIndexedVertices |
+| 0x00169D10 | 42 | stack 20 | SetVertexData4f (one vertex attribute, 4 floats) |
+| 0x0016A290 | 46 | stack 16 | CreateVertexShader |
+| 0x0016A3D0 | 18 | stack 12 | SetStreamSource |
+| 0x0016A530 | 6 | stack 4 | SetShaderConstantMode ? |
+| 0x0016A770 | 20 | stack 4 | SetVertexShader |
+| 0x0016A850 | 7 | stack 12 | SetVertexShaderConstant |
+| 0x0016A8F0 | 6 | stack 12 | ? |
+| 0x0016AB40 | 46 | stack 8 | CreatePixelShader |
+| 0x0016AB90 | 20 | stack 4 | SetPixelShader |
+| 0x0016ADA0 | 2 | none | (empty function) |
+| 0x0016AF20 | 1 | stack 4 | Resource Release |
+| 0x0016AF70 | 11 | stack 8 | Resource Register (sets the data address) |
+| 0x0016B010 | 9 | stack 20 | CreateVertexBuffer |
+| 0x0016B070 | 11 | stack 20 | VertexBuffer Lock |
+| 0x0016B0C0 | 1 | stack 8 | SetPushBufferSize |
+| 0x0016B0E0 | 1 | stack 24 | Direct3D_CreateDevice |
+| 0x0016B180 | 1 | stack 4 | ? (always returns 1) |
+| 0x0016B190 | 1 | stack 20 | CreateDepthStencilSurface ? |
+| 0x0016B1C0 | 1 | stack 16 | CreateImageSurface ? |
+| 0x0017770D | 2 | stack 20 | D3DX function ? |
+| 0x001777A1 | 3 | stack 28 | D3DX function ? |
+| 0x00177890 | 1 | stack 8 | D3DX function ? |
+| 0x00178164 | 3 | stack 32 | XGRPH function (texture swizzling ?) |
+
+## Plan
+
+1. Finish naming every function in the table above.
+2. Replace Direct3D_CreateDevice and the other start-up functions, so the game
+   gets past graphics set-up. Open an SDL3 window.
+3. Replace resource creation (textures, vertex and index buffers), keeping the
+   resource headers in game memory where the game reads them.
+4. Replace state setting and drawing, then Present, and show the first frame.

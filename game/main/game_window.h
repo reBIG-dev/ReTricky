@@ -1,20 +1,46 @@
 // The window the game is shown in.
 //
-// For now it shows only what the game clears the screen to: Direct3D's Clear
-// fills the frame with a colour and Present puts it on screen. Drawing the
-// game's models and textures comes next (see docs/graphics/direct3d-replacement.md).
+// Direct3D's Clear and draw calls (replaced_direct3d.cpp) build up a frame
+// here; Present hands it to the window. For now a frame holds flat 2D
+// triangles, which is how the game draws its menus and text. 3D drawing comes
+// next (see docs/graphics/direct3d-replacement.md).
 //
-// The window has a thread of its own, opened by the first Clear or Present. The
-// game may draw from any of its threads: they hand finished frames to the
-// window thread, which shows them and handles the window's events.
+// The window has a thread of its own, opened by the first Clear, draw or
+// Present. The game may draw from any of its threads: they hand finished frames
+// to the window thread, which shows them and handles the window's events.
 #pragma once
 
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace game_window {
 
-// Fills the frame being drawn with a colour given as 0xAARRGGBB.
+// A decoded texture: RGBA pixels, bytes R, G, B, A. A new TextureImage object
+// is made whenever the game's texture changes; the window uploads each object
+// to the GPU once.
+struct TextureImage {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::vector<std::uint32_t> pixels;
+};
+
+// One corner of a triangle, in the game's 640 x 480 screen coordinates.
+struct Vertex {
+    float x = 0;
+    float y = 0;
+    std::uint32_t colour = 0xFFFFFFFF; // 0xAARRGGBB, as Direct3D gives it.
+    float u = 0;                       // Texture coordinates, 0 to 1.
+    float v = 0;
+};
+
+// Fills the frame being drawn with a colour given as 0xAARRGGBB, removing
+// everything drawn into it so far.
 void clear(std::uint32_t argbColour);
+
+// Adds triangles (three vertices each) to the frame being drawn. texture may
+// be null for untextured triangles.
+void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles);
 
 // Hands the frame drawn since the last call to the window and waits until it is
 // on screen, so the game runs at the screen's refresh rate as it did on the

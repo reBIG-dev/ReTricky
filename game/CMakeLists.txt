@@ -37,7 +37,8 @@ add_executable(retricky
     main/lifted_code_bridge.c
     main/replaced_functions.cpp
     main/replaced_direct3d.cpp
-    main/replaced_directsound.cpp)
+    main/replaced_directsound.cpp
+    main/xbox_texture.cpp)
 target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel SDL3::SDL3-static)
 # SYSTEM: the bridge includes the generated header, whose warnings are not ours.
 target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")

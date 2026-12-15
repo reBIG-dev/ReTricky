@@ -37,21 +37,21 @@ if errorlevel 1 goto failed
 
 echo.
 echo [2/3] Configuring...
-cmake --preset windows-msvc -DRETRICKY_BUILD_GAME=ON
+cmake --preset windows-msvc-release -DRETRICKY_BUILD_GAME=ON
 if errorlevel 1 goto failed
 
 echo.
 echo [3/3] Building...
-cmake --build --preset windows-msvc
+cmake --build --preset windows-msvc-release
 if errorlevel 1 goto failed
 
 echo.
-echo Build finished: build\windows-msvc\game\retricky.exe
+echo Build finished: build\windows-msvc-release\game\retricky.exe
 
 if /i "%~1"=="run" (
     echo.
     echo Starting the game...
-    build\windows-msvc\game\retricky.exe --game-data game-data
+    build\windows-msvc-release\game\retricky.exe --game-data game-data
 )
 call :keep_window_open %1
 exit /b 0

@@ -26,6 +26,13 @@
       "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" }
     },
     {
+      "name": "windows-msvc-release",
+      "displayName": "Windows, MSVC, optimised (for playing)",
+      "description": "Optimised build with debug information. build-game.bat uses this one.",
+      "inherits": "windows-msvc",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
       "name": "windows-clang",
       "displayName": "Windows, clang-cl",
       "description": "Run from a Visual Studio Developer PowerShell or Command Prompt with the C++ Clang tools installed.",
@@ -56,6 +63,7 @@
   ],
   "buildPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc" },
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" },
     { "name": "windows-clang", "configurePreset": "windows-clang" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang", "configurePreset": "linux-clang" },
@@ -63,6 +71,7 @@
   ],
   "testPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "output": { "outputOnFailure": true } },
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release", "output": { "outputOnFailure": true } },
     { "name": "windows-clang", "configurePreset": "windows-clang", "output": { "outputOnFailure": true } },
     { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
     { "name": "linux-clang", "configurePreset": "linux-clang", "output": { "outputOnFailure": true } },

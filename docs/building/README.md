@@ -85,7 +85,9 @@ system development packages first; see
 https://wiki.libsdl.org/SDL3/README-linux#build-dependencies
 
 After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4
-for you (double-click it, or run `build-game.bat run` to start the game as well).
+for you, as an optimised build (preset `windows-msvc-release`, in
+`build\windows-msvc-release`; the plain `windows-msvc` preset is a debug build and
+runs the game far too slowly to play) (double-click it, or run `build-game.bat run` to start the game as well).
 It loads the build tools itself, so a normal Command Prompt or PowerShell works.
 `build-changes.bat` builds the same way and, if the build succeeds, commits and
 pushes your changes. It takes the commit message from `build\commit-message.txt`

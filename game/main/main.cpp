@@ -3,9 +3,10 @@
 // Loads the game's default.xbe into guest memory, connects it to the runtime's
 // kernel and starts the translated code at the game's entry point.
 //
-// Usage: retricky [--game-data <folder>] [--verbose]
+// Usage: retricky [--game-data <folder>] [--user-data <folder>] [--verbose]
 //   --game-data  The folder rtinstall extracted the disc into (default: game-data)
-//   --verbose    Also log every kernel call
+//   --user-data  Where the game's hard disk lives: saves and cache (default: user-data)
+//   --verbose    Also log every kernel call and file opened
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.
@@ -38,6 +39,7 @@ namespace {
 
 struct Options {
     std::filesystem::path gameData = "game-data";
+    std::filesystem::path userData = "user-data";
     bool verbose = false;
 };
 
@@ -47,10 +49,13 @@ bool parseArguments(int argc, char** argv, Options& options) {
         const std::string_view argument = argv[i];
         if (argument == "--game-data" && i + 1 < argc) {
             options.gameData = argv[++i];
+        } else if (argument == "--user-data" && i + 1 < argc) {
+            options.userData = argv[++i];
         } else if (argument == "--verbose") {
             options.verbose = true;
         } else {
-            std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--verbose]\n");
+            std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
+                                 "[--verbose]\n");
             return false;
         }
     }
@@ -82,6 +87,7 @@ int run(const Options& options) {
     core::GuestMemory memory;
     const kernel::LoadedImage image = kernel::loadXbe(xbe, memory);
     kernel::installKernel(memory, xbe);
+    kernel::mountFolders(options.gameData, options.userData);
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));

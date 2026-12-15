@@ -1,13 +1,13 @@
 # ReTricky — Project status
 
-Last updated: 2026-12-14 · Phase: **1 — milestones 1.1–1.3 done; milestone 1.4 (runtime skeleton) part 2 ready for review**
+Last updated: 2026-12-15 · Phase: **1 — milestones 1.1–1.3 done; milestone 1.4 (runtime skeleton) part 3 ready for review**
 
 Status values: **Not started** · **Designed** (documented, not built) · **In progress** · **Works** (with evidence) · **Tested** (evidence + where/who).
 "Builds on CI" is never listed as "Works".
 
 ## Summary
 
-The game's code is translated from the user's own disc, compiled, and linked with ReTricky's runtime into a `retricky` executable. It starts the game, which creates its threads, allocates memory, sets up timers and reads the console settings, until the first kernel function ReTricky does not implement yet (currently NtOpenFile: the game opening its first file, which needs the virtual file system), where it stops with a clear message and a crash report. Nothing is drawn yet.
+The game's code is translated from the user's own disc, compiled, and linked with ReTricky's runtime into a `retricky` executable. It starts the game, which creates its threads, allocates memory, sets up timers, reads the console settings, creates its save folders and save icon on the virtual hard disk and sets up its cache drive, until the first kernel function ReTricky does not implement yet (currently IoCreateDevice: the Xbox's controller driver starting up), where it stops with a clear message and a crash report. Nothing is drawn yet.
 
 ## Subsystems
 
@@ -20,8 +20,8 @@ The game's code is translated from the user's own disc, compiled, and linked wit
 | Lifter (x86 → C) | In progress (1.3) | `tools/lifter/lift.py`: pinned xboxrecomp v0.19.0 (hash-checked), private Python env with capstone 5.0.9, resumable steps, `lift.json` with versions and output hashes. `RETRICKY_BUILD_GAME` CMake option compiles the output into a library | clang-cl not yet tried; ARM; bundled compiler (D-003) | Real disc, Linux VM, 2026-12-14: full run ~3.5 min, resume after interruption works, two runs give identical analysis and identical C output; all 8 generated files compile with gcc -O0 (about 1 min on 4 cores). Owner's Windows PC, 2026-12-14: lift.py + RETRICKY_BUILD_GAME build with MSVC (Build Tools 2026) succeeds; output identical to the Linux run |
 | Install-time toolchain | Designed | Build cost measured with gcc | Choose clang vs zig cc; bundle | — |
 | Runtime: core / memory | In progress (1.4) | `retricky_core`: build info, SHA-256, logging (console + file + recent lines), crash reports (Windows exceptions, POSIX signals, fatal errors) with the game's registers, 4 GiB guest address space with page commit/decommit | Timing, threads | Unit tests (GCC, Clang, ASan/UBSan, local, 2026-12-14) |
-| Runtime: kernel | In progress (1.4) | `retricky_kernel`: XBE loading, all 114 imports connected; 66 of 105 kernel functions implemented: threads (one game thread runs at a time, as on the Xbox's single CPU, with 2 ms time slices), thread-local storage, events, waits with timeouts, critical sections, handles, virtual/contiguous memory and pool, timers and DPCs, clocks and dates, console settings (USA, English). Unimplemented ones stop with the function's name and arguments | Files (part 3), graphics/audio/interrupt functions, SHA-1, NtPulseEvent | Unit tests (local, GCC/Clang). Real game, Linux VM, 2026-12-14: creates its main thread and runs its start-up code up to its first file open (NtOpenFile) |
-| Runtime: VFS | Designed | — | — | — |
+| Runtime: kernel | In progress (1.4) | `retricky_kernel`: XBE loading, all 114 imports connected; 82 of 105 kernel functions implemented: threads (one game thread runs at a time, as on the Xbox's single CPU, with 2 ms time slices), thread-local storage (same layout as the console), events, waits with timeouts, critical sections, handles, virtual/contiguous memory and pool, timers and DPCs, clocks and dates, console settings (USA, English), files, folders, volumes, drive letters, hard-disk partition queries. Unimplemented ones stop with the function's name and arguments | Controller driver (IoCreateDevice and friends), graphics/audio/interrupt functions, SHA-1, NtPulseEvent, completion routines (APCs) for file I/O | Unit tests (local, GCC/Clang/ASan). Real game, Linux VM, 2026-12-15: creates its save folders, writes its save icon, picks and formats its cache drive (fresh and existing hard disk), then stops at IoCreateDevice |
+| Runtime: VFS | In progress (1.4) | Xbox device paths mapped to host folders: disc (`\Device\CdRom0`, D:) to `game-data`, read-only; hard-disk partitions to `user-data/harddisk/partition1..5`, partition 0 (settings and cache table) to a 512 KiB file. Drive letters the game creates (T:, U:, Z:) are followed. Case-insensitive lookup on every host. Cache formatting is accepted without touching the host folder | Mod overrides (Phase 4), reading game files from the disc in practice (the game has not got that far yet) | Unit tests (paths, case, links, wildcards, open/read/write/list through the kernel functions). Real game, Linux VM, 2026-12-15 |
 | Runtime: graphics | Designed | — | XDK version, shader approach | — |
 | Runtime: audio | Designed | — | Music format, voice routing unknown | — |
 | Runtime: input | Designed | — | — | — |

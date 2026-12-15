@@ -57,7 +57,8 @@ std::string describeArguments(const KernelCall& call) {
 }
 
 // Reads the XBE's thread-local storage directory: template start and end,
-// address of the TLS index variable, callbacks, size of zero fill.
+// address of the TLS index variable, callbacks, size of zero fill. The game's
+// libraries set the index variable themselves.
 void readThreadLocalStorage(core::GuestMemory& memory, const xbe::XbeFile& xbe) {
     const std::uint32_t directory = xbe.tlsDirectoryAddress();
     if (directory == 0) {
@@ -67,10 +68,6 @@ void readThreadLocalStorage(core::GuestMemory& memory, const xbe::XbeFile& xbe) 
     tls.templateStart = memory.read32(directory + 0);
     tls.templateEnd = memory.read32(directory + 4);
     tls.zeroFillSize = memory.read32(directory + 16);
-    const std::uint32_t indexVariable = memory.read32(directory + 8);
-    if (indexVariable != 0) {
-        memory.write32(indexVariable, 0); // The game's TLS block is slot 0.
-    }
 }
 
 // Keeps the game's own image out of the memory handed out to the game.

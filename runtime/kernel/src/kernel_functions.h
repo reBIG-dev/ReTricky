@@ -84,6 +84,24 @@ std::uint64_t KeSetTimer(KernelCall& call);
 std::uint64_t KeSetTimerEx(KernelCall& call);
 std::uint64_t KeCancelTimer(KernelCall& call);
 
+// files.cpp
+std::uint64_t NtCreateFile(KernelCall& call);
+std::uint64_t NtOpenFile(KernelCall& call);
+std::uint64_t NtReadFile(KernelCall& call);
+std::uint64_t NtWriteFile(KernelCall& call);
+std::uint64_t NtFlushBuffersFile(KernelCall& call);
+std::uint64_t NtQueryInformationFile(KernelCall& call);
+std::uint64_t NtSetInformationFile(KernelCall& call);
+std::uint64_t NtQueryVolumeInformationFile(KernelCall& call);
+std::uint64_t NtQueryDirectoryFile(KernelCall& call);
+std::uint64_t NtDeviceIoControlFile(KernelCall& call);
+std::uint64_t NtFsControlFile(KernelCall& call);
+std::uint64_t IoCreateSymbolicLink(KernelCall& call);
+std::uint64_t IoDeleteSymbolicLink(KernelCall& call);
+std::uint64_t NtOpenSymbolicLinkObject(KernelCall& call);
+std::uint64_t NtQuerySymbolicLinkObject(KernelCall& call);
+std::uint64_t IoDismountVolumeByName(KernelCall& call);
+
 // console_settings.cpp
 std::uint64_t ExQueryNonVolatileSetting(KernelCall& call);
 

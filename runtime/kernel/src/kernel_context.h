@@ -7,10 +7,16 @@
 
 #include "retricky/core/guest_memory.h"
 #include "retricky/kernel/address_allocator.h"
+#include "retricky/kernel/file_system.h"
 #include "retricky/kernel/kernel_exports.h"
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace retricky::kernel {
 
@@ -25,6 +31,24 @@ inline constexpr std::uint32_t kNoMemory = 0xC0000017;
 inline constexpr std::uint32_t kConflictingAddresses = 0xC0000018;
 inline constexpr std::uint32_t kObjectTypeMismatch = 0xC0000024;
 inline constexpr std::uint32_t kMemoryNotAllocated = 0xC00000A0;
+// Files
+inline constexpr std::uint32_t kBufferOverflow = 0x80000005; // Warning: data did not fit
+inline constexpr std::uint32_t kNoMoreFiles = 0x80000006;
+inline constexpr std::uint32_t kInvalidInfoClass = 0xC0000003;
+inline constexpr std::uint32_t kInfoLengthMismatch = 0xC0000004;
+inline constexpr std::uint32_t kNoSuchFile = 0xC000000F;
+inline constexpr std::uint32_t kInvalidDeviceRequest = 0xC0000010;
+inline constexpr std::uint32_t kEndOfFile = 0xC0000011;
+inline constexpr std::uint32_t kAccessDenied = 0xC0000022;
+inline constexpr std::uint32_t kBufferTooSmall = 0xC0000023;
+inline constexpr std::uint32_t kObjectNameInvalid = 0xC0000033;
+inline constexpr std::uint32_t kObjectNameNotFound = 0xC0000034;
+inline constexpr std::uint32_t kObjectNameCollision = 0xC0000035;
+inline constexpr std::uint32_t kObjectPathNotFound = 0xC000003A;
+inline constexpr std::uint32_t kMediaWriteProtected = 0xC00000A2;
+inline constexpr std::uint32_t kFileIsADirectory = 0xC00000BA;
+inline constexpr std::uint32_t kDirectoryNotEmpty = 0xC0000101;
+inline constexpr std::uint32_t kNotADirectory = 0xC0000103;
 } // namespace status
 
 // The kernel object types the game uses. Each object starts with a 16-byte
@@ -61,6 +85,26 @@ struct ThreadLocalStorage {
     std::uint32_t zeroFillSize = 0; // Bytes after the copied part that start as zeros
 };
 
+// A file or folder the game has open. The game sees a small kernel object in
+// guest memory; this is the host side of it.
+struct OpenFile {
+    std::string guestPath; // As the game named it, for messages and relative paths
+    std::filesystem::path hostPath;
+    bool isDirectory = false;
+    bool readOnly = false;     // On the disc, or a file the host would not open for writing
+    bool isDeviceRoot = false; // The device itself, opened to ask about free space
+    std::string devicePath;
+    std::fstream stream; // Files only
+    std::uint64_t position = 0;
+    bool deleteOnClose = false;
+
+    // Folder listing (NtQueryDirectoryFile): the matching entries, taken when
+    // the listing starts, and the next one to return.
+    bool listingStarted = false;
+    std::vector<std::filesystem::directory_entry> listing;
+    std::size_t nextListingEntry = 0;
+};
+
 struct KernelContext {
     core::GuestMemory* memory = nullptr;
     ThreadLocalStorage threadLocalStorage;
@@ -72,6 +116,11 @@ struct KernelContext {
     // Handles are multiples of 4 starting at 4, like on the console.
     std::map<std::uint32_t, std::uint32_t> handles;
     std::uint32_t nextHandle = 4;
+
+    FileSystem fileSystem;
+    // Open files and symbolic links, by the guest address of their kernel object.
+    std::map<std::uint32_t, std::unique_ptr<OpenFile>> openFiles;
+    std::map<std::uint32_t, std::string> openSymbolicLinks;
 };
 
 KernelContext& context();

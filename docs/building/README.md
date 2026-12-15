@@ -87,7 +87,12 @@ Then start it from the ReTricky folder:
 
 For now the game stops at the first Xbox kernel function ReTricky does not
 implement yet and says which one. Logs and crash reports go into `logs\`
-(ignored by Git). Add `--verbose` to log every kernel call.
+(ignored by Git). Add `--verbose` to log every kernel call and every file the
+game opens.
+
+The game's hard disk (saves, the save icon and its cache drive) goes into
+`user-data\` (also ignored by Git). Use `--user-data <folder>` to put it
+elsewhere. Deleting the folder is like giving the game a fresh hard disk.
 
 On Linux and macOS, use the matching preset and `/` in paths.
 

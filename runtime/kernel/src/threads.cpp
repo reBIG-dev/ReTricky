@@ -26,8 +26,6 @@ namespace {
 // Guest stacks are reserved in 64 KiB steps, like other virtual memory.
 constexpr std::uint32_t kStackGranularity = 0x10000;
 constexpr std::uint32_t kMinimumStackSize = 0x40000;
-// Room above the stack for the thread-local storage slot and block.
-constexpr std::uint32_t kTlsAreaSize = 0x1000;
 
 // What the runtime keeps about each game thread, besides its guest-side objects.
 struct ThreadRecord {
@@ -56,36 +54,54 @@ struct NewThread {
     std::uint32_t stackPointer = 0;
 };
 
+// The size of the thread-local storage area the Xbox kernel puts at the top of
+// the game's first thread's stack: the TLS block (template plus zero fill),
+// rounded up to 16 bytes, plus a 4-byte pointer to it. The game's libraries
+// use the same formula for the threads they create.
+std::uint32_t firstThreadTlsSize() {
+    const ThreadLocalStorage& tls = context().threadLocalStorage;
+    const std::uint32_t blockSize = tls.templateEnd - tls.templateStart + tls.zeroFillSize;
+    return ((blockSize + 15) & ~15u) + 4;
+}
+
 // Sets up the stack, thread-local storage, thread object and processor
 // control block for a new thread.
-NewThread createThreadObjects(std::uint32_t requestedStackSize) {
+//
+// Thread-local storage sits at the very top of the stack, just below
+// StackBase (fs:[4]): first a pointer to the TLS block, then the block itself.
+// The game finds the pointer at StackBase + 4 * (TLS index), with a negative
+// index its libraries set up, so the layout must match the console's exactly.
+NewThread createThreadObjects(std::uint32_t requestedStackSize, std::uint32_t tlsSize) {
     KernelContext& kernel = context();
     const std::uint32_t stackSize = std::max(
         kMinimumStackSize, (requestedStackSize + kStackGranularity - 1) & ~(kStackGranularity - 1));
-    const auto stackBottom =
-        kernel.virtualMemory.allocate(stackSize + kTlsAreaSize, kStackGranularity);
+    const auto stackBottom = kernel.virtualMemory.allocate(stackSize, kStackGranularity);
     if (!stackBottom) {
         core::fatalError("threads", "Out of memory for a thread stack");
     }
-    memory().commit(*stackBottom, stackSize + kTlsAreaSize);
+    memory().commit(*stackBottom, stackSize);
 
-    // The top of the stack: first a one-entry table of TLS slots, then the
-    // thread's TLS block. The game finds the table through fs:[4].
     const std::uint32_t stackBase = *stackBottom + stackSize;
-    const std::uint32_t tlsBlock = stackBase + 16;
-    memory().write32(stackBase, tlsBlock);
-    const ThreadLocalStorage& tls = kernel.threadLocalStorage;
-    const std::uint32_t templateSize = tls.templateEnd - tls.templateStart;
-    for (std::uint32_t i = 0; i < templateSize; ++i) {
-        memory().write8(tlsBlock + i, memory().read8(tls.templateStart + i));
+    const std::uint32_t tlsData = stackBase - ((tlsSize + 3) & ~3u);
+    if (tlsSize >= 4) {
+        // The kernel fills it in the way the game's own thread start-up code
+        // does, so the first thread (which the kernel starts) is ready too.
+        const std::uint32_t tlsBlock = tlsData + 4;
+        memory().write32(tlsData, tlsBlock);
+        const ThreadLocalStorage& tls = kernel.threadLocalStorage;
+        const std::uint32_t templateSize =
+            std::min(tls.templateEnd - tls.templateStart, tlsSize - 4);
+        for (std::uint32_t i = 0; i < templateSize; ++i) {
+            memory().write8(tlsBlock + i, memory().read8(tls.templateStart + i));
+        }
+        // The zero-fill part is already zero: new memory starts that way.
     }
-    // The zero-fill part is already zero: new memory starts that way.
 
     NewThread thread;
     thread.threadObject = allocateKernelObject(kThreadObjectSize);
     memory().write8(thread.threadObject, object_type::kThread);
     memory().write8(thread.threadObject + 2, kThreadObjectSize / 4);
-    memory().write32(thread.threadObject + kThreadTlsDataOffset, tlsBlock);
+    memory().write32(thread.threadObject + kThreadTlsDataOffset, tlsSize >= 4 ? tlsData : 0);
 
     thread.pcr = allocateKernelObject(kPcrSize);
     memory().write32(thread.pcr + kPcrExceptionListOffset, 0xFFFFFFFF); // No exception handlers yet
@@ -95,7 +111,7 @@ NewThread createThreadObjects(std::uint32_t requestedStackSize) {
     memory().write32(thread.pcr + kPcrPrcbOffset, thread.pcr + kPcrCurrentThreadOffset);
     memory().write32(thread.pcr + kPcrCurrentThreadOffset, thread.threadObject);
 
-    thread.stackPointer = stackBase;
+    thread.stackPointer = tlsData; // The stack grows down from below the TLS area.
     return thread;
 }
 
@@ -129,9 +145,9 @@ void runThread(NewThread thread, std::uint32_t routine) {
     g_liveChanged.notify_all();
 }
 
-std::uint32_t startThread(std::uint32_t routine, std::uint32_t stackSize,
+std::uint32_t startThread(std::uint32_t routine, std::uint32_t stackSize, std::uint32_t tlsSize,
                           std::initializer_list<std::uint32_t> arguments, bool suspended) {
-    NewThread thread = createThreadObjects(stackSize);
+    NewThread thread = createThreadObjects(stackSize, tlsSize);
     // Arguments are pushed last first, then a return address of 0: the thread
     // ends when its routine returns.
     for (auto argument = std::rbegin(arguments); argument != std::rend(arguments); ++argument) {
@@ -160,7 +176,8 @@ std::uint32_t startThread(std::uint32_t routine, std::uint32_t stackSize,
 } // namespace
 
 void startServiceThread(const char* name, std::function<void()> body) {
-    NewThread thread = createThreadObjects(0);
+    // Service threads run game callbacks (DPCs), which may use TLS too.
+    NewThread thread = createThreadObjects(0, firstThreadTlsSize());
     if (!startHostThread([thread, body = std::move(body)] {
             t_currentThread = thread.threadObject;
             t_currentPcr = thread.pcr;
@@ -177,7 +194,7 @@ void runGame(std::uint32_t entryPoint) {
     startTickThread(kernelVariableAddress(kKeTickCountOrdinal));
     {
         guest_cpu::Hold cpu;
-        startThread(entryPoint, 0, {}, false);
+        startThread(entryPoint, 0, firstThreadTlsSize(), {}, false);
     }
     std::unique_lock lock(g_liveMutex);
     g_liveChanged.wait(lock, [] { return g_liveThreads == 0; });
@@ -200,6 +217,7 @@ bool currentThreadMayBePreempted() {
 std::uint64_t PsCreateSystemThreadEx(KernelCall& call) {
     const std::uint32_t handleOut = call.argument(0);
     const std::uint32_t kernelStackSize = call.argument(2);
+    const std::uint32_t tlsSize = call.argument(3);
     const std::uint32_t threadIdOut = call.argument(4);
     const std::uint32_t startContext1 = call.argument(5);
     const std::uint32_t startContext2 = call.argument(6);
@@ -209,7 +227,7 @@ std::uint64_t PsCreateSystemThreadEx(KernelCall& call) {
     // The new thread runs systemRoutine(startContext1, startContext2). For game
     // threads, systemRoutine is the Xbox libraries' thread start-up code and the
     // contexts are the game's thread function and its parameter.
-    const std::uint32_t thread = startThread(systemRoutine, kernelStackSize,
+    const std::uint32_t thread = startThread(systemRoutine, kernelStackSize, tlsSize,
                                              {startContext1, startContext2}, createSuspended);
     if (handleOut != 0) {
         memory().write32(handleOut, createHandle(thread));

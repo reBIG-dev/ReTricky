@@ -183,9 +183,11 @@ void retricky_describe_cpu(char* text, size_t size) {
                            "Game CPU registers (this thread):\n"
                            "  eax %08X  ebx %08X  ecx %08X  edx %08X\n"
                            "  esi %08X  edi %08X  ebp %08X  esp %08X\n"
+                           "  fs base (processor control block) %08X\n"
                            "Last indirect calls (newest last):\n ",
                            (unsigned)g_eax, (unsigned)g_ebx, (unsigned)g_ecx, (unsigned)g_edx,
-                           (unsigned)g_esi, (unsigned)g_edi, (unsigned)g_ebp, (unsigned)g_esp);
+                           (unsigned)g_esi, (unsigned)g_edi, (unsigned)g_ebp, (unsigned)g_esp,
+                           (unsigned)g_fs_base);
     uint32_t i;
     for (i = 0; i < ICALL_TRACE_SIZE && written > 0 && (size_t)written < size; ++i) {
         uint32_t index = (g_icall_trace_idx + i) & (ICALL_TRACE_SIZE - 1);

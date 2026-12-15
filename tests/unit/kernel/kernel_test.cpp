@@ -7,6 +7,11 @@
 #include "simple_test.h"
 #include "test_xbe_builder.h"
 
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
 using namespace retricky;
 using namespace retricky::kernel;
 
@@ -213,11 +218,182 @@ void initialisesAnsiString() {
     CHECK_EQUAL(kernel.memory.read32(0x6004), 0x5000u);
 }
 
+// ---- Files ----
+
+namespace {
+
+// A temporary disc folder holding data/config/game.cfg ("config"), and an
+// empty user-data folder, removed again at the end of the test.
+struct TestDrives {
+    std::filesystem::path root = std::filesystem::temp_directory_path() / "retricky_kernel_test";
+    TestDrives() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "disc" / "data" / "config");
+        std::ofstream(root / "disc" / "data" / "config" / "game.cfg") << "config";
+        mountFolders(root / "disc", root / "user-data");
+    }
+    ~TestDrives() {
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+};
+
+void writeText(core::GuestMemory& memory, std::uint32_t address, const std::string& text) {
+    for (std::uint32_t i = 0; i < text.size(); ++i) {
+        memory.write8(address + i, static_cast<std::uint8_t>(text[i]));
+    }
+}
+
+std::string readText(core::GuestMemory& memory, std::uint32_t address, std::uint32_t length) {
+    std::string text;
+    for (std::uint32_t i = 0; i < length; ++i) {
+        text += static_cast<char>(memory.read8(address + i));
+    }
+    return text;
+}
+
+// Puts a counted string at stringAddress (text right after it) and returns its address.
+std::uint32_t writeCountedString(core::GuestMemory& memory, std::uint32_t stringAddress,
+                                 const std::string& text) {
+    const auto length = static_cast<std::uint16_t>(text.size());
+    memory.write16(stringAddress, length);
+    memory.write16(stringAddress + 2, length);
+    memory.write32(stringAddress + 4, stringAddress + 8);
+    writeText(memory, stringAddress + 8, text);
+    return stringAddress;
+}
+
+// Object attributes naming path, at 0x4000 (name string at 0x4100).
+constexpr std::uint32_t kObjectAttributes = 0x4000;
+std::uint32_t objectAttributesFor(core::GuestMemory& memory, const std::string& path) {
+    memory.write32(kObjectAttributes, 0);
+    memory.write32(kObjectAttributes + 4, writeCountedString(memory, 0x4100, path));
+    memory.write32(kObjectAttributes + 8, 0);
+    return kObjectAttributes;
+}
+
+constexpr std::uint32_t kHandleOut = 0x3000;
+constexpr std::uint32_t kIoStatus = 0x3008;
+constexpr std::uint32_t kBuffer = 0x5000;
+
+constexpr std::uint32_t kGenericRead = 0x80000000;
+constexpr std::uint32_t kGenericWrite = 0x40000000;
+constexpr std::uint32_t kOpenIf = 3;
+constexpr std::uint32_t kCreate = 2;
+constexpr std::uint32_t kDirectoryFile = 0x1;
+
+std::uint64_t createFile(core::GuestMemory& memory, const std::string& path, std::uint32_t access,
+                         std::uint32_t disposition, std::uint32_t options) {
+    return callFunction(memory, 190, // NtCreateFile
+                        {kHandleOut, access, objectAttributesFor(memory, path), kIoStatus, 0, 0x80,
+                         0, disposition, options});
+}
+
+} // namespace
+
+void opensAndReadsDiscFiles() {
+    TestKernel kernel;
+    TestDrives drives;
+    auto& memory = kernel.memory;
+
+    const auto opened = callFunction(
+        memory, 202, // NtOpenFile
+        {kHandleOut, kGenericRead, objectAttributesFor(memory, "\\??\\D:\\DATA\\Config\\GAME.cfg"),
+         kIoStatus, 1, 0x40});
+    CHECK_EQUAL(opened, std::uint64_t(0));
+    CHECK_EQUAL(memory.read32(kIoStatus + 4), 1u); // Opened
+    const std::uint32_t handle = memory.read32(kHandleOut);
+
+    // NtReadFile(handle, event, APC, APC context, I/O status, buffer, length, offset)
+    CHECK_EQUAL(callFunction(memory, 219, {handle, 0, 0, 0, kIoStatus, kBuffer, 100, 0}),
+                std::uint64_t(0));
+    CHECK_EQUAL(memory.read32(kIoStatus + 4), 6u);
+    CHECK(readText(memory, kBuffer, 6) == "config");
+    CHECK_EQUAL(callFunction(memory, 219, {handle, 0, 0, 0, kIoStatus, kBuffer, 100, 0}),
+                std::uint64_t(0xC0000011)); // End of file
+
+    // Reading from an offset.
+    memory.write32(0x3010, 3);
+    memory.write32(0x3014, 0);
+    callFunction(memory, 219, {handle, 0, 0, 0, kIoStatus, kBuffer, 2, 0x3010});
+    CHECK(readText(memory, kBuffer, 2) == "fi");
+
+    // NtQueryInformationFile(handle, I/O status, buffer, length, class 5 = standard)
+    CHECK_EQUAL(callFunction(memory, 211, {handle, kIoStatus, kBuffer, 0x18, 5}), std::uint64_t(0));
+    CHECK_EQUAL(memory.read32(kBuffer + 8), 6u); // End of file
+
+    // Writing to the disc is refused.
+    CHECK_EQUAL(callFunction(memory, 236, {handle, 0, 0, 0, kIoStatus, kBuffer, 1, 0}),
+                std::uint64_t(0xC0000022));
+
+    CHECK_EQUAL(callFunction(memory, 187, {handle}), std::uint64_t(0)); // NtClose
+    CHECK_EQUAL(callFunction(memory, 187, {handle}), std::uint64_t(0xC0000008));
+
+    CHECK_EQUAL(
+        callFunction(memory, 202,
+                     {kHandleOut, kGenericRead,
+                      objectAttributesFor(memory, "\\??\\D:\\missing.txt"), kIoStatus, 1, 0x40}),
+        std::uint64_t(0xC0000034)); // Object name not found
+}
+
+void writesSavesThroughDriveLetters() {
+    TestKernel kernel;
+    TestDrives drives;
+    auto& memory = kernel.memory;
+
+    // The game links T: to its save folder, then creates the folders and a file.
+    callFunction(
+        memory, 67, // IoCreateSymbolicLink
+        {writeCountedString(memory, 0x6000, "\\??\\T:"),
+         writeCountedString(memory, 0x6100, "\\Device\\Harddisk0\\Partition1\\TDATA\\45410004")});
+    CHECK_EQUAL(createFile(memory, "\\Device\\Harddisk0\\Partition1\\TDATA", kGenericRead, kOpenIf,
+                           kDirectoryFile),
+                std::uint64_t(0));
+    CHECK_EQUAL(createFile(memory, "\\??\\T:", kGenericRead, kOpenIf, kDirectoryFile),
+                std::uint64_t(0));
+    const std::uint32_t folder = memory.read32(kHandleOut);
+
+    CHECK_EQUAL(createFile(memory, "\\??\\T:\\save.dat", kGenericWrite, kCreate, 0),
+                std::uint64_t(0));
+    CHECK_EQUAL(memory.read32(kIoStatus + 4), 2u); // Created
+    const std::uint32_t file = memory.read32(kHandleOut);
+    writeText(memory, kBuffer, "hello");
+    CHECK_EQUAL(callFunction(memory, 236, {file, 0, 0, 0, kIoStatus, kBuffer, 5, 0}),
+                std::uint64_t(0));
+    callFunction(memory, 187, {file});
+
+    const auto hostFile =
+        drives.root / "user-data" / "harddisk" / "partition1" / "TDATA" / "45410004" / "save.dat";
+    std::ifstream saved(hostFile, std::ios::binary);
+    std::stringstream contents;
+    contents << saved.rdbuf();
+    CHECK(contents.str() == "hello");
+
+    // Creating it again fails: it exists.
+    CHECK_EQUAL(createFile(memory, "\\??\\T:\\save.dat", kGenericWrite, kCreate, 0),
+                std::uint64_t(0xC0000035));
+
+    // List the folder: NtQueryDirectoryFile(handle, event, APC, APC context, I/O
+    // status, buffer, length, class 1, pattern, restart)
+    const std::uint32_t pattern = writeCountedString(memory, 0x6200, "*.DAT");
+    CHECK_EQUAL(
+        callFunction(memory, 207, {folder, 0, 0, 0, kIoStatus, kBuffer, 0x100, 1, pattern, 1}),
+        std::uint64_t(0));
+    CHECK_EQUAL(memory.read32(kBuffer + 0x28), 5u); // Size
+    CHECK_EQUAL(memory.read32(kBuffer + 0x3C), 8u); // Name length
+    CHECK(readText(memory, kBuffer + 0x40, 8) == "save.dat");
+    CHECK_EQUAL(callFunction(memory, 207, {folder, 0, 0, 0, kIoStatus, kBuffer, 0x100, 1, 0, 0}),
+                std::uint64_t(0x80000006)); // No more files
+    callFunction(memory, 187, {folder});
+}
+
 int main() {
     RUN_TEST(convertsTimeToDateAndBack);
     RUN_TEST(reservesAndCommitsVirtualMemory);
     RUN_TEST(allocatesContiguousMemoryAbove2GiB);
     RUN_TEST(initialisesAnsiString);
+    RUN_TEST(opensAndReadsDiscFiles);
+    RUN_TEST(writesSavesThroughDriveLetters);
     RUN_TEST(exportTableIsSortedAndComplete);
     RUN_TEST(loaderCopiesHeadersAndSections);
     RUN_TEST(installFillsImportTable);

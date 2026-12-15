@@ -1,5 +1,6 @@
 // Kernel functions for handles, events, waiting and critical sections.
 
+#include "files.h"
 #include "guest_cpu.h"
 #include "kernel_context.h"
 #include "kernel_functions.h"
@@ -55,7 +56,12 @@ std::uint32_t waitForHandles(std::vector<std::uint32_t> objects, std::uint32_t w
 // ---- Handles and objects ----
 
 std::uint64_t NtClose(KernelCall& call) {
-    return closeHandle(call.argument(0)) ? status::kSuccess : status::kInvalidHandle;
+    const std::uint32_t object = objectForHandle(call.argument(0));
+    if (!closeHandle(call.argument(0))) {
+        return status::kInvalidHandle;
+    }
+    releaseFileObject(object); // Each file has one handle, so this was its last.
+    return status::kSuccess;
 }
 
 std::uint64_t ObReferenceObjectByHandle(KernelCall& call) {

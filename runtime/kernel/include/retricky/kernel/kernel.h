@@ -12,6 +12,7 @@
 #include "retricky/xbe/xbe_file.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <stdexcept>
 
 namespace retricky::kernel {
@@ -29,6 +30,11 @@ using GuestFunction = void (*)();
 // (see xbe_loader.h).
 // Throws KernelSetupError if the game imports something ReTricky does not know.
 void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe);
+
+// Gives the game its drives (see file_system.h): the disc is the folder
+// rtinstall extracted it to, and the hard disk (saves and cache) is a folder of
+// the user's. Call after installKernel().
+void mountFolders(const std::filesystem::path& gameData, const std::filesystem::path& userData);
 
 // The stand-in for the kernel function at this made-up address, or nullptr if
 // the address is not one of them.

@@ -124,7 +124,7 @@ void installPlatformHandler() {
     stack.ss_size = sizeof(alternateStack);
     sigaltstack(&stack, nullptr);
 
-    struct sigaction action {};
+    struct sigaction action = {};
     action.sa_sigaction = onSignal;
     action.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigemptyset(&action.sa_mask);

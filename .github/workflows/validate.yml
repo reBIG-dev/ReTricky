@@ -16,9 +16,11 @@ jobs:
       - name: No game data in the repository
         run: python3 tools/ci/check_no_game_data.py
 
+      # clang-format is pinned to version 18 so CI and every developer format
+      # code the same way (newer versions change a few rules).
       - name: Code style (clang-format)
         run: |
           files=$(git ls-files '*.c' '*.cpp' '*.h' '*.hpp')
           if [ -n "$files" ]; then
-            clang-format --dry-run --Werror $files
+            pipx run --spec clang-format==18.1.8 clang-format --dry-run --Werror $files
           fi

@@ -2,6 +2,7 @@
 
 #include "retricky/core/log.h"
 
+#include <algorithm>
 #include <cstring>
 
 #if defined(_WIN32)
@@ -10,6 +11,7 @@
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#include <unistd.h>
 #endif
 
 namespace retricky::core {
@@ -30,6 +32,24 @@ PageRange pagesOf(std::uint32_t address, std::uint32_t size) {
         (std::uint64_t(address) + size + GuestMemory::kPageSize - 1) / GuestMemory::kPageSize;
     return {first, end - first};
 }
+
+#if !defined(_WIN32)
+// The host's page size. Guest pages are 4 KiB like on the Xbox, but some hosts
+// (Apple Silicon Macs) use 16 KiB pages, and the host can only change memory
+// protection a whole host page at a time.
+std::uint64_t hostPageSize() {
+    static const std::uint64_t size = static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));
+    return size;
+}
+
+std::uint64_t roundDown(std::uint64_t value, std::uint64_t step) {
+    return value / step * step;
+}
+
+std::uint64_t roundUp(std::uint64_t value, std::uint64_t step) {
+    return (value + step - 1) / step * step;
+}
+#endif
 
 } // namespace
 
@@ -64,13 +84,19 @@ void GuestMemory::commit(std::uint32_t address, std::uint32_t size) {
         return;
     }
     const PageRange pages = pagesOf(address, size);
-    std::byte* start = base_ + pages.firstPage * kPageSize;
-    const std::size_t bytes = pages.pageCount * kPageSize;
+    const std::uint64_t startOffset = pages.firstPage * kPageSize;
+    const std::uint64_t endOffset = startOffset + pages.pageCount * kPageSize;
 #if defined(_WIN32)
-    const bool ok = VirtualAlloc(start, bytes, MEM_COMMIT, PAGE_READWRITE) != nullptr;
+    const bool ok = VirtualAlloc(base_ + startOffset, endOffset - startOffset, MEM_COMMIT,
+                                 PAGE_READWRITE) != nullptr;
 #else
-    const bool ok = mprotect(start, bytes, PROT_READ | PROT_WRITE) == 0;
+    // Opens the whole host pages around the range. Guest pages that share a host
+    // page but were not committed stay unusable: every access checks committedPages_.
+    const std::uint64_t hostStart = roundDown(startOffset, hostPageSize());
+    const std::uint64_t hostEnd = roundUp(endOffset, hostPageSize());
+    const bool ok = mprotect(base_ + hostStart, hostEnd - hostStart, PROT_READ | PROT_WRITE) == 0;
 #endif
+    const std::size_t bytes = endOffset - startOffset;
     if (!ok) {
         throw GuestMemoryError("Out of memory: could not commit " + std::to_string(bytes) +
                                " bytes at guest address " + hex32(address));
@@ -85,17 +111,34 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
         return;
     }
     const PageRange pages = pagesOf(address, size);
-    std::byte* start = base_ + pages.firstPage * kPageSize;
-    const std::size_t bytes = pages.pageCount * kPageSize;
-#if defined(_WIN32)
-    VirtualFree(start, bytes, MEM_DECOMMIT);
-#else
-    // Replacing the pages with fresh ones frees their memory and zeroes them.
-    mmap(start, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0);
-#endif
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
         committedPages_[pages.firstPage + page] = false;
     }
+#if defined(_WIN32)
+    VirtualFree(base_ + pages.firstPage * kPageSize, pages.pageCount * kPageSize, MEM_DECOMMIT);
+#else
+    // A host page can be given back only when none of its guest pages is still
+    // committed. Guest pages in a host page that stays get zeroed instead, so
+    // they start as zeros when committed again, as they would on the Xbox.
+    const std::uint64_t guestPagesPerHostPage = hostPageSize() / kPageSize;
+    for (std::uint64_t page = pages.firstPage; page < pages.firstPage + pages.pageCount;) {
+        const std::uint64_t hostFirst = roundDown(page, guestPagesPerHostPage);
+        const std::uint64_t hostEnd = hostFirst + guestPagesPerHostPage;
+        bool hostPageStillUsed = false;
+        for (std::uint64_t other = hostFirst; other < hostEnd; ++other) {
+            hostPageStillUsed = hostPageStillUsed || committedPages_[other];
+        }
+        const std::uint64_t rangeEnd = std::min(hostEnd, pages.firstPage + pages.pageCount);
+        if (hostPageStillUsed) {
+            std::memset(base_ + page * kPageSize, 0, (rangeEnd - page) * kPageSize);
+        } else {
+            // Replacing the page with a fresh one frees its memory and zeroes it.
+            mmap(base_ + hostFirst * kPageSize, hostPageSize(), PROT_NONE,
+                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0);
+        }
+        page = rangeEnd;
+    }
+#endif
 }
 
 bool GuestMemory::isCommitted(std::uint32_t address) const {

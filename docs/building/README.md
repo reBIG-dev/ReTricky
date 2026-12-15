@@ -48,7 +48,7 @@ configure command.
 
 ```
 python tools/ci/check_no_game_data.py
-clang-format --dry-run --Werror <changed .cpp/.h files>
+clang-format --dry-run --Werror <changed .cpp/.h files>   # version 18, or: pipx run --spec clang-format==18.1.8 clang-format ...
 ```
 
 CI runs both, plus the build and tests on Windows, Linux and macOS (see `.github/workflows/`).

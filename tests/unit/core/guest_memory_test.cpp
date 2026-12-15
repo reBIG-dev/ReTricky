@@ -81,6 +81,23 @@ void decommitRemovesPages() {
     CHECK_EQUAL(memory.read32(0x40000), 0u);
 }
 
+// Guest pages are 4 KiB, but some hosts use bigger pages (16 KiB on Apple
+// Silicon), so neighbouring guest pages can share one host page.
+void neighbouringPagesAreIndependent() {
+    GuestMemory memory;
+    memory.commit(0x11000, 0x1000); // Not aligned to 16 KiB.
+    memory.commit(0x12000, 0x1000);
+    memory.write32(0x11000, 0x11111111);
+    memory.write32(0x12000, 0x22222222);
+
+    memory.decommit(0x11000, 0x1000);
+    CHECK(!memory.isCommitted(0x11000));
+    CHECK_EQUAL(memory.read32(0x12000), 0x22222222u);
+
+    memory.commit(0x11000, 0x1000);
+    CHECK_EQUAL(memory.read32(0x11000), 0u); // Starts as zeros again.
+}
+
 void refusesUncommittedAccess() {
     GuestMemory memory;
     CHECK(throwsGuestMemoryError([](GuestMemory& m) { m.read32(0x50000); }, memory));
@@ -98,6 +115,7 @@ int main() {
     RUN_TEST(copiesAndFillsBlocks);
     RUN_TEST(commitKeepsExistingContents);
     RUN_TEST(decommitRemovesPages);
+    RUN_TEST(neighbouringPagesAreIndependent);
     RUN_TEST(refusesUncommittedAccess);
     return simple_test::finish();
 }

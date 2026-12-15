@@ -6,12 +6,14 @@
 // docs/graphics/direct3d-replacement.md for the list and what each one does)
 // and will draw through SDL3 instead.
 //
-// This file is the first step: it creates the device and accepts every call
-// that would have sent commands to the chip, without drawing anything yet.
+// This file is the first step: it creates the device, shows the colour the game
+// clears the screen to (game_window.h), and accepts every other call that would
+// have sent commands to the chip, without drawing anything yet.
 // Functions that only do bookkeeping in memory (creating buffers and shaders,
 // setting deferred states) still run as translated from the game.
 
 #include "game_call.h"
+#include "game_window.h"
 
 #include "retricky/core/log.h"
 
@@ -139,11 +141,20 @@ void replaced_SetRenderState_StencilFail(void) {
 
 // Present(source rectangle, destination rectangle, window, dirty region).
 void replaced_Present(void) {
-    ignoreCall("Present", 4);
+    GameCall call;
+    game_window::present();
+    call.finish(4);
 }
-// Clear(rectangle count, rectangles, flags, colour, depth, stencil).
+
+// Clear(rectangle count, rectangles, flags, colour, depth, stencil). Only
+// clearing the whole picture to a colour is shown for now.
 void replaced_Clear(void) {
-    ignoreCall("Clear", 6);
+    GameCall call;
+    constexpr std::uint32_t kClearColour = 0x000000F0; // Red, green, blue and alpha.
+    if ((call.argument(2) & kClearColour) != 0) {
+        game_window::clear(call.argument(3));
+    }
+    call.finish(6);
 }
 // SetGammaRamp(flags, ramp).
 void replaced_SetGammaRamp(void) {

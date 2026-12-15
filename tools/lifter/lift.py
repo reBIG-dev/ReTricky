@@ -95,6 +95,24 @@ REPLACED_FUNCTIONS = {
     "0x0016B070": "replaced_VertexBuffer_Lock",
     "0x0016B0E0": "replaced_Direct3D_CreateDevice",
     "0x0016B680": "replaced_MakeCommandBufferSpace",
+    # DirectSound: the game's DirectSound plays sound on the Xbox audio chip.
+    # ReTricky replaces the functions the game calls and plays sound through the host.
+    "0x00179837": "replaced_DirectSoundCreate",
+    "0x00178960": "replaced_DirectSound_Release",
+    "0x00179707": "replaced_DirectSound_CreateSoundBuffer",
+    "0x001798D5": "replaced_DirectSoundCreateBuffer",
+    "0x00178976": "replaced_SoundBuffer_Release",
+    "0x001793CD": "replaced_SoundBuffer_SetBufferData",
+    "0x00179391": "replaced_SoundBuffer_Play",
+    "0x001793B5": "replaced_SoundBuffer_Stop",
+    "0x00178E99": "replaced_SoundBuffer_GetStatus",
+    "0x00178EB5": "replaced_SoundBuffer_GetCurrentPosition",
+    "0x00178E21": "replaced_SoundBuffer_SetVolume",
+    "0x00178E3D": "replaced_SoundBuffer_Method178E3D",
+    "0x00178E59": "replaced_SoundBuffer_SetMixBinVolumes",
+    "0x00178E79": "replaced_SoundBuffer_Method178E79",
+    "0x00178ED5": "replaced_SoundBuffer_Method178ED5",
+    "0x00179375": "replaced_SoundBuffer_Method179375",
 }
 
 

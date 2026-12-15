@@ -29,12 +29,16 @@ else()
     target_link_libraries(retricky_game_recomp PUBLIC m)
 endif()
 
+include(Sdl3)
+
 add_executable(retricky
+    main/game_window.cpp
     main/main.cpp
     main/lifted_code_bridge.c
     main/replaced_functions.cpp
-    main/replaced_direct3d.cpp)
-target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel)
+    main/replaced_direct3d.cpp
+    main/replaced_directsound.cpp)
+target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel SDL3::SDL3-static)
 # SYSTEM: the bridge includes the generated header, whose warnings are not ours.
 target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")
 retricky_set_warnings(retricky)

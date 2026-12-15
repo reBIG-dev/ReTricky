@@ -15,10 +15,12 @@
 #include "retricky/core/crash_handler.h"
 #include "retricky/core/guest_memory.h"
 #include "retricky/core/log.h"
+#include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
 #include "retricky/xbe/xbe_file.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -71,6 +73,34 @@ std::vector<char> readFile(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
+// Lists values near the top of the game's stack that point into the game's
+// code. Most are return addresses, so together they show roughly which game
+// functions were running.
+void addLikelyReturnAddresses(const core::GuestMemory& memory, std::string& report) {
+    constexpr std::uint32_t kCodeStart = 0x00011000; // Start of the game's code.
+    constexpr std::uint32_t kCodeEnd = 0x001872E0;   // Start of its read-only data.
+    constexpr std::uint32_t kWordsToScan = 128;
+
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    report += "Code addresses on the game stack (newest first):\n ";
+    int found = 0;
+    for (std::uint32_t i = 0; i < kWordsToScan && found < 24; ++i) {
+        const std::uint32_t address = registers.esp + 4 * i;
+        if (!memory.isCommitted(address)) {
+            break;
+        }
+        const std::uint32_t value = memory.read32(address);
+        if (value >= kCodeStart && value < kCodeEnd) {
+            char text[16];
+            std::snprintf(text, sizeof(text), " %08X", value);
+            report += text;
+            ++found;
+        }
+    }
+    report += "\n";
+}
+
 void addCpuDetails(std::string& report) {
     char text[1024];
     retricky_describe_cpu(text, sizeof(text));
@@ -82,6 +112,7 @@ void addCpuDetails(std::string& report) {
         std::snprintf(text, sizeof(text), "Game memory starts at host address %p\n",
                       static_cast<const void*>(memory->hostBase()));
         report += text;
+        addLikelyReturnAddresses(*memory, report);
     }
 }
 

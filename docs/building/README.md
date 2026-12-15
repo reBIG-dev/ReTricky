@@ -79,6 +79,11 @@ cmake --preset windows-msvc -DRETRICKY_BUILD_GAME=ON
 cmake --build --preset windows-msvc
 ```
 
+Building the game also downloads SDL3 (the window library) the first time, so
+it needs an internet connection once. On Linux, SDL3 needs the usual window
+system development packages first; see
+https://wiki.libsdl.org/SDL3/README-linux#build-dependencies
+
 After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4
 for you (double-click it, or run `build-game.bat run` to start the game as well).
 It loads the build tools itself, so a normal Command Prompt or PowerShell works.

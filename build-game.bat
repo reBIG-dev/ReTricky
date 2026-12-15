@@ -3,6 +3,8 @@ rem Builds ReTricky and the game code translated from your disc, in one go.
 rem
 rem   build-game.bat          build only
 rem   build-game.bat run      build, then start the game
+rem   build-game.bat nopause  build without waiting for a key at the end
+rem                           (used by build-changes.bat)
 rem
 rem Run it from anywhere; it works in the folder it is in. You need Visual
 rem Studio Build Tools, Python and Git, and game-data\ extracted from your disc
@@ -51,17 +53,19 @@ if /i "%~1"=="run" (
     echo Starting the game...
     build\windows-msvc\game\retricky.exe --game-data game-data
 )
-call :keep_window_open
+call :keep_window_open %1
 exit /b 0
 
 :failed
 echo.
 echo The build stopped because of an error. The messages above say what went wrong.
-call :keep_window_open
+call :keep_window_open %1
 exit /b 1
 
 rem When started by double-clicking, wait for a key so the window stays readable.
 :keep_window_open
+rem (Its argument is the one given to this script.)
+if /i "%~1"=="nopause" exit /b 0
 echo %cmdcmdline% | find /i "%SCRIPT_NAME%" >nul
 if not errorlevel 1 pause
 exit /b 0

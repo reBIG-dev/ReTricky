@@ -23,4 +23,9 @@ FetchContent_Declare(SDL3
     URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
     DOWNLOAD_EXTRACT_TIMESTAMP ON
     SYSTEM)
+# SDL prints a long list of its settings while configuring; keep it quiet.
+# Warnings and errors still show.
+set(RETRICKY_SAVED_LOG_LEVEL "${CMAKE_MESSAGE_LOG_LEVEL}")
+set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
 FetchContent_MakeAvailable(SDL3)
+set(CMAKE_MESSAGE_LOG_LEVEL "${RETRICKY_SAVED_LOG_LEVEL}")

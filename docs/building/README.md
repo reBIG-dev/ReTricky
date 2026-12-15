@@ -87,6 +87,10 @@ https://wiki.libsdl.org/SDL3/README-linux#build-dependencies
 After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4
 for you (double-click it, or run `build-game.bat run` to start the game as well).
 It loads the build tools itself, so a normal Command Prompt or PowerShell works.
+`build-changes.bat` builds the same way and, if the build succeeds, commits and
+pushes your changes. It takes the commit message from `build\commit-message.txt`
+if there is one, or writes one listing what was added, changed and removed, and
+it refuses to commit anything from the game disc. `run-game.bat` starts the game.
 
 Then start it from the ReTricky folder:
 

@@ -25,7 +25,8 @@ class KernelSetupError : public std::runtime_error {
 // returns everything through the guest CPU registers and stack.
 using GuestFunction = void (*)();
 
-// Prepares the kernel for this XBE, which must already be loaded into memory.
+// Prepares the kernel for this XBE, which must already be loaded into memory
+// (see xbe_loader.h).
 // Throws KernelSetupError if the game imports something ReTricky does not know.
 void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe);
 
@@ -41,5 +42,9 @@ core::GuestMemory* installedMemory();
 
 // Runs one call from the game to kernel function number ordinal.
 void callKernelFunction(std::uint32_t ordinal);
+
+// Starts the game at its entry point on a new game thread, and returns once
+// every game thread has finished. Call installKernel() first.
+void runGame(std::uint32_t entryPoint);
 
 } // namespace retricky::kernel

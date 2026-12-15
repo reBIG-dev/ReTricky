@@ -1,10 +1,13 @@
 #include "retricky/kernel/kernel.h"
 
+#include "kernel_context.h"
+
 #include "retricky/core/log.h"
 #include "retricky/kernel/guest_layout.h"
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel_exports.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <utility>
@@ -16,12 +19,8 @@ namespace {
 // Kernel ordinals run from 1 to about 370 on every kernel version.
 constexpr std::uint32_t kOrdinalLimit = 400;
 
-struct KernelState {
-    core::GuestMemory* memory = nullptr;
-    std::array<std::uint32_t, kOrdinalLimit> variableAddresses{};
-};
-
-KernelState g_kernel;
+KernelContext g_context;
+std::array<std::uint32_t, kOrdinalLimit> g_variableAddresses{};
 
 // One small stand-in function per ordinal. The translated code calls kernel
 // functions through plain function pointers that carry no arguments, so each
@@ -45,8 +44,8 @@ void placeVariable(const KernelExport& variable, std::uint32_t& nextAddress) {
     if (nextAddress > kKernelDataAddress + kKernelDataSize) {
         throw KernelSetupError("The kernel data area is full");
     }
-    g_kernel.memory->write32(address, variable.variableInitialValue);
-    g_kernel.variableAddresses[variable.ordinal] = address;
+    g_context.memory->write32(address, variable.variableInitialValue);
+    g_variableAddresses[variable.ordinal] = address;
 }
 
 std::string describeArguments(const KernelCall& call) {
@@ -57,14 +56,48 @@ std::string describeArguments(const KernelCall& call) {
     return text + ")";
 }
 
+// Reads the XBE's thread-local storage directory: template start and end,
+// address of the TLS index variable, callbacks, size of zero fill.
+void readThreadLocalStorage(core::GuestMemory& memory, const xbe::XbeFile& xbe) {
+    const std::uint32_t directory = xbe.tlsDirectoryAddress();
+    if (directory == 0) {
+        return;
+    }
+    ThreadLocalStorage& tls = g_context.threadLocalStorage;
+    tls.templateStart = memory.read32(directory + 0);
+    tls.templateEnd = memory.read32(directory + 4);
+    tls.zeroFillSize = memory.read32(directory + 16);
+    const std::uint32_t indexVariable = memory.read32(directory + 8);
+    if (indexVariable != 0) {
+        memory.write32(indexVariable, 0); // The game's TLS block is slot 0.
+    }
+}
+
+// Keeps the game's own image out of the memory handed out to the game.
+void claimImage(const xbe::XbeFile& xbe) {
+    std::uint32_t imageEnd = xbe.baseAddress() + std::max(xbe.imageSize(), xbe.headerSize());
+    for (const xbe::Section& section : xbe.sections()) {
+        imageEnd = std::max(imageEnd, section.virtualAddress + section.virtualSize);
+    }
+    const std::uint32_t reserved = ((imageEnd + 0xFFFF) & ~0xFFFFu) - xbe.baseAddress();
+    g_context.virtualMemory.claim(xbe.baseAddress(), reserved);
+}
+
 } // namespace
 
+KernelContext& context() {
+    return g_context;
+}
+
 void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe) {
-    g_kernel = KernelState{};
-    g_kernel.memory = &memory;
+    g_context = KernelContext{};
+    g_context.memory = &memory;
+    g_variableAddresses = {};
+    claimImage(xbe);
+    readThreadLocalStorage(memory, xbe);
 
     memory.commit(kKernelDataAddress, kKernelDataSize);
-    std::uint32_t nextVariable = kKernelDataAddress + kProcessorControlBlockSize;
+    std::uint32_t nextVariable = kKernelDataAddress;
 
     std::uint32_t tableEntry = xbe.kernelImportTableAddress();
     for (const std::uint32_t ordinal : xbe.kernelImports()) {
@@ -77,7 +110,7 @@ void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe) {
         }
         if (entry->kind == ExportKind::Variable) {
             placeVariable(*entry, nextVariable);
-            memory.write32(tableEntry, g_kernel.variableAddresses[ordinal]);
+            memory.write32(tableEntry, g_variableAddresses[ordinal]);
         } else {
             memory.write32(tableEntry, kKernelFunctionBase + ordinal);
         }
@@ -100,23 +133,23 @@ GuestFunction lookupKernelFunction(std::uint32_t address) {
 }
 
 core::GuestMemory* installedMemory() {
-    return g_kernel.memory;
+    return g_context.memory;
 }
 
 std::uint32_t kernelVariableAddress(std::uint32_t ordinal) {
-    return ordinal < kOrdinalLimit ? g_kernel.variableAddresses[ordinal] : 0;
+    return ordinal < kOrdinalLimit ? g_variableAddresses[ordinal] : 0;
 }
 
 void callKernelFunction(std::uint32_t ordinal) {
     const KernelExport* function = findKernelExport(ordinal);
-    if (function == nullptr || g_kernel.memory == nullptr) {
+    if (function == nullptr || g_context.memory == nullptr) {
         core::fatalError("kernel",
                          "Call to unknown kernel function number " + std::to_string(ordinal));
     }
 
     RetrickyRegisters registers;
     retricky_read_registers(&registers);
-    KernelCall call(*function, *g_kernel.memory, registers.esp, registers.ecx, registers.edx);
+    KernelCall call(*function, *g_context.memory, registers.esp, registers.ecx, registers.edx);
 
     if (function->implementation == nullptr) {
         core::fatalError("kernel", "The game called " + std::string(function->name) +

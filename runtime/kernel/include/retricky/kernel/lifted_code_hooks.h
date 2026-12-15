@@ -26,6 +26,10 @@ void retricky_report_bad_call(uint32_t address, int is_code);
 uint32_t retricky_port_in(uint32_t port, int width);
 void retricky_port_out(uint32_t port, uint32_t value, int width);
 
+/* Called from loops in the translated code while another game thread is
+ * waiting for the CPU: lets it run if this thread's time slice is over. */
+void retricky_guest_cpu_preempt(void);
+
 /* The kernel debugger trap (int 2Dh), which the game's debug printing uses. */
 void retricky_debug_service(uint32_t service, uint32_t argument);
 

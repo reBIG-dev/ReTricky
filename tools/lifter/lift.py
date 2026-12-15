@@ -49,6 +49,13 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "game" / "recomp" / "generated"
 STEPS = ["fetch", "parse", "disasm", "classify", "translate"]
 
+# Extra options for the translate step. Changing these makes the next run redo
+# that step (see translate_is_current).
+#   --back-edge-yield: at every loop, check whether another game thread is
+#     waiting for the CPU (the runtime runs one game thread at a time, like the
+#     Xbox's single CPU; see runtime/kernel/src/guest_cpu.h).
+TRANSLATE_OPTIONS = ["--back-edge-yield"]
+
 
 class LiftError(Exception):
     """A step failed. The message says what went wrong and what to do."""
@@ -180,7 +187,8 @@ class Lift:
                                "--output-dir", self.analysis_dir / "recomp",
                                "--gen-dir", self.output,
                                "--disasm-dir", self.analysis_dir / "disasm",
-                               "--func-id-dir", self.analysis_dir / "func_id"),
+                               "--func-id-dir", self.analysis_dir / "func_id",
+                               *TRANSLATE_OPTIONS),
             self.lifter_dir, self.logs_dir / "translate.log")
         self.write_summary()
 
@@ -194,6 +202,7 @@ class Lift:
             raise LiftError(f"The lifter produced no C files. See {self.logs_dir / 'translate.log'}")
         summary = {
             "lifter": {"name": LIFTER_NAME, "tag": LIFTER_TAG, "tools_hash": LIFTER_TOOLS_HASH},
+            "translate_options": TRANSLATE_OPTIONS,
             "capstone": CAPSTONE_VERSION,
             "python": platform.python_version(),
             "xbe_sha256": file_hash(self.xbe),
@@ -204,11 +213,22 @@ class Lift:
 
     # ----- driver -----
 
+    def translate_is_current(self) -> bool:
+        """True if the C files were written with today's TRANSLATE_OPTIONS."""
+        summary = self.output / "lift.json"
+        if not summary.exists():
+            return False
+        recorded = json.loads(summary.read_text(encoding="utf-8")).get("translate_options", [])
+        return recorded == TRANSLATE_OPTIONS
+
     def run_all(self, force: bool) -> None:
         for folder in (self.work, self.analysis_dir, self.logs_dir):
             folder.mkdir(parents=True, exist_ok=True)
         if force and self.done_file.exists():
             self.done_file.unlink()
+        if "translate" in self.steps_done() and not self.translate_is_current():
+            done = [step for step in self.steps_done() if step != "translate"]
+            self.done_file.write_text(json.dumps(done), encoding="utf-8")
 
         for step in STEPS:
             if step in self.steps_done():

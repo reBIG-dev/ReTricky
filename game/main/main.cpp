@@ -14,7 +14,6 @@
 #include "retricky/core/crash_handler.h"
 #include "retricky/core/guest_memory.h"
 #include "retricky/core/log.h"
-#include "retricky/kernel/guest_layout.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
 #include "retricky/xbe/xbe_file.h"
@@ -30,8 +29,6 @@
 // Defined in lifted_code_bridge.c.
 extern "C" {
 void retricky_set_guest_layout(void* host_base, std::uint32_t code_start, std::uint32_t code_end);
-int retricky_run_guest_function(std::uint32_t address, std::uint32_t stack_top,
-                                std::uint32_t fs_base);
 void retricky_describe_cpu(char* text, std::size_t size);
 }
 
@@ -76,14 +73,6 @@ void addCpuDetails(std::string& report) {
     report += "\n";
 }
 
-// The processor control block the game's fs register points to. Only the
-// fields needed so far are filled in; the rest stay zero.
-void setUpProcessorControlBlock(core::GuestMemory& memory) {
-    const std::uint32_t block = kernel::kProcessorControlBlockAddress;
-    memory.write32(block + 0x00, 0xFFFFFFFF); // Exception handler list: empty
-    memory.write32(block + 0x1C, block);      // Pointer to itself
-}
-
 int run(const Options& options) {
     const std::filesystem::path xbePath = options.gameData / "default.xbe";
     const xbe::XbeFile xbe(readFile(xbePath));
@@ -93,20 +82,11 @@ int run(const Options& options) {
     core::GuestMemory memory;
     const kernel::LoadedImage image = kernel::loadXbe(xbe, memory);
     kernel::installKernel(memory, xbe);
-    setUpProcessorControlBlock(memory);
-
-    const std::uint32_t stackBottom = kernel::kMainStackTop - kernel::kMainStackSize;
-    memory.commit(stackBottom, kernel::kMainStackSize);
-
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
+
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));
-    if (!retricky_run_guest_function(image.entryPoint, kernel::kMainStackTop,
-                                     kernel::kProcessorControlBlockAddress)) {
-        core::logError("main", "There is no translated code for the entry point. Run "
-                               "tools/lifter/lift.py again and rebuild.");
-        return 1;
-    }
-    core::logInfo("main", "The game's main function returned");
+    kernel::runGame(image.entryPoint);
+    core::logInfo("main", "Every game thread has ended");
     return 0;
 }
 

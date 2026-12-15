@@ -10,10 +10,12 @@ namespace {
 // Header field positions (see the layout summary in xbe_file.h).
 constexpr std::uint32_t kBaseAddressField = 0x104;
 constexpr std::uint32_t kHeaderSizeField = 0x108;
+constexpr std::uint32_t kImageSizeField = 0x10C;
 constexpr std::uint32_t kCertificateField = 0x118;
 constexpr std::uint32_t kSectionCountField = 0x11C;
 constexpr std::uint32_t kSectionHeadersField = 0x120;
 constexpr std::uint32_t kEntryPointField = 0x128;
+constexpr std::uint32_t kTlsDirectoryField = 0x12C;
 constexpr std::uint32_t kKernelImportsField = 0x158;
 constexpr std::uint32_t kLibraryCountField = 0x160;
 constexpr std::uint32_t kLibraryVersionsField = 0x164;
@@ -48,6 +50,8 @@ XbeFile::XbeFile(std::vector<char> bytes) : bytes_(std::move(bytes)) {
     }
     baseAddress_ = read32(kBaseAddressField);
     headerSize_ = read32(kHeaderSizeField);
+    imageSize_ = read32(kImageSizeField);
+    tlsDirectoryAddress_ = read32(kTlsDirectoryField);
     if (headerSize_ > bytes_.size()) {
         throw XbeError("The XBE headers are larger than the file; it may be truncated");
     }

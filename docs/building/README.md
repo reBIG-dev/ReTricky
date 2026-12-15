@@ -91,6 +91,9 @@ implement yet and says which one. Logs and crash reports go into `logs\`
 
 On Linux and macOS, use the matching preset and `/` in paths.
 
+If a ReTricky update changes how the code is translated, run step 3 again: it
+redoes only the part that changed (about 2 minutes).
+
 `lift.py` downloads the pinned lifter (xboxrecomp v0.19.0) and checks it against a
 fixed hash, so every install translates the game the same way. It writes
 `game/recomp/generated/lift.json` with the versions and the hash of every generated

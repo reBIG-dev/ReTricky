@@ -9,7 +9,9 @@
 //   0x104  base address the image is loaded at (0x10000 for retail games)
 //   0x118  address of the certificate (title ID, name, region, version)
 //   0x11C  number of sections, 0x120 address of the section headers
+//   0x10C  size of the whole image in memory
 //   0x128  entry point, XOR-encoded with a retail or debug key
+//   0x12C  address of the thread-local storage directory (0 if none)
 //   0x158  kernel import table address, XOR-encoded the same way
 //   0x160  number of library versions, 0x164 their address
 // "Address" means a virtual address; subtract the base address to get the
@@ -66,6 +68,14 @@ class XbeFile {
     std::uint32_t headerSize() const {
         return headerSize_;
     }
+    // Size of the loaded image, from the base address to the end of the last section.
+    std::uint32_t imageSize() const {
+        return imageSize_;
+    }
+    // Virtual address of the thread-local storage directory, or 0 if the game has none.
+    std::uint32_t tlsDirectoryAddress() const {
+        return tlsDirectoryAddress_;
+    }
     // The whole file, for loading the headers and section data into memory.
     const std::vector<char>& bytes() const {
         return bytes_;
@@ -115,6 +125,8 @@ class XbeFile {
     std::vector<char> bytes_;
     std::uint32_t baseAddress_ = 0;
     std::uint32_t headerSize_ = 0;
+    std::uint32_t imageSize_ = 0;
+    std::uint32_t tlsDirectoryAddress_ = 0;
     std::uint32_t entryPoint_ = 0;
     BuildKind buildKind_ = BuildKind::Retail;
     Certificate certificate_;

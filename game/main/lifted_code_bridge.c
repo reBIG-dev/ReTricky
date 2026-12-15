@@ -24,6 +24,7 @@
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/lifted_code_hooks.h"
 
+#include <setjmp.h>
 #include <stdio.h>
 
 /* ---- CPU state used by the translated code ---- */
@@ -52,6 +53,10 @@ RECOMP_TLS RecompMmx g_mm0, g_mm1, g_mm2, g_mm3, g_mm4, g_mm5, g_mm6, g_mm7;
 ptrdiff_t g_xbox_mem_offset;
 uint32_t g_xbox_code_lo;
 uint32_t g_xbox_code_hi;
+
+/* Set by the runtime when another game thread is waiting for the CPU. The
+ * translated code checks it at every loop when built with --back-edge-yield. */
+int32_t g_xbox_guest_cpu_preempt;
 
 /* The last indirect calls made, for crash reports. */
 volatile uint32_t g_icall_trace[ICALL_TRACE_SIZE];
@@ -91,6 +96,11 @@ void recomp_debug_service(uint32_t service, uint32_t arg_va) {
     retricky_debug_service(service, arg_va);
 }
 
+void xbox_GuestCpuPreempt(uint32_t va) {
+    (void)va;
+    retricky_guest_cpu_preempt();
+}
+
 /* ---- Register access for the runtime (guest_registers.h) ---- */
 
 void retricky_read_registers(RetrickyRegisters* registers) {
@@ -107,31 +117,63 @@ void retricky_write_registers(const RetrickyRegisters* registers) {
     g_esp = registers->esp;
 }
 
-/* ---- Starting the game, used by main.cpp ---- */
+/* ---- Running game threads (guest_registers.h) ---- */
+
+/* Where retricky_exit_guest_thread() jumps back to, one per game thread. */
+static RECOMP_TLS jmp_buf t_thread_exit;
+
+int retricky_run_guest_thread(uint32_t address, uint32_t esp, uint32_t fs_base) {
+    recomp_func_t function = recomp_lookup(address);
+    if (function == NULL) {
+        return 0;
+    }
+    g_fs_base = fs_base;
+    g_esp = esp;
+    if (setjmp(t_thread_exit) == 0) {
+        function();
+    }
+    return 1;
+}
+
+void retricky_exit_guest_thread(void) {
+    longjmp(t_thread_exit, 1);
+}
+
+uint32_t retricky_call_guest_function(uint32_t address, const uint32_t* arguments, int count) {
+    recomp_func_t function = recomp_lookup(address);
+    uint32_t saved_esp = g_esp;
+    int i;
+    if (function == NULL) {
+        retricky_report_bad_call(address, 1);
+        return 0;
+    }
+    for (i = count - 1; i >= 0; --i) {
+        g_esp -= 4;
+        MEM32(g_esp) = arguments[i];
+    }
+    g_esp -= 4;
+    MEM32(g_esp) = 0; /* Return address */
+    function();
+    g_esp = saved_esp;
+    return g_eax;
+}
+
+void retricky_set_thread_context(uint32_t esp, uint32_t fs_base) {
+    g_esp = esp;
+    g_fs_base = fs_base;
+}
+
+void retricky_set_preempt_request(int requested) {
+    g_xbox_guest_cpu_preempt = requested;
+}
+
+/* ---- Setting up, used by main.cpp ---- */
 
 void retricky_set_guest_layout(void* host_base, uint32_t code_start, uint32_t code_end) {
     g_xbox_mem_offset = (ptrdiff_t)host_base;
     g_xbox_code_lo = code_start;
     g_xbox_code_hi = code_end;
-}
-
-int retricky_run_guest_function(uint32_t address, uint32_t stack_top, uint32_t fs_base) {
-    recomp_func_t function;
-
     recomp_dispatch_init(); /* Faster lookups for indirect calls; optional. */
-    function = recomp_lookup(address);
-    if (function == NULL) {
-        return 0;
-    }
-
-    g_fs_base = fs_base;
-    g_esp = stack_top;
-    /* Push a return address of 0, as a call instruction would. If the
-     * function ever returns, it pops this and control comes back here. */
-    g_esp -= 4;
-    MEM32(g_esp) = 0;
-    function();
-    return 1;
 }
 
 /* Writes this thread's registers and the last indirect calls into text, for

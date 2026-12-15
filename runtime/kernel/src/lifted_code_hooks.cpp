@@ -1,5 +1,8 @@
 #include "retricky/kernel/lifted_code_hooks.h"
 
+#include "guest_cpu.h"
+#include "threads.h"
+
 #include "retricky/core/log.h"
 #include "retricky/kernel/kernel.h"
 
@@ -47,6 +50,12 @@ extern "C" void retricky_report_bad_call(uint32_t address, int is_code) {
                                 ", which is not code (for example a null function pointer). "
                                 "This usually means something the game relies on is not "
                                 "emulated correctly yet.");
+}
+
+extern "C" void retricky_guest_cpu_preempt(void) {
+    if (kernel::currentThreadMayBePreempted()) {
+        kernel::guest_cpu::yieldIfTimeSliceOver();
+    }
 }
 
 extern "C" uint32_t retricky_port_in(uint32_t port, int width) {

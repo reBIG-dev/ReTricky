@@ -35,3 +35,6 @@ retricky_add_unit_test(core_guest_memory_test unit/core/guest_memory_test.cpp
 
 retricky_add_unit_test(kernel_test unit/kernel/kernel_test.cpp
     LIBRARIES retricky::kernel)
+
+retricky_add_unit_test(kernel_address_allocator_test unit/kernel/address_allocator_test.cpp
+    LIBRARIES retricky::kernel)

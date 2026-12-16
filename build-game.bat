@@ -45,9 +45,20 @@ echo [3/3] Building...
 cmake --build --preset windows-msvc-release
 if errorlevel 1 goto failed
 
-rem Put a ready-to-copy copy of the game in dist\. It holds no files from the
-rem disc: copy your own game-data folder next to it (see dist\README.txt).
+rem Put a ready-to-copy copy of the game in dist\, with your game-data folder.
+rem dist is for your own use only: it is never committed or shared, because
+rem game-data comes from your disc. Only changed files are copied again.
 if not exist dist mkdir dist
+if not exist game-data\default.xbe goto dist_without_game_data
+echo.
+echo Updating the dist folder (the first time copies all of game-data, about 3 GB)...
+rem robocopy reports success with numbers below 8.
+robocopy game-data dist\game-data /E /XO /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 (
+    echo Copying game-data into dist failed.
+    goto failed
+)
+:dist_without_game_data
 copy /y build\windows-msvc-release\game\retricky.exe dist\ >nul
 if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc-release\game\retricky.pdb dist\ >nul
 > dist\start-retricky.bat echo @echo off
@@ -56,15 +67,15 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 >> dist\start-retricky.bat echo if errorlevel 1 pause
 > dist\README.txt echo ReTricky
 >> dist\README.txt echo.
->> dist\README.txt echo To play on another PC, copy this whole folder, then copy your own
->> dist\README.txt echo game-data folder (extracted from your disc) into it, next to retricky.exe.
+>> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
+>> dist\README.txt echo game-data comes from your own disc: never share this folder.
 >> dist\README.txt echo Start the game with start-retricky.bat. Saves go into user-data, logs into logs.
 >> dist\README.txt echo If Windows says VCRUNTIME140.dll is missing, install the Microsoft Visual C++
 >> dist\README.txt echo Redistributable (x64) from Microsoft.
 
 echo.
 echo Build finished: build\windows-msvc-release\game\retricky.exe
-echo Ready to copy to another PC: the dist folder (add your game-data folder to it)
+echo Ready to copy to another PC of yours: the dist folder
 
 if /i "%~1"=="run" (
     echo.

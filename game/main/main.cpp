@@ -67,8 +67,10 @@ bool parseArguments(int argc, char** argv, Options& options) {
 std::vector<char> readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
-        throw std::runtime_error("Could not open " + path.string() +
-                                 ". Run `rtinstall extract` first (see docs/building).");
+        throw std::runtime_error(
+            "Could not open " + std::filesystem::absolute(path).string() +
+            ". The game-data folder (extracted from your disc with `rtinstall extract`) must "
+            "be next to retricky.exe, with default.xbe directly inside it.");
     }
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }

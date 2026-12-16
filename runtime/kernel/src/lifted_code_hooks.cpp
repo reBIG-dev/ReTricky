@@ -1,6 +1,7 @@
 #include "retricky/kernel/lifted_code_hooks.h"
 
 #include "guest_cpu.h"
+#include "thread_report.h"
 #include "threads.h"
 
 #include "retricky/core/log.h"
@@ -52,7 +53,8 @@ extern "C" void retricky_report_bad_call(uint32_t address, int is_code) {
                                 "emulated correctly yet.");
 }
 
-extern "C" void retricky_guest_cpu_preempt(void) {
+extern "C" void retricky_guest_cpu_preempt(uint32_t address) {
+    kernel::thread_report::inLoop(address);
     if (kernel::currentThreadMayBePreempted()) {
         kernel::guest_cpu::yieldIfTimeSliceOver();
     }

@@ -16,6 +16,7 @@ add_library(retricky_kernel
     src/misc.cpp
     src/objects.cpp
     src/sync.cpp
+    src/thread_report.cpp
     src/threads.cpp
     src/time_keeping.cpp
     src/timers_dpcs.cpp

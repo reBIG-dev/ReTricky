@@ -1,6 +1,7 @@
 #include "retricky/kernel/kernel.h"
 
 #include "kernel_context.h"
+#include "thread_report.h"
 
 #include "retricky/core/log.h"
 #include "retricky/kernel/guest_layout.h"
@@ -158,12 +159,15 @@ void callKernelFunction(std::uint32_t ordinal) {
 
     core::logDebug("kernel", std::string(function->name) + describeArguments(call));
     std::uint64_t result = 0;
+    thread_report::enteringKernelFunction(*function);
     try {
         result = function->implementation(call);
     } catch (const std::exception& error) {
         // Exceptions must not travel back into the translated code, which is C.
         core::fatalError("kernel", std::string(function->name) + " failed: " + error.what());
     }
+
+    thread_report::leftKernelFunction();
 
     // Read the registers again: the implementation may have changed them, for
     // example when it ran game code (a callback) before returning.

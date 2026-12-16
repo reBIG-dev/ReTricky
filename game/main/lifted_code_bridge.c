@@ -97,8 +97,7 @@ void recomp_debug_service(uint32_t service, uint32_t arg_va) {
 }
 
 void xbox_GuestCpuPreempt(uint32_t va) {
-    (void)va;
-    retricky_guest_cpu_preempt();
+    retricky_guest_cpu_preempt(va);
 }
 
 /* ---- Register access for the runtime (guest_registers.h) ---- */

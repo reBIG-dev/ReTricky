@@ -7,6 +7,7 @@
 #include "kernel_context.h"
 #include "kernel_functions.h"
 #include "objects.h"
+#include "thread_report.h"
 #include "time_keeping.h"
 
 #include "retricky/core/log.h"
@@ -126,6 +127,7 @@ void runThread(NewThread thread, std::uint32_t routine) {
     guest_cpu::Hold cpu;
     t_currentThread = thread.threadObject;
     t_currentPcr = thread.pcr;
+    thread_report::threadStarted(g_threads[thread.threadObject].id);
 
     // A thread created suspended waits here until NtResumeThread.
     waitUntil([&] { return g_threads[thread.threadObject].suspendCount == 0; }, std::nullopt);
@@ -137,6 +139,7 @@ void runThread(NewThread thread, std::uint32_t routine) {
 
     // The thread has ended, by returning or through PsTerminateSystemThread.
     setSignalState(thread.threadObject, 1); // Wakes threads waiting for it to end.
+    thread_report::threadEnded();
     g_threads.erase(thread.threadObject);
     {
         std::lock_guard lock(g_liveMutex);
@@ -192,6 +195,7 @@ void startServiceThread(const char* name, std::function<void()> body) {
 void runGame(std::uint32_t entryPoint) {
     constexpr std::uint32_t kKeTickCountOrdinal = 156;
     startTickThread(kernelVariableAddress(kKeTickCountOrdinal));
+    thread_report::start();
     {
         guest_cpu::Hold cpu;
         startThread(entryPoint, 0, firstThreadTlsSize(), {}, false);

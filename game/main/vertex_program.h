@@ -1,0 +1,108 @@
+// The game's vertex shaders, run on the PC's processor.
+//
+// A vertex shader on the Xbox is a short program for the graphics chip that
+// turns each vertex the game supplies into a position on screen, colours and
+// texture coordinates. ReTricky reads these programs out of the game's shader
+// objects and runs them itself, one vertex at a time, so the result matches
+// the Xbox exactly. See docs/graphics/3d-drawing.md.
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace vertex_program {
+
+struct Vector {
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    float w = 0;
+
+    float& operator[](int component) {
+        return component == 0 ? x : component == 1 ? y : component == 2 ? z : w;
+    }
+    float operator[](int component) const {
+        return component == 0 ? x : component == 1 ? y : component == 2 ? z : w;
+    }
+};
+
+// The chip's registers, as the programs see them.
+constexpr int kInputCount = 16;     // v0 to v15: the vertex's attributes.
+constexpr int kTemporaryCount = 12; // r0 to r11 (r12 is the output position).
+constexpr int kConstantCount = 192; // c[-96] to c[95]; stored from index 0.
+constexpr int kConstantBias = 96;   // Direct3D's register number + 96 = index.
+constexpr int kOutputCount = 13;
+
+// Output registers, by the chip's numbering.
+enum Output : int {
+    kPosition = 0,
+    kDiffuse = 3,
+    kSpecular = 4,
+    kFog = 5,
+    kPointSize = 6,
+    kBackDiffuse = 7,
+    kBackSpecular = 8,
+    kTexture0 = 9,
+    kTexture1 = 10,
+    kTexture2 = 11,
+    kTexture3 = 12,
+};
+
+using Inputs = std::array<Vector, kInputCount>;
+using Outputs = std::array<Vector, kOutputCount>;
+using Constants = std::array<Vector, kConstantCount>;
+
+// One instruction, split into its fields. Each instruction can do one
+// "MAC" operation (move, multiply, add, dot products...) and one "ILU"
+// operation (reciprocal, square root, exponent...) at the same time.
+struct Instruction {
+    struct Source {
+        int kind = 0;              // 1 = temporary register, 2 = input, 3 = constant.
+        int temporaryRegister = 0; // Used by kind 1. Inputs and constants use
+                                   // the instruction's shared numbers below.
+        bool negate = false;
+        std::array<int, 4> swizzle = {0, 1, 2, 3}; // Component read for x, y, z, w.
+    };
+
+    int macOperation = 0;
+    int iluOperation = 0;
+    int input = 0;                 // Input register read by any source of kind 2.
+    int constant = 0;              // Constant index read by any source of kind 3.
+    bool relativeConstant = false; // Add the address register to the constant.
+    Source a, b, c;
+
+    int temporary = 0;        // Temporary register written.
+    int temporaryMask = 0;    // Its components written (x = 8, y = 4, z = 2, w = 1).
+    int iluTemporaryMask = 0; // Components written by the ILU operation.
+    int outputMask = 0;       // Components written to the output or constant below.
+    int outputAddress = 0;
+    bool outputIsRegister = false; // True: an output register. False: a constant.
+    bool outputFromIlu = false;    // Which operation's result goes to the output.
+    bool last = false;
+};
+
+class Program {
+  public:
+    // Reads a program from the chip commands Direct3D keeps in a vertex shader
+    // object. Returns an empty program if the commands hold none.
+    static Program fromCommands(std::span<const std::uint32_t> words);
+
+    bool empty() const {
+        return instructions_.empty();
+    }
+    std::size_t size() const {
+        return instructions_.size();
+    }
+
+    // Runs the program for one vertex. Programs can write constants, so the
+    // constants are not const.
+    void run(const Inputs& inputs, Constants& constants, Outputs& outputs) const;
+
+  private:
+    std::vector<Instruction> instructions_;
+};
+
+} // namespace vertex_program

@@ -70,7 +70,7 @@ means N bytes of arguments on the stack, removed by the function.
 | 0x0016A530 | 6 | stack 4 | SetShaderConstantMode ? |
 | 0x0016A770 | 20 | stack 4 | SetVertexShader |
 | 0x0016A850 | 7 | stack 12 | SetVertexShaderConstant |
-| 0x0016A8F0 | 6 | stack 12 | ? |
+| 0x0016A8F0 | 6 | stack 12 | SetVertexShaderInput (shader, stream count, streams) |
 | 0x0016AB40 | 46 | stack 8 | CreatePixelShader |
 | 0x0016AB90 | 20 | stack 4 | SetPixelShader |
 | 0x0016ADA0 | 2 | none | (empty function) |

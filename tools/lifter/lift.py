@@ -97,7 +97,7 @@ REPLACED_FUNCTIONS = {
     "0x0016A530": "replaced_SetShaderConstantMode",
     "0x0016A770": "replaced_SetVertexShader",
     "0x0016A850": "replaced_SetVertexShaderConstant",
-    "0x0016A8F0": "replaced_Unknown16A8F0",
+    "0x0016A8F0": "replaced_SetVertexShaderInput",
     "0x0016AB90": "replaced_SetPixelShader",
     "0x0016B070": "replaced_VertexBuffer_Lock",
     "0x0016B0E0": "replaced_Direct3D_CreateDevice",

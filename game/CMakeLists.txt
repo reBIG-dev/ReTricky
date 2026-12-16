@@ -32,6 +32,7 @@ endif()
 include(Sdl3)
 
 add_executable(retricky
+    main/game_input.cpp
     main/game_window.cpp
     main/main.cpp
     main/lifted_code_bridge.c

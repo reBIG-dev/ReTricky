@@ -65,6 +65,13 @@ REPLACED_FUNCTIONS = {
     # Controllers: the game's USB driver talks to the Xbox's USB chip, which
     # does not exist on a PC. ReTricky reads controllers through the host instead.
     "0x0017FF2C": "replaced_XInitDevices",  # XInitDevices(count, device types)
+    "0x00180C59": "replaced_XGetDevices",
+    "0x00180C7B": "replaced_XGetDeviceChanges",
+    "0x00180916": "replaced_XInputOpen",
+    "0x0018098B": "replaced_XInputClose",
+    "0x00180997": "replaced_XInputGetCapabilities",
+    "0x00180B89": "replaced_XInputGetState",
+    "0x00180BFA": "replaced_XInputSetState",
     # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
     # ReTricky replaces the functions that do so and draws through the host.
     # See docs/graphics/direct3d-replacement.md.

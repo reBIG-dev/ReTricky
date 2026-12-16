@@ -1,5 +1,7 @@
 #include "game_window.h"
 
+#include "game_input.h"
+
 #include "retricky/core/log.h"
 
 #include <SDL3/SDL.h>
@@ -191,6 +193,7 @@ void runWindow() {
     SDL_SetRenderLogicalPresentation(renderer, kGameWidth, kGameHeight,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    game_input::start();
     retricky::core::logInfo("window", std::string("Window open, drawing with ") +
                                           SDL_GetRendererName(renderer));
 
@@ -202,7 +205,9 @@ void runWindow() {
             if (event.type == SDL_EVENT_QUIT) {
                 quit();
             }
+            game_input::handleEvent(event);
         }
+        game_input::update();
         {
             // Wait briefly for a new frame, so events are still handled while
             // the game is busy (loading, for example).

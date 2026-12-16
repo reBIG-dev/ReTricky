@@ -94,6 +94,7 @@ REPLACED_FUNCTIONS = {
     "0x0016AB90": "replaced_SetPixelShader",
     "0x0016B070": "replaced_VertexBuffer_Lock",
     "0x0016B0E0": "replaced_Direct3D_CreateDevice",
+    "0x0016B1C0": "replaced_Surface_LockRect",
     "0x0016B680": "replaced_MakeCommandBufferSpace",
     # DirectSound: the game's DirectSound plays sound on the Xbox audio chip.
     # ReTricky replaces the functions the game calls and plays sound through the host.

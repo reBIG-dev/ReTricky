@@ -51,7 +51,14 @@ std::uint32_t commandBuffer = 0;
 constexpr std::uint32_t kResourceTypeSurface = 0x00050000;
 constexpr std::uint32_t kResourceCreatedByDirect3D = 0x01000000;
 
-std::uint32_t backBuffer = 0;
+// The back buffer: the picture the game is drawing. Most of the game draws
+// with triangles, but the video player writes its pixels straight into it.
+constexpr std::uint32_t kScreenWidth = 640;
+constexpr std::uint32_t kScreenHeight = 480;
+constexpr std::uint32_t kBackBufferPitch = kScreenWidth * 4; // Bytes per row.
+std::uint32_t backBuffer = 0;                                // Its header.
+std::uint32_t backBufferPixels = 0;                          // Guest address of its pixels.
+bool backBufferWritten = false; // Locked by the game since the last Present.
 
 // Logs the first call of each function that does nothing yet.
 void noteNotDrawnYet(const char* name) {
@@ -86,17 +93,24 @@ std::string hex(std::uint32_t value) {
     return text;
 }
 
-// With --verbose, logs what the first draws of the game use, to work out how
-// to draw them.
+// Counts frames, so each texture's contents are checked at most once a frame.
+std::uint64_t presentCount = 0;
+
+// With --verbose, logs each new kind of draw the game makes (by vertex size,
+// shaders and texture format), to work out how to draw them.
 void describeDraw(const char* name, std::uint32_t primitive, std::uint32_t startVertex,
                   std::uint32_t vertexCount, std::uint32_t indices) {
-    constexpr int kDrawsToDescribe = 40;
-    static int described = 0;
-    if (described >= kDrawsToDescribe) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t textureFormat =
+        state.textures[0] != 0 && memory.isRangeCommitted(state.textures[0], 20)
+            ? memory.read32(state.textures[0] + 12)
+            : 0;
+    static std::set<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>> seen;
+    const auto kind = std::make_tuple(memory.read32(kStream0Stride), state.vertexShader,
+                                      state.pixelShader, textureFormat);
+    if (!seen.insert(kind).second) {
         return;
     }
-    ++described;
-    auto& memory = GameCall::memory();
 
     std::string text = std::string(name) + " primitive " + std::to_string(primitive) + ", start " +
                        std::to_string(startVertex) + ", count " + std::to_string(vertexCount) +
@@ -124,7 +138,7 @@ void describeDraw(const char* name, std::uint32_t primitive, std::uint32_t start
                 hex(memory.read32(texture + 4)) + " format " + hex(memory.read32(texture + 12)) +
                 " size " + hex(memory.read32(texture + 16)) + ")";
     }
-    retricky::core::logDebug("direct3d", text);
+    retricky::core::logDebug("direct3d", "Frame " + std::to_string(presentCount) + ": " + text);
 }
 
 // ---- Drawing 2D triangles ----
@@ -146,9 +160,6 @@ enum Primitive : std::uint32_t {
     kQuadStrip = 9,
     kPolygon = 10,
 };
-
-// Counts frames, so each texture's contents are checked at most once a frame.
-std::uint64_t presentCount = 0;
 
 struct CachedTexture {
     std::uint64_t contentHash = 0;
@@ -300,14 +311,36 @@ void drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
     game_window::drawTriangles(std::move(image), std::move(triangles));
 }
 
-std::uint32_t createBackBuffer() {
+void createBackBuffer() {
     // A surface header: Common, Data, Lock, Format, Size, Parent. The reference
     // count (low 16 bits of Common) starts high so the game's own releases can
     // never free it.
     auto& memory = GameCall::memory();
-    const std::uint32_t surface = retricky::kernel::allocateContiguousMemory(0x20);
-    memory.write32(surface, kResourceCreatedByDirect3D | kResourceTypeSurface | 0x100);
-    return surface;
+    backBuffer = retricky::kernel::allocateContiguousMemory(0x20);
+    backBufferPixels = retricky::kernel::allocateContiguousMemory(kBackBufferPitch * kScreenHeight);
+    memory.write32(backBuffer, kResourceCreatedByDirect3D | kResourceTypeSurface | 0x100);
+
+    // Data holds the physical address, as in every Direct3D resource.
+    memory.write32(backBuffer + 4, backBufferPixels & 0x7FFFFFFFu);
+
+    // Format: a two-dimensional linear X8R8G8B8 surface. Size: width - 1,
+    // height - 1 and pitch / 64 - 1 (see xbox_texture.cpp).
+    constexpr std::uint32_t kTwoDimensional = 0x20;
+    constexpr std::uint32_t kMemoryChannel = 0x09;
+    constexpr std::uint32_t kLinearX8R8G8B8 = 0x1E;
+    memory.write32(backBuffer + 12, (kLinearX8R8G8B8 << 8) | kTwoDimensional | kMemoryChannel);
+    memory.write32(backBuffer + 16, (kScreenWidth - 1) | ((kScreenHeight - 1) << 12) |
+                                        ((kBackBufferPitch / 64 - 1) << 24));
+}
+
+// Shows what the game wrote into the back buffer, as a picture covering the
+// whole screen.
+void drawBackBuffer() {
+    xbox_texture::Description description;
+    std::shared_ptr<const game_window::TextureImage> image = textureImage(backBuffer, description);
+    if (image) {
+        game_window::drawFullScreen(std::move(image));
+    }
 }
 
 } // namespace
@@ -322,7 +355,7 @@ void replaced_Direct3D_CreateDevice(void) {
 
     if (commandBuffer == 0) {
         commandBuffer = retricky::kernel::allocateContiguousMemory(kCommandBufferSize);
-        backBuffer = createBackBuffer();
+        createBackBuffer();
     }
     memory.write32(kCommandWritePointer, commandBuffer);
     memory.write32(kCommandLimit, commandBuffer + kCommandBufferSize - kCommandBufferSpare);
@@ -357,6 +390,33 @@ void replaced_GetBackBuffer(void) {
     call.finish(3);
 }
 
+// Surface_LockRect(surface, where to store the locked rectangle, rectangle,
+// flags). The game only locks the back buffer, to write video frames into it.
+// The locked rectangle is the pitch in bytes, then the address of the first pixel.
+void replaced_Surface_LockRect(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    const std::uint32_t surface = call.argument(0);
+    const std::uint32_t lockedRectangle = call.argument(1);
+    const std::uint32_t rectangle = call.argument(2);
+    if (surface != backBuffer) {
+        noteNotDrawnYet("Surface_LockRect on a surface other than the back buffer");
+        memory.write32(lockedRectangle, 0);
+        memory.write32(lockedRectangle + 4, 0);
+        call.finish(4);
+        return;
+    }
+    std::uint32_t first = backBufferPixels;
+    if (rectangle != 0) {
+        // A rectangle is left, top, right, bottom.
+        first += memory.read32(rectangle + 4) * kBackBufferPitch + memory.read32(rectangle) * 4;
+    }
+    memory.write32(lockedRectangle, kBackBufferPitch);
+    memory.write32(lockedRectangle + 4, first);
+    backBufferWritten = true;
+    call.finish(4);
+}
+
 // Fastcall: (render state method, value).
 void replaced_SetRenderState_Simple(void) {
     ignoreCall("SetRenderState (immediate)", 0);
@@ -384,7 +444,15 @@ void replaced_SetRenderState_StencilFail(void) {
 // Present(source rectangle, destination rectangle, window, dirty region).
 void replaced_Present(void) {
     GameCall call;
-    game_window::present();
+    if (backBufferWritten) {
+        drawBackBuffer();
+        backBufferWritten = false;
+    }
+    {
+        // Waiting for the window takes up to a frame; loading and sound go on meanwhile.
+        retricky::kernel::OtherGameThreadsMayRun meanwhile;
+        game_window::present();
+    }
     ++presentCount;
     call.finish(4);
 }

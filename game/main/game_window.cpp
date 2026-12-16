@@ -27,6 +27,7 @@ constexpr std::uint64_t kTextureUnusedFrames = 300;
 struct Batch {
     std::shared_ptr<const TextureImage> texture;
     std::vector<Vertex> triangles;
+    bool coversScreen = false; // The texture alone, over the whole screen.
 };
 
 // What one frame shows.
@@ -80,6 +81,34 @@ SDL_Texture* uploadTexture(SDL_Renderer* renderer, const std::shared_ptr<const T
     return found->second.texture;
 }
 
+// Full-screen pictures (video frames) change every frame, so they share one
+// GPU texture instead of filling the texture cache.
+void showFullScreen(SDL_Renderer* renderer, const std::shared_ptr<const TextureImage>& picture) {
+    static SDL_Texture* texture = nullptr;
+    static std::shared_ptr<const TextureImage> uploaded;
+    if (!picture) {
+        return;
+    }
+    if (texture == nullptr || texture->w != static_cast<int>(picture->width) ||
+        texture->h != static_cast<int>(picture->height)) {
+        SDL_DestroyTexture(texture);
+        texture =
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                              static_cast<int>(picture->width), static_cast<int>(picture->height));
+        uploaded = nullptr;
+        if (texture == nullptr) {
+            return;
+        }
+    }
+    if (uploaded != picture) {
+        SDL_UpdateTexture(texture, nullptr, picture->pixels.data(),
+                          static_cast<int>(picture->width * 4));
+        uploaded = picture;
+    }
+    // Drawn as a rectangle: the software renderer cannot draw triangles this large.
+    SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+}
+
 void removeUnusedTextures(std::uint64_t frameNumber) {
     for (auto entry = uploadedTextures.begin(); entry != uploadedTextures.end();) {
         if (frameNumber - entry->second.lastUsedFrame > kTextureUnusedFrames) {
@@ -121,6 +150,10 @@ void showFrame(SDL_Renderer* renderer, const Frame& frame, std::uint64_t frameNu
 
     std::vector<SDL_Vertex> vertices;
     for (const Batch& batch : frame.batches) {
+        if (batch.coversScreen) {
+            showFullScreen(renderer, batch.texture);
+            continue;
+        }
         SDL_Texture* texture =
             batch.texture ? uploadTexture(renderer, batch.texture, frameNumber) : nullptr;
         vertices.clear();
@@ -214,6 +247,12 @@ void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vert
         return;
     }
     drawing.batches.push_back(Batch{std::move(texture), std::move(triangles)});
+}
+
+void drawFullScreen(std::shared_ptr<const TextureImage> picture) {
+    startWindowThread();
+    std::lock_guard lock(mutex);
+    drawing.batches.push_back(Batch{std::move(picture), {}, true});
 }
 
 void present() {

@@ -82,7 +82,7 @@ means N bytes of arguments on the stack, removed by the function.
 | 0x0016B0E0 | 1 | stack 24 | Direct3D_CreateDevice |
 | 0x0016B180 | 1 | stack 4 | ? (always returns 1) |
 | 0x0016B190 | 1 | stack 20 | CreateDepthStencilSurface ? |
-| 0x0016B1C0 | 1 | stack 16 | CreateImageSurface ? |
+| 0x0016B1C0 | 1 | stack 16 | Surface_LockRect (the video player locks the back buffer and writes frames into it) |
 | 0x0017770D | 2 | stack 20 | D3DX function ? |
 | 0x001777A1 | 3 | stack 28 | D3DX function ? |
 | 0x00177890 | 1 | stack 8 | D3DX function ? |
@@ -96,3 +96,14 @@ means N bytes of arguments on the stack, removed by the function.
 3. Replace resource creation (textures, vertex and index buffers), keeping the
    resource headers in game memory where the game reads them.
 4. Replace state setting and drawing, then Present, and show the first frame.
+
+## The back buffer and videos
+
+Most of the game draws with triangles, but its video player (the EA logo and
+intro movies, `data\video\*.mpc`) decodes each frame on the CPU: it clears the
+screen, gets the back buffer, locks it with `Surface_LockRect` and writes
+640 x 480 X8R8G8B8 pixels straight into it, then calls Present. ReTricky's back
+buffer is therefore a real surface: a header (Data, Format and Size set as for a
+linear X8R8G8B8 surface with a pitch of 2,560 bytes) and 1.2 MB of contiguous
+memory. When the game has locked it since the last Present, Present shows its
+pixels as a full-screen picture.

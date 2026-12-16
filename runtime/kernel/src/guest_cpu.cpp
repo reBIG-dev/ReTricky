@@ -1,6 +1,7 @@
 #include "guest_cpu.h"
 
 #include "retricky/kernel/guest_registers.h"
+#include "retricky/kernel/kernel.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -61,3 +62,15 @@ void yieldIfTimeSliceOver() {
 }
 
 } // namespace retricky::kernel::guest_cpu
+
+namespace retricky::kernel {
+
+OtherGameThreadsMayRun::OtherGameThreadsMayRun() {
+    guest_cpu::release();
+}
+
+OtherGameThreadsMayRun::~OtherGameThreadsMayRun() {
+    guest_cpu::acquire();
+}
+
+} // namespace retricky::kernel

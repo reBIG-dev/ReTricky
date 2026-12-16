@@ -42,6 +42,10 @@ void clear(std::uint32_t argbColour);
 // be null for untextured triangles.
 void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles);
 
+// Adds a picture covering the whole screen to the frame being drawn, such as a
+// video frame the game wrote straight into the screen image.
+void drawFullScreen(std::shared_ptr<const TextureImage> picture);
+
 // Hands the frame drawn since the last call to the window and waits until it is
 // on screen, so the game runs at the screen's refresh rate as it did on the
 // Xbox. Closing the window ends the program.

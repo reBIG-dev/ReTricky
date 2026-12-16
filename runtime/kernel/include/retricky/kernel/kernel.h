@@ -51,6 +51,19 @@ core::GuestMemory* installedMemory();
 // Returns the guest address, or 0 if there is no room.
 std::uint32_t allocateContiguousMemory(std::uint32_t size);
 
+// Lets the game's other threads run while this game thread waits for
+// something outside the game, such as the window showing a frame. The Xbox
+// did the same: a thread waiting for the screen let the others (loading,
+// sound) carry on. Only one game thread runs at a time (see guest_cpu.h), so
+// without this the whole game would stop during the wait.
+class OtherGameThreadsMayRun {
+  public:
+    OtherGameThreadsMayRun();
+    ~OtherGameThreadsMayRun();
+    OtherGameThreadsMayRun(const OtherGameThreadsMayRun&) = delete;
+    OtherGameThreadsMayRun& operator=(const OtherGameThreadsMayRun&) = delete;
+};
+
 // Runs one call from the game to kernel function number ordinal.
 void callKernelFunction(std::uint32_t ordinal);
 

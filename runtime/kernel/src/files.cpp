@@ -350,7 +350,12 @@ std::uint32_t createFile(std::uint32_t handleOut, std::uint32_t desiredAccess,
         return finishIo(ioStatusBlock, status::kAccessDenied, 0);
     }
 
-    core::logDebug("files", "Opened " + *guestPath + " as " + file->hostPath.string());
+    if (file->readOnly && !file->isDirectory) {
+        // Files from the disc: few enough to show what the game is loading.
+        core::logInfo("files", "Loading " + *guestPath);
+    } else {
+        core::logDebug("files", "Opened " + *guestPath + " as " + file->hostPath.string());
+    }
     memory().write32(handleOut, addOpenFile(std::move(file)));
     return finishIo(ioStatusBlock, status::kSuccess, information);
 }

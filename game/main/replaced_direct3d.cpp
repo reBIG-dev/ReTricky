@@ -19,6 +19,7 @@
 
 #include "retricky/core/log.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -343,6 +344,26 @@ void drawBackBuffer() {
     }
 }
 
+// Logs how many frames the game showed, every 10 seconds, so a log shows
+// whether the game is still running and how fast.
+void logFrameRate() {
+    using Clock = std::chrono::steady_clock;
+    constexpr auto kInterval = std::chrono::seconds(10);
+    static Clock::time_point intervalStart = Clock::now();
+    static std::uint64_t framesAtStart = 0;
+    const Clock::time_point now = Clock::now();
+    if (now - intervalStart < kInterval) {
+        return;
+    }
+    const double seconds = std::chrono::duration<double>(now - intervalStart).count();
+    const double framesPerSecond = static_cast<double>(presentCount - framesAtStart) / seconds;
+    retricky::core::logInfo("direct3d", "Frame " + std::to_string(presentCount) + ", " +
+                                            std::to_string(static_cast<int>(framesPerSecond)) +
+                                            " frames a second");
+    intervalStart = now;
+    framesAtStart = presentCount;
+}
+
 } // namespace
 
 extern "C" {
@@ -448,6 +469,7 @@ void replaced_Present(void) {
         drawBackBuffer();
         backBufferWritten = false;
     }
+    logFrameRate();
     {
         // Waiting for the window takes up to a frame; loading and sound go on meanwhile.
         retricky::kernel::OtherGameThreadsMayRun meanwhile;

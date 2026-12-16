@@ -9,6 +9,9 @@
 
 #include "retricky/core/log.h"
 
+#include <cstdint>
+#include <deque>
+#include <map>
 #include <vector>
 
 namespace retricky::kernel {
@@ -165,15 +168,29 @@ std::uint64_t RtlInitializeCriticalSection(KernelCall& call) {
     return 0;
 }
 
+// Threads waiting for each critical section, first come first served. Only
+// used while holding the guest CPU, like the sections themselves.
+namespace {
+std::map<std::uint32_t, std::deque<std::uint32_t>> g_sectionWaiters;
+} // namespace
+
 std::uint64_t RtlEnterCriticalSection(KernelCall& call) {
     const std::uint32_t section = call.argument(0);
     const std::uint32_t self = currentThreadObject();
     memory().write32(section + kLockCountOffset, memory().read32(section + kLockCountOffset) + 1);
 
-    if (memory().read32(section + kOwningThreadOffset) != self) {
-        waitUntil([&] { return memory().read32(section + kOwningThreadOffset) == 0; },
-                  std::nullopt);
+    const std::uint32_t owner = memory().read32(section + kOwningThreadOffset);
+    if (owner == 0) {
         memory().write32(section + kOwningThreadOffset, self);
+    } else if (owner != self) {
+        // Queue up: RtlLeaveCriticalSection hands the section to the first
+        // waiting thread. Without the hand-over, a thread that leaves and
+        // enters again in a loop takes the section back before a waiting
+        // thread gets to run, and the waiting thread can wait forever. (On the
+        // Xbox the woken thread runs at once, with a priority boost.)
+        g_sectionWaiters[section].push_back(self);
+        waitUntil([&] { return memory().read32(section + kOwningThreadOffset) == self; },
+                  std::nullopt);
     }
     memory().write32(section + kRecursionCountOffset,
                      memory().read32(section + kRecursionCountOffset) + 1);
@@ -185,8 +202,22 @@ std::uint64_t RtlLeaveCriticalSection(KernelCall& call) {
     const std::uint32_t recursion = memory().read32(section + kRecursionCountOffset) - 1;
     memory().write32(section + kRecursionCountOffset, recursion);
     memory().write32(section + kLockCountOffset, memory().read32(section + kLockCountOffset) - 1);
-    if (recursion == 0) {
-        memory().write32(section + kOwningThreadOffset, 0);
+    if (recursion != 0) {
+        return 0;
+    }
+
+    // Hand the section to the thread that has waited longest, if any.
+    std::uint32_t nextOwner = 0;
+    const auto waiters = g_sectionWaiters.find(section);
+    if (waiters != g_sectionWaiters.end()) {
+        nextOwner = waiters->second.front();
+        waiters->second.pop_front();
+        if (waiters->second.empty()) {
+            g_sectionWaiters.erase(waiters);
+        }
+    }
+    memory().write32(section + kOwningThreadOffset, nextOwner);
+    if (nextOwner != 0) {
         notifyWaiters();
     }
     return 0;

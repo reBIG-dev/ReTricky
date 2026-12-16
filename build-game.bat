@@ -45,8 +45,26 @@ echo [3/3] Building...
 cmake --build --preset windows-msvc-release
 if errorlevel 1 goto failed
 
+rem Put a ready-to-copy copy of the game in dist\. It holds no files from the
+rem disc: copy your own game-data folder next to it (see dist\README.txt).
+if not exist dist mkdir dist
+copy /y build\windows-msvc-release\game\retricky.exe dist\ >nul
+if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc-release\game\retricky.pdb dist\ >nul
+> dist\start-retricky.bat echo @echo off
+>> dist\start-retricky.bat echo cd /d "%%~dp0"
+>> dist\start-retricky.bat echo retricky.exe --game-data game-data
+>> dist\start-retricky.bat echo if errorlevel 1 pause
+> dist\README.txt echo ReTricky
+>> dist\README.txt echo.
+>> dist\README.txt echo To play on another PC, copy this whole folder, then copy your own
+>> dist\README.txt echo game-data folder (extracted from your disc) into it, next to retricky.exe.
+>> dist\README.txt echo Start the game with start-retricky.bat. Saves go into user-data, logs into logs.
+>> dist\README.txt echo If Windows says VCRUNTIME140.dll is missing, install the Microsoft Visual C++
+>> dist\README.txt echo Redistributable (x64) from Microsoft.
+
 echo.
 echo Build finished: build\windows-msvc-release\game\retricky.exe
+echo Ready to copy to another PC: the dist folder (add your game-data folder to it)
 
 if /i "%~1"=="run" (
     echo.

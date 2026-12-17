@@ -85,11 +85,58 @@ float4 textureStage(uint stage, float4 coordinates)
     return float4(0, 0, 0, 0); // None, or a mode not supported yet.
 }
 
+// The combiner registers, numbered as above. They are kept as separate
+// variables, not an array: the inputs and outputs are picked by numbers only
+// known while drawing, and a GPU keeps an array indexed that way in slow
+// memory instead of in registers.
+struct Registers
+{
+    float4 zero;                // 0x0
+    float4 constant0;           // 0x1
+    float4 constant1;           // 0x2
+    float4 fog;                 // 0x3
+    float4 diffuse;             // 0x4
+    float4 specular;            // 0x5
+    float4 unused6;             // 0x6
+    float4 unused7;             // 0x7
+    float4 texture0;            // 0x8
+    float4 texture1;            // 0x9
+    float4 texture2;            // 0xA
+    float4 texture3;            // 0xB
+    float4 spare0;              // 0xC
+    float4 spare1;              // 0xD
+    float4 specularPlusSpare0;  // 0xE
+    float4 efProduct;           // 0xF
+};
+
+float4 readRegister(Registers registers, uint number)
+{
+    switch (number)
+    {
+    case 0x0: return registers.zero;
+    case 0x1: return registers.constant0;
+    case 0x2: return registers.constant1;
+    case 0x3: return registers.fog;
+    case 0x4: return registers.diffuse;
+    case 0x5: return registers.specular;
+    case 0x6: return registers.unused6;
+    case 0x7: return registers.unused7;
+    case 0x8: return registers.texture0;
+    case 0x9: return registers.texture1;
+    case 0xA: return registers.texture2;
+    case 0xB: return registers.texture3;
+    case 0xC: return registers.spare0;
+    case 0xD: return registers.spare1;
+    case 0xE: return registers.specularPlusSpare0;
+    default: return registers.efProduct;
+    }
+}
+
 // Reads one input: bits 0-3 register, bit 4 alpha (or blue, for alpha
 // inputs), bits 5-7 mapping.
-float4 readInput(float4 registers[16], uint input, bool forAlpha)
+float4 readInput(Registers registers, uint input, bool forAlpha)
 {
-    float4 value = registers[input & 0xF];
+    float4 value = readRegister(registers, input & 0xF);
     bool alphaChannel = (input & 0x10) != 0;
     float4 picked;
     if (forAlpha)
@@ -127,19 +174,29 @@ float4 scaleOutput(float4 value, uint flags)
     return clamp(value, -1.0, 1.0);
 }
 
-void writeRegister(inout float4 registers[16], uint target, float4 value, bool alpha)
+// Writes the colour (RGB) or the alpha of a register, keeping the other part.
+void writeRegister(inout Registers registers, uint number, float4 value, bool alpha)
 {
-    if (target == kZero)
+    float4 old = readRegister(registers, number);
+    float4 merged = alpha ? float4(old.rgb, value.a) : float4(value.rgb, old.a);
+    switch (number)
     {
-        return; // Discarded.
-    }
-    if (alpha)
-    {
-        registers[target].a = value.a;
-    }
-    else
-    {
-        registers[target].rgb = value.rgb;
+    case 0x0: break; // Discarded.
+    case 0x1: registers.constant0 = merged; break;
+    case 0x2: registers.constant1 = merged; break;
+    case 0x3: registers.fog = merged; break;
+    case 0x4: registers.diffuse = merged; break;
+    case 0x5: registers.specular = merged; break;
+    case 0x6: registers.unused6 = merged; break;
+    case 0x7: registers.unused7 = merged; break;
+    case 0x8: registers.texture0 = merged; break;
+    case 0x9: registers.texture1 = merged; break;
+    case 0xA: registers.texture2 = merged; break;
+    case 0xB: registers.texture3 = merged; break;
+    case 0xC: registers.spare0 = merged; break;
+    case 0xD: registers.spare1 = merged; break;
+    case 0xE: registers.specularPlusSpare0 = merged; break;
+    case 0xF: registers.efProduct = merged; break;
     }
 }
 
@@ -153,19 +210,15 @@ float4 combine(Input input)
         return input.diffuse * t0;
     }
 
-    float4 registers[16];
-    [unroll] for (uint r = 0; r < 16; ++r)
-    {
-        registers[r] = float4(0, 0, 0, 0);
-    }
-    registers[kFog] = fogColour;
-    registers[kDiffuse] = input.diffuse;
-    registers[kSpecular] = input.specular;
-    registers[kTexture0 + 0] = t0;
-    registers[kTexture0 + 1] = textureStage(1, input.texture1);
-    registers[kTexture0 + 2] = textureStage(2, input.texture2);
-    registers[kTexture0 + 3] = textureStage(3, input.texture3);
-    registers[kSpare0].a = t0.a; // The chip starts R0's alpha as texture 0's alpha.
+    Registers registers = (Registers)0;
+    registers.fog = fogColour;
+    registers.diffuse = input.diffuse;
+    registers.specular = input.specular;
+    registers.texture0 = t0;
+    registers.texture1 = textureStage(1, input.texture1);
+    registers.texture2 = textureStage(2, input.texture2);
+    registers.texture3 = textureStage(3, input.texture3);
+    registers.spare0.a = t0.a; // The chip starts R0's alpha as texture 0's alpha.
 
     uint stageCount = min(setup.z & 0xFF, 8);
     uint countFlags = setup.z >> 8;
@@ -175,11 +228,11 @@ float4 combine(Input input)
 
     for (uint stage = 0; stage < stageCount; ++stage)
     {
-        registers[kConstant0] = constant0[uniqueConstant0 ? stage : 0];
-        registers[kConstant1] = constant1[uniqueConstant1 ? stage : 0];
-        float4 before[16] = registers;
-        bool muxPicksCd = muxOnMostSignificantBit ? before[kSpare0].a >= 0.5
-                                                  : (uint(before[kSpare0].a * 255.0) & 1) != 0;
+        registers.constant0 = constant0[uniqueConstant0 ? stage : 0];
+        registers.constant1 = constant1[uniqueConstant1 ? stage : 0];
+        Registers before = registers; // Every input reads the registers as they were.
+        bool muxPicksCd = muxOnMostSignificantBit ? before.spare0.a >= 0.5
+                                                  : (uint(before.spare0.a * 255.0) & 1) != 0;
 
         // Colour (RGB) part.
         uint inputs = stageWord(rgbInputs, stage);
@@ -201,13 +254,13 @@ float4 combine(Input input)
         writeRegister(registers, cdTarget, cd, false);
         writeRegister(registers, (outputs >> 8) & 0xF, sum, false);
         // Optionally, the blue of a product also goes to that register's alpha.
-        if ((flags & 0x80) != 0 && abTarget != kZero)
+        if ((flags & 0x80) != 0)
         {
-            registers[abTarget].a = ab.b;
+            writeRegister(registers, abTarget, ab.bbbb, true);
         }
-        if ((flags & 0x40) != 0 && cdTarget != kZero)
+        if ((flags & 0x40) != 0)
         {
-            registers[cdTarget].a = cd.b;
+            writeRegister(registers, cdTarget, cd.bbbb, true);
         }
 
         // Alpha part.
@@ -231,12 +284,12 @@ float4 combine(Input input)
     uint finalEfg = setup.y;
     if (finalAbcd == 0 && finalEfg == 0)
     {
-        return saturate(registers[kSpare0]);
+        return saturate(registers.spare0);
     }
-    registers[kConstant0] = finalConstant0;
-    registers[kConstant1] = finalConstant1;
-    float4 specular = registers[kSpecular];
-    float4 spare0 = registers[kSpare0];
+    registers.constant0 = finalConstant0;
+    registers.constant1 = finalConstant1;
+    float4 specular = registers.specular;
+    float4 spare0 = registers.spare0;
     if ((finalEfg & 0x40) != 0)
     {
         specular = 1.0 - saturate(specular);
@@ -250,10 +303,10 @@ float4 combine(Input input)
     {
         specularPlusSpare0 = saturate(specularPlusSpare0);
     }
-    registers[kSpecularPlusSpare0] = specularPlusSpare0;
+    registers.specularPlusSpare0 = specularPlusSpare0;
     float4 e = saturate(readInput(registers, finalEfg >> 24, false));
     float4 f = saturate(readInput(registers, (finalEfg >> 16) & 0xFF, false));
-    registers[kEfProduct] = e * f;
+    registers.efProduct = e * f;
 
     float4 finalA = saturate(readInput(registers, finalAbcd >> 24, false));
     float4 finalB = saturate(readInput(registers, (finalAbcd >> 16) & 0xFF, false));

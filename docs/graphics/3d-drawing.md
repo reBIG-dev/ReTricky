@@ -221,6 +221,24 @@ to it, and the picture is the same pixel for pixel. A unit test
 compiler itself could not be run here, so the first Windows log will show
 whether everything compiles there.
 
+Result on the user's main PC (GTX 1080 Ti, 2026-12-17): every shader
+compiled (1 to 6 seconds each, in the background) and in races every program
+draw used its own shader, but the window still showed about 25 frames a
+second, waiting 30 to 35 ms a frame for the GPU at about 200,000 corners. So
+the vertex programs were not what held the GPU back.
+
+## Pixel shader registers
+
+The next suspect is the pixel shader, which runs for every pixel of every
+triangle. screen.frag.hlsl kept the combiner registers in an array and read
+and wrote it with register numbers that are only known while drawing. A GPU
+cannot keep an array indexed that way in its fast registers, so it moves it to
+much slower memory, and the shader also copied the whole array once per
+combiner stage. The registers are now separate variables, picked with
+`switch` statements. Checked with 96 random combiner settings (one to four
+stages, all input mappings, scaling, mux, dot products, two textures): the
+picture is the same pixel for pixel as before.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the
@@ -337,3 +355,5 @@ fog, and pixel shader constants set while drawing.
 character select and in races, limited by program.vert.hlsl on the GPU, so
 each program now gets a shader of its own (see Each program its own shader).
 Windows only for now.
+Measured: that did not raise the frame rate, so the pixel shader's registers
+were moved out of an array (see Pixel shader registers).

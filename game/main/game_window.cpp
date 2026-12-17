@@ -28,11 +28,9 @@ constexpr std::chrono::milliseconds kLongestWait(50);
 
 std::mutex mutex;
 std::condition_variable frameReady;
-std::condition_variable frameTaken;
 Frame drawing;  // Being drawn by the game.
 Frame finished; // Handed to the window thread.
 bool hasFinishedFrame = false;
-bool windowFailed = false;
 std::atomic<bool> drawerRunsVertexPrograms = false;
 std::once_flag startOnce;
 
@@ -58,9 +56,6 @@ const char* screenshotFileFor(std::uint64_t frameNumber) {
 
 void windowFailedToOpen(const std::string& reason) {
     retricky::core::logError("window", "Could not open the window: " + reason);
-    std::lock_guard lock(mutex);
-    windowFailed = true;
-    frameTaken.notify_all();
 }
 
 // The window thread: opens the window, then shows each frame the game hands
@@ -108,7 +103,6 @@ void runWindow() {
             game_input::handleEvent(event);
         }
         game_input::update();
-        bool newFrame = false;
         {
             // Wait for the game's next frame, but not for long, so events are
             // still handled while the game is busy (loading, for example).
@@ -118,11 +112,7 @@ void runWindow() {
                 frame = std::move(finished);
                 finished = {};
                 hasFinishedFrame = false;
-                newFrame = true;
             }
-        }
-        if (newFrame) {
-            frameTaken.notify_all();
         }
         // The last frame is shown again when no new one came, so the window
         // keeps its picture (after a resize, for example).
@@ -226,19 +216,16 @@ void waitForNextFrameTime() {
 void present() {
     startWindowThread();
     waitForNextFrameTime();
-    std::unique_lock lock(mutex);
+    std::lock_guard lock(mutex);
     finished = std::move(drawing);
     drawing = {};
     drawing.clearColour = finished.clearColour;
     hasFinishedFrame = true;
     frameReady.notify_one();
-    // Wait until the window thread has taken the frame. It takes one each
-    // time it has shown the one before, which happens once per screen refresh,
-    // so this keeps the game in step with the screen while the game already
-    // works on its next frame. The time limit keeps the game going if the
-    // window failed to open.
-    frameTaken.wait_for(lock, std::chrono::milliseconds(100),
-                        [] { return windowFailed || !hasFinishedFrame; });
+    // The game does not wait for the window: its pace comes from
+    // waitForNextFrameTime. If the window is still busy showing an earlier
+    // frame, this one replaces the frame waiting for it, so a slow window
+    // shows fewer frames but the game itself keeps its speed.
 }
 
 } // namespace game_window

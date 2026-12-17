@@ -235,7 +235,10 @@ enum Primitive : std::uint32_t {
 struct TimeSpent {
     std::chrono::steady_clock::duration drawing{};  // Draw calls, textures included.
     std::chrono::steady_clock::duration textures{}; // Checking and decoding textures.
-    std::chrono::steady_clock::duration waiting{};  // Waiting for the window.
+    std::chrono::steady_clock::duration waiting{};  // Waiting for the next frame's time.
+    std::uint64_t gpuProgramDraws = 0;              // Vertex programs run on the GPU.
+    std::uint64_t processorProgramDraws = 0;        // Vertex programs run here.
+    std::uint64_t processorVertices = 0;            // Vertices those shaded.
 };
 TimeSpent timeSpent;
 
@@ -959,6 +962,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
         GpuDraw draw{cachedProgram->instructionWords, attributes, streams, streamStart, setup};
         drawOnGpu(draw, numbers, lowest, highest);
+        ++timeSpent.gpuProgramDraws;
         return true;
     }
 
@@ -968,6 +972,8 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     std::vector<std::uint32_t> toShade = numbers;
     std::sort(toShade.begin(), toShade.end());
     toShade.erase(std::unique(toShade.begin(), toShade.end()), toShade.end());
+    ++timeSpent.processorProgramDraws;
+    timeSpent.processorVertices += toShade.size();
     auto slotOf = [&toShade](std::uint32_t number) {
         return static_cast<std::size_t>(std::lower_bound(toShade.begin(), toShade.end(), number) -
                                         toShade.begin());
@@ -1126,12 +1132,19 @@ void logFrameRate() {
                       milliseconds / static_cast<double>(std::max<std::uint64_t>(frames, 1)));
         return std::string(text);
     };
+    auto perFrameCount = [frames](std::uint64_t total) {
+        return std::to_string(total / std::max<std::uint64_t>(frames, 1));
+    };
     retricky::core::logInfo(
-        "direct3d", "Frame " + std::to_string(presentCount) + ", " +
-                        std::to_string(static_cast<int>(framesPerSecond)) +
-                        " frames a second (ms per frame: drawing " + perFrame(timeSpent.drawing) +
-                        ", of which textures " + perFrame(timeSpent.textures) +
-                        ", waiting for the window " + perFrame(timeSpent.waiting) + ")");
+        "direct3d",
+        "Frame " + std::to_string(presentCount) + ", " +
+            std::to_string(static_cast<int>(framesPerSecond)) +
+            " frames a second (ms per frame: drawing " + perFrame(timeSpent.drawing) +
+            ", of which textures " + perFrame(timeSpent.textures) +
+            ", waiting for the next frame " + perFrame(timeSpent.waiting) +
+            "). Vertex programs per frame: " + perFrameCount(timeSpent.gpuProgramDraws) +
+            " on the GPU, " + perFrameCount(timeSpent.processorProgramDraws) +
+            " on the processor (" + perFrameCount(timeSpent.processorVertices) + " vertices)");
     timeSpent = {};
     intervalStart = now;
     framesAtStart = presentCount;
@@ -1256,7 +1269,7 @@ void replaced_Present(void) {
     }
     logFrameRate();
     {
-        // Waiting for the window takes up to a frame; loading and sound go on meanwhile.
+        // Waiting for the next frame's time; loading and sound go on meanwhile.
         retricky::kernel::OtherGameThreadsMayRun meanwhile;
         Timer timer(timeSpent.waiting);
         game_window::present();

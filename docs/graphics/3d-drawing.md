@@ -109,13 +109,23 @@ largest cost. What was done:
 - **Textures.** A texture is checked for changes each frame with a quick hash
   of 256 small pieces of it, and in full only when that changes or once every
   60 frames, instead of hashing every byte of every texture every frame.
-- **Pacing.** `Present` hands the frame over and waits only until the window
-  has taken it, so the game works on its next frame while the window shows
-  this one. It previously waited for two screen refreshes, which held the game
-  to half the refresh rate. The game is held to at most 60 frames a second, the
-  Xbox's rate, even on faster screens.
-- **Log.** Every 10 seconds the log gives the frame rate and the average time
-  per frame spent drawing, on textures, and waiting for the window.
+- **Pacing.** `Present` hands the frame over and does not wait for the
+  window. The game keeps its own pace of at most 60 frames a second, the
+  Xbox's rate, even on faster screens. If the window is still busy with an
+  earlier frame, the new frame replaces the one waiting for it, so a slow
+  window shows fewer frames but the game itself keeps its speed. (It used to
+  wait until the window had taken each frame, which slowed the game down
+  whenever the window fell behind.)
+- **Textures on the GPU.** When the game replaces a texture's picture (its
+  contents changed), the GPU copy of the old picture is released at once
+  rather than after 300 unused frames.
+- **Log.** Every 10 seconds the log gives two lines. The `direct3d` line has
+  the frame rate, the average time per frame spent drawing, on textures and
+  waiting for the next frame's time, and how many vertex programs ran on the
+  GPU and on the processor. The `window` line has how many frames the window
+  showed, its time per frame waiting for the screen and GPU, preparing and
+  recording, and per frame the batches, program draws, triangle corners, data
+  uploaded and texture uploads.
 
 On the Linux VM (no GPU, game code built without optimisation) drawing at the
 title screen went from about 300 to 140 ms a frame. That was still too slow,

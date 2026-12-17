@@ -17,7 +17,9 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <string>
@@ -29,6 +31,32 @@ namespace {
 
 // Textures not used for this many frames are removed from the GPU.
 constexpr std::uint64_t kTextureUnusedFrames = 300;
+
+// How often the window's own timings are written to the log.
+constexpr std::chrono::seconds kStatisticsInterval(10);
+
+using Clock = std::chrono::steady_clock;
+
+double millisecondsBetween(Clock::time_point start, Clock::time_point end) {
+    return std::chrono::duration<double, std::milli>(end - start).count();
+}
+
+// What the window thread did since the last log line, to show where a slow
+// frame's time goes on the window's side.
+struct WindowStatistics {
+    Clock::time_point intervalStart = Clock::now();
+    std::uint64_t frames = 0;
+    double waitingForScreen = 0; // Milliseconds; includes waiting for the GPU to catch up.
+    double preparing = 0;        // Uploading textures and the frame's data.
+    double recording = 0;        // Recording the draws.
+    double submitting = 0;       // Handing them to the GPU.
+    std::uint64_t batches = 0;
+    std::uint64_t programDraws = 0;
+    std::uint64_t corners = 0;   // Triangle corners drawn (three per triangle).
+    std::uint64_t dataBytes = 0; // Vertices, programs and constants uploaded.
+    std::uint64_t textureUploads = 0;
+    std::uint64_t textureBytes = 0;
+};
 
 // The vertex layout the shaders read (screen.vert.hlsl).
 struct GpuVertex {
@@ -383,6 +411,7 @@ class GpuDrawer final : public FrameDrawer {
     }
 
     void draw(const Frame& frame, std::uint64_t frameNumber, const char* screenshotFile) override {
+        const Clock::time_point waitStart = Clock::now();
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device_);
         if (commands == nullptr) {
             logGpuError("Could not start a frame");
@@ -400,13 +429,16 @@ class GpuDrawer final : public FrameDrawer {
             makePictureFor(windowHeight);
         }
 
+        const Clock::time_point prepareStart = Clock::now();
         prepare(commands, frame, frameNumber);
+        const Clock::time_point recordStart = Clock::now();
         if (picture_ != nullptr) {
             drawBatches(commands, frame);
         }
         if (window != nullptr && picture_ != nullptr) {
             copyPictureToWindow(commands, window, windowWidth, windowHeight);
         }
+        const Clock::time_point recordEnd = Clock::now();
 
         if (screenshotFile != nullptr && picture_ != nullptr) {
             submitAndSaveScreenshot(commands, screenshotFile);
@@ -414,6 +446,14 @@ class GpuDrawer final : public FrameDrawer {
             SDL_SubmitGPUCommandBuffer(commands);
         }
         removeUnusedTextures(frameNumber);
+
+        const Clock::time_point drawEnd = Clock::now();
+        statistics_.waitingForScreen += millisecondsBetween(waitStart, prepareStart);
+        statistics_.preparing += millisecondsBetween(prepareStart, recordStart);
+        statistics_.recording += millisecondsBetween(recordStart, recordEnd);
+        statistics_.submitting += millisecondsBetween(recordEnd, drawEnd);
+        ++statistics_.frames;
+        logStatisticsIfDue();
     }
 
     const char* description() const override {
@@ -700,6 +740,8 @@ class GpuDrawer final : public FrameDrawer {
                 return white_;
             }
             uploadPixels(copy, texture, image->pixels.data(), image->width, image->height);
+            ++statistics_.textureUploads;
+            statistics_.textureBytes += std::uint64_t{image->width} * image->height * 4;
             found = textures_.emplace(image.get(), UploadedTexture{image, texture, 0}).first;
         }
         found->second.lastUsedFrame = frameNumber;
@@ -728,6 +770,8 @@ class GpuDrawer final : public FrameDrawer {
         if (fullScreenImage_ != picture) {
             uploadPixels(copy, fullScreen_, picture->pixels.data(), picture->width,
                          picture->height);
+            ++statistics_.textureUploads;
+            statistics_.textureBytes += std::uint64_t{picture->width} * picture->height * 4;
             fullScreenImage_ = picture;
         }
         return fullScreen_;
@@ -795,6 +839,7 @@ class GpuDrawer final : public FrameDrawer {
                         textureFor(copy, batch.settings.textures[stage], frameNumber);
                 }
                 prepareProgramDraw(*batch.program, prepared);
+                ++statistics_.programDraws;
             }
             prepared.vertexCount = static_cast<Uint32>(vertices_.size()) - prepared.firstVertex;
             prepared_.push_back(prepared);
@@ -802,6 +847,9 @@ class GpuDrawer final : public FrameDrawer {
         const auto byteCount = [](const auto& items) {
             return static_cast<Uint32>(items.size() * sizeof(items[0]));
         };
+        statistics_.batches += frame.batches.size();
+        statistics_.corners += vertices_.size() + indices_.size();
+        statistics_.dataBytes += byteCount(vertices_) + byteCount(frameData_) + byteCount(indices_);
         if (!upload(copy, vertexBuffer_, SDL_GPU_BUFFERUSAGE_VERTEX, vertices_.data(),
                     byteCount(vertices_))) {
             vertices_.clear();
@@ -1074,9 +1122,40 @@ class GpuDrawer final : public FrameDrawer {
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
     }
 
+    // Writes the window's timings to the log every few seconds.
+    void logStatisticsIfDue() {
+        WindowStatistics& s = statistics_;
+        const Clock::time_point now = Clock::now();
+        if (now - s.intervalStart < kStatisticsInterval || s.frames == 0) {
+            return;
+        }
+        const double seconds = std::chrono::duration<double>(now - s.intervalStart).count();
+        const auto frames = static_cast<double>(s.frames);
+        char text[400];
+        std::snprintf(
+            text, sizeof(text),
+            "%.0f frames shown a second (ms per frame: waiting for the screen and GPU "
+            "%.1f, preparing %.1f, recording %.1f, submitting %.1f). Per frame: %.0f batches, %.0f "
+            "program draws, %.0f corners, %.0f KB of data, %.1f texture uploads "
+            "(%.0f KB); %zu textures on the GPU",
+            frames / seconds, s.waitingForScreen / frames, s.preparing / frames,
+            s.recording / frames, s.submitting / frames, static_cast<double>(s.batches) / frames,
+            static_cast<double>(s.programDraws) / frames, static_cast<double>(s.corners) / frames,
+            static_cast<double>(s.dataBytes) / frames / 1024.0,
+            static_cast<double>(s.textureUploads) / frames,
+            static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size());
+        retricky::core::logInfo("window", text);
+        s = WindowStatistics{};
+    }
+
     void removeUnusedTextures(std::uint64_t frameNumber) {
         for (auto entry = textures_.begin(); entry != textures_.end();) {
-            if (frameNumber - entry->second.lastUsedFrame > kTextureUnusedFrames) {
+            // A texture whose picture only this drawer still holds has been
+            // replaced by the game (its contents changed), so it is never
+            // drawn again.
+            const bool replaced =
+                entry->second.image.use_count() == 1 && entry->second.lastUsedFrame != frameNumber;
+            if (replaced || frameNumber - entry->second.lastUsedFrame > kTextureUnusedFrames) {
                 SDL_ReleaseGPUTexture(device_, entry->second.texture);
                 entry = textures_.erase(entry);
             } else {
@@ -1111,6 +1190,7 @@ class GpuDrawer final : public FrameDrawer {
     Uint32 fullScreenWidth_ = 0;
     Uint32 fullScreenHeight_ = 0;
     std::shared_ptr<const TextureImage> fullScreenImage_;
+    WindowStatistics statistics_;
 
     // The frame's drawing data, gathered by prepare() and uploaded each frame.
     std::vector<PreparedBatch> prepared_;

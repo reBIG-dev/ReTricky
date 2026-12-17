@@ -32,6 +32,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -230,20 +231,74 @@ enum Primitive : std::uint32_t {
     kPolygon = 10,
 };
 
+// Time spent in each part of drawing, for the frame rate line in the log.
+struct TimeSpent {
+    std::chrono::steady_clock::duration drawing{};  // Draw calls, textures included.
+    std::chrono::steady_clock::duration textures{}; // Checking and decoding textures.
+    std::chrono::steady_clock::duration waiting{};  // Waiting for the window.
+};
+TimeSpent timeSpent;
+
+// Adds the time from its creation to its end to a total.
+class Timer {
+  public:
+    explicit Timer(std::chrono::steady_clock::duration& total)
+        : total_(total), start_(std::chrono::steady_clock::now()) {}
+    ~Timer() {
+        total_ += std::chrono::steady_clock::now() - start_;
+    }
+    Timer(const Timer&) = delete;
+    Timer& operator=(const Timer&) = delete;
+
+  private:
+    std::chrono::steady_clock::duration& total_;
+    std::chrono::steady_clock::time_point start_;
+};
+
 struct CachedTexture {
     std::uint64_t contentHash = 0;
+    std::uint64_t samplesHash = 0;
     std::uint64_t checkedAt = 0;
+    std::uint64_t fullyCheckedAt = 0;
     std::shared_ptr<const game_window::TextureImage> image;
 };
 std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, CachedTexture> textureCache;
 
 std::uint64_t hashBytes(std::span<const std::uint8_t> bytes) {
-    std::uint64_t hash = 0xCBF29CE484222325ull; // FNV-1a.
-    for (std::uint8_t byte : bytes) {
-        hash = (hash ^ byte) * 0x100000001B3ull;
+    std::uint64_t hash = 0xCBF29CE484222325ull; // FNV-1a, 8 bytes at a time.
+    std::size_t position = 0;
+    for (; position + 8 <= bytes.size(); position += 8) {
+        std::uint64_t word;
+        std::memcpy(&word, bytes.data() + position, sizeof(word));
+        hash = (hash ^ word) * 0x100000001B3ull;
+    }
+    for (; position < bytes.size(); ++position) {
+        hash = (hash ^ bytes[position]) * 0x100000001B3ull;
     }
     return hash;
 }
+
+// A quick check for a changed texture: hashes 256 small pieces spread
+// evenly over it, instead of every byte.
+std::uint64_t hashSamples(std::span<const std::uint8_t> bytes) {
+    constexpr std::size_t kSamples = 256;
+    constexpr std::size_t kSampleSize = 8;
+    if (bytes.size() <= kSamples * kSampleSize * 2) {
+        return hashBytes(bytes);
+    }
+    std::uint64_t hash = 0xCBF29CE484222325ull;
+    const std::size_t gap = (bytes.size() - kSampleSize) / (kSamples - 1);
+    for (std::size_t i = 0; i < kSamples; ++i) {
+        std::uint64_t word;
+        std::memcpy(&word, bytes.data() + i * gap, sizeof(word));
+        hash = (hash ^ word) * 0x100000001B3ull;
+    }
+    return hash;
+}
+
+// How often, in frames, a texture is checked byte by byte for changes the
+// quick check can miss.
+constexpr std::uint64_t kFullCheckFrames = 60;
 
 // The decoded image of a texture header, or null if it cannot be decoded yet.
 std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t texture,
@@ -268,20 +323,29 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
         return nullptr;
     }
 
+    Timer timer(timeSpent.textures);
     CachedTexture& cached = textureCache[{data, format, size}];
     if (cached.image && cached.checkedAt == presentCount) {
         return cached.image;
     }
     const std::span<const std::uint8_t> content(
         reinterpret_cast<const std::uint8_t*>(memory.hostPointer(data)), bytes);
-    const std::uint64_t hash = hashBytes(content);
-    if (!cached.image || hash != cached.contentHash) {
-        auto image = std::make_shared<game_window::TextureImage>();
-        image->width = found.width;
-        image->height = found.height;
-        image->pixels = xbox_texture::decode(found, content);
-        cached.image = std::move(image);
-        cached.contentHash = hash;
+    // Most textures never change, so a full check runs only when the quick
+    // one sees a change, or once every kFullCheckFrames frames.
+    const std::uint64_t samples = hashSamples(content);
+    const bool fullCheckDue = presentCount >= cached.fullyCheckedAt + kFullCheckFrames;
+    if (!cached.image || samples != cached.samplesHash || fullCheckDue) {
+        const std::uint64_t hash = hashBytes(content);
+        if (!cached.image || hash != cached.contentHash) {
+            auto image = std::make_shared<game_window::TextureImage>();
+            image->width = found.width;
+            image->height = found.height;
+            image->pixels = xbox_texture::decode(found, content);
+            cached.image = std::move(image);
+            cached.contentHash = hash;
+        }
+        cached.samplesHash = samples;
+        cached.fullyCheckedAt = presentCount;
     }
     cached.checkedAt = presentCount;
     return cached.image;
@@ -485,11 +549,13 @@ constexpr std::size_t kViewportOffset = vertex_program::kConstantBias - 37;
 struct CachedProgram {
     std::uint64_t commandsHash = 0;
     vertex_program::Program program;
+    // Its instructions, shared with the draws that run it on the GPU.
+    std::shared_ptr<const std::vector<std::uint32_t>> instructionWords;
 };
 std::map<std::uint32_t, CachedProgram> programCache;
 
 // The program of a shader handle, read again if the game changed the object.
-const vertex_program::Program* shaderProgram(std::uint32_t handle) {
+const CachedProgram* shaderProgram(std::uint32_t handle) {
     auto& memory = GameCall::memory();
     const std::uint32_t object = handle - 1;
     if (!memory.isRangeCommitted(object, kShaderCommands)) {
@@ -501,21 +567,21 @@ const vertex_program::Program* shaderProgram(std::uint32_t handle) {
         return nullptr;
     }
     std::vector<std::uint32_t> words(wordCount);
-    for (std::uint32_t i = 0; i < wordCount; ++i) {
-        words[i] = memory.read32(object + kShaderCommands + 4 * i);
-    }
+    std::memcpy(words.data(), memory.hostPointer(object + kShaderCommands), wordCount * 4);
     const std::uint64_t hash = hashBytes(std::span<const std::uint8_t>(
         reinterpret_cast<const std::uint8_t*>(words.data()), words.size() * 4));
 
     CachedProgram& cached = programCache[handle];
     if (cached.program.empty() || cached.commandsHash != hash) {
         cached.program = vertex_program::Program::fromCommands(words);
+        cached.instructionWords =
+            std::make_shared<const std::vector<std::uint32_t>>(cached.program.instructionWords());
         cached.commandsHash = hash;
         retricky::core::logDebug("direct3d", "Vertex shader " + hex(handle) + " has " +
                                                  std::to_string(cached.program.size()) +
                                                  " instructions");
     }
-    return cached.program.empty() ? nullptr : &cached.program;
+    return cached.program.empty() ? nullptr : &cached;
 }
 
 // One vertex attribute as the shader object describes it.
@@ -544,8 +610,14 @@ float signedBits(std::uint32_t value, int firstBit, int bitCount) {
     return std::max(-1.0f, static_cast<float>(number) / static_cast<float>(signBit - 1));
 }
 
-vertex_program::Vector readAttribute(const Attribute& attribute, std::uint32_t address) {
-    auto& memory = GameCall::memory();
+// Reads one attribute from a vertex in memory already checked to be there
+// (data is where the attribute starts, in the host's view of game memory).
+vertex_program::Vector readAttribute(const Attribute& attribute, const std::byte* data) {
+    auto number = [data]<typename T>(T, std::size_t byteOffset) {
+        T value;
+        std::memcpy(&value, data + byteOffset, sizeof(T));
+        return value;
+    };
     vertex_program::Vector value{0, 0, 0, 1};
     for (std::uint32_t i = 0; i < attribute.components && i < 4; ++i) {
         const int component = static_cast<int>(i);
@@ -553,26 +625,24 @@ vertex_program::Vector readAttribute(const Attribute& attribute, std::uint32_t a
         case kColourBytes: {
             // Bytes B, G, R, A: swap the first and third to get R, G, B, A.
             const std::uint32_t byte = (i == 0) ? 2 : (i == 2) ? 0 : i;
-            value[component] = static_cast<float>(memory.read8(address + byte)) / 255.0f;
+            value[component] = static_cast<float>(number(std::uint8_t{}, byte)) / 255.0f;
             break;
         }
         case kNormalisedShort:
-            value[component] = std::max(-1.0f, static_cast<float>(static_cast<std::int16_t>(
-                                                   memory.read16(address + 2 * i))) /
-                                                   32767.0f);
+            value[component] =
+                std::max(-1.0f, static_cast<float>(number(std::int16_t{}, 2 * i)) / 32767.0f);
             break;
         case kFloat:
-            value[component] = readFloat(address + 4 * i);
+            value[component] = number(float{}, 4 * i);
             break;
         case kBytes:
-            value[component] = static_cast<float>(memory.read8(address + i)) / 255.0f;
+            value[component] = static_cast<float>(number(std::uint8_t{}, i)) / 255.0f;
             break;
         case kShort:
-            value[component] =
-                static_cast<float>(static_cast<std::int16_t>(memory.read16(address + 2 * i)));
+            value[component] = static_cast<float>(number(std::int16_t{}, 2 * i));
             break;
         case kPackedNormal: {
-            const std::uint32_t packed = memory.read32(address);
+            const std::uint32_t packed = number(std::uint32_t{}, 0);
             value.x = signedBits(packed, 0, 11);
             value.y = signedBits(packed, 11, 11);
             value.z = signedBits(packed, 22, 10);
@@ -592,6 +662,213 @@ std::uint32_t colourFromVector(const vertex_program::Vector& colour) {
     return (byte(colour.w) << 24) | (byte(colour.x) << 16) | (byte(colour.y) << 8) | byte(colour.z);
 }
 
+// A vertex after the program has run.
+struct ShadedVertex {
+    game_window::Vertex vertex;
+    // A vertex behind the camera (w not above 0) cannot be drawn yet: that
+    // needs clipping.
+    bool inFront = false;
+};
+
+// What an output register holds if the program does not write it.
+vertex_program::Vector defaultOutput(std::size_t output) {
+    if (output == vertex_program::kDiffuse) {
+        return {1, 1, 1, 1};
+    }
+    if (output == vertex_program::kSpecular ||
+        (output >= vertex_program::kTexture0 && output <= vertex_program::kTexture3)) {
+        return {0, 0, 0, 1};
+    }
+    return {};
+}
+
+// Turns a program's outputs into a vertex to draw.
+ShadedVertex finishVertex(const vertex_program::Outputs& outputs, const DrawSetup& setup) {
+    const vertex_program::Vector& position = outputs[vertex_program::kPosition];
+    ShadedVertex shaded;
+    game_window::Vertex& vertex = shaded.vertex;
+    vertex.x = position.x;
+    vertex.y = position.y;
+    vertex.z = position.z;
+    vertex.rhw = 1.0f / position.w;
+    vertex.colour = colourFromVector(outputs[vertex_program::kDiffuse]);
+    vertex.specular = colourFromVector(outputs[vertex_program::kSpecular]);
+    for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+        const vertex_program::Vector& coordinates = outputs[vertex_program::kTexture0 + stage];
+        vertex.texture[stage] = {coordinates.x * setup.uScale[stage],
+                                 coordinates.y * setup.vScale[stage], coordinates.z, coordinates.w};
+    }
+    shaded.inFront = position.w > 0.0f && std::isfinite(position.x) && std::isfinite(position.y);
+    return shaded;
+}
+
+// Runs a program for one vertex.
+ShadedVertex shadeVertex(const vertex_program::Program& program,
+                         const vertex_program::Inputs& inputs, vertex_program::Constants& constants,
+                         const DrawSetup& setup) {
+    vertex_program::Outputs outputs;
+    for (std::size_t output = 0; output < outputs.size(); ++output) {
+        outputs[output] = defaultOutput(output);
+    }
+    program.run(inputs, constants, outputs);
+    return finishVertex(outputs, setup);
+}
+
+// Copies one vertex's value into a group register.
+void setLane(vertex_program::GroupVector& target, std::size_t lane,
+             const vertex_program::Vector& value) {
+    target.components[0][lane] = value.x;
+    target.components[1][lane] = value.y;
+    target.components[2][lane] = value.z;
+    target.components[3][lane] = value.w;
+}
+
+vertex_program::Vector getLane(const vertex_program::GroupVector& source, std::size_t lane) {
+    return {source.components[0][lane], source.components[1][lane], source.components[2][lane],
+            source.components[3][lane]};
+}
+
+// Turns one vertex of a group's outputs into a vertex to draw.
+ShadedVertex finishGroupVertex(const vertex_program::GroupOutputs& outputs, std::size_t lane,
+                               const DrawSetup& setup) {
+    vertex_program::Outputs vertexOutputs;
+    for (std::size_t output :
+         {std::size_t{vertex_program::kPosition}, std::size_t{vertex_program::kDiffuse},
+          std::size_t{vertex_program::kSpecular}}) {
+        vertexOutputs[output] = getLane(outputs[output], lane);
+    }
+    for (std::size_t stage = 0; stage < kTextureStages; ++stage) {
+        const std::size_t output = vertex_program::kTexture0 + stage;
+        vertexOutputs[output] = getLane(outputs[output], lane);
+    }
+    return finishVertex(vertexOutputs, setup);
+}
+
+// ---- Drawing with the vertex program run on the GPU ----
+
+// The constants last handed to the GPU. Draws share them until they change,
+// which is rare (the game passes its matrices as vertex attributes instead).
+std::shared_ptr<const std::array<float, 192 * 4>> sharedConstants() {
+    static std::shared_ptr<const std::array<float, 192 * 4>> last;
+    static_assert(sizeof(vertex_program::Constants) == sizeof(std::array<float, 192 * 4>));
+    if (!last || std::memcmp(last->data(), state.constants.data(), sizeof(*last)) != 0) {
+        auto constants = std::make_shared<std::array<float, 192 * 4>>();
+        std::memcpy(constants->data(), state.constants.data(), sizeof(*constants));
+        last = std::move(constants);
+    }
+    return last;
+}
+
+// What drawOnGpu needs from drawWithVertexShader.
+struct GpuDraw {
+    std::shared_ptr<const std::vector<std::uint32_t>> instructions;
+    const std::array<Attribute, vertex_program::kInputCount>& attributes;
+    const std::vector<Stream>& streams;
+    const std::vector<std::uint32_t>& streamStart;
+    const DrawSetup& setup;
+};
+
+// Hands a draw to the GPU: a copy of the vertex data it uses, the triangles'
+// vertex numbers and everything the program reads. numbers holds three
+// vertex numbers per triangle, all from lowest to highest, already checked to
+// be in memory.
+void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, std::uint32_t lowest,
+               std::uint32_t highest) {
+    auto& memory = GameCall::memory();
+    auto draw = std::make_shared<game_window::ProgramDraw>();
+    draw->instructions = gpu.instructions;
+    draw->constants = sharedConstants();
+    for (std::size_t stage = 0; stage < kTextureStages; ++stage) {
+        draw->textureScaleU[stage] = gpu.setup.uScale[stage];
+        draw->textureScaleV[stage] = gpu.setup.vScale[stage];
+    }
+
+    // Copy each stream's vertices from lowest to highest. The copy starts at
+    // a multiple of 4 bytes, as the GPU reads whole 4-byte words.
+    std::vector<std::uint32_t> streamCopyStart(gpu.streams.size(), 0);
+    std::vector<std::uint32_t> streamCopyOffset(gpu.streams.size(), 0);
+    for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
+        std::uint32_t attributesEnd = 0; // How far into a vertex the attributes reach.
+        for (const Attribute& attribute : gpu.attributes) {
+            if (attribute.components != 0 && attribute.stream == i) {
+                attributesEnd = std::max(attributesEnd, attribute.offset + 16);
+            }
+        }
+        if (attributesEnd == 0) {
+            continue;
+        }
+        const std::uint32_t first = gpu.streamStart[i] + lowest * gpu.streams[i].stride;
+        const std::uint32_t copyStart = first & ~3u;
+        const std::uint32_t bytes =
+            (first - copyStart) + (highest - lowest) * gpu.streams[i].stride + attributesEnd;
+        const std::uint32_t paddedBytes = (bytes + 3u) / 4u * 4u + 4u;
+        if (!memory.isRangeCommitted(copyStart, paddedBytes)) {
+            return;
+        }
+        streamCopyStart[i] = copyStart;
+        streamCopyOffset[i] = static_cast<std::uint32_t>(draw->vertexData.size());
+        const std::byte* source = memory.hostPointer(copyStart);
+        draw->vertexData.insert(draw->vertexData.end(), source, source + paddedBytes);
+    }
+
+    for (std::size_t a = 0; a < vertex_program::kInputCount; ++a) {
+        const Attribute& attribute = gpu.attributes[a];
+        game_window::ProgramDraw::Attribute& out = draw->attributes[a];
+        const vertex_program::Vector& value = state.attributeValues[a];
+        out.value = {value.x, value.y, value.z, value.w};
+        if (attribute.components == 0) {
+            continue;
+        }
+        const std::size_t stream = attribute.stream;
+        const std::uint32_t first = gpu.streamStart[stream] + lowest * gpu.streams[stream].stride;
+        out.offset =
+            streamCopyOffset[stream] + (first - streamCopyStart[stream]) + attribute.offset;
+        out.stride = gpu.streams[stream].stride;
+        out.type = attribute.type;
+        out.components = attribute.components;
+    }
+
+    // The triangles, numbered from the first vertex copied. Triangles with no
+    // area (strips use them to join pieces) are left out.
+    draw->indices.reserve(numbers.size());
+    for (std::size_t corner = 0; corner + 2 < numbers.size(); corner += 3) {
+        const std::uint32_t a = numbers[corner];
+        const std::uint32_t b = numbers[corner + 1];
+        const std::uint32_t c = numbers[corner + 2];
+        if (a != b && b != c && a != c) {
+            draw->indices.insert(draw->indices.end(), {a - lowest, b - lowest, c - lowest});
+        }
+    }
+    if (!draw->indices.empty()) {
+        game_window::drawProgram(gpu.setup.settings, std::move(draw));
+    }
+}
+
+// Calls work(begin, end) over the items 0 to count - 1, split between the
+// processor's cores when there are enough items to be worth it.
+template <typename Work> void runInParallel(std::size_t count, Work& work) {
+    constexpr std::size_t kItemsPerThread = 2048;
+    static const std::size_t cores = std::max(1u, std::thread::hardware_concurrency());
+    const std::size_t threads = std::min(cores, count / kItemsPerThread);
+    if (threads <= 1) {
+        work(std::size_t{0}, count);
+        return;
+    }
+    std::vector<std::thread> helpers;
+    const std::size_t share = (count + threads - 1) / threads;
+    for (std::size_t t = 1; t < threads; ++t) {
+        const std::size_t begin = t * share;
+        const std::size_t end = std::min(count, begin + share);
+        if (begin < end) {
+            helpers.emplace_back([&work, begin, end] { work(begin, end); });
+        }
+    }
+    work(std::size_t{0}, std::min(count, share));
+    for (std::thread& helper : helpers) {
+        helper.join();
+    }
+}
+
 // Draws one draw call through the current vertex shader's program. Returns
 // false if the draw is not one this can handle yet.
 template <typename VertexNumber>
@@ -601,10 +878,11 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     if ((handle & 1u) == 0 || count == 0) {
         return false;
     }
-    const vertex_program::Program* program = shaderProgram(handle);
-    if (program == nullptr) {
+    const CachedProgram* cachedProgram = shaderProgram(handle);
+    if (cachedProgram == nullptr) {
         return false;
     }
+    const vertex_program::Program* program = &cachedProgram->program;
 
     const std::uint32_t object = handle - 1;
     std::array<Attribute, vertex_program::kInputCount> attributes;
@@ -651,64 +929,131 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
 
     const DrawSetup setup = currentDrawSetup();
 
-    // Each vertex is run once, however many triangles use it.
-    std::map<std::uint32_t, std::pair<game_window::Vertex, bool>> shaded;
-    auto shade = [&](std::uint32_t number) -> const std::pair<game_window::Vertex, bool>& {
-        auto found = shaded.find(number);
-        if (found != shaded.end()) {
-            return found->second;
-        }
-        vertex_program::Inputs inputs = state.attributeValues;
-        for (std::uint32_t i = 0; i < vertex_program::kInputCount; ++i) {
-            const Attribute& attribute = attributes[i];
-            if (attribute.components == 0) {
-                continue;
-            }
-            const std::uint32_t address = streamStart[attribute.stream] +
-                                          number * streams[attribute.stream].stride +
-                                          attribute.offset;
-            if (memory.isRangeCommitted(address, 16)) {
-                inputs[i] = readAttribute(attribute, address);
-            }
-        }
-        // What the outputs hold if the program does not write them.
-        vertex_program::Outputs outputs = {};
-        outputs[vertex_program::kDiffuse] = {1, 1, 1, 1};
-        outputs[vertex_program::kSpecular] = {0, 0, 0, 1};
-        for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
-            outputs[vertex_program::kTexture0 + stage] = {0, 0, 0, 1};
-        }
-        program->run(inputs, state.constants, outputs);
+    // The vertices the triangles use. Each is run once, however many
+    // triangles use it.
+    const std::vector<std::uint32_t> order = triangleOrder(primitive, count);
+    std::vector<std::uint32_t> numbers(order.size());
+    std::uint32_t lowest = 0xFFFFFFFFu;
+    std::uint32_t highest = 0;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        numbers[i] = vertexAt(order[i]);
+        lowest = std::min(lowest, numbers[i]);
+        highest = std::max(highest, numbers[i]);
+    }
+    if (numbers.empty()) {
+        return true;
+    }
 
-        const vertex_program::Vector& position = outputs[vertex_program::kPosition];
-        game_window::Vertex vertex;
-        vertex.x = position.x;
-        vertex.y = position.y;
-        vertex.z = position.z;
-        vertex.rhw = 1.0f / position.w;
-        vertex.colour = colourFromVector(outputs[vertex_program::kDiffuse]);
-        vertex.specular = colourFromVector(outputs[vertex_program::kSpecular]);
-        for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
-            const vertex_program::Vector& coordinates = outputs[vertex_program::kTexture0 + stage];
-            vertex.texture[stage] = {coordinates.x * setup.uScale[stage],
-                                     coordinates.y * setup.vScale[stage], coordinates.z,
-                                     coordinates.w};
+    // Check once that every stream holds all the vertices used, so each
+    // attribute can then be read straight from memory.
+    constexpr std::uint32_t kLargestAttribute = 16;
+    for (std::size_t i = 0; i < streams.size(); ++i) {
+        const std::uint32_t first = streamStart[i] + lowest * streams[i].stride;
+        const std::uint32_t size =
+            (highest - lowest) * streams[i].stride + streams[i].stride + kLargestAttribute + 256;
+        if (!memory.isRangeCommitted(first, size)) {
+            return false;
         }
-        // A vertex behind the camera (w not above 0) cannot be drawn yet:
-        // that needs clipping, which comes with the GPU drawing.
-        const bool inFront =
-            position.w > 0.0f && std::isfinite(position.x) && std::isfinite(position.y);
-        return shaded.emplace(number, std::make_pair(vertex, inFront)).first->second;
+    }
+
+    if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
+        GpuDraw draw{cachedProgram->instructionWords, attributes, streams, streamStart, setup};
+        drawOnGpu(draw, numbers, lowest, highest);
+        return true;
+    }
+
+    // Each vertex used, once, in number order. A draw often uses a few vertices of a
+    // large buffer, so this list is kept rather than a table of every number
+    // from the lowest to the highest.
+    std::vector<std::uint32_t> toShade = numbers;
+    std::sort(toShade.begin(), toShade.end());
+    toShade.erase(std::unique(toShade.begin(), toShade.end()), toShade.end());
+    auto slotOf = [&toShade](std::uint32_t number) {
+        return static_cast<std::size_t>(std::lower_bound(toShade.begin(), toShade.end(), number) -
+                                        toShade.begin());
     };
 
+    // Reads a vertex's attributes from its streams into inputs.
+    auto readInputs = [&](std::uint32_t number, auto&& setInput) {
+        for (std::uint32_t a = 0; a < vertex_program::kInputCount; ++a) {
+            const Attribute& attribute = attributes[a];
+            if (attribute.components != 0) {
+                const std::uint32_t address = streamStart[attribute.stream] +
+                                              number * streams[attribute.stream].stride +
+                                              attribute.offset;
+                setInput(a, readAttribute(attribute, memory.hostPointer(address)));
+            }
+        }
+    };
+
+    std::vector<ShadedVertex> shaded(toShade.size());
+    auto shadeRange = [&](std::size_t begin, std::size_t end) {
+        if (program->writesConstants()) {
+            // One vertex at a time, as each can change what the next reads.
+            vertex_program::Constants constants = state.constants;
+            vertex_program::Inputs inputs;
+            for (std::size_t i = begin; i < end; ++i) {
+                inputs = state.attributeValues;
+                readInputs(toShade[i],
+                           [&](std::uint32_t input, const vertex_program::Vector& value) {
+                               inputs[input] = value;
+                           });
+                shaded[i] = shadeVertex(*program, inputs, constants, setup);
+            }
+            return;
+        }
+
+        // Groups of vertices together (see vertex_program.h). The group
+        // registers are large, so each thread keeps one set.
+        static thread_local auto inputs = std::make_unique<vertex_program::GroupInputs>();
+        static thread_local auto outputs = std::make_unique<vertex_program::GroupOutputs>();
+        for (std::size_t first = begin; first < end; first += vertex_program::kGroupSize) {
+            const std::size_t groupSize =
+                std::min<std::size_t>(vertex_program::kGroupSize, end - first);
+            for (std::size_t input = 0; input < vertex_program::kInputCount; ++input) {
+                if (attributes[input].components == 0) {
+                    // The same for every vertex: set with SetVertexData4f.
+                    for (std::size_t lane = 0; lane < groupSize; ++lane) {
+                        setLane((*inputs)[input], lane, state.attributeValues[input]);
+                    }
+                }
+            }
+            for (std::size_t lane = 0; lane < groupSize; ++lane) {
+                readInputs(toShade[first + lane],
+                           [&](std::uint32_t input, const vertex_program::Vector& value) {
+                               setLane((*inputs)[input], lane, value);
+                           });
+            }
+            for (std::size_t output = 0; output < vertex_program::kOutputCount; ++output) {
+                const vertex_program::Vector value = defaultOutput(output);
+                for (std::size_t lane = 0; lane < groupSize; ++lane) {
+                    setLane((*outputs)[output], lane, value);
+                }
+            }
+
+            program->runGroup(groupSize, *inputs, state.constants, *outputs);
+
+            for (std::size_t lane = 0; lane < groupSize; ++lane) {
+                shaded[first + lane] = finishGroupVertex(*outputs, lane, setup);
+            }
+        }
+    };
+    runInParallel(toShade.size(), shadeRange);
+
     std::vector<game_window::Vertex> triangles;
-    const std::vector<std::uint32_t> order = triangleOrder(primitive, count);
-    for (std::size_t corner = 0; corner + 2 < order.size(); corner += 3) {
-        const auto& first = shade(vertexAt(order[corner]));
-        const auto& second = shade(vertexAt(order[corner + 1]));
-        const auto& third = shade(vertexAt(order[corner + 2]));
-        if (first.second && second.second && third.second) {
-            triangles.insert(triangles.end(), {first.first, second.first, third.first});
+    triangles.reserve(numbers.size());
+    for (std::size_t corner = 0; corner + 2 < numbers.size(); corner += 3) {
+        // Strips often join pieces with triangles that have no area (two
+        // corners the same vertex); they draw nothing, so are left out.
+        if (numbers[corner] == numbers[corner + 1] || numbers[corner + 1] == numbers[corner + 2] ||
+            numbers[corner] == numbers[corner + 2]) {
+            continue;
+        }
+        const ShadedVertex& first = shaded[slotOf(numbers[corner])];
+        const ShadedVertex& second = shaded[slotOf(numbers[corner + 1])];
+        const ShadedVertex& third = shaded[slotOf(numbers[corner + 2])];
+        if (first.inFront && second.inFront && third.inFront) {
+            triangles.insert(triangles.end(), {first.vertex, second.vertex, third.vertex});
         }
     }
     game_window::drawTriangles(setup.settings, std::move(triangles));
@@ -719,6 +1064,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
 // one (an odd handle), else as screen-space vertices.
 template <typename VertexNumber>
 void drawVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt) {
+    Timer timer(timeSpent.drawing);
     if ((state.vertexShader & 1u) != 0) {
         drawWithVertexShader(primitive, count, vertexAt);
     } else {
@@ -770,10 +1116,23 @@ void logFrameRate() {
         return;
     }
     const double seconds = std::chrono::duration<double>(now - intervalStart).count();
-    const double framesPerSecond = static_cast<double>(presentCount - framesAtStart) / seconds;
-    retricky::core::logInfo("direct3d", "Frame " + std::to_string(presentCount) + ", " +
-                                            std::to_string(static_cast<int>(framesPerSecond)) +
-                                            " frames a second");
+    const std::uint64_t frames = presentCount - framesAtStart;
+    const double framesPerSecond = static_cast<double>(frames) / seconds;
+    // Average milliseconds per frame, to show where a slow frame's time goes.
+    auto perFrame = [frames](std::chrono::steady_clock::duration total) {
+        const double milliseconds = std::chrono::duration<double, std::milli>(total).count();
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.1f",
+                      milliseconds / static_cast<double>(std::max<std::uint64_t>(frames, 1)));
+        return std::string(text);
+    };
+    retricky::core::logInfo(
+        "direct3d", "Frame " + std::to_string(presentCount) + ", " +
+                        std::to_string(static_cast<int>(framesPerSecond)) +
+                        " frames a second (ms per frame: drawing " + perFrame(timeSpent.drawing) +
+                        ", of which textures " + perFrame(timeSpent.textures) +
+                        ", waiting for the window " + perFrame(timeSpent.waiting) + ")");
+    timeSpent = {};
     intervalStart = now;
     framesAtStart = presentCount;
 }
@@ -899,6 +1258,7 @@ void replaced_Present(void) {
     {
         // Waiting for the window takes up to a frame; loading and sound go on meanwhile.
         retricky::kernel::OtherGameThreadsMayRun meanwhile;
+        Timer timer(timeSpent.waiting);
         game_window::present();
     }
     ++presentCount;
@@ -976,11 +1336,20 @@ void replaced_DrawIndexedVertices(void) {
     GameCall call;
     noteNotDrawnYet("DrawIndexedVertices");
     const std::uint32_t indices = call.argument(2);
-    describeDraw("DrawIndexedVertices", call.argument(0), 0, call.argument(1), indices);
-    auto vertexAt = [indices](std::uint32_t index) {
-        return static_cast<std::uint32_t>(GameCall::memory().read16(indices + 2 * index));
-    };
-    drawVertices(call.argument(0), call.argument(1), vertexAt);
+    const std::uint32_t count = call.argument(1);
+    describeDraw("DrawIndexedVertices", call.argument(0), 0, count, indices);
+    // The indices are 16-bit vertex numbers. Checked once here, then read
+    // straight from memory.
+    auto& memory = GameCall::memory();
+    if (memory.isRangeCommitted(indices, 2 * count)) {
+        const std::byte* indexData = memory.hostPointer(indices);
+        auto vertexAt = [indexData](std::uint32_t index) {
+            std::uint16_t number;
+            std::memcpy(&number, indexData + 2 * index, sizeof(number));
+            return static_cast<std::uint32_t>(number);
+        };
+        drawVertices(call.argument(0), count, vertexAt);
+    }
     call.finish(3);
 }
 // SetVertexData4f(register, x, y, z, w).

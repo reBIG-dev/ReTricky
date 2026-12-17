@@ -45,6 +45,36 @@ struct ScreenUniforms {
     float unused[2] = {};
 };
 
+// Uniforms for program.vert.hlsl, one set per draw (see ProgramDraw).
+struct ProgramUniforms {
+    Uint32 programStart = 0; // Byte addresses in the frame data.
+    Uint32 instructionCount = 0;
+    Uint32 constantsStart = 0;
+    Uint32 unused = 0;
+    float screen[4] = {kGameWidth, kGameHeight, 0, 0};
+    float textureScaleU[4] = {};
+    float textureScaleV[4] = {};
+    Uint32 attributes[16][4] = {}; // Offset, stride, type, components.
+    float attributeValues[16][4] = {};
+};
+static_assert(sizeof(ProgramUniforms) == 576, "Must match Draw in program.vert.hlsl");
+
+// One shader in each form the GPU interfaces take.
+struct ShaderCode {
+    const std::uint8_t* spirv;
+    std::size_t spirvSize;
+    const std::uint8_t* dxil;
+    std::size_t dxilSize;
+    const std::uint8_t* msl;
+    std::size_t mslSize;
+};
+
+template <std::size_t SpirvSize, std::size_t DxilSize, std::size_t MslSize>
+ShaderCode shaderCode(const std::uint8_t (&spirv)[SpirvSize], const std::uint8_t (&dxil)[DxilSize],
+                      const std::uint8_t (&msl)[MslSize]) {
+    return {spirv, SpirvSize, dxil, DxilSize, msl, MslSize};
+}
+
 // ---- The chip's settings in SDL's terms ----
 // RenderStates holds the numbers the Xbox graphics chip uses (OpenGL's).
 
@@ -250,7 +280,7 @@ CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderSt
         return uniforms;
     }
     const auto& words = pixelShader->definition;
-    for (int stage = 0; stage < 8; ++stage) {
+    for (std::size_t stage = 0; stage < 8; ++stage) {
         uniforms.rgbInputs[stage] = words[kRgbInputs + stage];
         uniforms.alphaInputs[stage] = words[kAlphaInputs + stage];
         uniforms.rgbOutputs[stage] = words[kRgbOutputs + stage];
@@ -310,14 +340,19 @@ class GpuDrawer final : public FrameDrawer {
         SDL_ReleaseGPUTexture(device_, white_);
         SDL_ReleaseGPUTexture(device_, picture_);
         SDL_ReleaseGPUTexture(device_, depth_);
-        SDL_ReleaseGPUBuffer(device_, vertexBuffer_);
-        SDL_ReleaseGPUTransferBuffer(device_, vertexUpload_);
+        for (FrameBuffer* buffer : {&vertexBuffer_, &frameDataBuffer_, &indexBuffer_}) {
+            SDL_ReleaseGPUBuffer(device_, buffer->buffer);
+            SDL_ReleaseGPUTransferBuffer(device_, buffer->upload);
+        }
         SDL_ReleaseGPUSampler(device_, sampler_);
         SDL_ReleaseGPUSampler(device_, pictureSampler_);
-        for (auto& entry : pipelines_) {
-            SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
+        for (auto* pipelines : {&pipelines_, &programPipelines_}) {
+            for (auto& entry : *pipelines) {
+                SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
+            }
         }
         SDL_ReleaseGPUShader(device_, vertexShader_);
+        SDL_ReleaseGPUShader(device_, programVertexShader_);
         SDL_ReleaseGPUShader(device_, fragmentShader_);
         SDL_ReleaseWindowFromGPUDevice(device_, window_);
         SDL_DestroyGPUDevice(device_);
@@ -329,7 +364,7 @@ class GpuDrawer final : public FrameDrawer {
         SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
                                       SDL_GPU_PRESENTMODE_VSYNC);
         if (!chooseDepthFormat() || !makeShaders() || !makeSamplers() ||
-            pipelineFor(RenderStates{}) == nullptr) {
+            pipelineFor(RenderStates{}, false) == nullptr) {
             return false;
         }
         white_ = makeTexture(1, 1, SDL_GPU_TEXTUREUSAGE_SAMPLER);
@@ -385,6 +420,10 @@ class GpuDrawer final : public FrameDrawer {
         return description_.c_str();
     }
 
+    bool runsVertexPrograms() const override {
+        return programVertexShader_ != nullptr;
+    }
+
   private:
     struct UploadedTexture {
         std::shared_ptr<const TextureImage> image; // Keeps the key alive.
@@ -398,6 +437,20 @@ class GpuDrawer final : public FrameDrawer {
         Uint32 firstVertex = 0;
         Uint32 vertexCount = 0;
         SDL_GPUTextureSamplerBinding textures[kTextureStages] = {};
+
+        // For draws whose vertex program the GPU runs: where their triangles
+        // are in the frame's index buffer, and their uniforms.
+        Uint32 firstIndex = 0;
+        Uint32 indexCount = 0;
+        ProgramUniforms program;
+    };
+
+    // A GPU buffer filled anew every frame, with the transfer buffer that
+    // fills it.
+    struct FrameBuffer {
+        SDL_GPUBuffer* buffer = nullptr;
+        SDL_GPUTransferBuffer* upload = nullptr;
+        Uint32 capacity = 0;
     };
 
     void logGpuError(const char* what) {
@@ -429,31 +482,32 @@ class GpuDrawer final : public FrameDrawer {
         return false;
     }
 
-    SDL_GPUShader* makeShader(SDL_GPUShaderStage stage) {
-        const bool vertex = stage == SDL_GPU_SHADERSTAGE_VERTEX;
+    SDL_GPUShader* makeShader(SDL_GPUShaderStage stage, const ShaderCode& code, Uint32 samplers,
+                              Uint32 storageBuffers) {
         const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device_);
         SDL_GPUShaderCreateInfo info{};
         info.stage = stage;
         info.entrypoint = "main";
         if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
             info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-            info.code = vertex ? screen_vert_spv : screen_frag_spv;
-            info.code_size = vertex ? sizeof(screen_vert_spv) : sizeof(screen_frag_spv);
+            info.code = code.spirv;
+            info.code_size = code.spirvSize;
         } else if (formats & SDL_GPU_SHADERFORMAT_DXIL) {
             info.format = SDL_GPU_SHADERFORMAT_DXIL;
-            info.code = vertex ? screen_vert_dxil : screen_frag_dxil;
-            info.code_size = vertex ? sizeof(screen_vert_dxil) : sizeof(screen_frag_dxil);
+            info.code = code.dxil;
+            info.code_size = code.dxilSize;
         } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
             info.format = SDL_GPU_SHADERFORMAT_MSL;
-            info.code = vertex ? screen_vert_msl : screen_frag_msl;
-            info.code_size = vertex ? sizeof(screen_vert_msl) : sizeof(screen_frag_msl);
+            info.code = code.msl;
+            info.code_size = code.mslSize;
             info.entrypoint = "main0"; // SPIRV-Cross names Metal entry points so.
         } else {
             retricky::core::logError("window", "The GPU takes no shader format ReTricky has");
             return nullptr;
         }
         info.num_uniform_buffers = 1;
-        info.num_samplers = vertex ? 0 : kTextureStages;
+        info.num_samplers = samplers;
+        info.num_storage_buffers = storageBuffers;
         SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
         if (shader == nullptr) {
             logGpuError("Could not make a shader");
@@ -462,25 +516,36 @@ class GpuDrawer final : public FrameDrawer {
     }
 
     bool makeShaders() {
-        vertexShader_ = makeShader(SDL_GPU_SHADERSTAGE_VERTEX);
-        fragmentShader_ = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT);
+        vertexShader_ =
+            makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
+                       shaderCode(screen_vert_spv, screen_vert_dxil, screen_vert_msl), 0, 0);
+        fragmentShader_ = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT,
+                                     shaderCode(screen_frag_spv, screen_frag_dxil, screen_frag_msl),
+                                     kTextureStages, 0);
+        // Without this one, the game's vertex programs run on the processor.
+        programVertexShader_ =
+            makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
+                       shaderCode(program_vert_spv, program_vert_dxil, program_vert_msl), 0, 1);
         return vertexShader_ != nullptr && fragmentShader_ != nullptr;
     }
 
     // The pipeline for a draw's render states, made the first time they are
     // used. Null if it cannot be made.
-    SDL_GPUGraphicsPipeline* pipelineFor(const RenderStates& states) {
+    // runsProgram: for draws whose vertex program the GPU runs
+    // (program.vert.hlsl), else for ready-made vertices (screen.vert.hlsl).
+    SDL_GPUGraphicsPipeline* pipelineFor(const RenderStates& states, bool runsProgram) {
+        auto& pipelines = runsProgram ? programPipelines_ : pipelines_;
         const RenderStates key = pipelineKey(states);
-        auto found = pipelines_.find(key);
-        if (found != pipelines_.end()) {
+        auto found = pipelines.find(key);
+        if (found != pipelines.end()) {
             return found->second;
         }
-        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key);
-        pipelines_.emplace(key, pipeline);
+        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key, runsProgram);
+        pipelines.emplace(key, pipeline);
         return pipeline;
     }
 
-    SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states) {
+    SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states, bool runsProgram) {
         SDL_GPUVertexBufferDescription buffer{};
         buffer.slot = 0;
         buffer.pitch = sizeof(GpuVertex);
@@ -510,12 +575,17 @@ class GpuDrawer final : public FrameDrawer {
         target.blend_state.color_write_mask = colourComponents(states.colourMask);
 
         SDL_GPUGraphicsPipelineCreateInfo info{};
-        info.vertex_shader = vertexShader_;
         info.fragment_shader = fragmentShader_;
-        info.vertex_input_state.vertex_buffer_descriptions = &buffer;
-        info.vertex_input_state.num_vertex_buffers = 1;
-        info.vertex_input_state.vertex_attributes = attributes;
-        info.vertex_input_state.num_vertex_attributes = kAttributeCount;
+        if (runsProgram) {
+            // The shader reads the vertices from the frame data itself.
+            info.vertex_shader = programVertexShader_;
+        } else {
+            info.vertex_shader = vertexShader_;
+            info.vertex_input_state.vertex_buffer_descriptions = &buffer;
+            info.vertex_input_state.num_vertex_buffers = 1;
+            info.vertex_input_state.vertex_attributes = attributes;
+            info.vertex_input_state.num_vertex_attributes = kAttributeCount;
+        }
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
         info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -695,6 +765,10 @@ class GpuDrawer final : public FrameDrawer {
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
         vertices_.clear();
         prepared_.clear();
+        frameData_.clear();
+        indices_.clear();
+        frameInstructions_.clear();
+        frameConstants_.clear();
         for (const Batch& batch : frame.batches) {
             PreparedBatch prepared;
             prepared.firstVertex = static_cast<Uint32>(vertices_.size());
@@ -715,54 +789,127 @@ class GpuDrawer final : public FrameDrawer {
                 for (const Vertex& vertex : batch.triangles) {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
+            } else if (batch.kind == Batch::Kind::kProgram && batch.program) {
+                for (int stage = 0; stage < kTextureStages; ++stage) {
+                    prepared.textures[stage].texture =
+                        textureFor(copy, batch.settings.textures[stage], frameNumber);
+                }
+                prepareProgramDraw(*batch.program, prepared);
             }
             prepared.vertexCount = static_cast<Uint32>(vertices_.size()) - prepared.firstVertex;
             prepared_.push_back(prepared);
         }
-        uploadVertices(copy);
+        const auto byteCount = [](const auto& items) {
+            return static_cast<Uint32>(items.size() * sizeof(items[0]));
+        };
+        if (!upload(copy, vertexBuffer_, SDL_GPU_BUFFERUSAGE_VERTEX, vertices_.data(),
+                    byteCount(vertices_))) {
+            vertices_.clear();
+        }
+        if (!upload(copy, frameDataBuffer_, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
+                    frameData_.data(), byteCount(frameData_)) ||
+            !upload(copy, indexBuffer_, SDL_GPU_BUFFERUSAGE_INDEX, indices_.data(),
+                    byteCount(indices_))) {
+            indices_.clear();
+        }
         SDL_EndGPUCopyPass(copy);
     }
 
-    void uploadVertices(SDL_GPUCopyPass* copy) {
-        if (vertices_.empty()) {
+    // Adds bytes to the frame data, at a multiple of 4 bytes (the shader
+    // reads whole words), and returns where they start.
+    Uint32 addFrameData(const void* data, std::size_t bytes) {
+        frameData_.resize((frameData_.size() + 3) / 4 * 4);
+        const auto start = static_cast<Uint32>(frameData_.size());
+        const auto* first = static_cast<const std::byte*>(data);
+        frameData_.insert(frameData_.end(), first, first + bytes);
+        return start;
+    }
+
+    // Puts a draw's instructions, constants and vertex data into the frame
+    // data (instructions and constants once per frame, however many draws
+    // share them), its triangles into the frame's indices, and fills in its
+    // uniforms.
+    void prepareProgramDraw(const ProgramDraw& draw, PreparedBatch& prepared) {
+        if (!draw.instructions || !draw.constants || draw.instructions->empty()) {
             return;
         }
-        const Uint32 bytes = static_cast<Uint32>(vertices_.size() * sizeof(GpuVertex));
-        if (bytes > vertexCapacity_) {
+        ProgramUniforms& uniforms = prepared.program;
+        auto instructions = frameInstructions_.find(draw.instructions.get());
+        if (instructions == frameInstructions_.end()) {
+            const std::vector<std::uint32_t>& words = *draw.instructions;
+            const Uint32 start = addFrameData(words.data(), words.size() * sizeof(words[0]));
+            instructions = frameInstructions_.emplace(draw.instructions.get(), start).first;
+        }
+        uniforms.programStart = instructions->second;
+        uniforms.instructionCount = static_cast<Uint32>(draw.instructions->size() / 4);
+
+        auto constants = frameConstants_.find(draw.constants.get());
+        if (constants == frameConstants_.end()) {
+            const Uint32 start = addFrameData(draw.constants->data(), sizeof(*draw.constants));
+            constants = frameConstants_.emplace(draw.constants.get(), start).first;
+        }
+        uniforms.constantsStart = constants->second;
+
+        const Uint32 vertexDataStart = addFrameData(draw.vertexData.data(), draw.vertexData.size());
+        for (std::size_t i = 0; i < draw.attributes.size(); ++i) {
+            const ProgramDraw::Attribute& attribute = draw.attributes[i];
+            uniforms.attributes[i][0] = vertexDataStart + attribute.offset;
+            uniforms.attributes[i][1] = attribute.stride;
+            uniforms.attributes[i][2] = attribute.type;
+            uniforms.attributes[i][3] = attribute.components;
+            std::copy(attribute.value.begin(), attribute.value.end(), uniforms.attributeValues[i]);
+        }
+        for (int stage = 0; stage < kTextureStages; ++stage) {
+            uniforms.textureScaleU[stage] = draw.textureScaleU[static_cast<std::size_t>(stage)];
+            uniforms.textureScaleV[stage] = draw.textureScaleV[static_cast<std::size_t>(stage)];
+        }
+
+        prepared.firstIndex = static_cast<Uint32>(indices_.size());
+        prepared.indexCount = static_cast<Uint32>(draw.indices.size());
+        indices_.insert(indices_.end(), draw.indices.begin(), draw.indices.end());
+    }
+
+    // Copies a frame's worth of data into a GPU buffer, making the buffer
+    // bigger first if needed. Returns false if it could not.
+    bool upload(SDL_GPUCopyPass* copy, FrameBuffer& target, SDL_GPUBufferUsageFlags usage,
+                const void* data, Uint32 bytes) {
+        if (bytes == 0) {
+            return true;
+        }
+        if (bytes > target.capacity) {
             // Grow to the next power of two, so this rarely happens.
             Uint32 capacity = 64 * 1024;
             while (capacity < bytes) {
                 capacity *= 2;
             }
-            SDL_ReleaseGPUBuffer(device_, vertexBuffer_);
-            SDL_ReleaseGPUTransferBuffer(device_, vertexUpload_);
+            SDL_ReleaseGPUBuffer(device_, target.buffer);
+            SDL_ReleaseGPUTransferBuffer(device_, target.upload);
             SDL_GPUBufferCreateInfo bufferInfo{};
-            bufferInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+            bufferInfo.usage = usage;
             bufferInfo.size = capacity;
-            vertexBuffer_ = SDL_CreateGPUBuffer(device_, &bufferInfo);
+            target.buffer = SDL_CreateGPUBuffer(device_, &bufferInfo);
             SDL_GPUTransferBufferCreateInfo transferInfo{};
             transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
             transferInfo.size = capacity;
-            vertexUpload_ = SDL_CreateGPUTransferBuffer(device_, &transferInfo);
-            vertexCapacity_ = (vertexBuffer_ && vertexUpload_) ? capacity : 0;
-            if (vertexCapacity_ == 0) {
-                logGpuError("Could not make room for the frame's vertices");
-                vertices_.clear();
-                return;
+            target.upload = SDL_CreateGPUTransferBuffer(device_, &transferInfo);
+            target.capacity = (target.buffer && target.upload) ? capacity : 0;
+            if (target.capacity == 0) {
+                logGpuError("Could not make room for the frame's drawing data");
+                return false;
             }
         }
         // Cycling lets the GPU finish the last frame while this one is filled.
-        void* mapped = SDL_MapGPUTransferBuffer(device_, vertexUpload_, true);
+        void* mapped = SDL_MapGPUTransferBuffer(device_, target.upload, true);
         if (mapped == nullptr) {
-            vertices_.clear();
-            return;
+            return false;
         }
-        std::memcpy(mapped, vertices_.data(), bytes);
-        SDL_UnmapGPUTransferBuffer(device_, vertexUpload_);
+        std::memcpy(mapped, data, bytes);
+        SDL_UnmapGPUTransferBuffer(device_, target.upload);
 
-        SDL_GPUTransferBufferLocation source{vertexUpload_, 0};
-        SDL_GPUBufferRegion destination{vertexBuffer_, 0, bytes};
+        SDL_GPUTransferBufferLocation source{target.upload, 0};
+        SDL_GPUBufferRegion destination{target.buffer, 0, bytes};
         SDL_UploadToGPUBuffer(copy, &source, &destination, true);
+        return true;
     }
 
     SDL_GPURenderPass* beginPicturePass(SDL_GPUCommandBuffer* commands,
@@ -785,16 +932,21 @@ class GpuDrawer final : public FrameDrawer {
         depth.stencil_store_op = hasStencil_ ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
 
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, &depth);
-        if (pass != nullptr && vertexCapacity_ != 0) {
-            SDL_GPUBufferBinding binding{vertexBuffer_, 0};
+        if (pass != nullptr && !vertices_.empty()) {
+            SDL_GPUBufferBinding binding{vertexBuffer_.buffer, 0};
             SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+        }
+        if (pass != nullptr && !indices_.empty()) {
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &frameDataBuffer_.buffer, 1);
+            SDL_GPUBufferBinding binding{indexBuffer_.buffer, 0};
+            SDL_BindGPUIndexBuffer(pass, &binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
         }
         return pass;
     }
 
     void drawBatches(SDL_GPUCommandBuffer* commands, const Frame& frame) {
-        const ScreenUniforms uniforms;
-        SDL_PushGPUVertexUniformData(commands, 0, &uniforms, sizeof(uniforms));
+        const ScreenUniforms screenUniforms;
+        bool screenUniformsSet = false; // Program draws set uniforms of their own.
 
         const std::uint32_t argb = frame.clearColour;
         const SDL_FColor clearColour{static_cast<float>((argb >> 16) & 0xFF) / 255.0f,
@@ -817,11 +969,13 @@ class GpuDrawer final : public FrameDrawer {
                 }
                 continue;
             }
-            if (prepared.vertexCount == 0 || vertices_.empty()) {
+            const bool runsProgram = batch.kind == Batch::Kind::kProgram;
+            if (runsProgram ? (prepared.indexCount == 0 || indices_.empty())
+                            : (prepared.vertexCount == 0 || vertices_.empty())) {
                 continue;
             }
             const RenderStates& states = batch.settings.states;
-            SDL_GPUGraphicsPipeline* pipeline = pipelineFor(states);
+            SDL_GPUGraphicsPipeline* pipeline = pipelineFor(states, runsProgram);
             if (pipeline == nullptr) {
                 continue;
             }
@@ -839,7 +993,20 @@ class GpuDrawer final : public FrameDrawer {
             const CombinerUniforms combiners =
                 combinerUniforms(batch.settings.pixelShader.get(), states);
             SDL_PushGPUFragmentUniformData(commands, 0, &combiners, sizeof(combiners));
-            SDL_DrawGPUPrimitives(pass, prepared.vertexCount, 1, prepared.firstVertex, 0);
+            if (runsProgram) {
+                SDL_PushGPUVertexUniformData(commands, 0, &prepared.program,
+                                             sizeof(prepared.program));
+                screenUniformsSet = false;
+                SDL_DrawGPUIndexedPrimitives(pass, prepared.indexCount, 1, prepared.firstIndex, 0,
+                                             0);
+            } else {
+                if (!screenUniformsSet) {
+                    SDL_PushGPUVertexUniformData(commands, 0, &screenUniforms,
+                                                 sizeof(screenUniforms));
+                    screenUniformsSet = true;
+                }
+                SDL_DrawGPUPrimitives(pass, prepared.vertexCount, 1, prepared.firstVertex, 0);
+            }
         }
         SDL_EndGPURenderPass(pass);
     }
@@ -928,7 +1095,9 @@ class GpuDrawer final : public FrameDrawer {
     bool hasStencil_ = false;
     SDL_GPUShader* vertexShader_ = nullptr;
     SDL_GPUShader* fragmentShader_ = nullptr;
+    SDL_GPUShader* programVertexShader_ = nullptr; // Runs the game's vertex programs.
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> pipelines_;
+    std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> programPipelines_;
     SDL_GPUSampler* sampler_ = nullptr;        // Game textures: repeat at the edges.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
 
@@ -943,11 +1112,18 @@ class GpuDrawer final : public FrameDrawer {
     Uint32 fullScreenHeight_ = 0;
     std::shared_ptr<const TextureImage> fullScreenImage_;
 
-    std::vector<GpuVertex> vertices_;
+    // The frame's drawing data, gathered by prepare() and uploaded each frame.
     std::vector<PreparedBatch> prepared_;
-    SDL_GPUBuffer* vertexBuffer_ = nullptr;
-    SDL_GPUTransferBuffer* vertexUpload_ = nullptr;
-    Uint32 vertexCapacity_ = 0;
+    std::vector<GpuVertex> vertices_; // Ready-made vertices.
+    FrameBuffer vertexBuffer_;
+    std::vector<std::byte> frameData_; // Programs, constants and vertex data.
+    FrameBuffer frameDataBuffer_;
+    std::vector<std::uint32_t> indices_; // Triangles of draws that run programs.
+    FrameBuffer indexBuffer_;
+    // Where each program's instructions and each set of constants are in
+    // the frame data.
+    std::map<const void*, Uint32> frameInstructions_;
+    std::map<const void*, Uint32> frameConstants_;
 };
 
 } // namespace

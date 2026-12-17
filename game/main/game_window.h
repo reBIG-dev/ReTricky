@@ -12,6 +12,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -108,6 +109,48 @@ struct DrawSettings {
 
     bool operator==(const DrawSettings& other) const;
 };
+
+// A 3D draw whose vertices the GPU works out itself, by running the game's
+// own vertex program for each one (game/shaders/program.vert.hlsl), instead
+// of the processor doing it (see docs/graphics/3d-drawing.md).
+struct ProgramDraw {
+    // Where one of the program's inputs (v0 to v15) comes from.
+    struct Attribute {
+        std::uint32_t offset = 0;     // In vertexData, for vertex number 0.
+        std::uint32_t stride = 0;     // Bytes from one vertex to the next.
+        std::uint32_t type = 0;       // Number type, as Direct3D numbers them.
+        std::uint32_t components = 0; // 0: not in vertexData; use value instead.
+        std::array<float, 4> value = {0, 0, 0, 1};
+    };
+
+    // The program's instructions, four words each. Shared by every draw that
+    // uses the program.
+    std::shared_ptr<const std::vector<std::uint32_t>> instructions;
+
+    // The 192 constants (x, y, z, w each), shared while they do not change.
+    std::shared_ptr<const std::array<float, 192 * 4>> constants;
+
+    std::array<Attribute, 16> attributes;
+
+    // A copy of the game's vertex data that the draw uses.
+    std::vector<std::byte> vertexData;
+
+    // The triangles: three vertex numbers each.
+    std::vector<std::uint32_t> indices;
+
+    // Texture coordinate scale per stage, for textures whose coordinates are
+    // in texels rather than 0 to 1.
+    std::array<float, kTextureStages> textureScaleU = {1, 1, 1, 1};
+    std::array<float, kTextureStages> textureScaleV = {1, 1, 1, 1};
+};
+
+// True if the window draws with the GPU and can take ProgramDraws. If not
+// (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),
+// the programs are run on the processor and drawn with drawTriangles.
+bool gpuRunsVertexPrograms();
+
+// Adds a draw whose vertices the GPU works out to the frame being drawn.
+void drawProgram(const DrawSettings& settings, std::shared_ptr<const ProgramDraw> draw);
 
 // Fills the frame being drawn with a colour given as 0xAARRGGBB, removing
 // everything drawn into it so far.

@@ -41,3 +41,9 @@ retricky_add_unit_test(kernel_address_allocator_test unit/kernel/address_allocat
 
 retricky_add_unit_test(kernel_file_system_test unit/kernel/file_system_test.cpp
     LIBRARIES retricky::kernel)
+
+# The vertex program runner lives with the game's code; its test builds that
+# one source file directly.
+retricky_add_unit_test(game_vertex_program_test unit/game/vertex_program_test.cpp)
+target_sources(game_vertex_program_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/vertex_program.cpp")
+target_include_directories(game_vertex_program_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")

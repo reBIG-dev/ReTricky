@@ -23,10 +23,12 @@ struct Batch {
         kTriangles,  // Triangles, three vertices each.
         kFullScreen, // The texture alone, over the whole screen.
         kClearDepth, // Clears the depth and stencil buffers; the picture stays.
+        kProgram,    // A draw whose vertices the GPU works out (ProgramDraw).
     };
     Kind kind = Kind::kTriangles;
     DrawSettings settings; // For full-screen pictures, only texture 0 is used.
     std::vector<Vertex> triangles;
+    std::shared_ptr<const ProgramDraw> program; // For kProgram.
 };
 
 struct Frame {
@@ -46,6 +48,11 @@ class FrameDrawer {
 
     // For the log: how the frames are drawn.
     virtual const char* description() const = 0;
+
+    // True if this drawer can draw Batch::Kind::kProgram batches.
+    virtual bool runsVertexPrograms() const {
+        return false;
+    }
 };
 
 // The game's picture size, which the drawers scale to the window.

@@ -84,6 +84,20 @@ struct Instruction {
     bool last = false;
 };
 
+// Running a program for a group of vertices together, one instruction at a
+// time for all of them, is many times faster than running the whole program
+// for one vertex after another: each instruction is looked at once per group,
+// and the processor can do the same sum for several vertices in one step.
+constexpr std::size_t kGroupSize = 64;
+
+// One register for a group of vertices: each component (x, y, z, w) holds
+// one value per vertex.
+struct GroupVector {
+    std::array<std::array<float, kGroupSize>, 4> components;
+};
+using GroupInputs = std::array<GroupVector, kInputCount>;
+using GroupOutputs = std::array<GroupVector, kOutputCount>;
+
 class Program {
   public:
     // Reads a program from the chip commands Direct3D keeps in a vertex shader
@@ -101,8 +115,28 @@ class Program {
     // constants are not const.
     void run(const Inputs& inputs, Constants& constants, Outputs& outputs) const;
 
+    // True if the program writes constants. Such a program must be run one
+    // vertex at a time with run(), as each vertex can change what the next
+    // one reads.
+    bool writesConstants() const {
+        return writesConstants_;
+    }
+
+    // The program's instructions as the chip takes them, four words each, for
+    // running it on the GPU (game/shaders/program.vert.hlsl).
+    const std::vector<std::uint32_t>& instructionWords() const {
+        return instructionWords_;
+    }
+
+    // Runs the program for the first count vertices of a group (count is at
+    // most kGroupSize). Only for programs that do not write constants.
+    void runGroup(std::size_t count, const GroupInputs& inputs, const Constants& constants,
+                  GroupOutputs& outputs) const;
+
   private:
     std::vector<Instruction> instructions_;
+    std::vector<std::uint32_t> instructionWords_;
+    bool writesConstants_ = false;
 };
 
 } // namespace vertex_program

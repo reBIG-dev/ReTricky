@@ -77,9 +77,8 @@ Examples from the title menu:
    a short program for the Xbox graphics chip (13 to 23 instructions in the
    title menu). ReTricky reads the program, then runs it for each vertex with
    the constants the game set, giving positions, colours and texture
-   coordinates ready to draw. This copies the Xbox exactly, needs no shader
-   translation, and is fast enough for the vertex counts of a 2001 game. It
-   can move to the GPU later if a profile says so.
+   coordinates ready to draw. This copies the Xbox exactly and needs no shader
+   translation. It proved too slow and moved to the GPU (see Speed).
 2. **Draw with the SDL3 GPU API**, with a depth buffer, one vertex layout and a
    small set of ReTricky's own shaders.
 3. **Pixel shaders:** the Xbox's are register combiner settings, not programs.
@@ -87,6 +86,75 @@ Examples from the title menu:
    uniforms, covers them.
 4. Render states (blending, depth, culling, fog) from the game's deferred
    render-state table (see direct3d-replacement.md).
+
+## Speed
+
+Measured on the user's main PC on 2026-12-17: 12 to 14 frames a second in
+the menus and 3 in the lounge and in a race. The title screen alone draws
+about 850 draws and 74,000 vertices a frame, so running the programs is the
+largest cost. What was done:
+
+- **Groups of vertices.** `Program::runGroup` runs a program for up to 64
+  vertices together, one instruction at a time for all of them, instead of the
+  whole program for one vertex after another. Each register holds one value
+  per vertex, so the sums are simple loops the compiler can turn into
+  several-at-once processor instructions. About 8 times faster than one vertex
+  at a time; a unit test (tests/unit/game/vertex_program_test.cpp) checks both
+  give the same results on random programs. Programs that write constants
+  still run one vertex at a time.
+- **Reading vertices.** The memory a draw uses is checked once, then attributes
+  and indices are read straight from it, and each vertex number is run once.
+  Large draws are split between the processor's cores. Triangles with no area
+  (strips use them to join pieces) are left out.
+- **Textures.** A texture is checked for changes each frame with a quick hash
+  of 256 small pieces of it, and in full only when that changes or once every
+  60 frames, instead of hashing every byte of every texture every frame.
+- **Pacing.** `Present` hands the frame over and waits only until the window
+  has taken it, so the game works on its next frame while the window shows
+  this one. It previously waited for two screen refreshes, which held the game
+  to half the refresh rate. The game is held to at most 60 frames a second, the
+  Xbox's rate, even on faster screens.
+- **Log.** Every 10 seconds the log gives the frame rate and the average time
+  per frame spent drawing, on textures, and waiting for the window.
+
+On the Linux VM (no GPU, game code built without optimisation) drawing at the
+title screen went from about 300 to 140 ms a frame. That was still too slow,
+so the programs now run on the GPU (next section).
+
+## Vertex programs on the GPU
+
+Chosen on 2026-12-17. Each 3D draw is handed to the window as a
+`ProgramDraw` (game_window.h) instead of finished triangles:
+
+- a copy of the vertex data the draw uses (each stream from its lowest to its
+  highest vertex number), with where each attribute sits in it, its stride,
+  its number type and component count;
+- the values of attributes set with `SetVertexData4f` (the matrices);
+- the program's instructions, exactly as the chip takes them (four words
+  each), and the 192 constants. Both are shared between draws while they do
+  not change;
+- the triangles as vertex numbers (an index list).
+
+gpu_drawer.cpp puts every draw's instructions, constants and vertex data into
+one storage buffer per frame and the triangles into one index buffer, and
+draws each with a set of uniforms saying where its parts are.
+game/shaders/program.vert.hlsl reads the attributes from the storage buffer
+(any alignment, every number type), then steps through the program one
+instruction at a time, the same way vertex_program.cpp does, and multiplies
+the position back by w so the GPU can clip triangles that reach behind the
+camera (the processor version had to leave those out).
+
+The processor version is still used when there is no GPU (SDL's simple
+renderer), for programs that write constants (none seen yet), and when the
+environment variable `RETRICKY_CPU_VERTEX_PROGRAMS` is set, which is handy for
+comparing the two.
+
+Checked: a test quad in a GPU test program (attributes of two number types,
+one not on a 4-byte boundary, a constant) and the game on the Linux VM with a
+software Vulkan driver: the menus look the same both ways and the lounge
+matches the user's screenshot from their main PC. On the VM, the game's
+drawing time fell from about 140 to 9 ms a frame. The software Vulkan driver
+itself is far too slow to judge the GPU's side; that needs a real GPU.
 
 ## Wider screens
 
@@ -194,3 +262,8 @@ software Vulkan driver: intro videos, menus and the title screen draw, and the
 yellow layer is gone. Not yet compared with the real game picture by picture.
 Still to do: clipping triangles that cross the camera plane (they are skipped
 for now), culling, fog, and pixel shader constants set while drawing.
+
+2026-12-17 evening: speed work (see Speed), then the vertex programs moved
+to the GPU (see Vertex programs on the GPU), which also clips triangles that
+cross the camera plane. Not yet measured on Windows. Still to do: culling,
+fog, and pixel shader constants set while drawing.

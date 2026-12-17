@@ -268,6 +268,211 @@ void writeMasked(Vector& target, const Vector& value, int mask) {
     }
 }
 
+// ---- Running a group of vertices together ----
+
+using Lanes = std::array<float, kGroupSize>; // One value per vertex of a group.
+
+// Which sources an instruction reads. The MAC operation reads a, b and c as
+// its operations need; the ILU operation reads only c.
+bool readsA(const Instruction& instruction) {
+    return instruction.macOperation != kMacNone;
+}
+
+bool readsB(const Instruction& instruction) {
+    switch (instruction.macOperation) {
+    case kMacNone:
+    case kMacMove:
+    case kMacAdd:
+    case kMacLoadAddress:
+        return false;
+    default:
+        return true;
+    }
+}
+
+bool readsC(const Instruction& instruction) {
+    return instruction.macOperation == kMacAdd || instruction.macOperation == kMacMultiplyAdd ||
+           instruction.iluOperation != kIluNone;
+}
+
+// Everything one run of a program for a group can read and write. It is
+// large, so each thread keeps one rather than making it anew for each group.
+struct GroupMachine {
+    const GroupInputs* inputs = nullptr;
+    const Constants* constants = nullptr;
+    GroupOutputs* outputs = nullptr;
+    std::size_t count = 0;
+    std::array<GroupVector, kTemporaryCount> temporaries;
+    std::array<int, kGroupSize> address; // a0.x of each vertex.
+
+    // An instruction's sources and results.
+    GroupVector a, b, c, macResult, iluResult;
+
+    GroupVector& temporary(int number) {
+        if (number == kPositionTemporary) {
+            return (*outputs)[kPosition];
+        }
+        return temporaries[static_cast<std::size_t>(std::clamp(number, 0, kTemporaryCount - 1))];
+    }
+
+    // Reads a source for every vertex of the group into result, swizzled and
+    // negated as the source says.
+    void read(const Instruction& instruction, const Instruction::Source& source,
+              GroupVector& result) {
+        for (std::size_t component = 0; component < 4; ++component) {
+            const std::size_t from = static_cast<std::size_t>(source.swizzle[component]);
+            Lanes& out = result.components[component];
+            switch (source.kind) {
+            case kFromTemporary:
+                std::copy_n(temporary(source.temporaryRegister).components[from].begin(), count,
+                            out.begin());
+                break;
+            case kFromInput:
+                std::copy_n(
+                    (*inputs)[static_cast<std::size_t>(instruction.input)].components[from].begin(),
+                    count, out.begin());
+                break;
+            case kFromConstant:
+                if (instruction.relativeConstant) {
+                    // Each vertex may have its own address register.
+                    for (std::size_t lane = 0; lane < count; ++lane) {
+                        const int index =
+                            std::clamp(instruction.constant + address[lane], 0, kConstantCount - 1);
+                        out[lane] =
+                            (*constants)[static_cast<std::size_t>(index)][static_cast<int>(from)];
+                    }
+                } else {
+                    const int index = std::clamp(instruction.constant, 0, kConstantCount - 1);
+                    const float value =
+                        (*constants)[static_cast<std::size_t>(index)][static_cast<int>(from)];
+                    std::fill_n(out.begin(), count, value);
+                }
+                break;
+            default:
+                std::fill_n(out.begin(), count, 0.0f);
+                break;
+            }
+            if (source.negate) {
+                for (std::size_t lane = 0; lane < count; ++lane) {
+                    out[lane] = -out[lane];
+                }
+            }
+        }
+    }
+};
+
+// The MAC operation for every vertex of a group.
+void runMacGroup(int operation, const GroupVector& a, const GroupVector& b, const GroupVector& c,
+                 std::size_t count, std::array<int, kGroupSize>& address, GroupVector& result) {
+    // The same sum on each component, for every vertex.
+    auto eachComponent = [&](auto sum) {
+        for (std::size_t i = 0; i < 4; ++i) {
+            const Lanes& ai = a.components[i];
+            const Lanes& bi = b.components[i];
+            const Lanes& ci = c.components[i];
+            Lanes& out = result.components[i];
+            for (std::size_t lane = 0; lane < count; ++lane) {
+                out[lane] = sum(ai[lane], bi[lane], ci[lane]);
+            }
+        }
+    };
+    // One number per vertex, written to all four components.
+    auto everyComponent = [&](auto sum) {
+        for (std::size_t lane = 0; lane < count; ++lane) {
+            const float value = sum(lane);
+            for (std::size_t i = 0; i < 4; ++i) {
+                result.components[i][lane] = value;
+            }
+        }
+    };
+    const Lanes& ax = a.components[0];
+    const Lanes& ay = a.components[1];
+    const Lanes& az = a.components[2];
+    const Lanes& aw = a.components[3];
+    const Lanes& bx = b.components[0];
+    const Lanes& by = b.components[1];
+    const Lanes& bz = b.components[2];
+    const Lanes& bw = b.components[3];
+
+    switch (operation) {
+    case kMacMove:
+        result = a;
+        break;
+    case kMacMultiply:
+        eachComponent([](float x, float y, float) { return x * y; });
+        break;
+    case kMacAdd:
+        eachComponent([](float x, float, float z) { return x + z; });
+        break;
+    case kMacMultiplyAdd:
+        eachComponent([](float x, float y, float z) { return x * y + z; });
+        break;
+    case kMacDot3:
+        everyComponent(
+            [&](std::size_t i) { return ax[i] * bx[i] + ay[i] * by[i] + az[i] * bz[i]; });
+        break;
+    case kMacDotHomogeneous:
+        everyComponent(
+            [&](std::size_t i) { return ax[i] * bx[i] + ay[i] * by[i] + az[i] * bz[i] + bw[i]; });
+        break;
+    case kMacDot4:
+        everyComponent([&](std::size_t i) {
+            return ax[i] * bx[i] + ay[i] * by[i] + az[i] * bz[i] + aw[i] * bw[i];
+        });
+        break;
+    case kMacDistance:
+        for (std::size_t i = 0; i < count; ++i) {
+            result.components[0][i] = 1.0f;
+            result.components[1][i] = ay[i] * by[i];
+            result.components[2][i] = az[i];
+            result.components[3][i] = bw[i];
+        }
+        break;
+    case kMacMinimum:
+        eachComponent([](float x, float y, float) { return std::min(x, y); });
+        break;
+    case kMacMaximum:
+        eachComponent([](float x, float y, float) { return std::max(x, y); });
+        break;
+    case kMacSetLessThan:
+        eachComponent([](float x, float y, float) { return x < y ? 1.0f : 0.0f; });
+        break;
+    case kMacSetGreaterOrEqual:
+        eachComponent([](float x, float y, float) { return x >= y ? 1.0f : 0.0f; });
+        break;
+    case kMacLoadAddress:
+        for (std::size_t i = 0; i < count; ++i) {
+            address[i] = static_cast<int>(std::floor(ax[i]));
+        }
+        result = {};
+        break;
+    default:
+        result = {};
+        break;
+    }
+}
+
+// The ILU operation for every vertex of a group. These are rare (about one
+// per program), so each vertex simply goes through the one-vertex version.
+void runIluGroup(int operation, const GroupVector& c, std::size_t count, GroupVector& result) {
+    for (std::size_t lane = 0; lane < count; ++lane) {
+        const Vector value = runIlu(operation, {c.components[0][lane], c.components[1][lane],
+                                                c.components[2][lane], c.components[3][lane]});
+        for (int i = 0; i < 4; ++i) {
+            result.components[static_cast<std::size_t>(i)][lane] = value[i];
+        }
+    }
+}
+
+void writeMaskedGroup(GroupVector& target, const GroupVector& value, int mask, std::size_t count) {
+    // Mask bits: x = 8, y = 4, z = 2, w = 1.
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (mask & (8 >> i)) {
+            std::copy_n(value.components[i].begin(), count, target.components[i].begin());
+        }
+    }
+}
+
 } // namespace
 
 Program Program::fromCommands(std::span<const std::uint32_t> words) {
@@ -293,6 +498,12 @@ Program Program::fromCommands(std::span<const std::uint32_t> words) {
         const Instruction instruction =
             decode(programWords[first + 1], programWords[first + 2], programWords[first + 3]);
         program.instructions_.push_back(instruction);
+        program.instructionWords_.insert(
+            program.instructionWords_.end(), programWords.begin() + static_cast<long>(first),
+            programWords.begin() + static_cast<long>(first + kWordsPerInstruction));
+        if (instruction.outputMask != 0 && !instruction.outputIsRegister) {
+            program.writesConstants_ = true;
+        }
         if (instruction.last) {
             break;
         }
@@ -332,6 +543,63 @@ void Program::run(const Inputs& inputs, Constants& constants, Outputs& outputs) 
                 writeMasked(constants[static_cast<std::size_t>(instruction.outputAddress)], result,
                             instruction.outputMask);
             }
+        }
+        if (instruction.last) {
+            break;
+        }
+    }
+}
+
+void Program::runGroup(std::size_t count, const GroupInputs& inputs, const Constants& constants,
+                       GroupOutputs& outputs) const {
+    static thread_local GroupMachine machine;
+    machine.inputs = &inputs;
+    machine.constants = &constants;
+    machine.outputs = &outputs;
+    machine.count = count;
+    machine.temporaries = {};
+    machine.address = {};
+
+    for (const Instruction& instruction : instructions_) {
+        // Both operations read their sources before anything is written.
+        if (readsA(instruction)) {
+            machine.read(instruction, instruction.a, machine.a);
+        }
+        if (readsB(instruction)) {
+            machine.read(instruction, instruction.b, machine.b);
+        }
+        if (readsC(instruction)) {
+            machine.read(instruction, instruction.c, machine.c);
+        }
+
+        // An operation that is not used gives zeros, should the output take
+        // its result.
+        if (instruction.macOperation == kMacNone) {
+            machine.macResult = {};
+        } else {
+            runMacGroup(instruction.macOperation, machine.a, machine.b, machine.c, count,
+                        machine.address, machine.macResult);
+            if (instruction.macOperation != kMacLoadAddress) {
+                writeMaskedGroup(machine.temporary(instruction.temporary), machine.macResult,
+                                 instruction.temporaryMask, count);
+            }
+        }
+        if (instruction.iluOperation == kIluNone) {
+            machine.iluResult = {};
+        } else {
+            runIluGroup(instruction.iluOperation, machine.c, count, machine.iluResult);
+            const int temporary =
+                instruction.macOperation != kMacNone ? kIluTemporaryWithMac : instruction.temporary;
+            writeMaskedGroup(machine.temporary(temporary), machine.iluResult,
+                             instruction.iluTemporaryMask, count);
+        }
+
+        if (instruction.outputMask != 0 && instruction.outputIsRegister &&
+            instruction.outputAddress < kOutputCount) {
+            const GroupVector& result =
+                instruction.outputFromIlu ? machine.iluResult : machine.macResult;
+            writeMaskedGroup(outputs[static_cast<std::size_t>(instruction.outputAddress)], result,
+                             instruction.outputMask, count);
         }
         if (instruction.last) {
             break;

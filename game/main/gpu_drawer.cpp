@@ -11,6 +11,7 @@
 #include "frame_drawer.h"
 
 #include "compiled_shaders.h"
+#include "program_shader_cache.h"
 
 #include "retricky/core/log.h"
 
@@ -21,7 +22,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <tuple>
 
@@ -31,6 +34,11 @@ namespace {
 
 // Textures not used for this many frames are removed from the GPU.
 constexpr std::uint64_t kTextureUnusedFrames = 300;
+
+// At most this many pipelines for the vertex programs' own shaders are made
+// in one frame, as making one can take the GPU driver a while. Draws that
+// would need more use the general program shader for that frame.
+constexpr int kNewOwnShaderPipelinesPerFrame = 4;
 
 // How often the window's own timings are written to the log.
 constexpr std::chrono::seconds kStatisticsInterval(10);
@@ -52,8 +60,9 @@ struct WindowStatistics {
     double submitting = 0;       // Handing them to the GPU.
     std::uint64_t batches = 0;
     std::uint64_t programDraws = 0;
-    std::uint64_t corners = 0;   // Triangle corners drawn (three per triangle).
-    std::uint64_t dataBytes = 0; // Vertices, programs and constants uploaded.
+    std::uint64_t ownShaderDraws = 0; // Program draws with the program's own shader.
+    std::uint64_t corners = 0;        // Triangle corners drawn (three per triangle).
+    std::uint64_t dataBytes = 0;      // Vertices, programs and constants uploaded.
     std::uint64_t textureUploads = 0;
     std::uint64_t textureBytes = 0;
 };
@@ -246,6 +255,22 @@ struct PipelineKeyLess {
     }
 };
 
+// A pipeline for a vertex program's own shader (see program_shader_cache.h):
+// one per shader and render states.
+struct OwnShaderPipelineKey {
+    SDL_GPUShader* vertexShader;
+    RenderStates states;
+};
+
+struct OwnShaderPipelineKeyLess {
+    bool operator()(const OwnShaderPipelineKey& a, const OwnShaderPipelineKey& b) const {
+        if (a.vertexShader != b.vertexShader) {
+            return std::less<SDL_GPUShader*>()(a.vertexShader, b.vertexShader);
+        }
+        return PipelineKeyLess()(a.states, b.states);
+    }
+};
+
 // Uniforms for screen.frag.hlsl: the game's pixel shader, rearranged into
 // the order the shader reads it. Each stage's words are the game's own.
 struct CombinerUniforms {
@@ -379,6 +404,10 @@ class GpuDrawer final : public FrameDrawer {
                 SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
             }
         }
+        for (auto& entry : ownShaderPipelines_) {
+            SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
+        }
+        programShaders_.reset(); // Releases its shaders.
         SDL_ReleaseGPUShader(device_, vertexShader_);
         SDL_ReleaseGPUShader(device_, programVertexShader_);
         SDL_ReleaseGPUShader(device_, fragmentShader_);
@@ -389,8 +418,15 @@ class GpuDrawer final : public FrameDrawer {
     // Makes everything that lasts the whole game. Returns false if something
     // could not be made (the reason is logged).
     bool start() {
+        // Mailbox shows the newest finished frame at each screen refresh, without
+        // tearing. Unlike plain vsync, a frame that takes the GPU a little longer
+        // than one refresh does not have to wait for the refresh after next, so
+        // the frame rate does not drop straight to half the refresh rate.
+        const bool mailbox =
+            SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_MAILBOX);
         SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
-                                      SDL_GPU_PRESENTMODE_VSYNC);
+                                      mailbox ? SDL_GPU_PRESENTMODE_MAILBOX
+                                              : SDL_GPU_PRESENTMODE_VSYNC);
         if (!chooseDepthFormat() || !makeShaders() || !makeSamplers() ||
             pipelineFor(RenderStates{}, false) == nullptr) {
             return false;
@@ -399,6 +435,15 @@ class GpuDrawer final : public FrameDrawer {
         if (white_ == nullptr) {
             return false;
         }
+        // Setting RETRICKY_NO_PROGRAM_SHADERS keeps every program on the
+        // general shader, to compare the two.
+        if (programVertexShader_ != nullptr &&
+            SDL_getenv("RETRICKY_NO_PROGRAM_SHADERS") == nullptr) {
+            programShaders_ = std::make_unique<ProgramShaderCache>(device_);
+            if (!programShaders_->start()) {
+                programShaders_.reset();
+            }
+        }
         const std::uint32_t whitePixel = 0xFFFFFFFF;
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device_);
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
@@ -406,7 +451,14 @@ class GpuDrawer final : public FrameDrawer {
         SDL_EndGPUCopyPass(copy);
         SDL_SubmitGPUCommandBuffer(commands);
 
-        description_ = std::string("SDL GPU (") + SDL_GetGPUDeviceDriver(device_) + ")";
+        // For example "SDL GPU (direct3d12, NVIDIA GeForce RTX 3070, mailbox)".
+        description_ = std::string("SDL GPU (") + SDL_GetGPUDeviceDriver(device_);
+        const char* gpuName = SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device_),
+                                                    SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr);
+        if (gpuName != nullptr) {
+            description_ += std::string(", ") + gpuName;
+        }
+        description_ += mailbox ? ", mailbox)" : ", vsync)";
         return true;
     }
 
@@ -428,6 +480,10 @@ class GpuDrawer final : public FrameDrawer {
         if (window != nullptr) {
             makePictureFor(windowHeight);
         }
+        if (programShaders_) {
+            programShaders_->collectFinished();
+        }
+        newOwnShaderPipelines_ = 0;
 
         const Clock::time_point prepareStart = Clock::now();
         prepare(commands, frame, frameNumber);
@@ -585,7 +641,29 @@ class GpuDrawer final : public FrameDrawer {
         return pipeline;
     }
 
-    SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states, bool runsProgram) {
+    // The pipeline for a vertex program's own shader with these render
+    // states. Null if it cannot be made, or not this frame.
+    SDL_GPUGraphicsPipeline* ownShaderPipelineFor(const RenderStates& states,
+                                                  SDL_GPUShader* vertexShader) {
+        const OwnShaderPipelineKey key{vertexShader, pipelineKey(states)};
+        auto found = ownShaderPipelines_.find(key);
+        if (found != ownShaderPipelines_.end()) {
+            return found->second;
+        }
+        if (newOwnShaderPipelines_ >= kNewOwnShaderPipelinesPerFrame) {
+            return nullptr;
+        }
+        ++newOwnShaderPipelines_;
+        // Kept even if null, so that it is not tried again.
+        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key.states, true, vertexShader);
+        ownShaderPipelines_.emplace(key, pipeline);
+        return pipeline;
+    }
+
+    // ownVertexShader: for draws whose vertex program has its own shader
+    // (runsProgram must then be true).
+    SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states, bool runsProgram,
+                                          SDL_GPUShader* ownVertexShader = nullptr) {
         SDL_GPUVertexBufferDescription buffer{};
         buffer.slot = 0;
         buffer.pitch = sizeof(GpuVertex);
@@ -616,7 +694,11 @@ class GpuDrawer final : public FrameDrawer {
 
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.fragment_shader = fragmentShader_;
-        if (runsProgram) {
+        if (ownVertexShader != nullptr) {
+            // Both shaders are compiled the same way (see program_shader_cache.h).
+            info.vertex_shader = ownVertexShader;
+            info.fragment_shader = programShaders_->fragmentShader();
+        } else if (runsProgram) {
             // The shader reads the vertices from the frame data itself.
             info.vertex_shader = programVertexShader_;
         } else {
@@ -1023,7 +1105,19 @@ class GpuDrawer final : public FrameDrawer {
                 continue;
             }
             const RenderStates& states = batch.settings.states;
-            SDL_GPUGraphicsPipeline* pipeline = pipelineFor(states, runsProgram);
+            SDL_GPUGraphicsPipeline* pipeline = nullptr;
+            if (runsProgram && programShaders_) {
+                SDL_GPUShader* ownShader = programShaders_->shaderFor(batch.program->instructions);
+                if (ownShader != nullptr) {
+                    pipeline = ownShaderPipelineFor(states, ownShader);
+                }
+                if (pipeline != nullptr) {
+                    ++statistics_.ownShaderDraws;
+                }
+            }
+            if (pipeline == nullptr) {
+                pipeline = pipelineFor(states, runsProgram);
+            }
             if (pipeline == nullptr) {
                 continue;
             }
@@ -1131,16 +1225,17 @@ class GpuDrawer final : public FrameDrawer {
         }
         const double seconds = std::chrono::duration<double>(now - s.intervalStart).count();
         const auto frames = static_cast<double>(s.frames);
-        char text[400];
+        char text[480];
         std::snprintf(
             text, sizeof(text),
             "%.0f frames shown a second (ms per frame: waiting for the screen and GPU "
             "%.1f, preparing %.1f, recording %.1f, submitting %.1f). Per frame: %.0f batches, %.0f "
-            "program draws, %.0f corners, %.0f KB of data, %.1f texture uploads "
-            "(%.0f KB); %zu textures on the GPU",
+            "program draws (%.0f with their own shader), %.0f corners, %.0f KB of data, "
+            "%.1f texture uploads (%.0f KB); %zu textures on the GPU",
             frames / seconds, s.waitingForScreen / frames, s.preparing / frames,
             s.recording / frames, s.submitting / frames, static_cast<double>(s.batches) / frames,
-            static_cast<double>(s.programDraws) / frames, static_cast<double>(s.corners) / frames,
+            static_cast<double>(s.programDraws) / frames,
+            static_cast<double>(s.ownShaderDraws) / frames, static_cast<double>(s.corners) / frames,
             static_cast<double>(s.dataBytes) / frames / 1024.0,
             static_cast<double>(s.textureUploads) / frames,
             static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size());
@@ -1177,6 +1272,11 @@ class GpuDrawer final : public FrameDrawer {
     SDL_GPUShader* programVertexShader_ = nullptr; // Runs the game's vertex programs.
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> pipelines_;
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> programPipelines_;
+    // The vertex programs' own shaders, if this PC can compile them.
+    std::unique_ptr<ProgramShaderCache> programShaders_;
+    std::map<OwnShaderPipelineKey, SDL_GPUGraphicsPipeline*, OwnShaderPipelineKeyLess>
+        ownShaderPipelines_;
+    int newOwnShaderPipelines_ = 0;            // Made this frame.
     SDL_GPUSampler* sampler_ = nullptr;        // Game textures: repeat at the edges.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
 

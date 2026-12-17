@@ -115,7 +115,11 @@ largest cost. What was done:
   earlier frame, the new frame replaces the one waiting for it, so a slow
   window shows fewer frames but the game itself keeps its speed. (It used to
   wait until the window had taken each frame, which slowed the game down
-  whenever the window fell behind.)
+  whenever the window fell behind.) The window uses the GPU's "mailbox"
+  presentation where available: it shows the newest finished frame at each
+  screen refresh without tearing, so a frame that takes the GPU slightly
+  longer than one refresh does not halve the frame rate as plain vsync does.
+  The first `window` line of the log names the GPU and the presentation used.
 - **Textures on the GPU.** When the game replaces a texture's picture (its
   contents changed), the GPU copy of the old picture is released at once
   rather than after 300 unused frames.
@@ -165,6 +169,57 @@ software Vulkan driver: the menus look the same both ways and the lounge
 matches the user's screenshot from their main PC. On the VM, the game's
 drawing time fell from about 140 to 9 ms a frame. The software Vulkan driver
 itself is far too slow to judge the GPU's side; that needs a real GPU.
+
+## Each program its own shader
+
+Measured on the user's main PC on 2026-12-17: the game itself kept up (55 to
+59 frames a second), but the window showed only about 32 at character select
+and in races, waiting 25 to 28 ms a frame for the GPU. That wait grew with
+the number of triangle corners (about 4 ms at 27,000, 26 ms at 130,000 to
+190,000), so the cost was program.vert.hlsl: for every vertex it reads each
+instruction from memory, takes it apart and picks the operation, which is
+slow work for a GPU.
+
+Chosen on 2026-12-17: each vertex program gets a shader of its own
+(game/main/program_shader.cpp). The program's instructions become plain HLSL
+statements one after another, with the registers as ordinary variables, so
+the GPU only does the sums. The shader has the same data, uniforms and output
+as program.vert.hlsl and shares its helper functions (reading attributes and
+constants, the longer operations), so a draw can use either.
+
+The shaders are compiled while the game runs
+(game/main/program_shader_cache.cpp). The first time a program is drawn, its
+shader is queued and a background thread compiles it; until it is ready, that
+program's draws use program.vert.hlsl. Then the shader is made on the window
+thread. Pipelines for the new shaders are made at most 4 a frame, as making
+one can take the driver a while; draws that would need more wait a frame on
+the general shader. The log has a line for each shader made and for the first
+one that fails, with the compiler's message; the `window` line counts how many
+program draws used their own shader. Setting the environment variable
+`RETRICKY_NO_PROGRAM_SHADERS` keeps every program on the general shader, to
+compare the two.
+
+Only Windows can compile shaders yet: it uses the shader compiler that is part
+of Windows (`d3dcompiler_47.dll`, loaded while running, so nothing more ships
+with ReTricky). It makes shader model 5.1 code, which SDL's Direct3D 12 driver
+takes as "DXBC". So that a pipeline does not mix that with the shader model 6
+code of the shaders built into ReTricky, screen.frag.hlsl is compiled the same
+way when the game starts (its source is built into the program) and used for
+these pipelines; if that fails, no program gets its own shader. On Vulkan and
+Metal (Linux, macOS, or Windows set to Vulkan) every program keeps
+program.vert.hlsl for now; doing the same there needs a compiler for those, or
+writing SPIR-V or Metal directly.
+
+Checked: 300 random programs (about a million output values, every attribute
+type, odd addresses) give the same numbers through their own shaders as
+through program.vert.hlsl and the processor version, apart from the sign of
+zero in a reciprocal of -0 when the attribute types are mixed. In the GPU test
+program (on Vulkan, with a test compiler standing in for the Windows one) the
+whole path runs: the shader is compiled in the background, the draw switches
+to it, and the picture is the same pixel for pixel. A unit test
+(tests/unit/game/program_shader_test.cpp) checks what is written. The Windows
+compiler itself could not be run here, so the first Windows log will show
+whether everything compiles there.
 
 ## Wider screens
 
@@ -277,3 +332,8 @@ for now), culling, fog, and pixel shader constants set while drawing.
 to the GPU (see Vertex programs on the GPU), which also clips triangles that
 cross the camera plane. Not yet measured on Windows. Still to do: culling,
 fog, and pixel shader constants set while drawing.
+
+2026-12-17 night: on Windows the window kept 32 frames a second at
+character select and in races, limited by program.vert.hlsl on the GPU, so
+each program now gets a shader of its own (see Each program its own shader).
+Windows only for now.

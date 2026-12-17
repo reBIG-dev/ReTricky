@@ -50,3 +50,9 @@ retricky_add_unit_test(kernel_file_system_test unit/kernel/file_system_test.cpp
 retricky_add_unit_test(game_vertex_program_test unit/game/vertex_program_test.cpp)
 target_sources(game_vertex_program_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/vertex_program.cpp")
 target_include_directories(game_vertex_program_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_program_shader_test unit/game/program_shader_test.cpp)
+target_sources(game_program_shader_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main/program_shader.cpp"
+    "${PROJECT_SOURCE_DIR}/game/main/vertex_program.cpp")
+target_include_directories(game_program_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")

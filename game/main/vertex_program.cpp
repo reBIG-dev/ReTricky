@@ -23,48 +23,6 @@ constexpr std::uint32_t kProgramMethodFirst = 0x0B00;
 constexpr std::uint32_t kProgramMethodEnd = 0x0B80;
 constexpr int kWordsPerInstruction = 4;
 
-// The operations.
-enum MacOperation : int {
-    kMacNone = 0,
-    kMacMove = 1,
-    kMacMultiply = 2,
-    kMacAdd = 3,
-    kMacMultiplyAdd = 4,
-    kMacDot3 = 5,
-    kMacDotHomogeneous = 6,
-    kMacDot4 = 7,
-    kMacDistance = 8,
-    kMacMinimum = 9,
-    kMacMaximum = 10,
-    kMacSetLessThan = 11,
-    kMacSetGreaterOrEqual = 12,
-    kMacLoadAddress = 13,
-};
-
-enum IluOperation : int {
-    kIluNone = 0,
-    kIluMove = 1,
-    kIluReciprocal = 2,
-    kIluReciprocalClamped = 3,
-    kIluReciprocalSquareRoot = 4,
-    kIluExponent = 5,
-    kIluLogarithm = 6,
-    kIluLighting = 7,
-};
-
-// Where a source reads from.
-enum SourceKind : int {
-    kFromTemporary = 1,
-    kFromInput = 2,
-    kFromConstant = 3,
-};
-
-// Temporary register 12 is the output position.
-constexpr int kPositionTemporary = 12;
-
-// When an instruction does both operations, the ILU result goes to r1.
-constexpr int kIluTemporaryWithMac = 1;
-
 int field(std::uint32_t word, int firstBit, int bitCount) {
     return static_cast<int>((word >> firstBit) & ((1u << bitCount) - 1u));
 }
@@ -72,6 +30,8 @@ int field(std::uint32_t word, int firstBit, int bitCount) {
 bool flag(std::uint32_t word, int bit) {
     return ((word >> bit) & 1u) != 0;
 }
+
+} // namespace
 
 Instruction decode(std::uint32_t word1, std::uint32_t word2, std::uint32_t word3) {
     Instruction instruction;
@@ -110,6 +70,29 @@ Instruction decode(std::uint32_t word1, std::uint32_t word2, std::uint32_t word3
     instruction.last = flag(word3, 0);
     return instruction;
 }
+
+bool readsA(const Instruction& instruction) {
+    return instruction.macOperation != kMacNone;
+}
+
+bool readsB(const Instruction& instruction) {
+    switch (instruction.macOperation) {
+    case kMacNone:
+    case kMacMove:
+    case kMacAdd:
+    case kMacLoadAddress:
+        return false;
+    default:
+        return true;
+    }
+}
+
+bool readsC(const Instruction& instruction) {
+    return instruction.macOperation == kMacAdd || instruction.macOperation == kMacMultiplyAdd ||
+           instruction.iluOperation != kIluNone;
+}
+
+namespace {
 
 // Everything one run of a program can read and write.
 struct Machine {
@@ -271,29 +254,6 @@ void writeMasked(Vector& target, const Vector& value, int mask) {
 // ---- Running a group of vertices together ----
 
 using Lanes = std::array<float, kGroupSize>; // One value per vertex of a group.
-
-// Which sources an instruction reads. The MAC operation reads a, b and c as
-// its operations need; the ILU operation reads only c.
-bool readsA(const Instruction& instruction) {
-    return instruction.macOperation != kMacNone;
-}
-
-bool readsB(const Instruction& instruction) {
-    switch (instruction.macOperation) {
-    case kMacNone:
-    case kMacMove:
-    case kMacAdd:
-    case kMacLoadAddress:
-        return false;
-    default:
-        return true;
-    }
-}
-
-bool readsC(const Instruction& instruction) {
-    return instruction.macOperation == kMacAdd || instruction.macOperation == kMacMultiplyAdd ||
-           instruction.iluOperation != kIluNone;
-}
 
 // Everything one run of a program for a group can read and write. It is
 // large, so each thread keeps one rather than making it anew for each group.

@@ -1,0 +1,36 @@
+// Compiling HLSL shaders while the game runs.
+//
+// Used for the shaders written for each game vertex program (see
+// program_shader.h). Only Windows has a shader compiler built in:
+// d3dcompiler_47.dll, part of Windows, which makes Direct3D shader model 5.1
+// code (DXBC) that SDL's Direct3D 12 driver takes. Elsewhere nothing can be
+// compiled yet, and the vertex programs all share program.vert.hlsl.
+//
+// shader_compiler_windows.cpp and shader_compiler_none.cpp each implement
+// this; the build picks one.
+
+#pragma once
+
+#include <SDL3/SDL_gpu.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace shader_compiler {
+
+struct CompiledShader {
+    SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
+    std::vector<std::uint8_t> code;
+};
+
+// True if shaders can be compiled for this GPU device. how then says what
+// compiles them, for the log.
+bool available(SDL_GPUDevice* device, std::string& how);
+
+// Compiles HLSL source whose entry point is main. Returns false and fills in
+// error if it could not. Can be called from any thread.
+bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader& compiled,
+             std::string& error);
+
+} // namespace shader_compiler

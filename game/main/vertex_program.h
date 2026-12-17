@@ -51,6 +51,48 @@ enum Output : int {
     kTexture3 = 12,
 };
 
+// The operations an instruction can do.
+enum MacOperation : int {
+    kMacNone = 0,
+    kMacMove = 1,
+    kMacMultiply = 2,
+    kMacAdd = 3,
+    kMacMultiplyAdd = 4,
+    kMacDot3 = 5,
+    kMacDotHomogeneous = 6,
+    kMacDot4 = 7,
+    kMacDistance = 8,
+    kMacMinimum = 9,
+    kMacMaximum = 10,
+    kMacSetLessThan = 11,
+    kMacSetGreaterOrEqual = 12,
+    kMacLoadAddress = 13,
+};
+
+enum IluOperation : int {
+    kIluNone = 0,
+    kIluMove = 1,
+    kIluReciprocal = 2,
+    kIluReciprocalClamped = 3,
+    kIluReciprocalSquareRoot = 4,
+    kIluExponent = 5,
+    kIluLogarithm = 6,
+    kIluLighting = 7,
+};
+
+// Where a source reads from.
+enum SourceKind : int {
+    kFromTemporary = 1,
+    kFromInput = 2,
+    kFromConstant = 3,
+};
+
+// Temporary register 12 is the output position.
+constexpr int kPositionTemporary = 12;
+
+// When an instruction does both operations, the ILU result goes to r1.
+constexpr int kIluTemporaryWithMac = 1;
+
 using Inputs = std::array<Vector, kInputCount>;
 using Outputs = std::array<Vector, kOutputCount>;
 using Constants = std::array<Vector, kConstantCount>;
@@ -83,6 +125,15 @@ struct Instruction {
     bool outputFromIlu = false;    // Which operation's result goes to the output.
     bool last = false;
 };
+
+// Splits an instruction's last three words (the first is unused) into fields.
+Instruction decode(std::uint32_t word1, std::uint32_t word2, std::uint32_t word3);
+
+// Which sources an instruction reads. The MAC operation reads a, b and c as
+// its operation needs; the ILU operation reads only c.
+bool readsA(const Instruction& instruction);
+bool readsB(const Instruction& instruction);
+bool readsC(const Instruction& instruction);
 
 // Running a program for a group of vertices together, one instruction at a
 // time for all of them, is many times faster than running the whole program

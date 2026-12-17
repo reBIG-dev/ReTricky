@@ -36,6 +36,10 @@ include(EmbedFiles)
 file(GLOB RETRICKY_COMPILED_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/compiled/*")
 retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/compiled_shaders.h"
     ${RETRICKY_COMPILED_SHADERS})
+# The pixel shader's source too, compiled while the game runs for the vertex
+# programs' own shaders (see main/program_shader_cache.h).
+retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen.frag.hlsl")
 
 add_executable(retricky
     main/game_input.cpp
@@ -43,12 +47,21 @@ add_executable(retricky
     main/gpu_drawer.cpp
     main/main.cpp
     main/lifted_code_bridge.c
+    main/program_shader.cpp
+    main/program_shader_cache.cpp
     main/replaced_functions.cpp
     main/replaced_direct3d.cpp
     main/replaced_directsound.cpp
     main/software_drawer.cpp
     main/vertex_program.cpp
     main/xbox_texture.cpp)
+# Only Windows has a shader compiler built in (see main/shader_compiler.h).
+# It is loaded while the game runs, so nothing more is linked.
+if(WIN32)
+    target_sources(retricky PRIVATE main/shader_compiler_windows.cpp)
+else()
+    target_sources(retricky PRIVATE main/shader_compiler_none.cpp)
+endif()
 target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel SDL3::SDL3-static)
 # SYSTEM: the bridge includes the generated header, whose warnings are not ours.
 target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")

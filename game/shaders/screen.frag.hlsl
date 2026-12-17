@@ -59,7 +59,11 @@ static const uint kEfProduct = 0xF;          // Final stage only
 
 uint stageWord(uint4 words[2], uint stage)
 {
-    return words[stage / 4][stage % 4];
+    // Picks the component without indexing it, which the Windows shader
+    // compiler (used for some pipelines, see program_shader_cache.h) needs.
+    uint4 four = words[stage / 4];
+    uint component = stage % 4;
+    return component == 0 ? four.x : component == 1 ? four.y : component == 2 ? four.z : four.w;
 }
 
 // Texture stage modes (5 bits per stage in setup.w).

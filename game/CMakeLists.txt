@@ -36,12 +36,13 @@ include(EmbedFiles)
 file(GLOB RETRICKY_COMPILED_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/compiled/*")
 retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/compiled_shaders.h"
     ${RETRICKY_COMPILED_SHADERS})
-# The pixel shader's source too, compiled while the game runs for the vertex
-# programs' own shaders (see main/program_shader_cache.h).
+# The vertex shader's source too, compiled while the game runs alongside the
+# shaders written for the game's own (see main/program_shader_cache.h).
 retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen.frag.hlsl")
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen.vert.hlsl")
 
 add_executable(retricky
+    main/combiner_shader.cpp
     main/game_input.cpp
     main/game_window.cpp
     main/gpu_drawer.cpp

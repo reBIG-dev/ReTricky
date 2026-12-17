@@ -60,7 +60,7 @@ struct WindowStatistics {
     double submitting = 0;       // Handing them to the GPU.
     std::uint64_t batches = 0;
     std::uint64_t programDraws = 0;
-    std::uint64_t ownShaderDraws = 0; // Program draws with the program's own shader.
+    std::uint64_t ownShaderDraws = 0; // Batches drawn with shaders written for them.
     std::uint64_t corners = 0;        // Triangle corners drawn (three per triangle).
     std::uint64_t dataBytes = 0;      // Vertices, programs and constants uploaded.
     std::uint64_t textureUploads = 0;
@@ -255,10 +255,11 @@ struct PipelineKeyLess {
     }
 };
 
-// A pipeline for a vertex program's own shader (see program_shader_cache.h):
-// one per shader and render states.
+// A pipeline for shaders written for the game's own (see
+// program_shader_cache.h): one per pair of shaders and render states.
 struct OwnShaderPipelineKey {
     SDL_GPUShader* vertexShader;
+    SDL_GPUShader* pixelShader;
     RenderStates states;
 };
 
@@ -266,6 +267,9 @@ struct OwnShaderPipelineKeyLess {
     bool operator()(const OwnShaderPipelineKey& a, const OwnShaderPipelineKey& b) const {
         if (a.vertexShader != b.vertexShader) {
             return std::less<SDL_GPUShader*>()(a.vertexShader, b.vertexShader);
+        }
+        if (a.pixelShader != b.pixelShader) {
+            return std::less<SDL_GPUShader*>()(a.pixelShader, b.pixelShader);
         }
         return PipelineKeyLess()(a.states, b.states);
     }
@@ -435,8 +439,8 @@ class GpuDrawer final : public FrameDrawer {
         if (white_ == nullptr) {
             return false;
         }
-        // Setting RETRICKY_NO_PROGRAM_SHADERS keeps every program on the
-        // general shader, to compare the two.
+        // Setting RETRICKY_NO_PROGRAM_SHADERS keeps every draw on the general
+        // shaders, to compare the two.
         if (programVertexShader_ != nullptr &&
             SDL_getenv("RETRICKY_NO_PROGRAM_SHADERS") == nullptr) {
             programShaders_ = std::make_unique<ProgramShaderCache>(device_);
@@ -641,11 +645,12 @@ class GpuDrawer final : public FrameDrawer {
         return pipeline;
     }
 
-    // The pipeline for a vertex program's own shader with these render
+    // The pipeline for shaders written for the game's own, with these render
     // states. Null if it cannot be made, or not this frame.
-    SDL_GPUGraphicsPipeline* ownShaderPipelineFor(const RenderStates& states,
-                                                  SDL_GPUShader* vertexShader) {
-        const OwnShaderPipelineKey key{vertexShader, pipelineKey(states)};
+    SDL_GPUGraphicsPipeline* ownShaderPipelineFor(const RenderStates& states, bool runsProgram,
+                                                  SDL_GPUShader* vertexShader,
+                                                  SDL_GPUShader* pixelShader) {
+        const OwnShaderPipelineKey key{vertexShader, pixelShader, pipelineKey(states)};
         auto found = ownShaderPipelines_.find(key);
         if (found != ownShaderPipelines_.end()) {
             return found->second;
@@ -655,15 +660,18 @@ class GpuDrawer final : public FrameDrawer {
         }
         ++newOwnShaderPipelines_;
         // Kept even if null, so that it is not tried again.
-        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key.states, true, vertexShader);
+        SDL_GPUGraphicsPipeline* pipeline =
+            makePipeline(key.states, runsProgram, vertexShader, pixelShader);
         ownShaderPipelines_.emplace(key, pipeline);
         return pipeline;
     }
 
-    // ownVertexShader: for draws whose vertex program has its own shader
-    // (runsProgram must then be true).
+    // ownVertexShader and ownPixelShader: shaders written for the game's own
+    // (see program_shader_cache.h), used instead of the built-in ones. Both or
+    // neither.
     SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states, bool runsProgram,
-                                          SDL_GPUShader* ownVertexShader = nullptr) {
+                                          SDL_GPUShader* ownVertexShader = nullptr,
+                                          SDL_GPUShader* ownPixelShader = nullptr) {
         SDL_GPUVertexBufferDescription buffer{};
         buffer.slot = 0;
         buffer.pitch = sizeof(GpuVertex);
@@ -693,16 +701,13 @@ class GpuDrawer final : public FrameDrawer {
         target.blend_state.color_write_mask = colourComponents(states.colourMask);
 
         SDL_GPUGraphicsPipelineCreateInfo info{};
-        info.fragment_shader = fragmentShader_;
-        if (ownVertexShader != nullptr) {
-            // Both shaders are compiled the same way (see program_shader_cache.h).
-            info.vertex_shader = ownVertexShader;
-            info.fragment_shader = programShaders_->fragmentShader();
-        } else if (runsProgram) {
+        info.fragment_shader = ownPixelShader != nullptr ? ownPixelShader : fragmentShader_;
+        if (runsProgram) {
             // The shader reads the vertices from the frame data itself.
-            info.vertex_shader = programVertexShader_;
+            info.vertex_shader =
+                ownVertexShader != nullptr ? ownVertexShader : programVertexShader_;
         } else {
-            info.vertex_shader = vertexShader_;
+            info.vertex_shader = ownVertexShader != nullptr ? ownVertexShader : vertexShader_;
             info.vertex_input_state.vertex_buffer_descriptions = &buffer;
             info.vertex_input_state.num_vertex_buffers = 1;
             info.vertex_input_state.vertex_attributes = attributes;
@@ -1106,10 +1111,15 @@ class GpuDrawer final : public FrameDrawer {
             }
             const RenderStates& states = batch.settings.states;
             SDL_GPUGraphicsPipeline* pipeline = nullptr;
-            if (runsProgram && programShaders_) {
-                SDL_GPUShader* ownShader = programShaders_->shaderFor(batch.program->instructions);
-                if (ownShader != nullptr) {
-                    pipeline = ownShaderPipelineFor(states, ownShader);
+            if (programShaders_) {
+                // Both are asked for, so both get queued if they are new.
+                SDL_GPUShader* vertexShader =
+                    runsProgram ? programShaders_->vertexShaderFor(batch.program->instructions)
+                                : programShaders_->screenVertexShader();
+                SDL_GPUShader* pixelShader =
+                    programShaders_->pixelShaderFor(batch.settings.pixelShader);
+                if (vertexShader != nullptr && pixelShader != nullptr) {
+                    pipeline = ownShaderPipelineFor(states, runsProgram, vertexShader, pixelShader);
                 }
                 if (pipeline != nullptr) {
                     ++statistics_.ownShaderDraws;
@@ -1229,13 +1239,13 @@ class GpuDrawer final : public FrameDrawer {
         std::snprintf(
             text, sizeof(text),
             "%.0f frames shown a second (ms per frame: waiting for the screen and GPU "
-            "%.1f, preparing %.1f, recording %.1f, submitting %.1f). Per frame: %.0f batches, %.0f "
-            "program draws (%.0f with their own shader), %.0f corners, %.0f KB of data, "
+            "%.1f, preparing %.1f, recording %.1f, submitting %.1f). Per frame: %.0f batches "
+            "(%.0f with shaders of their own), %.0f program draws, %.0f corners, %.0f KB of data, "
             "%.1f texture uploads (%.0f KB); %zu textures on the GPU",
             frames / seconds, s.waitingForScreen / frames, s.preparing / frames,
             s.recording / frames, s.submitting / frames, static_cast<double>(s.batches) / frames,
-            static_cast<double>(s.programDraws) / frames,
-            static_cast<double>(s.ownShaderDraws) / frames, static_cast<double>(s.corners) / frames,
+            static_cast<double>(s.ownShaderDraws) / frames,
+            static_cast<double>(s.programDraws) / frames, static_cast<double>(s.corners) / frames,
             static_cast<double>(s.dataBytes) / frames / 1024.0,
             static_cast<double>(s.textureUploads) / frames,
             static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size());

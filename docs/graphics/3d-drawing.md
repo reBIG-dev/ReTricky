@@ -239,6 +239,37 @@ combiner stage. The registers are now separate variables, picked with
 stages, all input mappings, scaling, mux, dot products, two textures): the
 picture is the same pixel for pixel as before.
 
+Measured on the user's main PC the same night, by making the window small
+during a race: at 640 x 480 the race kept 50 to 60 frames a second with the
+GPU barely waiting, at 1280 x 960 about 30. So the cost is the work done for
+each pixel.
+
+## Each pixel shader its own shader
+
+So each of the game's pixel shaders now gets a shader of its own as well
+(game/main/combiner_shader.cpp), written and compiled the same way as the
+vertex programs' (see Each program its own shader): the registers each stage
+reads and writes, the input mappings, the scaling and the texture modes are
+all known when the shader is written, so only the sums are left for the GPU.
+The constant colours are left out of the shader (they stay uniforms), so pixel
+shaders that differ only in them share one. Draws with no pixel shader set get
+one too.
+
+A draw uses the written shaders once both its vertex shader and its pixel
+shader are ready; until then it uses the general ones. Draws of ready-made
+vertices (2D, videos) use a copy of screen.vert.hlsl compiled the same way, as
+a pipeline should not mix the two kinds of shader code. The Windows compiler
+now optimises lightly: the GPU driver optimises again anyway, and the highest
+level took up to 6 seconds per vertex shader and 19 seconds for the general
+pixel shader.
+
+Checked in the GPU test program (Vulkan, with a test compiler standing in for
+the Windows one): 96 random combiner settings, and the earlier test scene
+(blending, stencil, alpha test, dot products, the game's title-screen shader,
+a vertex program), give the same picture pixel for pixel as the general
+shaders. On the software GPU the random scene drew about four times faster.
+Unit test: tests/unit/game/combiner_shader_test.cpp.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the
@@ -357,3 +388,6 @@ each program now gets a shader of its own (see Each program its own shader).
 Windows only for now.
 Measured: that did not raise the frame rate, so the pixel shader's registers
 were moved out of an array (see Pixel shader registers).
+A test with a small window then showed the cost is per pixel, so each pixel
+shader now gets a shader of its own too (see Each pixel shader its own
+shader).

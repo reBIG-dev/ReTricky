@@ -63,9 +63,11 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
     const char* target = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "vs_5_1" : "ps_5_1";
     ID3DBlob* code = nullptr;
     ID3DBlob* messages = nullptr;
+    // Light optimisation: the GPU driver optimises the code again anyway, and
+    // the highest level took seconds per shader.
     const HRESULT result =
         d3dCompile(source.data(), source.size(), "retricky", nullptr, nullptr, "main", target,
-                   D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &messages);
+                   D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, &code, &messages);
     if (FAILED(result) || code == nullptr) {
         error = blobText(messages);
         if (error.empty()) {

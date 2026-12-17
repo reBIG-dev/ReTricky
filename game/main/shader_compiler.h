@@ -1,10 +1,10 @@
 // Compiling HLSL shaders while the game runs.
 //
-// Used for the shaders written for each game vertex program (see
-// program_shader.h). Only Windows has a shader compiler built in:
+// Used for the shaders written for each game vertex program and pixel shader
+// (see program_shader_cache.h). Only Windows has a shader compiler built in:
 // d3dcompiler_47.dll, part of Windows, which makes Direct3D shader model 5.1
 // code (DXBC) that SDL's Direct3D 12 driver takes. Elsewhere nothing can be
-// compiled yet, and the vertex programs all share program.vert.hlsl.
+// compiled yet, and every draw uses the general shaders.
 //
 // shader_compiler_windows.cpp and shader_compiler_none.cpp each implement
 // this; the build picks one.

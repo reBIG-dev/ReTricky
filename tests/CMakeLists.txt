@@ -56,3 +56,7 @@ target_sources(game_program_shader_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main/program_shader.cpp"
     "${PROJECT_SOURCE_DIR}/game/main/vertex_program.cpp")
 target_include_directories(game_program_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_combiner_shader_test unit/game/combiner_shader_test.cpp)
+target_sources(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/combiner_shader.cpp")
+target_include_directories(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")

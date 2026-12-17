@@ -46,19 +46,20 @@ class SoftwareDrawer final : public FrameDrawer {
         std::vector<SDL_Vertex> vertices;
         for (const Batch& batch : frame.batches) {
             if (batch.kind == Batch::Kind::kFullScreen) {
-                showFullScreen(batch.texture);
+                showFullScreen(batch.settings.textures[0]);
                 continue;
             }
             if (batch.kind != Batch::Kind::kTriangles) {
                 continue; // No depth buffer to clear.
             }
-            SDL_Texture* texture =
-                batch.texture ? uploadTexture(batch.texture, frameNumber) : nullptr;
+            SDL_Texture* texture = batch.settings.textures[0]
+                                       ? uploadTexture(batch.settings.textures[0], frameNumber)
+                                       : nullptr;
             vertices.clear();
             for (const Vertex& vertex : batch.triangles) {
-                vertices.push_back(SDL_Vertex{SDL_FPoint{vertex.x, vertex.y},
-                                              toFColor(vertex.colour),
-                                              SDL_FPoint{vertex.u, vertex.v}});
+                vertices.push_back(
+                    SDL_Vertex{SDL_FPoint{vertex.x, vertex.y}, toFColor(vertex.colour),
+                               SDL_FPoint{vertex.texture[0].u, vertex.texture[0].v}});
             }
             SDL_RenderGeometry(renderer_, texture, vertices.data(),
                                static_cast<int>(vertices.size()), nullptr, 0);

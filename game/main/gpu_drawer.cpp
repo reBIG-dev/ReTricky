@@ -21,6 +21,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <tuple>
 
 namespace game_window {
 
@@ -32,8 +33,9 @@ constexpr std::uint64_t kTextureUnusedFrames = 300;
 // The vertex layout the shaders read (screen.vert.hlsl).
 struct GpuVertex {
     float x, y, z, rhw;
-    float red, green, blue, alpha;
-    float u, v;
+    float diffuse[4];  // Red, green, blue, alpha from 0 to 1.
+    float specular[4]; // The same.
+    TextureCoordinates texture[kTextureStages];
 };
 
 // Uniforms for screen.vert.hlsl.
@@ -43,28 +45,256 @@ struct ScreenUniforms {
     float unused[2] = {};
 };
 
+// ---- The chip's settings in SDL's terms ----
+// RenderStates holds the numbers the Xbox graphics chip uses (OpenGL's).
+
+SDL_GPUBlendFactor blendFactor(std::uint32_t chipFactor) {
+    switch (chipFactor) {
+    case 0x0000:
+        return SDL_GPU_BLENDFACTOR_ZERO;
+    case 0x0001:
+        return SDL_GPU_BLENDFACTOR_ONE;
+    case 0x0300:
+        return SDL_GPU_BLENDFACTOR_SRC_COLOR;
+    case 0x0301:
+        return SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR;
+    case 0x0302:
+        return SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    case 0x0303:
+        return SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    case 0x0304:
+        return SDL_GPU_BLENDFACTOR_DST_ALPHA;
+    case 0x0305:
+        return SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA;
+    case 0x0306:
+        return SDL_GPU_BLENDFACTOR_DST_COLOR;
+    case 0x0307:
+        return SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR;
+    case 0x0308:
+        return SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE;
+    // SDL has one constant colour factor; the constant alpha ones use it too.
+    case 0x8001:
+    case 0x8003:
+        return SDL_GPU_BLENDFACTOR_CONSTANT_COLOR;
+    case 0x8002:
+    case 0x8004:
+        return SDL_GPU_BLENDFACTOR_ONE_MINUS_CONSTANT_COLOR;
+    default:
+        return SDL_GPU_BLENDFACTOR_ONE;
+    }
+}
+
+SDL_GPUBlendOp blendOperation(std::uint32_t chipEquation) {
+    switch (chipEquation) {
+    case 0x8007:
+        return SDL_GPU_BLENDOP_MIN;
+    case 0x8008:
+        return SDL_GPU_BLENDOP_MAX;
+    case 0x800A:
+        return SDL_GPU_BLENDOP_SUBTRACT;
+    case 0x800B:
+        return SDL_GPU_BLENDOP_REVERSE_SUBTRACT;
+    default:
+        return SDL_GPU_BLENDOP_ADD;
+    }
+}
+
+// The chip's comparisons are 0x200 (never) to 0x207 (always), in the same
+// order as SDL's, which start at 1.
+SDL_GPUCompareOp compareOperation(std::uint32_t chipFunction) {
+    if (chipFunction < 0x200 || chipFunction > 0x207) {
+        return SDL_GPU_COMPAREOP_ALWAYS;
+    }
+    return static_cast<SDL_GPUCompareOp>(chipFunction - 0x200 + SDL_GPU_COMPAREOP_NEVER);
+}
+
+SDL_GPUStencilOp stencilOperation(std::uint32_t chipOperation) {
+    switch (chipOperation) {
+    case 0x0000:
+        return SDL_GPU_STENCILOP_ZERO;
+    case 0x1E01:
+        return SDL_GPU_STENCILOP_REPLACE;
+    case 0x1E02:
+        return SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP;
+    case 0x1E03:
+        return SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP;
+    case 0x150A:
+        return SDL_GPU_STENCILOP_INVERT;
+    case 0x8507:
+        return SDL_GPU_STENCILOP_INCREMENT_AND_WRAP;
+    case 0x8508:
+        return SDL_GPU_STENCILOP_DECREMENT_AND_WRAP;
+    default:
+        return SDL_GPU_STENCILOP_KEEP;
+    }
+}
+
+SDL_GPUColorComponentFlags colourComponents(std::uint32_t chipMask) {
+    SDL_GPUColorComponentFlags flags = 0;
+    if (chipMask & 0x00010000) {
+        flags |= SDL_GPU_COLORCOMPONENT_R;
+    }
+    if (chipMask & 0x00000100) {
+        flags |= SDL_GPU_COLORCOMPONENT_G;
+    }
+    if (chipMask & 0x00000001) {
+        flags |= SDL_GPU_COLORCOMPONENT_B;
+    }
+    if (chipMask & 0x01000000) {
+        flags |= SDL_GPU_COLORCOMPONENT_A;
+    }
+    return flags;
+}
+
+// A pipeline is made for each combination of the render states that are
+// built into pipelines. The others (the alpha test, the stencil reference and
+// the blend colour) are given while drawing, so they are left out of the key.
+RenderStates pipelineKey(RenderStates states) {
+    states.alphaTest = false;
+    states.alphaFunction = 0;
+    states.alphaReference = 0;
+    states.stencilReference = 0;
+    states.blendColour = 0;
+    if (!states.blend) {
+        states.blendSource = 0;
+        states.blendDestination = 0;
+        states.blendEquation = 0;
+    }
+    if (!states.depthTest) {
+        states.depthWrite = false;
+        states.depthFunction = 0;
+    }
+    if (!states.stencilTest) {
+        states.stencilFunction = 0;
+        states.stencilReadMask = 0;
+        states.stencilWriteMask = 0;
+        states.stencilFail = 0;
+        states.stencilDepthFail = 0;
+        states.stencilPass = 0;
+    }
+    return states;
+}
+
+struct PipelineKeyLess {
+    bool operator()(const RenderStates& a, const RenderStates& b) const {
+        auto fields = [](const RenderStates& s) {
+            return std::make_tuple(s.blend, s.blendSource, s.blendDestination, s.blendEquation,
+                                   s.colourMask, s.depthTest, s.depthWrite, s.depthFunction,
+                                   s.stencilTest, s.stencilFunction, s.stencilReadMask,
+                                   s.stencilWriteMask, s.stencilFail, s.stencilDepthFail,
+                                   s.stencilPass);
+        };
+        return fields(a) < fields(b);
+    }
+};
+
+// Uniforms for screen.frag.hlsl: the game's pixel shader, rearranged into
+// the order the shader reads it. Each stage's words are the game's own.
+struct CombinerUniforms {
+    std::uint32_t rgbInputs[8];
+    std::uint32_t alphaInputs[8];
+    std::uint32_t rgbOutputs[8];
+    std::uint32_t alphaOutputs[8];
+    float constant0[8][4];
+    float constant1[8][4];
+    std::uint32_t finalInputsAToD;
+    std::uint32_t finalInputsEToG;
+    std::uint32_t combinerCount; // Number of stages and flags.
+    std::uint32_t textureModes;
+    float finalConstant0[4];
+    float finalConstant1[4];
+    float fogColour[4];
+    std::uint32_t noPixelShader; // 1: texture 0 times the diffuse colour.
+    std::uint32_t unused;
+    std::uint32_t alphaFunction;  // 0: no alpha test; else 1 (never) to 8 (always).
+    std::uint32_t alphaReference; // 0 to 255.
+};
+static_assert(sizeof(CombinerUniforms) == 464, "Must match Combiners in screen.frag.hlsl");
+
+// Where each part is in a D3DPIXELSHADERDEF (PixelShader::definition).
+constexpr int kAlphaInputs = 0;
+constexpr int kFinalInputsAToD = 8;
+constexpr int kFinalInputsEToG = 9;
+constexpr int kConstant0 = 10;
+constexpr int kConstant1 = 18;
+constexpr int kAlphaOutputs = 26;
+constexpr int kRgbInputs = 34;
+constexpr int kFinalConstant0 = 43;
+constexpr int kFinalConstant1 = 44;
+constexpr int kRgbOutputs = 45;
+constexpr int kCombinerCount = 53;
+constexpr int kTextureModes = 54;
+
+// Texture stage 0 sampled with its u and v: what draws without a pixel
+// shader use.
+constexpr std::uint32_t kTextureMode2D = 1;
+
+void colourToFloats(std::uint32_t argb, float out[4]) {
+    out[0] = static_cast<float>((argb >> 16) & 0xFF) / 255.0f;
+    out[1] = static_cast<float>((argb >> 8) & 0xFF) / 255.0f;
+    out[2] = static_cast<float>(argb & 0xFF) / 255.0f;
+    out[3] = static_cast<float>(argb >> 24) / 255.0f;
+}
+
+CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderStates& states) {
+    CombinerUniforms uniforms{};
+    uniforms.fogColour[3] = 1.0f; // No fog yet: the fog factor says "all colour, no fog".
+    if (states.alphaTest) {
+        // 1 (never) to 8 (always), as SDL numbers them; 0 is no test.
+        uniforms.alphaFunction = compareOperation(states.alphaFunction);
+        uniforms.alphaReference = states.alphaReference & 0xFF;
+    }
+    if (pixelShader == nullptr) {
+        uniforms.noPixelShader = 1;
+        uniforms.textureModes = kTextureMode2D;
+        return uniforms;
+    }
+    const auto& words = pixelShader->definition;
+    for (int stage = 0; stage < 8; ++stage) {
+        uniforms.rgbInputs[stage] = words[kRgbInputs + stage];
+        uniforms.alphaInputs[stage] = words[kAlphaInputs + stage];
+        uniforms.rgbOutputs[stage] = words[kRgbOutputs + stage];
+        uniforms.alphaOutputs[stage] = words[kAlphaOutputs + stage];
+        colourToFloats(words[kConstant0 + stage], uniforms.constant0[stage]);
+        colourToFloats(words[kConstant1 + stage], uniforms.constant1[stage]);
+    }
+    uniforms.finalInputsAToD = words[kFinalInputsAToD];
+    uniforms.finalInputsEToG = words[kFinalInputsEToG];
+    uniforms.combinerCount = words[kCombinerCount];
+    uniforms.textureModes = words[kTextureModes];
+    colourToFloats(words[kFinalConstant0], uniforms.finalConstant0);
+    colourToFloats(words[kFinalConstant1], uniforms.finalConstant1);
+    return uniforms;
+}
+
 GpuVertex toGpuVertex(const Vertex& vertex) {
-    const std::uint32_t argb = vertex.colour;
-    return GpuVertex{vertex.x,
-                     vertex.y,
-                     vertex.z,
-                     vertex.rhw,
-                     static_cast<float>((argb >> 16) & 0xFF) / 255.0f,
-                     static_cast<float>((argb >> 8) & 0xFF) / 255.0f,
-                     static_cast<float>(argb & 0xFF) / 255.0f,
-                     static_cast<float>(argb >> 24) / 255.0f,
-                     vertex.u,
-                     vertex.v};
+    GpuVertex gpu{};
+    gpu.x = vertex.x;
+    gpu.y = vertex.y;
+    gpu.z = vertex.z;
+    gpu.rhw = vertex.rhw;
+    colourToFloats(vertex.colour, gpu.diffuse);
+    colourToFloats(vertex.specular, gpu.specular);
+    for (int stage = 0; stage < kTextureStages; ++stage) {
+        gpu.texture[stage] = vertex.texture[stage];
+    }
+    return gpu;
 }
 
 // Two triangles covering the screen, for full-screen pictures.
 std::vector<Vertex> fullScreenTriangles() {
-    const float right = kGameWidth;
-    const float bottom = kGameHeight;
-    const Vertex topLeft{0, 0, 0, 1, 0xFFFFFFFF, 0, 0};
-    const Vertex topRight{right, 0, 0, 1, 0xFFFFFFFF, 1, 0};
-    const Vertex bottomLeft{0, bottom, 0, 1, 0xFFFFFFFF, 0, 1};
-    const Vertex bottomRight{right, bottom, 0, 1, 0xFFFFFFFF, 1, 1};
+    auto corner = [](float x, float y, float u, float v) {
+        Vertex vertex;
+        vertex.x = x;
+        vertex.y = y;
+        vertex.texture[0].u = u;
+        vertex.texture[0].v = v;
+        return vertex;
+    };
+    const Vertex topLeft = corner(0, 0, 0, 0);
+    const Vertex topRight = corner(kGameWidth, 0, 1, 0);
+    const Vertex bottomLeft = corner(0, kGameHeight, 0, 1);
+    const Vertex bottomRight = corner(kGameWidth, kGameHeight, 1, 1);
     return {topLeft, topRight, bottomRight, topLeft, bottomRight, bottomLeft};
 }
 
@@ -84,8 +314,11 @@ class GpuDrawer final : public FrameDrawer {
         SDL_ReleaseGPUTransferBuffer(device_, vertexUpload_);
         SDL_ReleaseGPUSampler(device_, sampler_);
         SDL_ReleaseGPUSampler(device_, pictureSampler_);
-        SDL_ReleaseGPUGraphicsPipeline(device_, pipelineWithDepth_);
-        SDL_ReleaseGPUGraphicsPipeline(device_, pipelineWithoutDepth_);
+        for (auto& entry : pipelines_) {
+            SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
+        }
+        SDL_ReleaseGPUShader(device_, vertexShader_);
+        SDL_ReleaseGPUShader(device_, fragmentShader_);
         SDL_ReleaseWindowFromGPUDevice(device_, window_);
         SDL_DestroyGPUDevice(device_);
     }
@@ -95,7 +328,8 @@ class GpuDrawer final : public FrameDrawer {
     bool start() {
         SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
                                       SDL_GPU_PRESENTMODE_VSYNC);
-        if (!chooseDepthFormat() || !makePipelines() || !makeSamplers()) {
+        if (!chooseDepthFormat() || !makeShaders() || !makeSamplers() ||
+            pipelineFor(RenderStates{}) == nullptr) {
             return false;
         }
         white_ = makeTexture(1, 1, SDL_GPU_TEXTUREUSAGE_SAMPLER);
@@ -159,12 +393,11 @@ class GpuDrawer final : public FrameDrawer {
     };
 
     // Where each batch's vertices are in the frame's vertex buffer, and the
-    // texture it samples.
+    // textures it samples.
     struct PreparedBatch {
         Uint32 firstVertex = 0;
         Uint32 vertexCount = 0;
-        SDL_GPUTexture* texture = nullptr;
-        SDL_GPUSampler* sampler = nullptr;
+        SDL_GPUTextureSamplerBinding textures[kTextureStages] = {};
     };
 
     void logGpuError(const char* what) {
@@ -174,13 +407,21 @@ class GpuDrawer final : public FrameDrawer {
         }
     }
 
+    // A depth buffer with a stencil buffer if the GPU has one (the game
+    // uses the stencil for shadows), else without.
     bool chooseDepthFormat() {
         for (SDL_GPUTextureFormat format :
-             {SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+             {SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT,
+              SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
               SDL_GPU_TEXTUREFORMAT_D16_UNORM}) {
             if (SDL_GPUTextureSupportsFormat(device_, format, SDL_GPU_TEXTURETYPE_2D,
                                              SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
                 depthFormat_ = format;
+                hasStencil_ = format == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT ||
+                              format == SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
+                if (!hasStencil_) {
+                    retricky::core::logInfo("window", "The GPU has no stencil buffer: no shadows");
+                }
                 return true;
             }
         }
@@ -211,8 +452,8 @@ class GpuDrawer final : public FrameDrawer {
             retricky::core::logError("window", "The GPU takes no shader format ReTricky has");
             return nullptr;
         }
-        info.num_uniform_buffers = vertex ? 1 : 0;
-        info.num_samplers = vertex ? 0 : 1;
+        info.num_uniform_buffers = 1;
+        info.num_samplers = vertex ? 0 : kTextureStages;
         SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
         if (shader == nullptr) {
             logGpuError("Could not make a shader");
@@ -220,44 +461,82 @@ class GpuDrawer final : public FrameDrawer {
         return shader;
     }
 
-    SDL_GPUGraphicsPipeline* makePipeline(SDL_GPUShader* vertexShader,
-                                          SDL_GPUShader* fragmentShader, bool useDepth) {
+    bool makeShaders() {
+        vertexShader_ = makeShader(SDL_GPU_SHADERSTAGE_VERTEX);
+        fragmentShader_ = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT);
+        return vertexShader_ != nullptr && fragmentShader_ != nullptr;
+    }
+
+    // The pipeline for a draw's render states, made the first time they are
+    // used. Null if it cannot be made.
+    SDL_GPUGraphicsPipeline* pipelineFor(const RenderStates& states) {
+        const RenderStates key = pipelineKey(states);
+        auto found = pipelines_.find(key);
+        if (found != pipelines_.end()) {
+            return found->second;
+        }
+        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key);
+        pipelines_.emplace(key, pipeline);
+        return pipeline;
+    }
+
+    SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states) {
         SDL_GPUVertexBufferDescription buffer{};
         buffer.slot = 0;
         buffer.pitch = sizeof(GpuVertex);
         buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-        SDL_GPUVertexAttribute attributes[3]{};
+        constexpr Uint32 kAttributeCount = 3 + kTextureStages;
+        SDL_GPUVertexAttribute attributes[kAttributeCount]{};
         attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(GpuVertex, x)};
-        attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(GpuVertex, red)};
-        attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(GpuVertex, u)};
+        attributes[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(GpuVertex, diffuse)};
+        attributes[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(GpuVertex, specular)};
+        for (Uint32 stage = 0; stage < kTextureStages; ++stage) {
+            attributes[3 + stage] = {3 + stage, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4,
+                                     static_cast<Uint32>(offsetof(GpuVertex, texture) +
+                                                         stage * sizeof(TextureCoordinates))};
+        }
 
-        // Blending as the game's menus use it: the alpha of what is drawn
-        // decides how much of it covers what is behind. The game's own blend
-        // settings come later.
         SDL_GPUColorTargetDescription target{};
         target.format = kPictureFormat;
-        target.blend_state.enable_blend = true;
-        target.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-        target.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        target.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-        target.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-        target.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        target.blend_state.enable_blend = states.blend;
+        target.blend_state.src_color_blendfactor = blendFactor(states.blendSource);
+        target.blend_state.dst_color_blendfactor = blendFactor(states.blendDestination);
+        target.blend_state.color_blend_op = blendOperation(states.blendEquation);
+        target.blend_state.src_alpha_blendfactor = blendFactor(states.blendSource);
+        target.blend_state.dst_alpha_blendfactor = blendFactor(states.blendDestination);
+        target.blend_state.alpha_blend_op = blendOperation(states.blendEquation);
+        target.blend_state.enable_color_write_mask = true;
+        target.blend_state.color_write_mask = colourComponents(states.colourMask);
 
         SDL_GPUGraphicsPipelineCreateInfo info{};
-        info.vertex_shader = vertexShader;
-        info.fragment_shader = fragmentShader;
+        info.vertex_shader = vertexShader_;
+        info.fragment_shader = fragmentShader_;
         info.vertex_input_state.vertex_buffer_descriptions = &buffer;
         info.vertex_input_state.num_vertex_buffers = 1;
         info.vertex_input_state.vertex_attributes = attributes;
-        info.vertex_input_state.num_vertex_attributes = 3;
+        info.vertex_input_state.num_vertex_attributes = kAttributeCount;
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
         info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-        info.depth_stencil_state.enable_depth_test = useDepth;
-        info.depth_stencil_state.enable_depth_write = useDepth;
-        info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+
+        SDL_GPUDepthStencilState& depth = info.depth_stencil_state;
+        depth.enable_depth_test = states.depthTest;
+        depth.enable_depth_write = states.depthTest && states.depthWrite;
+        depth.compare_op = compareOperation(states.depthFunction);
+        depth.enable_stencil_test = states.stencilTest && hasStencil_;
+        if (depth.enable_stencil_test) {
+            SDL_GPUStencilOpState stencil{};
+            stencil.fail_op = stencilOperation(states.stencilFail);
+            stencil.depth_fail_op = stencilOperation(states.stencilDepthFail);
+            stencil.pass_op = stencilOperation(states.stencilPass);
+            stencil.compare_op = compareOperation(states.stencilFunction);
+            depth.front_stencil_state = stencil;
+            depth.back_stencil_state = stencil;
+            depth.compare_mask = static_cast<Uint8>(states.stencilReadMask);
+            depth.write_mask = static_cast<Uint8>(states.stencilWriteMask);
+        }
+
         info.target_info.color_target_descriptions = &target;
         info.target_info.num_color_targets = 1;
         info.target_info.depth_stencil_format = depthFormat_;
@@ -268,19 +547,6 @@ class GpuDrawer final : public FrameDrawer {
             logGpuError("Could not make a drawing pipeline");
         }
         return pipeline;
-    }
-
-    bool makePipelines() {
-        SDL_GPUShader* vertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX);
-        SDL_GPUShader* fragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT);
-        if (vertexShader != nullptr && fragmentShader != nullptr) {
-            pipelineWithDepth_ = makePipeline(vertexShader, fragmentShader, true);
-            pipelineWithoutDepth_ = makePipeline(vertexShader, fragmentShader, false);
-        }
-        // The pipelines keep what they need of the shaders.
-        SDL_ReleaseGPUShader(device_, vertexShader);
-        SDL_ReleaseGPUShader(device_, fragmentShader);
-        return pipelineWithDepth_ != nullptr && pipelineWithoutDepth_ != nullptr;
     }
 
     bool makeSamplers() {
@@ -432,15 +698,20 @@ class GpuDrawer final : public FrameDrawer {
         for (const Batch& batch : frame.batches) {
             PreparedBatch prepared;
             prepared.firstVertex = static_cast<Uint32>(vertices_.size());
+            for (SDL_GPUTextureSamplerBinding& texture : prepared.textures) {
+                texture = {white_, sampler_};
+            }
             if (batch.kind == Batch::Kind::kFullScreen) {
-                prepared.texture = fullScreenTextureFor(copy, batch.texture);
-                prepared.sampler = pictureSampler_;
+                prepared.textures[0] = {fullScreenTextureFor(copy, batch.settings.textures[0]),
+                                        pictureSampler_};
                 for (const Vertex& vertex : fullScreenTriangles()) {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
             } else if (batch.kind == Batch::Kind::kTriangles) {
-                prepared.texture = textureFor(copy, batch.texture, frameNumber);
-                prepared.sampler = sampler_;
+                for (int stage = 0; stage < kTextureStages; ++stage) {
+                    prepared.textures[stage].texture =
+                        textureFor(copy, batch.settings.textures[stage], frameNumber);
+                }
                 for (const Vertex& vertex : batch.triangles) {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
@@ -509,8 +780,9 @@ class GpuDrawer final : public FrameDrawer {
         depth.clear_depth = 1.0f;
         depth.load_op = SDL_GPU_LOADOP_CLEAR;
         depth.store_op = SDL_GPU_STOREOP_STORE;
-        depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
-        depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+        depth.clear_stencil = 0;
+        depth.stencil_load_op = hasStencil_ ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_DONT_CARE;
+        depth.stencil_store_op = hasStencil_ ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
 
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, &depth);
         if (pass != nullptr && vertexCapacity_ != 0) {
@@ -548,10 +820,25 @@ class GpuDrawer final : public FrameDrawer {
             if (prepared.vertexCount == 0 || vertices_.empty()) {
                 continue;
             }
-            SDL_BindGPUGraphicsPipeline(pass, batch.useDepth ? pipelineWithDepth_
-                                                             : pipelineWithoutDepth_);
-            SDL_GPUTextureSamplerBinding texture{prepared.texture, prepared.sampler};
-            SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
+            const RenderStates& states = batch.settings.states;
+            SDL_GPUGraphicsPipeline* pipeline = pipelineFor(states);
+            if (pipeline == nullptr) {
+                continue;
+            }
+            SDL_BindGPUGraphicsPipeline(pass, pipeline);
+            if (states.stencilTest) {
+                SDL_SetGPUStencilReference(pass, static_cast<Uint8>(states.stencilReference));
+            }
+            if (states.blend) {
+                float constant[4];
+                colourToFloats(states.blendColour, constant);
+                SDL_SetGPUBlendConstants(
+                    pass, SDL_FColor{constant[0], constant[1], constant[2], constant[3]});
+            }
+            SDL_BindGPUFragmentSamplers(pass, 0, prepared.textures, kTextureStages);
+            const CombinerUniforms combiners =
+                combinerUniforms(batch.settings.pixelShader.get(), states);
+            SDL_PushGPUFragmentUniformData(commands, 0, &combiners, sizeof(combiners));
             SDL_DrawGPUPrimitives(pass, prepared.vertexCount, 1, prepared.firstVertex, 0);
         }
         SDL_EndGPURenderPass(pass);
@@ -638,8 +925,10 @@ class GpuDrawer final : public FrameDrawer {
     SDL_Window* window_;
     std::string description_;
     SDL_GPUTextureFormat depthFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
-    SDL_GPUGraphicsPipeline* pipelineWithDepth_ = nullptr;
-    SDL_GPUGraphicsPipeline* pipelineWithoutDepth_ = nullptr;
+    bool hasStencil_ = false;
+    SDL_GPUShader* vertexShader_ = nullptr;
+    SDL_GPUShader* fragmentShader_ = nullptr;
+    std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> pipelines_;
     SDL_GPUSampler* sampler_ = nullptr;        // Game textures: repeat at the edges.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
 

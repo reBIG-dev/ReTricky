@@ -123,6 +123,18 @@ REPLACED_FUNCTIONS = {
     "0x00179375": "replaced_SoundBuffer_Method179375",
 }
 
+# Function starts the lifter's detector misses, by address in the USA
+# default.xbe. The game only reaches these through function pointers, so
+# nothing calls them directly. Changing this list redoes the disasm, classify
+# and translate steps.
+EXTRA_FUNCTION_STARTS = {
+    # Its address is passed to other game code as a callback (0x00117A04 and
+    # three more places); the game calls it while loading a level.
+    "0x001175F0": "callback used when loading a level",
+    # A short thunk whose address is pushed at 0x00165F10.
+    "0x00166F30": "thunk whose address is pushed at 0x00165F10",
+}
+
 
 class LiftError(Exception):
     """A step failed. The message says what went wrong and what to do."""
@@ -233,8 +245,23 @@ class Lift:
     def disasm(self) -> None:
         run(self.lifter_module("disasm", self.analysis_dir / "default.xbe",
                                "--output", self.analysis_dir / "disasm",
-                               "--analysis-json", self.analysis_dir / "default_analysis.json"),
+                               "--analysis-json", self.analysis_dir / "default_analysis.json",
+                               "--seed-functions", self.write_extra_function_starts()),
             self.lifter_dir, self.logs_dir / "disasm.log")
+
+    def extra_function_starts_file(self) -> Path:
+        return self.analysis_dir / "extra_function_starts.json"
+
+    def extra_function_starts_json(self) -> str:
+        entries = [{"start": address, "reason": reason}
+                   for address, reason in sorted(EXTRA_FUNCTION_STARTS.items())]
+        return json.dumps(entries, indent=2) + "\n"
+
+    def write_extra_function_starts(self) -> Path:
+        """Writes EXTRA_FUNCTION_STARTS as the seed file the lifter's detector reads."""
+        path = self.extra_function_starts_file()
+        path.write_text(self.extra_function_starts_json(), encoding="utf-8")
+        return path
 
     def classify(self) -> None:
         disasm = self.analysis_dir / "disasm"
@@ -278,6 +305,7 @@ class Lift:
             "lifter": {"name": LIFTER_NAME, "tag": LIFTER_TAG, "tools_hash": LIFTER_TOOLS_HASH},
             "translate_options": TRANSLATE_OPTIONS,
             "replaced_functions": REPLACED_FUNCTIONS,
+            "extra_function_starts": EXTRA_FUNCTION_STARTS,
             "capstone": CAPSTONE_VERSION,
             "python": platform.python_version(),
             "xbe_sha256": file_hash(self.xbe),
@@ -303,6 +331,14 @@ class Lift:
             folder.mkdir(parents=True, exist_ok=True)
         if force and self.done_file.exists():
             self.done_file.unlink()
+        # New extra function starts: find the functions again, then everything after.
+        seeds = self.extra_function_starts_file()
+        if "disasm" in self.steps_done() and (
+                not seeds.exists()
+                or seeds.read_text(encoding="utf-8") != self.extra_function_starts_json()):
+            done = [step for step in self.steps_done()
+                    if step not in ("disasm", "classify", "translate")]
+            self.done_file.write_text(json.dumps(done), encoding="utf-8")
         if "translate" in self.steps_done() and not self.translate_is_current():
             done = [step for step in self.steps_done() if step != "translate"]
             self.done_file.write_text(json.dumps(done), encoding="utf-8")

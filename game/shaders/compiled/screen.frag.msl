@@ -1,7 +1,63 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+#pragma clang diagnostic ignored "-Wmissing-braces"
+
 #include <metal_stdlib>
 #include <simd/simd.h>
 
 using namespace metal;
+
+template<typename T, size_t Num>
+struct spvUnsafeArray
+{
+    T elements[Num ? Num : 1];
+    
+    thread T& operator [] (size_t pos) thread
+    {
+        return elements[pos];
+    }
+    constexpr const thread T& operator [] (size_t pos) const thread
+    {
+        return elements[pos];
+    }
+    
+    device T& operator [] (size_t pos) device
+    {
+        return elements[pos];
+    }
+    constexpr const device T& operator [] (size_t pos) const device
+    {
+        return elements[pos];
+    }
+    
+    constexpr const constant T& operator [] (size_t pos) const constant
+    {
+        return elements[pos];
+    }
+    
+    threadgroup T& operator [] (size_t pos) threadgroup
+    {
+        return elements[pos];
+    }
+    constexpr const threadgroup T& operator [] (size_t pos) const threadgroup
+    {
+        return elements[pos];
+    }
+};
+
+struct type_Combiners
+{
+    uint4 rgbInputs[2];
+    uint4 alphaInputs[2];
+    uint4 rgbOutputs[2];
+    uint4 alphaOutputs[2];
+    float4 constant0[8];
+    float4 constant1[8];
+    uint4 setup;
+    float4 finalConstant0;
+    float4 finalConstant1;
+    float4 fogColour;
+    uint4 options;
+};
 
 struct main0_out
 {
@@ -11,13 +67,1486 @@ struct main0_out
 struct main0_in
 {
     float4 in_var_TEXCOORD0 [[user(locn0)]];
-    float2 in_var_TEXCOORD1 [[user(locn1)]];
+    float4 in_var_TEXCOORD1 [[user(locn1)]];
+    float4 in_var_TEXCOORD2 [[user(locn2)]];
+    float4 in_var_TEXCOORD3 [[user(locn3)]];
+    float4 in_var_TEXCOORD4 [[user(locn4)]];
+    float4 in_var_TEXCOORD5 [[user(locn5)]];
 };
 
-fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> texture0 [[texture(0)]], sampler sampler0 [[sampler(0)]])
+fragment main0_out main0(main0_in in [[stage_in]], constant type_Combiners& Combiners [[buffer(0)]], texture2d<float> texture0 [[texture(0)]], texture2d<float> texture1 [[texture(1)]], texture2d<float> texture2 [[texture(2)]], texture2d<float> texture3 [[texture(3)]], sampler sampler0 [[sampler(0)]], sampler sampler1 [[sampler(1)]], sampler sampler2 [[sampler(2)]], sampler sampler3 [[sampler(3)]])
 {
     main0_out out = {};
-    out.out_var_SV_Target0 = in.in_var_TEXCOORD0 * texture0.sample(sampler0, in.in_var_TEXCOORD1);
+    float4 _1173;
+    do
+    {
+        uint _127;
+        float4 _155;
+        do
+        {
+            _127 = Combiners.setup.w;
+            uint _128 = _127 & 31u;
+            bool _133;
+            if (_128 != 1u)
+            {
+                _133 = _128 == 2u;
+            }
+            else
+            {
+                _133 = true;
+            }
+            if (_133)
+            {
+                float2 _146;
+                if (in.in_var_TEXCOORD2.w != 0.0)
+                {
+                    _146 = in.in_var_TEXCOORD2.xy / float2(in.in_var_TEXCOORD2.w);
+                }
+                else
+                {
+                    _146 = in.in_var_TEXCOORD2.xy;
+                }
+                _155 = texture0.sample(sampler0, _146);
+                break;
+            }
+            if (_128 == 4u)
+            {
+                _155 = fast::clamp(in.in_var_TEXCOORD2, float4(0.0), float4(1.0));
+                break;
+            }
+            _155 = float4(0.0);
+            break;
+        } while(false);
+        if (Combiners.options.x == 1u)
+        {
+            _1173 = in.in_var_TEXCOORD0 * _155;
+            break;
+        }
+        spvUnsafeArray<float4, 16> _100;
+        _100[0u] = float4(0.0);
+        _100[1u] = float4(0.0);
+        _100[2u] = float4(0.0);
+        _100[3u] = float4(0.0);
+        _100[4u] = float4(0.0);
+        _100[5u] = float4(0.0);
+        _100[6u] = float4(0.0);
+        _100[7u] = float4(0.0);
+        _100[8u] = float4(0.0);
+        _100[9u] = float4(0.0);
+        _100[10u] = float4(0.0);
+        _100[11u] = float4(0.0);
+        _100[12u] = float4(0.0);
+        _100[13u] = float4(0.0);
+        _100[14u] = float4(0.0);
+        _100[15u] = float4(0.0);
+        _100[3u] = Combiners.fogColour;
+        _100[4u] = in.in_var_TEXCOORD0;
+        _100[5u] = in.in_var_TEXCOORD1;
+        _100[8u] = _155;
+        float4 _210;
+        do
+        {
+            uint _183 = (_127 >> 5u) & 31u;
+            bool _188;
+            if (_183 != 1u)
+            {
+                _188 = _183 == 2u;
+            }
+            else
+            {
+                _188 = true;
+            }
+            if (_188)
+            {
+                float2 _201;
+                if (in.in_var_TEXCOORD3.w != 0.0)
+                {
+                    _201 = in.in_var_TEXCOORD3.xy / float2(in.in_var_TEXCOORD3.w);
+                }
+                else
+                {
+                    _201 = in.in_var_TEXCOORD3.xy;
+                }
+                _210 = texture1.sample(sampler1, _201);
+                break;
+            }
+            if (_183 == 4u)
+            {
+                _210 = fast::clamp(in.in_var_TEXCOORD3, float4(0.0), float4(1.0));
+                break;
+            }
+            _210 = float4(0.0);
+            break;
+        } while(false);
+        _100[9u] = _210;
+        float4 _241;
+        do
+        {
+            uint _214 = (_127 >> 10u) & 31u;
+            bool _219;
+            if (_214 != 1u)
+            {
+                _219 = _214 == 2u;
+            }
+            else
+            {
+                _219 = true;
+            }
+            if (_219)
+            {
+                float2 _232;
+                if (in.in_var_TEXCOORD4.w != 0.0)
+                {
+                    _232 = in.in_var_TEXCOORD4.xy / float2(in.in_var_TEXCOORD4.w);
+                }
+                else
+                {
+                    _232 = in.in_var_TEXCOORD4.xy;
+                }
+                _241 = texture2.sample(sampler2, _232);
+                break;
+            }
+            if (_214 == 4u)
+            {
+                _241 = fast::clamp(in.in_var_TEXCOORD4, float4(0.0), float4(1.0));
+                break;
+            }
+            _241 = float4(0.0);
+            break;
+        } while(false);
+        _100[10u] = _241;
+        float4 _272;
+        do
+        {
+            uint _245 = (_127 >> 15u) & 31u;
+            bool _250;
+            if (_245 != 1u)
+            {
+                _250 = _245 == 2u;
+            }
+            else
+            {
+                _250 = true;
+            }
+            if (_250)
+            {
+                float2 _263;
+                if (in.in_var_TEXCOORD5.w != 0.0)
+                {
+                    _263 = in.in_var_TEXCOORD5.xy / float2(in.in_var_TEXCOORD5.w);
+                }
+                else
+                {
+                    _263 = in.in_var_TEXCOORD5.xy;
+                }
+                _272 = texture3.sample(sampler3, _263);
+                break;
+            }
+            if (_245 == 4u)
+            {
+                _272 = fast::clamp(in.in_var_TEXCOORD5, float4(0.0), float4(1.0));
+                break;
+            }
+            _272 = float4(0.0);
+            break;
+        } while(false);
+        _100[11u] = _272;
+        _100[12u].w = _155.w;
+        uint _278 = min((Combiners.setup.z & 255u), 8u);
+        uint _279 = Combiners.setup.z >> 8u;
+        bool _281 = (_279 & 1u) != 0u;
+        bool _283 = (_279 & 16u) != 0u;
+        bool _285 = (_279 & 256u) != 0u;
+        for (uint _287 = 0u; _287 < _278; _287++)
+        {
+            _100[1u] = Combiners.constant0[_283 ? _287 : 0u];
+            _100[2u] = Combiners.constant1[_285 ? _287 : 0u];
+            spvUnsafeArray<float4, 16> _299 = _100;
+            bool _311;
+            if (_281)
+            {
+                _311 = _299[12].w >= 0.5;
+            }
+            else
+            {
+                _311 = (uint(_299[12].w * 255.0) & 1u) != 0u;
+            }
+            uint _312 = _287 / 4u;
+            uint _313 = _287 % 4u;
+            uint _318 = Combiners.rgbOutputs[_312][_313] >> 12u;
+            spvUnsafeArray<float4, 16> _101 = _299;
+            uint _319 = Combiners.rgbInputs[_312][_313] >> 24u;
+            uint _320 = _319 & 15u;
+            float4 _329;
+            if ((_319 & 16u) != 0u)
+            {
+                _329 = _101[_320].wwww;
+            }
+            else
+            {
+                _329 = _101[_320];
+            }
+            float4 _355;
+            switch ((_319 >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _355 = precise::max(_329, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _355 = float4(1.0) - fast::clamp(_329, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _355 = (precise::max(_329, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _355 = (precise::max(_329, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _355 = precise::max(_329, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _355 = float4(0.5) - precise::max(_329, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _355 = _329;
+                    break;
+                }
+                default:
+                {
+                    _355 = -_329;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _102 = _299;
+            uint _356 = Combiners.rgbInputs[_312][_313] >> 16u;
+            uint _358 = _356 & 15u;
+            float4 _367;
+            if ((_356 & 16u) != 0u)
+            {
+                _367 = _102[_358].wwww;
+            }
+            else
+            {
+                _367 = _102[_358];
+            }
+            float4 _393;
+            switch (((_356 & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _393 = precise::max(_367, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _393 = float4(1.0) - fast::clamp(_367, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _393 = (precise::max(_367, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _393 = (precise::max(_367, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _393 = precise::max(_367, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _393 = float4(0.5) - precise::max(_367, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _393 = _367;
+                    break;
+                }
+                default:
+                {
+                    _393 = -_367;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _103 = _299;
+            uint _394 = Combiners.rgbInputs[_312][_313] >> 8u;
+            uint _396 = _394 & 15u;
+            float4 _405;
+            if ((_394 & 16u) != 0u)
+            {
+                _405 = _103[_396].wwww;
+            }
+            else
+            {
+                _405 = _103[_396];
+            }
+            float4 _431;
+            switch (((_394 & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _431 = precise::max(_405, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _431 = float4(1.0) - fast::clamp(_405, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _431 = (precise::max(_405, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _431 = (precise::max(_405, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _431 = precise::max(_405, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _431 = float4(0.5) - precise::max(_405, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _431 = _405;
+                    break;
+                }
+                default:
+                {
+                    _431 = -_405;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _104 = _299;
+            uint _433 = Combiners.rgbInputs[_312][_313] & 15u;
+            float4 _442;
+            if ((Combiners.rgbInputs[_312][_313] & 16u) != 0u)
+            {
+                _442 = _104[_433].wwww;
+            }
+            else
+            {
+                _442 = _104[_433];
+            }
+            float4 _468;
+            switch (((Combiners.rgbInputs[_312][_313] & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _468 = precise::max(_442, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _468 = float4(1.0) - fast::clamp(_442, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _468 = (precise::max(_442, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _468 = (precise::max(_442, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _468 = precise::max(_442, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _468 = float4(0.5) - precise::max(_442, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _468 = _442;
+                    break;
+                }
+                default:
+                {
+                    _468 = -_442;
+                    break;
+                }
+            }
+            float4 _479;
+            if ((_318 & 2u) != 0u)
+            {
+                _479 = float4(dot(_355.xyz, _393.xyz));
+            }
+            else
+            {
+                _479 = _355 * _393;
+            }
+            float4 _490;
+            if ((_318 & 1u) != 0u)
+            {
+                _490 = float4(dot(_431.xyz, _468.xyz));
+            }
+            else
+            {
+                _490 = _431 * _468;
+            }
+            float4 _499;
+            if ((_318 & 4u) != 0u)
+            {
+                _499 = select(_479, _490, bool4(_311));
+            }
+            else
+            {
+                _499 = _479 + _490;
+            }
+            uint _501 = (_318 >> 3u) & 7u;
+            float4 _515;
+            switch (_501)
+            {
+                case 1u:
+                {
+                    _515 = _479 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _515 = _479 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _515 = (_479 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _515 = _479 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _515 = _479 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _515 = _479;
+                    break;
+                }
+            }
+            float4 _516 = fast::clamp(_515, float4(-1.0), float4(1.0));
+            float4 _530;
+            switch (_501)
+            {
+                case 1u:
+                {
+                    _530 = _490 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _530 = _490 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _530 = (_490 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _530 = _490 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _530 = _490 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _530 = _490;
+                    break;
+                }
+            }
+            float4 _531 = fast::clamp(_530, float4(-1.0), float4(1.0));
+            float4 _545;
+            switch (_501)
+            {
+                case 1u:
+                {
+                    _545 = _499 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _545 = _499 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _545 = (_499 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _545 = _499 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _545 = _499 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _545 = _499;
+                    break;
+                }
+            }
+            float4 _546 = fast::clamp(_545, float4(-1.0), float4(1.0));
+            uint _548 = (Combiners.rgbOutputs[_312][_313] >> 4u) & 15u;
+            uint _549 = Combiners.rgbOutputs[_312][_313] & 15u;
+            do
+            {
+                if (_548 == 0u)
+                {
+                    break;
+                }
+                _100[_548] = float4(_516.x, _516.y, _516.z, _100[_548].w);
+                break;
+            } while(false);
+            do
+            {
+                if (_549 == 0u)
+                {
+                    break;
+                }
+                _100[_549] = float4(_531.x, _531.y, _531.z, _100[_549].w);
+                break;
+            } while(false);
+            uint _567 = (Combiners.rgbOutputs[_312][_313] >> 8u) & 15u;
+            do
+            {
+                if (_567 == 0u)
+                {
+                    break;
+                }
+                _100[_567] = float4(_546.x, _546.y, _546.z, _100[_567].w);
+                break;
+            } while(false);
+            bool _581;
+            if ((_318 & 128u) != 0u)
+            {
+                _581 = _548 != 0u;
+            }
+            else
+            {
+                _581 = false;
+            }
+            if (_581)
+            {
+                _100[_548].w = _516.z;
+            }
+            bool _591;
+            if ((_318 & 64u) != 0u)
+            {
+                _591 = _549 != 0u;
+            }
+            else
+            {
+                _591 = false;
+            }
+            if (_591)
+            {
+                _100[_549].w = _531.z;
+            }
+            uint _600 = Combiners.alphaOutputs[_312][_313] >> 12u;
+            spvUnsafeArray<float4, 16> _105 = _299;
+            uint _601 = Combiners.alphaInputs[_312][_313] >> 24u;
+            uint _602 = _601 & 15u;
+            float4 _612;
+            if ((_601 & 16u) != 0u)
+            {
+                _612 = _105[_602].wwww;
+            }
+            else
+            {
+                _612 = _105[_602].zzzz;
+            }
+            float4 _638;
+            switch ((_601 >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _638 = precise::max(_612, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _638 = float4(1.0) - fast::clamp(_612, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _638 = (precise::max(_612, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _638 = (precise::max(_612, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _638 = precise::max(_612, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _638 = float4(0.5) - precise::max(_612, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _638 = _612;
+                    break;
+                }
+                default:
+                {
+                    _638 = -_612;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _106 = _299;
+            uint _639 = Combiners.alphaInputs[_312][_313] >> 16u;
+            uint _641 = _639 & 15u;
+            float4 _651;
+            if ((_639 & 16u) != 0u)
+            {
+                _651 = _106[_641].wwww;
+            }
+            else
+            {
+                _651 = _106[_641].zzzz;
+            }
+            float4 _677;
+            switch (((_639 & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _677 = precise::max(_651, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _677 = float4(1.0) - fast::clamp(_651, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _677 = (precise::max(_651, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _677 = (precise::max(_651, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _677 = precise::max(_651, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _677 = float4(0.5) - precise::max(_651, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _677 = _651;
+                    break;
+                }
+                default:
+                {
+                    _677 = -_651;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _107 = _299;
+            uint _678 = Combiners.alphaInputs[_312][_313] >> 8u;
+            uint _680 = _678 & 15u;
+            float4 _690;
+            if ((_678 & 16u) != 0u)
+            {
+                _690 = _107[_680].wwww;
+            }
+            else
+            {
+                _690 = _107[_680].zzzz;
+            }
+            float4 _716;
+            switch (((_678 & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _716 = precise::max(_690, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _716 = float4(1.0) - fast::clamp(_690, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _716 = (precise::max(_690, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _716 = (precise::max(_690, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _716 = precise::max(_690, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _716 = float4(0.5) - precise::max(_690, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _716 = _690;
+                    break;
+                }
+                default:
+                {
+                    _716 = -_690;
+                    break;
+                }
+            }
+            spvUnsafeArray<float4, 16> _108 = _299;
+            uint _718 = Combiners.alphaInputs[_312][_313] & 15u;
+            float4 _728;
+            if ((Combiners.alphaInputs[_312][_313] & 16u) != 0u)
+            {
+                _728 = _108[_718].wwww;
+            }
+            else
+            {
+                _728 = _108[_718].zzzz;
+            }
+            float4 _754;
+            switch (((Combiners.alphaInputs[_312][_313] & 255u) >> 5u) & 7u)
+            {
+                case 0u:
+                {
+                    _754 = precise::max(_728, float4(0.0));
+                    break;
+                }
+                case 1u:
+                {
+                    _754 = float4(1.0) - fast::clamp(_728, float4(0.0), float4(1.0));
+                    break;
+                }
+                case 2u:
+                {
+                    _754 = (precise::max(_728, float4(0.0)) * 2.0) - float4(1.0);
+                    break;
+                }
+                case 3u:
+                {
+                    _754 = (precise::max(_728, float4(0.0)) * (-2.0)) + float4(1.0);
+                    break;
+                }
+                case 4u:
+                {
+                    _754 = precise::max(_728, float4(0.0)) - float4(0.5);
+                    break;
+                }
+                case 5u:
+                {
+                    _754 = float4(0.5) - precise::max(_728, float4(0.0));
+                    break;
+                }
+                case 6u:
+                {
+                    _754 = _728;
+                    break;
+                }
+                default:
+                {
+                    _754 = -_728;
+                    break;
+                }
+            }
+            float4 _755 = _638 * _677;
+            float4 _756 = _716 * _754;
+            float4 _765;
+            if ((_600 & 4u) != 0u)
+            {
+                _765 = select(_755, _756, bool4(_311));
+            }
+            else
+            {
+                _765 = _755 + _756;
+            }
+            uint _767 = (Combiners.alphaOutputs[_312][_313] >> 4u) & 15u;
+            uint _769 = (_600 >> 3u) & 7u;
+            float4 _783;
+            switch (_769)
+            {
+                case 1u:
+                {
+                    _783 = _755 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _783 = _755 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _783 = (_755 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _783 = _755 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _783 = _755 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _783 = _755;
+                    break;
+                }
+            }
+            do
+            {
+                if (_767 == 0u)
+                {
+                    break;
+                }
+                _100[_767].w = fast::clamp(_783, float4(-1.0), float4(1.0)).w;
+                break;
+            } while(false);
+            uint _792 = Combiners.alphaOutputs[_312][_313] & 15u;
+            float4 _806;
+            switch (_769)
+            {
+                case 1u:
+                {
+                    _806 = _756 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _806 = _756 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _806 = (_756 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _806 = _756 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _806 = _756 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _806 = _756;
+                    break;
+                }
+            }
+            do
+            {
+                if (_792 == 0u)
+                {
+                    break;
+                }
+                _100[_792].w = fast::clamp(_806, float4(-1.0), float4(1.0)).w;
+                break;
+            } while(false);
+            uint _816 = (Combiners.alphaOutputs[_312][_313] >> 8u) & 15u;
+            float4 _830;
+            switch (_769)
+            {
+                case 1u:
+                {
+                    _830 = _765 - float4(0.5);
+                    break;
+                }
+                case 2u:
+                {
+                    _830 = _765 * 2.0;
+                    break;
+                }
+                case 3u:
+                {
+                    _830 = (_765 - float4(0.5)) * 2.0;
+                    break;
+                }
+                case 4u:
+                {
+                    _830 = _765 * 4.0;
+                    break;
+                }
+                case 6u:
+                {
+                    _830 = _765 * 0.5;
+                    break;
+                }
+                default:
+                {
+                    _830 = _765;
+                    break;
+                }
+            }
+            do
+            {
+                if (_816 == 0u)
+                {
+                    break;
+                }
+                _100[_816].w = fast::clamp(_830, float4(-1.0), float4(1.0)).w;
+                break;
+            } while(false);
+        }
+        bool _847;
+        if (Combiners.setup.x == 0u)
+        {
+            _847 = Combiners.setup.y == 0u;
+        }
+        else
+        {
+            _847 = false;
+        }
+        if (_847)
+        {
+            _1173 = fast::clamp(_100[12u], float4(0.0), float4(1.0));
+            break;
+        }
+        _100[1u] = Combiners.finalConstant0;
+        _100[2u] = Combiners.finalConstant1;
+        float4 _864;
+        if ((Combiners.setup.y & 64u) != 0u)
+        {
+            _864 = float4(1.0) - fast::clamp(_100[5u], float4(0.0), float4(1.0));
+        }
+        else
+        {
+            _864 = _100[5u];
+        }
+        float4 _871;
+        if ((Combiners.setup.y & 32u) != 0u)
+        {
+            _871 = float4(1.0) - fast::clamp(_100[12u], float4(0.0), float4(1.0));
+        }
+        else
+        {
+            _871 = _100[12u];
+        }
+        float4 _872 = _864 + _871;
+        float4 _878;
+        if ((Combiners.setup.y & 128u) != 0u)
+        {
+            _878 = fast::clamp(_872, float4(0.0), float4(1.0));
+        }
+        else
+        {
+            _878 = _872;
+        }
+        _100[14u] = _878;
+        spvUnsafeArray<float4, 16> _109 = _100;
+        uint _880 = Combiners.setup.y >> 24u;
+        uint _881 = _880 & 15u;
+        float4 _890;
+        if ((_880 & 16u) != 0u)
+        {
+            _890 = _109[_881].wwww;
+        }
+        else
+        {
+            _890 = _109[_881];
+        }
+        float4 _916;
+        switch ((_880 >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _916 = precise::max(_890, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _916 = float4(1.0) - fast::clamp(_890, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _916 = (precise::max(_890, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _916 = (precise::max(_890, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _916 = precise::max(_890, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _916 = float4(0.5) - precise::max(_890, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _916 = _890;
+                break;
+            }
+            default:
+            {
+                _916 = -_890;
+                break;
+            }
+        }
+        spvUnsafeArray<float4, 16> _110 = _100;
+        uint _919 = Combiners.setup.y >> 16u;
+        uint _921 = _919 & 15u;
+        float4 _930;
+        if ((_919 & 16u) != 0u)
+        {
+            _930 = _110[_921].wwww;
+        }
+        else
+        {
+            _930 = _110[_921];
+        }
+        float4 _956;
+        switch (((_919 & 255u) >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _956 = precise::max(_930, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _956 = float4(1.0) - fast::clamp(_930, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _956 = (precise::max(_930, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _956 = (precise::max(_930, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _956 = precise::max(_930, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _956 = float4(0.5) - precise::max(_930, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _956 = _930;
+                break;
+            }
+            default:
+            {
+                _956 = -_930;
+                break;
+            }
+        }
+        _100[15u] = fast::clamp(_916, float4(0.0), float4(1.0)) * fast::clamp(_956, float4(0.0), float4(1.0));
+        spvUnsafeArray<float4, 16> _111 = _100;
+        uint _960 = Combiners.setup.x >> 24u;
+        uint _961 = _960 & 15u;
+        float4 _970;
+        if ((_960 & 16u) != 0u)
+        {
+            _970 = _111[_961].wwww;
+        }
+        else
+        {
+            _970 = _111[_961];
+        }
+        float4 _996;
+        switch ((_960 >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _996 = precise::max(_970, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _996 = float4(1.0) - fast::clamp(_970, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _996 = (precise::max(_970, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _996 = (precise::max(_970, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _996 = precise::max(_970, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _996 = float4(0.5) - precise::max(_970, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _996 = _970;
+                break;
+            }
+            default:
+            {
+                _996 = -_970;
+                break;
+            }
+        }
+        spvUnsafeArray<float4, 16> _112 = _100;
+        uint _999 = Combiners.setup.x >> 16u;
+        uint _1001 = _999 & 15u;
+        float4 _1010;
+        if ((_999 & 16u) != 0u)
+        {
+            _1010 = _112[_1001].wwww;
+        }
+        else
+        {
+            _1010 = _112[_1001];
+        }
+        float4 _1036;
+        switch (((_999 & 255u) >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _1036 = precise::max(_1010, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _1036 = float4(1.0) - fast::clamp(_1010, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _1036 = (precise::max(_1010, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _1036 = (precise::max(_1010, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _1036 = precise::max(_1010, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _1036 = float4(0.5) - precise::max(_1010, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _1036 = _1010;
+                break;
+            }
+            default:
+            {
+                _1036 = -_1010;
+                break;
+            }
+        }
+        spvUnsafeArray<float4, 16> _113 = _100;
+        uint _1039 = Combiners.setup.x >> 8u;
+        uint _1041 = _1039 & 15u;
+        float4 _1050;
+        if ((_1039 & 16u) != 0u)
+        {
+            _1050 = _113[_1041].wwww;
+        }
+        else
+        {
+            _1050 = _113[_1041];
+        }
+        float4 _1076;
+        switch (((_1039 & 255u) >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _1076 = precise::max(_1050, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _1076 = float4(1.0) - fast::clamp(_1050, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _1076 = (precise::max(_1050, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _1076 = (precise::max(_1050, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _1076 = precise::max(_1050, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _1076 = float4(0.5) - precise::max(_1050, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _1076 = _1050;
+                break;
+            }
+            default:
+            {
+                _1076 = -_1050;
+                break;
+            }
+        }
+        spvUnsafeArray<float4, 16> _114 = _100;
+        uint _1080 = Combiners.setup.x & 15u;
+        float4 _1089;
+        if ((Combiners.setup.x & 16u) != 0u)
+        {
+            _1089 = _114[_1080].wwww;
+        }
+        else
+        {
+            _1089 = _114[_1080];
+        }
+        float4 _1115;
+        switch (((Combiners.setup.x & 255u) >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _1115 = precise::max(_1089, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _1115 = float4(1.0) - fast::clamp(_1089, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _1115 = (precise::max(_1089, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _1115 = (precise::max(_1089, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _1115 = precise::max(_1089, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _1115 = float4(0.5) - precise::max(_1089, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _1115 = _1089;
+                break;
+            }
+            default:
+            {
+                _1115 = -_1089;
+                break;
+            }
+        }
+        spvUnsafeArray<float4, 16> _115 = _100;
+        uint _1118 = Combiners.setup.y >> 8u;
+        uint _1120 = _1118 & 15u;
+        float4 _1130;
+        if ((_1118 & 16u) != 0u)
+        {
+            _1130 = _115[_1120].wwww;
+        }
+        else
+        {
+            _1130 = _115[_1120].zzzz;
+        }
+        float4 _1156;
+        switch (((_1118 & 255u) >> 5u) & 7u)
+        {
+            case 0u:
+            {
+                _1156 = precise::max(_1130, float4(0.0));
+                break;
+            }
+            case 1u:
+            {
+                _1156 = float4(1.0) - fast::clamp(_1130, float4(0.0), float4(1.0));
+                break;
+            }
+            case 2u:
+            {
+                _1156 = (precise::max(_1130, float4(0.0)) * 2.0) - float4(1.0);
+                break;
+            }
+            case 3u:
+            {
+                _1156 = (precise::max(_1130, float4(0.0)) * (-2.0)) + float4(1.0);
+                break;
+            }
+            case 4u:
+            {
+                _1156 = precise::max(_1130, float4(0.0)) - float4(0.5);
+                break;
+            }
+            case 5u:
+            {
+                _1156 = float4(0.5) - precise::max(_1130, float4(0.0));
+                break;
+            }
+            case 6u:
+            {
+                _1156 = _1130;
+                break;
+            }
+            default:
+            {
+                _1156 = -_1130;
+                break;
+            }
+        }
+        float3 _1158 = fast::clamp(_996, float4(0.0), float4(1.0)).xyz;
+        _1173 = float4(fast::clamp(((_1158 * fast::clamp(_1036, float4(0.0), float4(1.0)).xyz) + ((float3(1.0) - _1158) * fast::clamp(_1076, float4(0.0), float4(1.0)).xyz)) + fast::clamp(_1115, float4(0.0), float4(1.0)).xyz, float3(0.0), float3(1.0)), fast::clamp(_1156, float4(0.0), float4(1.0)).w);
+        break;
+    } while(false);
+    float _1179 = rint(fast::clamp(_1173.w, 0.0, 1.0) * 255.0);
+    float _1182 = float(Combiners.options.w);
+    bool _1198;
+    switch (Combiners.options.z)
+    {
+        case 1u:
+        {
+            _1198 = false;
+            break;
+        }
+        case 2u:
+        {
+            _1198 = _1179 < _1182;
+            break;
+        }
+        case 3u:
+        {
+            _1198 = _1179 == _1182;
+            break;
+        }
+        case 4u:
+        {
+            _1198 = _1179 <= _1182;
+            break;
+        }
+        case 5u:
+        {
+            _1198 = _1179 > _1182;
+            break;
+        }
+        case 6u:
+        {
+            _1198 = _1179 != _1182;
+            break;
+        }
+        case 7u:
+        {
+            _1198 = _1179 >= _1182;
+            break;
+        }
+        default:
+        {
+            _1198 = true;
+            break;
+        }
+    }
+    if (!_1198)
+    {
+        discard_fragment();
+    }
+    out.out_var_SV_Target0 = _1173;
     return out;
 }
 

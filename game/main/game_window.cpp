@@ -133,30 +133,47 @@ void clear(std::uint32_t argbColour) {
 void clearDepth() {
     startWindowThread();
     std::lock_guard lock(mutex);
-    drawing.batches.push_back(Batch{Batch::Kind::kClearDepth, nullptr, {}, false});
+    Batch batch;
+    batch.kind = Batch::Kind::kClearDepth;
+    drawing.batches.push_back(std::move(batch));
 }
 
-void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles,
-                   bool useDepth) {
+bool DrawSettings::operator==(const DrawSettings& other) const {
+    for (int stage = 0; stage < kTextureStages; ++stage) {
+        if (textures[stage] != other.textures[stage]) {
+            return false;
+        }
+    }
+    const bool samePixelShader =
+        pixelShader == other.pixelShader ||
+        (pixelShader && other.pixelShader && *pixelShader == *other.pixelShader);
+    return samePixelShader && states == other.states;
+}
+
+void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) {
     startWindowThread();
     std::lock_guard lock(mutex);
     // Join consecutive draws drawn the same way into one batch.
     if (!drawing.batches.empty()) {
         Batch& last = drawing.batches.back();
-        if (last.kind == Batch::Kind::kTriangles && last.texture == texture &&
-            last.useDepth == useDepth) {
+        if (last.kind == Batch::Kind::kTriangles && last.settings == settings) {
             last.triangles.insert(last.triangles.end(), triangles.begin(), triangles.end());
             return;
         }
     }
-    drawing.batches.push_back(
-        Batch{Batch::Kind::kTriangles, std::move(texture), std::move(triangles), useDepth});
+    Batch batch;
+    batch.settings = settings;
+    batch.triangles = std::move(triangles);
+    drawing.batches.push_back(std::move(batch));
 }
 
 void drawFullScreen(std::shared_ptr<const TextureImage> picture) {
     startWindowThread();
     std::lock_guard lock(mutex);
-    drawing.batches.push_back(Batch{Batch::Kind::kFullScreen, std::move(picture), {}, false});
+    Batch batch;
+    batch.kind = Batch::Kind::kFullScreen;
+    batch.settings.textures[0] = std::move(picture);
+    drawing.batches.push_back(std::move(batch));
 }
 
 void present() {

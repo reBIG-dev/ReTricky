@@ -43,7 +43,7 @@ means N bytes of arguments on the stack, removed by the function.
 
 | Address | Calls | Arguments | Name |
 |---------|------:|-----------|------|
-| 0x00166FE0 | 53 | fast | SetRenderState, immediate form (writes one chip command) |
+| 0x00166FE0 | 53 | fast | SetRenderState_Simple: one chip setting (method in ecx, value in edx; see 3d-drawing.md) |
 | 0x00167010 | 10 | fast | SetRenderState, deferred form (table at 0x001746B0) |
 | 0x00167090 | 83 | fast + stack 4 | SetTextureStageState, deferred form (table at 0x001744B0) |
 | 0x00167170 | 4 | stack 4 | SetRenderState_CullMode |
@@ -66,7 +66,7 @@ means N bytes of arguments on the stack, removed by the function.
 | 0x00169AA0 | 7 | stack 12 | DrawIndexedVertices |
 | 0x00169D10 | 42 | stack 20 | SetVertexData4f (one vertex attribute, 4 floats) |
 | 0x0016A290 | 46 | stack 16 | CreateVertexShader |
-| 0x0016A3D0 | 18 | stack 12 | SetStreamSource |
+| 0x0016A3D0 | 18 | stack 12 | SetStreamSource (stream, vertex buffer, vertex size; kept at 0x001748F8, 12 bytes a stream) |
 | 0x0016A530 | 6 | stack 4 | SetShaderConstantMode ? |
 | 0x0016A770 | 20 | stack 4 | SetVertexShader |
 | 0x0016A850 | 7 | stack 12 | SetVertexShaderConstant |

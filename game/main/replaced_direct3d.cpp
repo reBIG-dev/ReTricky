@@ -4,12 +4,13 @@
 // call into commands for the Xbox graphics chip. A PC has no such chip, so
 // ReTricky replaces the Direct3D functions the game calls (see
 // docs/graphics/direct3d-replacement.md for the list and what each one does)
-// and will draw through SDL3 instead.
+// and draws through SDL3 instead.
 //
-// So far it creates the device, records the textures and shaders the game sets,
-// and draws the game's 2D screen-space triangles (menus and text) into the
-// window (game_window.h). Other calls that would have sent commands to the
-// chip are accepted without effect for now.
+// It creates the device, records the textures, shaders and render states the
+// game sets, and draws into the window (game_window.h): 2D screen-space
+// triangles (menus and text) as they are, and 3D through the game's own vertex
+// shader programs (see docs/graphics/3d-drawing.md). Other calls that would
+// have sent commands to the chip are accepted without effect for now.
 // Functions that only do bookkeeping in memory (creating buffers and shaders,
 // setting deferred states) still run as translated from the game.
 
@@ -112,12 +113,48 @@ struct DrawingState {
     // come from stream 0 as set with SetStreamSource.
     std::vector<Stream> streams;
     Viewport viewport;
+
+    // Render states recorded so far.
+    bool depthTest = true; // ZEnable (Direct3D's default with a depth buffer).
+    bool stencilTest = false;
+
+    // Graphics chip settings given with SetRenderState_Simple, by method
+    // number (see ChipMethod below).
+    std::map<std::uint32_t, std::uint32_t> chipSettings;
 };
 DrawingState state;
 
-// Vertex stream 0, as the game's own SetStreamSource stores it.
-constexpr std::uint32_t kStream0Buffer = 0x00174900;
-constexpr std::uint32_t kStream0Stride = 0x001748F8;
+// The graphics chip settings the game gives with SetRenderState_Simple. Each
+// is the chip's method number for the setting; the values are OpenGL's
+// numbers, as in game_window::RenderStates.
+enum ChipMethod : std::uint32_t {
+    kAlphaTestEnable = 0x0300,
+    kBlendEnable = 0x0304,
+    kAlphaFunction = 0x033C,
+    kAlphaReference = 0x0340,
+    kBlendSource = 0x0344,
+    kBlendDestination = 0x0348,
+    kBlendColour = 0x034C,
+    kBlendEquation = 0x0350,
+    kDepthFunction = 0x0354,
+    kColourMask = 0x0358,
+    kDepthWriteEnable = 0x035C,
+    kStencilWriteMask = 0x0360,
+    kStencilFunction = 0x0364,
+    kStencilReference = 0x0368,
+    kStencilReadMask = 0x036C,
+    kStencilFail = 0x0370,
+    kStencilDepthFail = 0x0374,
+    kStencilPass = 0x0378,
+};
+
+// The vertex streams as the game's own SetStreamSource stores them, 12
+// bytes for each stream: its vertex size (stride), then 8 bytes on, its
+// vertex buffer.
+constexpr std::uint32_t kStreamSources = 0x001748F8;
+constexpr std::uint32_t kStreamSourceSize = 12;
+constexpr std::uint32_t kStream0Stride = kStreamSources;
+constexpr std::uint32_t kStream0Buffer = kStreamSources + 8;
 
 std::string hex(std::uint32_t value) {
     char text[16];
@@ -257,6 +294,93 @@ float readFloat(std::uint32_t address) {
     return value;
 }
 
+// ---- Textures and pixel shaders of a draw ----
+
+// A pixel shader object (its handle is its address) points at its
+// D3DPIXELSHADERDEF, which follows it in memory.
+constexpr std::uint32_t kPixelShaderDefinitionPointer = 8;
+constexpr std::uint32_t kPixelShaderDefinitionSize = 60 * 4;
+
+std::map<std::uint32_t, std::shared_ptr<const game_window::PixelShader>> pixelShaderCache;
+
+// The current pixel shader's settings, or null if none is set.
+std::shared_ptr<const game_window::PixelShader> currentPixelShader() {
+    auto& memory = GameCall::memory();
+    const std::uint32_t handle = state.pixelShader;
+    if (handle == 0 || !memory.isRangeCommitted(handle, 12)) {
+        return nullptr;
+    }
+    const std::uint32_t definition = memory.read32(handle + kPixelShaderDefinitionPointer);
+    if (!memory.isRangeCommitted(definition, kPixelShaderDefinitionSize)) {
+        return nullptr;
+    }
+    game_window::PixelShader shader;
+    for (std::size_t i = 0; i < shader.definition.size(); ++i) {
+        shader.definition[i] = memory.read32(definition + static_cast<std::uint32_t>(4 * i));
+    }
+    // The same object is handed out while the settings stay the same, so
+    // the window can join draws that use it.
+    auto& cached = pixelShaderCache[handle];
+    if (!cached || *cached != shader) {
+        cached = std::make_shared<const game_window::PixelShader>(shader);
+    }
+    return cached;
+}
+
+// What a draw is drawn with: the textures of all four stages, the pixel
+// shader and the depth test. Linear textures are addressed in texels rather
+// than 0 to 1, so their texture coordinates are scaled by uScale and vScale.
+struct DrawSetup {
+    game_window::DrawSettings settings;
+    float uScale[kTextureStages] = {1, 1, 1, 1};
+    float vScale[kTextureStages] = {1, 1, 1, 1};
+};
+
+// The render states for the next draw, from the settings the game made.
+game_window::RenderStates currentRenderStates() {
+    game_window::RenderStates states;
+    auto setting = [](std::uint32_t method, std::uint32_t otherwise) {
+        auto found = state.chipSettings.find(method);
+        return found != state.chipSettings.end() ? found->second : otherwise;
+    };
+    states.blend = setting(kBlendEnable, 0) != 0;
+    states.blendSource = setting(kBlendSource, states.blendSource);
+    states.blendDestination = setting(kBlendDestination, states.blendDestination);
+    states.blendEquation = setting(kBlendEquation, states.blendEquation);
+    states.blendColour = setting(kBlendColour, states.blendColour);
+    states.colourMask = setting(kColourMask, states.colourMask);
+    states.depthTest = state.depthTest;
+    states.depthWrite = setting(kDepthWriteEnable, 1) != 0;
+    states.depthFunction = setting(kDepthFunction, states.depthFunction);
+    states.alphaTest = setting(kAlphaTestEnable, 0) != 0;
+    states.alphaFunction = setting(kAlphaFunction, states.alphaFunction);
+    states.alphaReference = setting(kAlphaReference, states.alphaReference);
+    states.stencilTest = state.stencilTest;
+    states.stencilFunction = setting(kStencilFunction, states.stencilFunction);
+    states.stencilReference = setting(kStencilReference, states.stencilReference);
+    states.stencilReadMask = setting(kStencilReadMask, states.stencilReadMask);
+    states.stencilWriteMask = setting(kStencilWriteMask, states.stencilWriteMask);
+    states.stencilFail = setting(kStencilFail, states.stencilFail);
+    states.stencilDepthFail = setting(kStencilDepthFail, states.stencilDepthFail);
+    states.stencilPass = setting(kStencilPass, states.stencilPass);
+    return states;
+}
+
+DrawSetup currentDrawSetup() {
+    DrawSetup setup;
+    for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+        xbox_texture::Description description;
+        setup.settings.textures[stage] = textureImage(state.textures[stage], description);
+        if (setup.settings.textures[stage] && !description.swizzled) {
+            setup.uScale[stage] = 1.0f / static_cast<float>(description.width);
+            setup.vScale[stage] = 1.0f / static_cast<float>(description.height);
+        }
+    }
+    setup.settings.pixelShader = currentPixelShader();
+    setup.settings.states = currentRenderStates();
+    return setup;
+}
+
 // Turns the vertex numbers of one draw into a list of triangles.
 std::vector<std::uint32_t> triangleOrder(std::uint32_t primitive, std::uint32_t count) {
     std::vector<std::uint32_t> order;
@@ -303,7 +427,8 @@ std::vector<std::uint32_t> triangleOrder(std::uint32_t primitive, std::uint32_t 
 }
 
 // Draws vertices from stream 0 if they are screen-space vertices, and
-// returns whether it did. vertexAt maps a position in the draw to a vertex
+// returns whether it did. Used for draws with a fixed vertex format (an even
+// vertex shader handle). vertexAt maps a position in the draw to a vertex
 // number in the stream.
 template <typename VertexNumber>
 bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt) {
@@ -318,15 +443,7 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
         return false; // Not screen-space vertices.
     }
 
-    xbox_texture::Description description;
-    std::shared_ptr<const game_window::TextureImage> image =
-        textureImage(state.textures[0], description);
-    // Linear textures are addressed in texels rather than 0 to 1.
-    const float uScale =
-        (image && !description.swizzled) ? 1.0f / static_cast<float>(description.width) : 1.0f;
-    const float vScale =
-        (image && !description.swizzled) ? 1.0f / static_cast<float>(description.height) : 1.0f;
-
+    const DrawSetup setup = currentDrawSetup();
     std::vector<game_window::Vertex> triangles;
     for (std::uint32_t index : triangleOrder(primitive, count)) {
         const std::uint32_t address = base + vertexAt(index) * stride;
@@ -339,11 +456,11 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
         vertex.z = readFloat(address + 8);
         vertex.rhw = readFloat(address + 12);
         vertex.colour = memory.read32(address + 16);
-        vertex.u = readFloat(address + 20) * uScale;
-        vertex.v = readFloat(address + 24) * vScale;
+        vertex.texture[0].u = readFloat(address + 20) * setup.uScale[0];
+        vertex.texture[0].v = readFloat(address + 24) * setup.vScale[0];
         triangles.push_back(vertex);
     }
-    game_window::drawTriangles(std::move(image), std::move(triangles));
+    game_window::drawTriangles(setup.settings, std::move(triangles));
     return true;
 }
 
@@ -489,29 +606,39 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         return false;
     }
 
-    // Where each stream's vertices start, and how far apart they are.
+    const std::uint32_t object = handle - 1;
+    std::array<Attribute, vertex_program::kInputCount> attributes;
+    std::uint32_t streamsUsed = 0;
+    for (std::uint32_t i = 0; i < vertex_program::kInputCount; ++i) {
+        const std::uint32_t entry = object + kShaderAttributes + i * kShaderAttributeSize;
+        const std::uint32_t format = memory.read32(entry + 8);
+        attributes[i] = {memory.read32(entry), memory.read32(entry + 4), format & 0xF,
+                         (format >> 4) & 0xF};
+        if (attributes[i].components != 0) {
+            streamsUsed = std::max(streamsUsed, attributes[i].stream + 1);
+        }
+    }
+
+    // The streams: those given with SetVertexShaderInput, else those set
+    // with SetStreamSource.
     std::vector<Stream> streams = state.streams;
     if (streams.empty()) {
-        streams.push_back({memory.read32(kStream0Buffer), memory.read32(kStream0Stride), 0});
+        for (std::uint32_t i = 0; i < streamsUsed && i < kMaxStreams; ++i) {
+            const std::uint32_t source = kStreamSources + i * kStreamSourceSize;
+            streams.push_back({memory.read32(source + 8), memory.read32(source), 0});
+        }
     }
+    if (streamsUsed > streams.size()) {
+        return false;
+    }
+
+    // Where each stream's vertices start.
     std::vector<std::uint32_t> streamStart(streams.size(), 0);
     for (std::size_t i = 0; i < streams.size(); ++i) {
         if (streams[i].buffer == 0 || !memory.isRangeCommitted(streams[i].buffer, 8)) {
             return false;
         }
         streamStart[i] = (memory.read32(streams[i].buffer + 4) | 0x80000000u) + streams[i].offset;
-    }
-
-    const std::uint32_t object = handle - 1;
-    std::array<Attribute, vertex_program::kInputCount> attributes;
-    for (std::uint32_t i = 0; i < vertex_program::kInputCount; ++i) {
-        const std::uint32_t entry = object + kShaderAttributes + i * kShaderAttributeSize;
-        const std::uint32_t format = memory.read32(entry + 8);
-        attributes[i] = {memory.read32(entry), memory.read32(entry + 4), format & 0xF,
-                         (format >> 4) & 0xF};
-        if (attributes[i].components != 0 && attributes[i].stream >= streams.size()) {
-            return false;
-        }
     }
 
     // The viewport constants, as Direct3D sets them: positions come out in
@@ -522,13 +649,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     state.constants[kViewportOffset] = {viewport.x + viewport.width / 2,
                                         viewport.y + viewport.height / 2, viewport.minimumZ, 0};
 
-    xbox_texture::Description description;
-    std::shared_ptr<const game_window::TextureImage> image =
-        textureImage(state.textures[0], description);
-    const float uScale =
-        (image && !description.swizzled) ? 1.0f / static_cast<float>(description.width) : 1.0f;
-    const float vScale =
-        (image && !description.swizzled) ? 1.0f / static_cast<float>(description.height) : 1.0f;
+    const DrawSetup setup = currentDrawSetup();
 
     // Each vertex is run once, however many triangles use it.
     std::map<std::uint32_t, std::pair<game_window::Vertex, bool>> shaded;
@@ -550,8 +671,13 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
                 inputs[i] = readAttribute(attribute, address);
             }
         }
+        // What the outputs hold if the program does not write them.
         vertex_program::Outputs outputs = {};
         outputs[vertex_program::kDiffuse] = {1, 1, 1, 1};
+        outputs[vertex_program::kSpecular] = {0, 0, 0, 1};
+        for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+            outputs[vertex_program::kTexture0 + stage] = {0, 0, 0, 1};
+        }
         program->run(inputs, state.constants, outputs);
 
         const vertex_program::Vector& position = outputs[vertex_program::kPosition];
@@ -561,8 +687,13 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         vertex.z = position.z;
         vertex.rhw = 1.0f / position.w;
         vertex.colour = colourFromVector(outputs[vertex_program::kDiffuse]);
-        vertex.u = outputs[vertex_program::kTexture0].x * uScale;
-        vertex.v = outputs[vertex_program::kTexture0].y * vScale;
+        vertex.specular = colourFromVector(outputs[vertex_program::kSpecular]);
+        for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+            const vertex_program::Vector& coordinates = outputs[vertex_program::kTexture0 + stage];
+            vertex.texture[stage] = {coordinates.x * setup.uScale[stage],
+                                     coordinates.y * setup.vScale[stage], coordinates.z,
+                                     coordinates.w};
+        }
         // A vertex behind the camera (w not above 0) cannot be drawn yet:
         // that needs clipping, which comes with the GPU drawing.
         const bool inFront =
@@ -580,8 +711,19 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
             triangles.insert(triangles.end(), {first.first, second.first, third.first});
         }
     }
-    game_window::drawTriangles(std::move(image), std::move(triangles), true);
+    game_window::drawTriangles(setup.settings, std::move(triangles));
     return true;
+}
+
+// Draws one draw call: through the vertex shader's program if the game made
+// one (an odd handle), else as screen-space vertices.
+template <typename VertexNumber>
+void drawVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt) {
+    if ((state.vertexShader & 1u) != 0) {
+        drawWithVertexShader(primitive, count, vertexAt);
+    } else {
+        drawScreenVertices(primitive, count, vertexAt);
+    }
 }
 
 void createBackBuffer() {
@@ -710,9 +852,14 @@ void replaced_Surface_LockRect(void) {
     call.finish(4);
 }
 
-// Fastcall: (render state method, value).
+// SetRenderState_Simple, fastcall: (chip command, value). The command is
+// the chip's method number for one setting, with the number of values (1)
+// in its top bits.
 void replaced_SetRenderState_Simple(void) {
-    ignoreCall("SetRenderState (immediate)", 0);
+    GameCall call;
+    constexpr std::uint32_t kMethodBits = 0x0003FFFF;
+    state.chipSettings[call.ecx() & kMethodBits] = call.edx();
+    call.finish(0);
 }
 
 void replaced_SetRenderState_CullMode(void) {
@@ -724,11 +871,18 @@ void replaced_SetRenderState_Unknown167300(void) {
 void replaced_SetRenderState_FillMode(void) {
     ignoreCall("SetRenderState_FillMode", 1);
 }
+// SetRenderState_ZEnable(value): 0 = no depth test, 1 = depth test (2, a
+// w-buffer, is treated as 1).
 void replaced_SetRenderState_ZEnable(void) {
-    ignoreCall("SetRenderState_ZEnable", 1);
+    GameCall call;
+    state.depthTest = call.argument(0) != 0;
+    call.finish(1);
 }
+// SetRenderState_StencilEnable(value).
 void replaced_SetRenderState_StencilEnable(void) {
-    ignoreCall("SetRenderState_StencilEnable", 1);
+    GameCall call;
+    state.stencilTest = call.argument(0) != 0;
+    call.finish(1);
 }
 void replaced_SetRenderState_StencilFail(void) {
     ignoreCall("SetRenderState_StencilFail", 1);
@@ -752,11 +906,11 @@ void replaced_Present(void) {
 }
 
 // Clear(rectangle count, rectangles, flags, colour, depth, stencil). Clearing
-// the colour clears the whole frame, depth included; clearing only the depth
-// keeps the picture. Rectangles are not used yet.
+// the colour clears the whole frame, depth and stencil included; clearing only
+// the depth or stencil keeps the picture. Rectangles are not used yet.
 void replaced_Clear(void) {
     GameCall call;
-    constexpr std::uint32_t kClearDepth = 0x00000001;
+    constexpr std::uint32_t kClearDepth = 0x00000003;  // Depth and stencil.
     constexpr std::uint32_t kClearColour = 0x000000F0; // Red, green, blue and alpha.
     const std::uint32_t flags = call.argument(2);
     if ((flags & kClearColour) != 0) {
@@ -814,9 +968,7 @@ void replaced_DrawVertices(void) {
     const std::uint32_t start = call.argument(1);
     describeDraw("DrawVertices", call.argument(0), start, call.argument(2), 0);
     auto vertexAt = [start](std::uint32_t index) { return start + index; };
-    if (!drawScreenVertices(call.argument(0), call.argument(2), vertexAt)) {
-        drawWithVertexShader(call.argument(0), call.argument(2), vertexAt);
-    }
+    drawVertices(call.argument(0), call.argument(2), vertexAt);
     call.finish(3);
 }
 // DrawIndexedVertices(primitive type, vertex count, indices).
@@ -828,9 +980,7 @@ void replaced_DrawIndexedVertices(void) {
     auto vertexAt = [indices](std::uint32_t index) {
         return static_cast<std::uint32_t>(GameCall::memory().read16(indices + 2 * index));
     };
-    if (!drawScreenVertices(call.argument(0), call.argument(1), vertexAt)) {
-        drawWithVertexShader(call.argument(0), call.argument(1), vertexAt);
-    }
+    drawVertices(call.argument(0), call.argument(1), vertexAt);
     call.finish(3);
 }
 // SetVertexData4f(register, x, y, z, w).

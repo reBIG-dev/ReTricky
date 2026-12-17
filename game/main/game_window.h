@@ -11,6 +11,7 @@
 // to the window thread, which shows them and handles the window's events.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -26,29 +27,98 @@ struct TextureImage {
     std::vector<std::uint32_t> pixels;
 };
 
+// Texture coordinates for one texture stage. Usually u and v, from 0 to 1;
+// the game's pixel shaders can also divide them by q, or use all four
+// numbers as a vector (see docs/graphics/3d-drawing.md).
+struct TextureCoordinates {
+    float u = 0;
+    float v = 0;
+    float r = 0;
+    float q = 1;
+};
+
+constexpr int kTextureStages = 4;
+
 // One corner of a triangle, in the game's 640 x 480 screen coordinates.
 struct Vertex {
     float x = 0;
     float y = 0;
-    float z = 0;                       // Depth, 0 (near) to 1 (far).
-    float rhw = 1;                     // 1 / w, for perspective-correct textures and colours.
-    std::uint32_t colour = 0xFFFFFFFF; // 0xAARRGGBB, as Direct3D gives it.
-    float u = 0;                       // Texture coordinates, 0 to 1.
-    float v = 0;
+    float z = 0;                         // Depth, 0 (near) to 1 (far).
+    float rhw = 1;                       // 1 / w, for perspective-correct textures and colours.
+    std::uint32_t colour = 0xFFFFFFFF;   // Diffuse colour, 0xAARRGGBB, as Direct3D gives it.
+    std::uint32_t specular = 0xFF000000; // Specular colour, used by some pixel shaders.
+    TextureCoordinates texture[kTextureStages]; // For texture stages 0 to 3.
+};
+
+// One of the game's pixel shaders: the settings for the Xbox graphics chip's
+// register combiners, as Direct3D's D3DPIXELSHADERDEF holds them (60 words).
+// screen.frag.hlsl carries them out.
+struct PixelShader {
+    std::array<std::uint32_t, 60> definition = {};
+
+    bool operator==(const PixelShader&) const = default;
+};
+
+// How a draw is tested and blended into the picture. These are the Xbox
+// graphics chip's own settings, which the game sets one by one; the numbers
+// are the ones the chip uses, which are OpenGL's (for example 0x302 for
+// "source alpha").
+struct RenderStates {
+    // Blending: picture = source * blendSource (+) picture * blendDestination.
+    bool blend = false;
+    std::uint32_t blendSource = 1;        // One.
+    std::uint32_t blendDestination = 0;   // Zero.
+    std::uint32_t blendEquation = 0x8006; // Add.
+    std::uint32_t blendColour = 0;        // The constant colour, 0xAARRGGBB.
+
+    // Which colour channels are written: bit 24 alpha, 16 red, 8 green, 0 blue.
+    std::uint32_t colourMask = 0x01010101;
+
+    bool depthTest = false;
+    bool depthWrite = true;
+    std::uint32_t depthFunction = 0x203; // Less or equal.
+
+    // Pixels whose alpha (0 to 255) fails the test against alphaReference
+    // are not drawn.
+    bool alphaTest = false;
+    std::uint32_t alphaFunction = 0x207; // Always.
+    std::uint32_t alphaReference = 0;
+
+    bool stencilTest = false;
+    std::uint32_t stencilFunction = 0x207; // Always.
+    std::uint32_t stencilReference = 0;
+    std::uint32_t stencilReadMask = 0xFF;
+    std::uint32_t stencilWriteMask = 0xFF;
+    std::uint32_t stencilFail = 0x1E00;      // Keep.
+    std::uint32_t stencilDepthFail = 0x1E00; // Keep.
+    std::uint32_t stencilPass = 0x1E00;      // Keep.
+
+    bool operator==(const RenderStates&) const = default;
+};
+
+// How a draw's triangles are drawn.
+struct DrawSettings {
+    // The textures of stages 0 to 3. Any may be null (white).
+    std::shared_ptr<const TextureImage> textures[kTextureStages];
+
+    // Null: texture 0 times the diffuse colour.
+    std::shared_ptr<const PixelShader> pixelShader;
+
+    RenderStates states;
+
+    bool operator==(const DrawSettings& other) const;
 };
 
 // Fills the frame being drawn with a colour given as 0xAARRGGBB, removing
 // everything drawn into it so far.
 void clear(std::uint32_t argbColour);
 
-// Clears the depth buffer of the frame being drawn, keeping the picture.
+// Clears the depth and stencil buffers of the frame being drawn, keeping the
+// picture.
 void clearDepth();
 
-// Adds triangles (three vertices each) to the frame being drawn. texture may
-// be null for untextured triangles. With useDepth, they are hidden behind
-// what is nearer and hide what is further away.
-void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles,
-                   bool useDepth = false);
+// Adds triangles (three vertices each) to the frame being drawn.
+void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles);
 
 // Adds a picture covering the whole screen to the frame being drawn, such as a
 // video frame the game wrote straight into the screen image.

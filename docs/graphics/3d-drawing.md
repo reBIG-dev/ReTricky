@@ -56,7 +56,11 @@ Examples from the title menu:
 - **Streams.** For 3D models the game calls `SetVertexShaderInput`
   (0x0016A8F0): shader handle, stream count, and an array of streams, 12 bytes
   each (vertex buffer, vertex size, offset). Each attribute entry in the
-  shader object (+0x28 + 16 n) is stream number, offset and format.
+  shader object (+0x28 + 16 n) is stream number, offset and format. Other
+  draws (the riders) use the streams set with `SetStreamSource` (0x0016A3D0),
+  which keeps 12 bytes per stream at 0x001748F8: the vertex size, then 8 bytes
+  on, the vertex buffer. The riders' stream 1 has a vertex size of 0: one
+  record of values (their matrices among them) that every vertex reads.
 - **Matrices.** The game sets almost no constants (13 registers from 0:
   colours, fog and scale values). Its matrices go in as vertex attributes that
   no stream supplies, with `SetVertexData4f` (0x00169D10): v11 to v14 hold the
@@ -114,12 +118,79 @@ Shaders are written in HLSL in game/shaders/. After changing one, run
 the SPIR-V, DXIL and MSL forms to game/shaders/compiled/; the build turns
 those into compiled_shaders.h (cmake/EmbedFiles.cmake).
 
+## Pixel shaders (register combiners)
+
+The Xbox has no pixel shader programs. A "pixel shader" is a set of settings
+for the graphics chip's register combiners, as Direct3D's `D3DPIXELSHADERDEF`
+holds them (60 words). A pixel shader handle is the object's address; the word
+at +8 points at its definition, which follows the object.
+
+| Words | Meaning |
+|-------|---------|
+| 0 to 7 | Alpha inputs of stages 0 to 7 |
+| 8, 9 | Final stage inputs A to D, and E to G |
+| 10 to 17, 18 to 25 | Constant colours C0 and C1 of each stage |
+| 26 to 33 | Alpha outputs |
+| 34 to 41 | Colour (RGB) inputs |
+| 42 to 44 | Compare mode, final stage constants C0 and C1 |
+| 45 to 52 | Colour outputs |
+| 53 | Number of stages, and flags |
+| 54 | Texture stage modes, 5 bits each |
+| 55 to 59 | Dot product mapping, input texture, constant mappings |
+
+Each stage works out A x B and C x D (or their dot products) from chosen
+registers (vertex colours, textures, constants, fog, and the spare registers
+R0 and R1), and writes the products or their sum. The final stage gives
+A x B + (1 - A) x C + D for the colour and G for the alpha; the game uses it
+for fog, with a vertex colour or a pass-through texture stage carrying the fog
+colour and amount. game/shaders/screen.frag.hlsl carries out these settings,
+which the GPU drawer passes it as uniforms for each draw.
+
+The title screen's lounge, for example, uses four stages: a bump map (texture
+2) dotted with a light direction carried in the diffuse colour, mixed with the
+base texture (texture 0) times a light map (texture 1).
+
+## Render states
+
+Most render states reach ReTricky through `SetRenderState_Simple`
+(0x00166FE0), which takes the graphics chip's own setting: its method number
+(in the low bits of ecx, with the count of values in the top bits) and a value
+in edx. The values are the chip's, which are OpenGL's numbers. Those used so
+far:
+
+| Method | Setting |
+|--------|---------|
+| 0x0300 | Alpha test on |
+| 0x0304 | Blending on |
+| 0x033C, 0x0340 | Alpha test function and reference (0 to 255) |
+| 0x0344, 0x0348 | Blend factors for what is drawn, and for the picture |
+| 0x034C, 0x0350 | Blend constant colour, blend equation |
+| 0x0354 | Depth test function |
+| 0x0358 | Colour write mask (bit 24 alpha, 16 red, 8 green, 0 blue) |
+| 0x035C | Depth write on |
+| 0x0360 to 0x0378 | Stencil write mask, function, reference, read mask, and the operations for fail, depth fail and pass |
+
+Depth test on or off comes from `SetRenderState_ZEnable`, stencil test on or
+off from `SetRenderState_StencilEnable`. The GPU drawer makes a pipeline for
+each combination it meets. The game's shadows use the stencil: they mark the
+stencil, then darken the picture where it is marked with a full-screen quad
+(blend factors zero and source alpha). Without blending this quad showed as a
+yellow layer over everything.
+
+Not handled yet: culling, fog, and the states the game writes straight into
+the deferred render state table (0x001746B0).
+
 ## Status
 
 2026-12-16: the programs run on the processor and the title screen's 3D is
 drawn (seen on the Linux VM through the simple renderer). The GPU drawer
-passes a depth and blending test with Vulkan (software driver). Still to do:
-clipping triangles that cross the camera plane (they are skipped for now),
-the pixel shader object layout, render states (the game's own blending,
-depth, culling and fog settings), and the other vertex streams (stream 1 and
-up) for draws that use `SetStreamSource`.
+passes a depth and blending test with Vulkan (software driver).
+
+2026-12-17: pixel shaders (register combiners) with four texture stages,
+render states (blending, alpha test, depth and stencil), and streams set with
+`SetStreamSource`. Checked with a GPU test program (combiners, dot products,
+blending, stencil and alpha test) and in the game on the Linux VM with a
+software Vulkan driver: intro videos, menus and the title screen draw, and the
+yellow layer is gone. Not yet compared with the real game picture by picture.
+Still to do: clipping triangles that cross the camera plane (they are skipped
+for now), culling, fog, and pixel shader constants set while drawing.

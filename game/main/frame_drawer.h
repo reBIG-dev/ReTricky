@@ -22,12 +22,11 @@ struct Batch {
     enum class Kind {
         kTriangles,  // Triangles, three vertices each.
         kFullScreen, // The texture alone, over the whole screen.
-        kClearDepth, // Clears the depth buffer; the picture stays.
+        kClearDepth, // Clears the depth and stencil buffers; the picture stays.
     };
     Kind kind = Kind::kTriangles;
-    std::shared_ptr<const TextureImage> texture; // May be null.
+    DrawSettings settings; // For full-screen pictures, only texture 0 is used.
     std::vector<Vertex> triangles;
-    bool useDepth = false; // Test and write the depth buffer.
 };
 
 struct Frame {

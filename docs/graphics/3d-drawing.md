@@ -94,10 +94,32 @@ edges. The game skips objects it thinks are off screen, so its view and
 culling settings must be found and widened as well, or objects at the sides
 will be missing.
 
+## Drawing on the GPU
+
+The window draws through the SDL3 GPU API (game/main/gpu_drawer.cpp):
+Vulkan, Direct3D 12 or Metal, whichever the PC has. Every vertex reaches it
+already in screen coordinates (x and y in pixels, depth from 0 to 1, and 1/w),
+so one vertex shader serves both 2D and 3D; it multiplies back by w so
+textures and colours keep their perspective. 3D draws test and write a depth
+buffer; 2D draws do not.
+
+The game is drawn into a 4:3 picture of its own, at the largest multiple of
+640 x 480 that fits the window's height, then copied into the window with
+black bars. If no GPU device can be made (a test machine without a GPU, for
+example), the window falls back to SDL's simple renderer without depth
+(game/main/software_drawer.cpp).
+
+Shaders are written in HLSL in game/shaders/. After changing one, run
+`python tools/shaders/compile_shaders.py <path to shadercross>`, which writes
+the SPIR-V, DXIL and MSL forms to game/shaders/compiled/; the build turns
+those into compiled_shaders.h (cmake/EmbedFiles.cmake).
+
 ## Status
 
 2026-12-16: the programs run on the processor and the title screen's 3D is
-drawn through the 2D software path, without a depth buffer or clipping
-(triangles with a corner behind the camera are skipped). Still to do: the
-SDL3 GPU renderer, the pixel shader object layout, render states, and the
-other vertex streams (stream 1 and up) for draws that use `SetStreamSource`.
+drawn (seen on the Linux VM through the simple renderer). The GPU drawer
+passes a depth and blending test with Vulkan (software driver). Still to do:
+clipping triangles that cross the camera plane (they are skipped for now),
+the pixel shader object layout, render states (the game's own blending,
+depth, culling and fog settings), and the other vertex streams (stream 1 and
+up) for draws that use `SetStreamSource`.

@@ -336,6 +336,8 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
         game_window::Vertex vertex;
         vertex.x = readFloat(address);
         vertex.y = readFloat(address + 4);
+        vertex.z = readFloat(address + 8);
+        vertex.rhw = readFloat(address + 12);
         vertex.colour = memory.read32(address + 16);
         vertex.u = readFloat(address + 20) * uScale;
         vertex.v = readFloat(address + 24) * vScale;
@@ -556,6 +558,8 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         game_window::Vertex vertex;
         vertex.x = position.x;
         vertex.y = position.y;
+        vertex.z = position.z;
+        vertex.rhw = 1.0f / position.w;
         vertex.colour = colourFromVector(outputs[vertex_program::kDiffuse]);
         vertex.u = outputs[vertex_program::kTexture0].x * uScale;
         vertex.v = outputs[vertex_program::kTexture0].y * vScale;
@@ -576,7 +580,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
             triangles.insert(triangles.end(), {first.first, second.first, third.first});
         }
     }
-    game_window::drawTriangles(std::move(image), std::move(triangles));
+    game_window::drawTriangles(std::move(image), std::move(triangles), true);
     return true;
 }
 
@@ -747,13 +751,18 @@ void replaced_Present(void) {
     call.finish(4);
 }
 
-// Clear(rectangle count, rectangles, flags, colour, depth, stencil). Only
-// clearing the whole picture to a colour is shown for now.
+// Clear(rectangle count, rectangles, flags, colour, depth, stencil). Clearing
+// the colour clears the whole frame, depth included; clearing only the depth
+// keeps the picture. Rectangles are not used yet.
 void replaced_Clear(void) {
     GameCall call;
+    constexpr std::uint32_t kClearDepth = 0x00000001;
     constexpr std::uint32_t kClearColour = 0x000000F0; // Red, green, blue and alpha.
-    if ((call.argument(2) & kClearColour) != 0) {
+    const std::uint32_t flags = call.argument(2);
+    if ((flags & kClearColour) != 0) {
         game_window::clear(call.argument(3));
+    } else if ((flags & kClearDepth) != 0) {
+        game_window::clearDepth();
     }
     call.finish(6);
 }

@@ -102,6 +102,7 @@ A **portable mode** (a `portable.txt` next to the launcher) keeps everything bes
 | Language | C++20 for runtime, launcher and mod core; C for lifted game code; Python 3 for the offline lifting tools | One systems language across all shipped parts; generated C compiles everywhere |
 | Build | CMake + Ninja, `CMakePresets.json` per platform | Standard, cross-platform, works with every IDE |
 | Window, input, audio, GPU | SDL3 (zlib licence), including SDL_GPU | One dependency covers Windows, Linux and macOS; native D3D12, Vulkan and Metal; wide controller support |
+| Shaders | HLSL, compiled by SDL_shadercross (zlib; uses DXC and SPIRV-Cross) into SPIR-V, DXIL and MSL with `tools/shaders/compile_shaders.py`; the compiled files are kept in `game/shaders/compiled/` (chosen 2026-12-16) | Written once for every GPU interface; normal builds need no shader tools |
 | Launcher UI | RmlUi (MIT) on SDL3, fully custom skin | HTML/CSS-like layouts make the orange SSX-style look easy to iterate; small and portable |
 | Settings, manifests | TOML (toml++, MIT) | Human-editable, supports comments |
 | IPC, load plan | JSON (one small JSON library, to be chosen) | Easy to debug, easy for other tools to read |

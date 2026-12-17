@@ -1,9 +1,10 @@
 // The window the game is shown in.
 //
 // Direct3D's Clear and draw calls (replaced_direct3d.cpp) build up a frame
-// here; Present hands it to the window. For now a frame holds flat 2D
-// triangles, which is how the game draws its menus and text. 3D drawing comes
-// next (see docs/graphics/direct3d-replacement.md).
+// here; Present hands it to the window. A frame holds triangles whose corners
+// are already in screen coordinates, as the Xbox graphics chip would have
+// worked them out (see docs/graphics/3d-drawing.md). frame_drawer.h says how
+// they are drawn.
 //
 // The window has a thread of its own, opened by the first Clear, draw or
 // Present. The game may draw from any of its threads: they hand finished frames
@@ -29,6 +30,8 @@ struct TextureImage {
 struct Vertex {
     float x = 0;
     float y = 0;
+    float z = 0;                       // Depth, 0 (near) to 1 (far).
+    float rhw = 1;                     // 1 / w, for perspective-correct textures and colours.
     std::uint32_t colour = 0xFFFFFFFF; // 0xAARRGGBB, as Direct3D gives it.
     float u = 0;                       // Texture coordinates, 0 to 1.
     float v = 0;
@@ -38,9 +41,14 @@ struct Vertex {
 // everything drawn into it so far.
 void clear(std::uint32_t argbColour);
 
+// Clears the depth buffer of the frame being drawn, keeping the picture.
+void clearDepth();
+
 // Adds triangles (three vertices each) to the frame being drawn. texture may
-// be null for untextured triangles.
-void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles);
+// be null for untextured triangles. With useDepth, they are hidden behind
+// what is nearer and hide what is further away.
+void drawTriangles(std::shared_ptr<const TextureImage> texture, std::vector<Vertex> triangles,
+                   bool useDepth = false);
 
 // Adds a picture covering the whole screen to the frame being drawn, such as a
 // video frame the game wrote straight into the screen image.

@@ -1,0 +1,60 @@
+// What one frame of the game holds, and the two ways the window can draw it.
+//
+// game_window.cpp collects the game's draws into a Frame and hands it to its
+// window thread, which draws it with a FrameDrawer:
+//   - gpu_drawer.cpp: the SDL3 GPU API, with a depth buffer. Used whenever the
+//     PC's graphics driver allows it.
+//   - software_drawer.cpp: SDL's simple 2D renderer, without depth. Used if no
+//     GPU device can be made (for example on a test machine without a GPU).
+#pragma once
+
+#include "game_window.h"
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+struct SDL_Window;
+
+namespace game_window {
+
+struct Batch {
+    enum class Kind {
+        kTriangles,  // Triangles, three vertices each.
+        kFullScreen, // The texture alone, over the whole screen.
+        kClearDepth, // Clears the depth buffer; the picture stays.
+    };
+    Kind kind = Kind::kTriangles;
+    std::shared_ptr<const TextureImage> texture; // May be null.
+    std::vector<Vertex> triangles;
+    bool useDepth = false; // Test and write the depth buffer.
+};
+
+struct Frame {
+    std::uint32_t clearColour = 0xFF000000;
+    std::vector<Batch> batches;
+};
+
+class FrameDrawer {
+  public:
+    virtual ~FrameDrawer() = default;
+
+    // Draws a frame and shows it, waiting for the screen's refresh. With a
+    // screenshot file name, the game's picture is also saved there as a BMP
+    // file (for testing).
+    virtual void draw(const Frame& frame, std::uint64_t frameNumber,
+                      const char* screenshotFile) = 0;
+
+    // For the log: how the frames are drawn.
+    virtual const char* description() const = 0;
+};
+
+// The game's picture size, which the drawers scale to the window.
+constexpr int kGameWidth = 640;
+constexpr int kGameHeight = 480;
+
+// Return null if they cannot draw in this window.
+std::unique_ptr<FrameDrawer> createGpuDrawer(SDL_Window* window);
+std::unique_ptr<FrameDrawer> createSoftwareDrawer(SDL_Window* window);
+
+} // namespace game_window

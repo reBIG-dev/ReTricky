@@ -11,6 +11,7 @@ add_library(retricky_core
     src/crash_handler.cpp
     src/guest_memory.cpp
     src/log.cpp
+    src/sha1.cpp
     src/sha256.cpp)
 
 add_library(retricky::core ALIAS retricky_core)

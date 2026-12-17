@@ -105,4 +105,9 @@ std::uint64_t IoDismountVolumeByName(KernelCall& call);
 // console_settings.cpp
 std::uint64_t ExQueryNonVolatileSetting(KernelCall& call);
 
+// crypto.cpp
+std::uint64_t XcSHAInit(KernelCall& call);
+std::uint64_t XcSHAUpdate(KernelCall& call);
+std::uint64_t XcSHAFinal(KernelCall& call);
+
 } // namespace retricky::kernel

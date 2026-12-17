@@ -146,9 +146,9 @@ const std::array kExports = {
     variable(325, "XboxSignatureKey", 16, 0), // Per-console signature key
     function(327, "XeLoadSection", CallingConvention::Stdcall, 1, XeLoadSection),
     function(328, "XeUnloadSection", CallingConvention::Stdcall, 1, XeUnloadSection),
-    function(335, "XcSHAInit", CallingConvention::Stdcall, 1),
-    function(336, "XcSHAUpdate", CallingConvention::Stdcall, 3),
-    function(337, "XcSHAFinal", CallingConvention::Stdcall, 2),
+    function(335, "XcSHAInit", CallingConvention::Stdcall, 1, XcSHAInit),
+    function(336, "XcSHAUpdate", CallingConvention::Stdcall, 3, XcSHAUpdate),
+    function(337, "XcSHAFinal", CallingConvention::Stdcall, 2, XcSHAFinal),
     variable(356, "HalBootSMCVideoMode", 4, 0), // Video mode the console booted in
     function(358, "HalIsResetOrShutdownPending", CallingConvention::Stdcall, 0, HalIsResetOrShutdownPending),
     function(359, "IoMarkIrpMustComplete", CallingConvention::Stdcall, 1),

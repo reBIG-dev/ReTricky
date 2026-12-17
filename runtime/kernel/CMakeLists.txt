@@ -5,6 +5,7 @@
 add_library(retricky_kernel
     src/address_allocator.cpp
     src/console_settings.cpp
+    src/crypto.cpp
     src/file_system.cpp
     src/files.cpp
     src/guest_cpu.cpp

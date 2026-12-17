@@ -21,6 +21,9 @@ retricky_add_unit_test(core_build_info_test unit/core/build_info_test.cpp
 retricky_add_unit_test(core_sha256_test unit/core/sha256_test.cpp
     LIBRARIES retricky::core)
 
+retricky_add_unit_test(core_sha1_test unit/core/sha1_test.cpp
+    LIBRARIES retricky::core)
+
 retricky_add_unit_test(iso_disc_image_test unit/iso/disc_image_test.cpp
     LIBRARIES retricky::iso)
 

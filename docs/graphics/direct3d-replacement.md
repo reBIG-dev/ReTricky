@@ -55,13 +55,13 @@ means N bytes of arguments on the stack, removed by the function.
 | 0x001688D0 | 5 | stack 16 | Present |
 | 0x00168A60 | 8 | stack 24 | Clear |
 | 0x00168E30 | 1 | stack 8 | SetGammaRamp |
-| 0x00169010 | 2 | stack 12 | ? (returns a Direct3D error code on bad input) |
+| 0x00169010 | 2 | stack 12 | GetVisibilityTestResult (index, pixel count out, time stamp out) |
 | 0x00169100 | 5 | stack 4 | Reset (takes presentation parameters, then clears) |
 | 0x00169420 | 2 | stack 12 | GetBackBuffer |
 | 0x00169460 | 7 | stack 4 | SetViewport ? |
 | 0x001695C0 | 17 | stack 8 | SetTexture |
-| 0x00169720 | 1 | none | BeginVisibilityTest ? |
-| 0x00169750 | 1 | stack 4 | EndVisibilityTest ? |
+| 0x00169720 | 1 | none | BeginVisibilityTest |
+| 0x00169750 | 1 | stack 4 | EndVisibilityTest (index) |
 | 0x00169A00 | 11 | stack 12 | DrawVertices |
 | 0x00169AA0 | 7 | stack 12 | DrawIndexedVertices |
 | 0x00169D10 | 42 | stack 20 | SetVertexData4f (one vertex attribute, 4 floats) |
@@ -107,3 +107,16 @@ buffer is therefore a real surface: a header (Data, Format and Size set as for a
 linear X8R8G8B8 surface with a pitch of 2,560 bytes) and 1.2 MB of contiguous
 memory. When the game has locked it since the last Present, Present shows its
 pixels as a full-screen picture.
+
+## Visibility tests
+
+When a race starts, the game draws a small quad where the sun is between
+BeginVisibilityTest and EndVisibilityTest, then asks GetVisibilityTestResult
+how many of its pixels were drawn, to fade the sun's glare. The original
+function read the count from memory the graphics chip writes and returned
+"not finished yet" until it got there, and the game kept asking, so
+loading Snowdream stopped the game. ReTricky now replaces all three: while a test is open it
+runs the draw's program on the processor and adds up the pixels its
+triangles cover on the screen, and the result is ready at once. The pixels
+are not checked against the depth buffer yet, so the glare also shows while
+the sun is behind a mountain.

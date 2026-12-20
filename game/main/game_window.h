@@ -95,6 +95,14 @@ struct RenderStates {
     std::uint32_t stencilDepthFail = 0x1E00; // Keep.
     std::uint32_t stencilPass = 0x1E00;      // Keep.
 
+    // Which triangles are skipped, by the way their corners go round on the
+    // screen: kDrawBothSides, or kCullClockwise / kCullCounterClockwise
+    // (the chip's numbers, OpenGL's GL_CW and GL_CCW).
+    static constexpr std::uint32_t kDrawBothSides = 0;
+    static constexpr std::uint32_t kCullClockwise = 0x900;
+    static constexpr std::uint32_t kCullCounterClockwise = 0x901;
+    std::uint32_t cullMode = kDrawBothSides;
+
     bool operator==(const RenderStates&) const = default;
 };
 

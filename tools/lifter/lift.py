@@ -85,6 +85,7 @@ REPLACED_FUNCTIONS = {
     "0x001688D0": "replaced_Present",
     "0x00168A60": "replaced_Clear",
     "0x00168E30": "replaced_SetGammaRamp",
+    "0x00169010": "replaced_GetVisibilityTestResult",
     "0x00169100": "replaced_Reset",
     "0x00169420": "replaced_GetBackBuffer",
     "0x00169460": "replaced_SetViewport",

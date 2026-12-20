@@ -258,21 +258,37 @@ std::vector<std::uint32_t> decode(const Description& description,
         decodeCompressed(description, data, pixels);
         return pixels;
     }
-    for (std::uint32_t y = 0; y < description.height; ++y) {
-        for (std::uint32_t x = 0; x < description.width; ++x) {
-            std::size_t offset = 0;
-            if (description.swizzled) {
-                offset = static_cast<std::size_t>(
-                             swizzledIndex(x, y, description.width, description.height)) *
-                         description.bytesPerPixel;
-            } else {
-                const std::uint32_t pitch = description.pitch != 0
-                                                ? description.pitch
-                                                : description.width * description.bytesPerPixel;
-                offset = static_cast<std::size_t>(y) * pitch + x * description.bytesPerPixel;
-            }
-            const std::uint32_t value = readLittleEndian(data, offset, description.bytesPerPixel);
-            pixels[y * description.width + x] = convertPixel(description.colourFormat, value);
+    // Where each column and each row starts, in bytes. In a swizzled texture
+    // the bits of x and y never overlap, so a pixel's place is its column's
+    // and its row's added together: worked out once per column and row
+    // instead of once per pixel.
+    const std::uint32_t width = description.width;
+    const std::uint32_t height = description.height;
+    const std::uint32_t bytes = description.bytesPerPixel;
+    std::vector<std::size_t> columnStart(width);
+    std::vector<std::size_t> rowStart(height);
+    if (description.swizzled) {
+        for (std::uint32_t x = 0; x < width; ++x) {
+            columnStart[x] = static_cast<std::size_t>(swizzledIndex(x, 0, width, height)) * bytes;
+        }
+        for (std::uint32_t y = 0; y < height; ++y) {
+            rowStart[y] = static_cast<std::size_t>(swizzledIndex(0, y, width, height)) * bytes;
+        }
+    } else {
+        const std::uint32_t pitch = description.pitch != 0 ? description.pitch : width * bytes;
+        for (std::uint32_t x = 0; x < width; ++x) {
+            columnStart[x] = static_cast<std::size_t>(x) * bytes;
+        }
+        for (std::uint32_t y = 0; y < height; ++y) {
+            rowStart[y] = static_cast<std::size_t>(y) * pitch;
+        }
+    }
+
+    for (std::uint32_t y = 0; y < height; ++y) {
+        std::uint32_t* row = pixels.data() + static_cast<std::size_t>(y) * width;
+        for (std::uint32_t x = 0; x < width; ++x) {
+            const std::size_t offset = rowStart[y] + columnStart[x];
+            row[x] = convertPixel(description.colourFormat, readLittleEndian(data, offset, bytes));
         }
     }
     return pixels;

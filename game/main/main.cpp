@@ -8,10 +8,12 @@
 //   --user-data  Where the game's hard disk lives (saves and cache) and where compiled
 //                shaders are kept (default: user-data)
 //   --verbose    Also log every kernel call and file opened
+//   --unlock-everything  Switch on the game's own Unlock everything cheat (for testing)
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.
 
+#include "game_cheats.h"
 #include "game_window.h"
 
 #include "retricky/core/build_info.h"
@@ -46,6 +48,7 @@ struct Options {
     std::filesystem::path gameData = "game-data";
     std::filesystem::path userData = "user-data";
     bool verbose = false;
+    bool unlockEverything = false;
 };
 
 // Returns false (after printing why) if the command line is not understood.
@@ -58,9 +61,11 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.userData = argv[++i];
         } else if (argument == "--verbose") {
             options.verbose = true;
+        } else if (argument == "--unlock-everything") {
+            options.unlockEverything = true;
         } else {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
-                                 "[--verbose]\n");
+                                 "[--verbose] [--unlock-everything]\n");
             return false;
         }
     }
@@ -132,6 +137,11 @@ int run(const Options& options) {
     kernel::installKernel(memory, xbe);
     kernel::mountFolders(options.gameData, options.userData);
     game_window::setShaderCacheFolder(options.userData / "shader-cache");
+    if (options.unlockEverything) {
+        game_cheats::setUnlockEverything(true);
+        core::logInfo("main", "Unlock everything is on: every track, rider, outfit and board "
+                              "can be picked (the save is not changed)");
+    }
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));

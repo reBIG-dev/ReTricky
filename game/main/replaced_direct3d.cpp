@@ -15,6 +15,7 @@
 // setting deferred states) still run as translated from the game.
 
 #include "game_call.h"
+#include "game_cheats.h"
 #include "game_window.h"
 #include "vertex_program.h"
 #include "xbox_texture.h"
@@ -41,6 +42,8 @@ namespace {
 // Where the game's Direct3D keeps its device. See the documentation above.
 constexpr std::uint32_t kDevice = 0x00174B30;
 constexpr std::uint32_t kDevicePointer = 0x001776C0;
+// Direct3D's copy of the cull mode render state.
+constexpr std::uint32_t kCullModeCopy = 0x001748AC;
 
 // The device's command buffer write pointer (offset 0) and its limit (offset 4).
 constexpr std::uint32_t kCommandWritePointer = kDevice + 0;
@@ -118,6 +121,7 @@ struct DrawingState {
     // Render states recorded so far.
     bool depthTest = true; // ZEnable (Direct3D's default with a depth buffer).
     bool stencilTest = false;
+    std::uint32_t cullMode = game_window::RenderStates::kDrawBothSides;
 
     // Graphics chip settings given with SetRenderState_Simple, by method
     // number (see ChipMethod below).
@@ -312,6 +316,25 @@ std::uint64_t hashSamples(std::span<const std::uint8_t> bytes) {
 // quick check can miss.
 constexpr std::uint64_t kFullCheckFrames = 60;
 
+// Logs textures that take long to decode, so slow formats can be found.
+constexpr auto kSlowDecode = std::chrono::milliseconds(4);
+constexpr int kMostSlowDecodesLogged = 100;
+
+void reportSlowDecode(const xbox_texture::Description& texture,
+                      std::chrono::steady_clock::duration took) {
+    static int logged = 0;
+    if (took < kSlowDecode || logged >= kMostSlowDecodesLogged) {
+        return;
+    }
+    ++logged;
+    const double milliseconds = std::chrono::duration<double, std::milli>(took).count();
+    char line[160];
+    std::snprintf(line, sizeof(line), "Texture %ux%u, format %s%s, took %.1f ms to decode",
+                  texture.width, texture.height, hex(texture.colourFormat).c_str(),
+                  texture.swizzled ? " (swizzled)" : "", milliseconds);
+    retricky::core::logInfo("direct3d", line);
+}
+
 // The decoded image of a texture header, or null if it cannot be decoded yet.
 std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t texture,
                                                               xbox_texture::Description& found) {
@@ -353,6 +376,7 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     if (!cached.image || samples != cached.samplesHash || fullCheckDue) {
         const std::uint64_t hash = hashBytes(content);
         if (!cached.image || hash != cached.contentHash) {
+            const auto decodeStart = std::chrono::steady_clock::now();
             auto image = std::make_shared<game_window::TextureImage>();
             image->width = found.width;
             image->height = found.height;
@@ -360,6 +384,7 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
             cached.image = std::move(image);
             cached.description = found;
             cached.contentHash = hash;
+            reportSlowDecode(found, std::chrono::steady_clock::now() - decodeStart);
         }
         cached.samplesHash = samples;
         cached.fullyCheckedAt = presentCount;
@@ -439,6 +464,7 @@ game_window::RenderStates renderStatesFromSettings() {
     states.alphaFunction = setting(kAlphaFunction, states.alphaFunction);
     states.alphaReference = setting(kAlphaReference, states.alphaReference);
     states.stencilTest = state.stencilTest;
+    states.cullMode = state.cullMode;
     states.stencilFunction = setting(kStencilFunction, states.stencilFunction);
     states.stencilReference = setting(kStencilReference, states.stencilReference);
     states.stencilReadMask = setting(kStencilReadMask, states.stencilReadMask);
@@ -781,6 +807,120 @@ ShadedVertex finishGroupVertex(const vertex_program::GroupOutputs& outputs, std:
     return finishVertex(vertexOutputs, setup);
 }
 
+// ---- Visibility tests ----
+//
+// The game draws a small quad where the sun is, between BeginVisibilityTest
+// and EndVisibilityTest, then asks with GetVisibilityTestResult how many of
+// its pixels were drawn, to fade the sun's glare. On the Xbox the graphics
+// chip counted them. ReTricky works out how many pixels the quad covers on
+// the screen instead. It does not yet check them against the depth buffer,
+// so the glare also shows while the sun is behind something.
+
+struct VisibilityTest {
+    bool open = false; // Between BeginVisibilityTest and EndVisibilityTest.
+    double pixels = 0; // Pixels covered by the draws since it began.
+};
+VisibilityTest visibilityTest;
+
+// The pixel count of each finished test, by the number the game gave it.
+std::map<std::uint32_t, std::uint32_t> visibilityResults;
+
+struct ScreenPoint {
+    float x;
+    float y;
+};
+
+// Cuts a polygon down to the part on one side of a line: where
+// inside(point) is true. crossing(a, b) gives the point where the edge from
+// a to b crosses the line.
+template <typename Inside, typename Crossing>
+std::vector<ScreenPoint> keepInside(const std::vector<ScreenPoint>& polygon, Inside inside,
+                                    Crossing crossing) {
+    std::vector<ScreenPoint> kept;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const ScreenPoint& from = polygon[i];
+        const ScreenPoint& to = polygon[(i + 1) % polygon.size()];
+        if (inside(from)) {
+            kept.push_back(from);
+        }
+        if (inside(from) != inside(to)) {
+            kept.push_back(crossing(from, to));
+        }
+    }
+    return kept;
+}
+
+// The area in pixels of the part of a triangle inside the viewport.
+double areaOnScreen(ScreenPoint a, ScreenPoint b, ScreenPoint c, const Viewport& viewport) {
+    std::vector<ScreenPoint> polygon = {a, b, c};
+    const float left = viewport.x;
+    const float top = viewport.y;
+    const float right = viewport.x + viewport.width;
+    const float bottom = viewport.y + viewport.height;
+    auto atX = [](ScreenPoint p, ScreenPoint q, float x) {
+        return ScreenPoint{x, p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)};
+    };
+    auto atY = [](ScreenPoint p, ScreenPoint q, float y) {
+        return ScreenPoint{p.x + (q.x - p.x) * (y - p.y) / (q.y - p.y), y};
+    };
+    polygon = keepInside(
+        polygon, [&](ScreenPoint p) { return p.x >= left; },
+        [&](ScreenPoint p, ScreenPoint q) { return atX(p, q, left); });
+    polygon = keepInside(
+        polygon, [&](ScreenPoint p) { return p.x <= right; },
+        [&](ScreenPoint p, ScreenPoint q) { return atX(p, q, right); });
+    polygon = keepInside(
+        polygon, [&](ScreenPoint p) { return p.y >= top; },
+        [&](ScreenPoint p, ScreenPoint q) { return atY(p, q, top); });
+    polygon = keepInside(
+        polygon, [&](ScreenPoint p) { return p.y <= bottom; },
+        [&](ScreenPoint p, ScreenPoint q) { return atY(p, q, bottom); });
+
+    // The shoelace formula.
+    double twiceArea = 0;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const ScreenPoint& p = polygon[i];
+        const ScreenPoint& q = polygon[(i + 1) % polygon.size()];
+        twiceArea += static_cast<double>(p.x) * q.y - static_cast<double>(q.x) * p.y;
+    }
+    return std::abs(twiceArea) / 2;
+}
+
+// Runs a draw's program on the processor (visibility test quads are only a
+// few vertices) and adds the pixels its triangles cover to the open test.
+// numbers holds three vertex numbers per triangle.
+void addVisiblePixels(const vertex_program::Program& program,
+                      const std::array<Attribute, vertex_program::kInputCount>& attributes,
+                      const std::vector<Stream>& streams,
+                      const std::vector<std::uint32_t>& streamStart,
+                      const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
+    auto& memory = GameCall::memory();
+    vertex_program::Constants constants = state.constants;
+    auto shade = [&](std::uint32_t number) {
+        vertex_program::Inputs inputs = state.attributeValues;
+        for (std::uint32_t a = 0; a < vertex_program::kInputCount; ++a) {
+            const Attribute& attribute = attributes[a];
+            if (attribute.components != 0) {
+                const std::uint32_t address = streamStart[attribute.stream] +
+                                              number * streams[attribute.stream].stride +
+                                              attribute.offset;
+                inputs[a] = readAttribute(attribute, memory.hostPointer(address));
+            }
+        }
+        return shadeVertex(program, inputs, constants, setup);
+    };
+    for (std::size_t i = 0; i + 2 < numbers.size(); i += 3) {
+        const ShadedVertex a = shade(numbers[i]);
+        const ShadedVertex b = shade(numbers[i + 1]);
+        const ShadedVertex c = shade(numbers[i + 2]);
+        if (!a.inFront || !b.inFront || !c.inFront) {
+            continue; // Behind the camera: not on the screen.
+        }
+        visibilityTest.pixels += areaOnScreen({a.vertex.x, a.vertex.y}, {b.vertex.x, b.vertex.y},
+                                              {c.vertex.x, c.vertex.y}, state.viewport);
+    }
+}
+
 // ---- Drawing with the vertex program run on the GPU ----
 
 // The constants last handed to the GPU. Draws share them until they change,
@@ -1016,6 +1156,10 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         if (!memory.isRangeCommitted(first, size)) {
             return false;
         }
+    }
+
+    if (visibilityTest.open) {
+        addVisiblePixels(*program, attributes, streams, streamStart, numbers, setup);
     }
 
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
@@ -1363,8 +1507,23 @@ void replaced_SetRenderState_Simple(void) {
     call.finish(0);
 }
 
+// SetRenderState_CullMode(value): 0 draws both sides of every triangle;
+// 0x900 (clockwise) or 0x901 (counter-clockwise) skips the triangles whose
+// corners go round that way on the screen. Whichever way the game says
+// triangles face, the chip ends up skipping exactly those. Direct3D keeps
+// its own copy of the value, which the game may read back.
 void replaced_SetRenderState_CullMode(void) {
-    ignoreCall("SetRenderState_CullMode", 1);
+    GameCall call;
+    const std::uint32_t value = call.argument(0);
+    if (value == game_window::RenderStates::kCullClockwise ||
+        value == game_window::RenderStates::kCullCounterClockwise) {
+        state.cullMode = value;
+    } else {
+        state.cullMode = game_window::RenderStates::kDrawBothSides;
+    }
+    call.memory().write32(kCullModeCopy, value);
+    ++state.renderStateChanges;
+    call.finish(1);
 }
 void replaced_SetRenderState_Unknown167300(void) {
     ignoreCall("SetRenderState at 0x00167300", 1);
@@ -1407,6 +1566,7 @@ void replaced_Present(void) {
         game_window::present();
     }
     ++presentCount;
+    game_cheats::applyEachFrame();
     startFrameTiming();
     call.finish(4);
 }
@@ -1460,12 +1620,40 @@ void replaced_SetTexture(void) {
     }
     call.finish(2);
 }
+// BeginVisibilityTest(): starts counting the pixels drawn (see Visibility
+// tests above).
 void replaced_BeginVisibilityTest(void) {
-    ignoreCall("BeginVisibilityTest", 0);
+    GameCall call;
+    visibilityTest = VisibilityTest{};
+    visibilityTest.open = true;
+    call.finish(0);
 }
-// EndVisibilityTest(index).
+// EndVisibilityTest(index): keeps the count under the game's number for it.
 void replaced_EndVisibilityTest(void) {
-    ignoreCall("EndVisibilityTest", 1);
+    GameCall call;
+    visibilityResults[call.argument(0)] = static_cast<std::uint32_t>(visibilityTest.pixels + 0.5);
+    visibilityTest.open = false;
+    call.finish(1);
+}
+// GetVisibilityTestResult(index, pixel count out, time stamp out): the
+// count is always ready at once. The original read it from memory the
+// graphics chip writes, which nothing writes in ReTricky, and waited for it.
+void replaced_GetVisibilityTestResult(void) {
+    GameCall call;
+    auto& memory = call.memory();
+    const std::uint32_t index = call.argument(0);
+    const std::uint32_t pixelsOut = call.argument(1);
+    const std::uint32_t timeStampOut = call.argument(2);
+    auto found = visibilityResults.find(index);
+    const std::uint32_t pixels = found != visibilityResults.end() ? found->second : 0;
+    if (pixelsOut != 0) {
+        memory.write32(pixelsOut, pixels);
+    }
+    if (timeStampOut != 0) {
+        memory.write32(timeStampOut, 0);
+        memory.write32(timeStampOut + 4, 0);
+    }
+    call.finish(3, 0);
 }
 // DrawVertices(primitive type, start vertex, vertex count).
 void replaced_DrawVertices(void) {

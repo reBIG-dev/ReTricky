@@ -43,6 +43,7 @@ retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.h"
 
 add_executable(retricky
     main/combiner_shader.cpp
+    main/game_cheats.cpp
     main/game_input.cpp
     main/game_window.cpp
     main/gpu_drawer.cpp

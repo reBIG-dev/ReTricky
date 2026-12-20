@@ -65,11 +65,17 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 >> dist\start-retricky.bat echo cd /d "%%~dp0"
 >> dist\start-retricky.bat echo retricky.exe --game-data game-data
 >> dist\start-retricky.bat echo if errorlevel 1 pause
+> dist\start-retricky-unlocked.bat echo @echo off
+>> dist\start-retricky-unlocked.bat echo cd /d "%%~dp0"
+>> dist\start-retricky-unlocked.bat echo retricky.exe --game-data game-data --unlock-everything
+>> dist\start-retricky-unlocked.bat echo if errorlevel 1 pause
 > dist\README.txt echo ReTricky
 >> dist\README.txt echo.
 >> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
 >> dist\README.txt echo game-data comes from your own disc: never share this folder.
 >> dist\README.txt echo Start the game with start-retricky.bat. Saves go into user-data, logs into logs.
+>> dist\README.txt echo For testing, start-retricky-unlocked.bat starts it with every track, rider, outfit
+>> dist\README.txt echo and board unlocked. Your save is not changed.
 >> dist\README.txt echo If Windows says VCRUNTIME140.dll is missing, install the Microsoft Visual C++
 >> dist\README.txt echo Redistributable (x64) from Microsoft.
 

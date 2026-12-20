@@ -331,6 +331,30 @@ gives its threads are logged too: thread 4 asks for one step above normal
 and thread 5 for the highest, so on the Xbox both ran before the main
 thread whenever they were ready.
 
+The next Windows log had no slow frames during races, but two at the start
+of about 58 ms each, 40 ms of which went on textures: decoding new textures
+the first time they are used. The decoder in xbox_texture.cpp worked out
+where each pixel sits in a swizzled texture bit by bit, for every pixel. As
+the bits of x and y never overlap, the place of a pixel is now its column's
+start plus its row's start, each worked out once. A 512x512 32-bit texture
+now takes about 1 ms instead of 4 (the result is byte for byte the same).
+Any texture that still takes 4 ms or more to decode is logged with its size
+and format.
+
+## Culling
+
+SetRenderState_CullMode (0x167170) takes 0 (draw both sides), 0x900 or
+0x901 (the chip's numbers for clockwise and counter-clockwise). Direct3D
+compares the value with the front face setting (0x1748A8, set by the
+function at 0x1671E0, which then sets the cull mode again) to choose between
+culling front or back faces, which comes to the same thing either way:
+triangles whose corners go round the given way on the screen are skipped.
+The value is kept in the pipeline's render states (cullMode) and the GPU
+drawer turns it into SDL's cull mode and front face. The game picks it per
+material (two bits of a material flag word at 0xFAE16: 1 clockwise, 2
+counter-clockwise, 0 both sides); the menus draw everything two-sided. The
+software drawer, used only when no GPU is found, still draws both sides.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the

@@ -253,7 +253,7 @@ struct PipelineKeyLess {
                                    s.colourMask, s.depthTest, s.depthWrite, s.depthFunction,
                                    s.stencilTest, s.stencilFunction, s.stencilReadMask,
                                    s.stencilWriteMask, s.stencilFail, s.stencilDepthFail,
-                                   s.stencilPass);
+                                   s.stencilPass, s.cullMode);
         };
         return fields(a) < fields(b);
     }
@@ -735,7 +735,15 @@ class GpuDrawer final : public FrameDrawer {
         }
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        // Triangles whose corners go round the culled way are back faces.
         info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+        if (states.cullMode == RenderStates::kCullClockwise) {
+            info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+            info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+        } else if (states.cullMode == RenderStates::kCullCounterClockwise) {
+            info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+            info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+        }
 
         SDL_GPUDepthStencilState& depth = info.depth_stencil_state;
         depth.enable_depth_test = states.depthTest;

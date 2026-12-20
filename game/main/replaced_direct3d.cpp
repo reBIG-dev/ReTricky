@@ -1545,13 +1545,28 @@ void zoomFromTheMiddle(float zoom) {
     offset.y = (offset.y - middle.y) * zoom + middle.y;
 }
 
+// Thin lines along a panel can start a few pixels in from its edge, as the
+// border lines of the course screen (the yellow one shown while a race
+// loads) do. They carry on to the sides of the screen too.
+constexpr float kLineInset = 8.0f;
+constexpr float kLineHeight = 12.0f;
+constexpr float kLineWidth = 60.0f;
+
 void reachScreenEdgesIfPanel(TwoDPiece& piece) {
+    const FlatExtent& extent = piece.extent;
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
-    piece.reachLeft = near(piece.extent.left, kPanelLeft);
-    piece.reachRight = near(piece.extent.right, kPanelRight);
+    const bool line =
+        extent.bottom - extent.top <= kLineHeight && extent.right - extent.left >= kLineWidth;
+    // How far in from the panel's edge a piece may start and still reach out.
+    const float mostInset = line ? kLineInset : kPanelEdgeTolerance;
+    auto atEdge = [mostInset](float inset) {
+        return inset >= -kPanelEdgeTolerance && inset <= mostInset;
+    };
+    piece.reachLeft = atEdge(extent.left - kPanelLeft);
+    piece.reachRight = atEdge(kPanelRight - extent.right);
     const bool panel = piece.reachLeft || piece.reachRight;
-    piece.reachTop = panel && near(piece.extent.top, kPanelTop);
-    piece.reachBottom = panel && near(piece.extent.bottom, kPanelBottom);
+    piece.reachTop = panel && near(extent.top, kPanelTop);
+    piece.reachBottom = panel && near(extent.bottom, kPanelBottom);
 }
 
 // Decides what is done with a piece: left out, moved or left alone.
@@ -1659,10 +1674,11 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
 // Draws, for a menu panel picture that reaches out to the screen's edges (see
 // reachScreenEdgesIfPanel), the area between the picture and those edges.
 // Beyond its left or right edge the area shows the picture's column a little
-// in from that edge (past the thin frame, or in the race the rounded ends,
-// some pictures have), and above or below it the row a little in, so a bar
-// carries on in its own colours. Only the parts of the picture lying at the panel's edges reach
-// out. Pictures are rectangles: two corners at the top and two at the bottom.
+// in from that edge (past the thin frame some pictures have there, or in the
+// race the rounded ends of the bars), and above or below it the row a little
+// in, so a bar carries on in its own colours. Only the parts of the picture
+// lying at the panel's edges reach out. Pictures are rectangles: two corners
+// at the top and two at the bottom.
 void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& program,
                        const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
                        const DrawSetup& setup) {
@@ -1747,17 +1763,12 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     };
 
     // The screen around the picture in three columns and three rows; the
-    // middle one is the picture itself. In the menus the areas reach a little
-    // over the picture's edge, covering the thin frame some pictures have
-    // there, which would otherwise show as a seam. The race's menus are see
-    // through, so there they meet the picture's edge exactly: drawn over it,
-    // the overlap would show darker.
-    const float overEdge = piece.inRace ? 0.0f : 2.0f; // Game pixels.
+    // middle one is the picture itself. The areas meet the picture's edge
+    // exactly: many pictures are see through (the dark shade over a menu's
+    // background), so an area drawn over the picture would show darker there.
     const float margin = game_window::sideMargin();
-    const float columns[4] = {-margin, toLeft ? left + overEdge : left,
-                              toRight ? right - overEdge : right, 640.0f + margin};
-    const float rows[4] = {0.0f, toTop ? top + overEdge : top,
-                           toBottom ? bottom - overEdge : bottom, 480.0f};
+    const float columns[4] = {-margin, left, right, 640.0f + margin};
+    const float rows[4] = {0.0f, top, bottom, 480.0f};
     const bool columnUsed[3] = {toLeft, true, toRight};
     const bool rowUsed[3] = {toTop, true, toBottom};
     std::vector<game_window::Vertex> triangles;

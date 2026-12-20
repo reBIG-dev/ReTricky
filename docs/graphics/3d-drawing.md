@@ -479,10 +479,13 @@ shown 480 / 436 times larger, from the middle of the screen, through the
 viewport constants they are placed with (zoomFromTheMiddle): their panels
 then reach the top and bottom of the screen, as they did on a TV, and only
 the sides are filled in. `--full-menus` shows them whole and fills in the
-border instead. Each area reaches 2 game pixels over the picture's edge,
-covering the thin frame some pictures have there, which showed as a seam.
-The race's menus are see through, so there the areas meet the picture's
-edge exactly: an overlap is drawn twice and showed as a darker line.
+border instead. The areas meet the picture's edge exactly: many menu
+pictures are see through (such as the dark shade over a menu's background,
+which fills the 4:3 picture), and an area reaching over the edge darkened
+it twice, showing a line down the screen there. Thin lines along a panel
+(at most 12 pixels high and 60 wide) may start up to 8 pixels in from its
+edge and still reach out, as the border lines of the yellow course screen
+do.
 
 These areas are drawn from vertices worked out on the processor, in among
 draws whose programs the GPU runs. SDL's Direct3D 12 drawer takes the

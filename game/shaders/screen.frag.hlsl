@@ -30,9 +30,12 @@ cbuffer Combiners : register(b0, space3)
     float4 finalConstant1;
     float4 fogColour;
     // x: 1 = no pixel shader set: texture 0 times the diffuse colour.
+    // y: the fog mode: 0 = no fog, 1 = from the vertex program, 2 = linear,
+    //    3 = exponential, 4 = exponential squared (see fogAmount).
     // z: the alpha test: 0 = none, else 1 (never) to 8 (always) as in
     //    passes(), against the reference in w (0 to 255).
     uint4 options;
+    float4 fogRange;
 };
 
 struct Input
@@ -43,7 +46,25 @@ struct Input
     float4 texture1 : TEXCOORD3;
     float4 texture2 : TEXCOORD4;
     float4 texture3 : TEXCOORD5;
+    float4 fog : TEXCOORD6; // x: the fog distance.
 };
+
+// How much of the drawn colour stays at a fog distance: 1 = no fog, 0 = only
+// the fog colour. As Direct3D works it out from its fog render states (see
+// "Fog" in docs/graphics/3d-drawing.md); fogRange holds start, end,
+// density and 1 / (end - start).
+float fogAmount(float distance)
+{
+    switch (options.y)
+    {
+    case 1: return saturate(distance); // The vertex program worked it out.
+    case 2: return saturate((fogRange.y - distance) * fogRange.w);
+    case 3: return saturate(exp(-fogRange.z * distance));
+    case 4: return saturate(exp(-(fogRange.z * distance) * (fogRange.z * distance)));
+    default: return 1.0; // No fog.
+    }
+}
+
 
 // Combiner registers.
 static const uint kZero = 0x0;
@@ -211,7 +232,7 @@ float4 combine(Input input)
     }
 
     Registers registers = (Registers)0;
-    registers.fog = fogColour;
+    registers.fog = float4(fogColour.rgb, fogAmount(input.fog.x));
     registers.diffuse = input.diffuse;
     registers.specular = input.specular;
     registers.texture0 = t0;

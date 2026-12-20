@@ -355,6 +355,32 @@ material (two bits of a material flag word at 0xFAE16: 1 clockwise, 2
 counter-clockwise, 0 both sides); the menus draw everything two-sided. The
 software drawer, used only when no GPU is found, still draws both sides.
 
+## Fog
+
+Direct3D keeps its fog render states in its render state table (0x001746B0,
+see direct3d-replacement.md): FOGENABLE at 0x001747F8, then FOGTABLEMODE,
+FOGSTART, FOGEND and FOGDENSITY. The fog colour (0x00174888) is set by the
+function at 0x00167120, which the game never calls. Before each draw the
+original Direct3D turned these into graphics chip settings (0x0016CAA0); the
+fog amount then comes from the fog distance the vertex program writes
+(oFog.x):
+
+| Table mode | Fog amount (1 = no fog, 0 = only the fog colour) |
+|------------|--------------------------------------------------|
+| None (0) | The distance itself: the program worked the amount out |
+| Exponential (1) | e to the power of -(density x distance) |
+| Exponential squared (2) | e to the power of -(density x distance) squared |
+| Linear (3) | (end - distance) / (end - start); 8192 x (end - distance) if they are equal |
+
+The chip only mixes in fog where a pixel shader reads the fog register (its
+colour, with the amount as alpha), usually in the final stage. ReTricky
+passes oFog to the pixel shaders, which work out the amount for each pixel
+(fogAmount in screen.frag.hlsl and in the shaders combiner_shader.cpp
+writes). The chip worked the exponential amounts out at each corner instead,
+so they can differ a little inside large triangles. Draws with screen-space
+vertices, and programs run on the processor, have no fog. The log names the
+pixel shaders that use fog and the first fog settings the game makes.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the
@@ -444,8 +470,9 @@ stencil, then darken the picture where it is marked with a full-screen quad
 (blend factors zero and source alpha). Without blending this quad showed as a
 yellow layer over everything.
 
-Not handled yet: culling, fog, and the states the game writes straight into
-the deferred render state table (0x001746B0).
+Culling and fog are handled (see Culling and Fog). Not handled yet: the
+states the game writes straight into the deferred render state table
+(0x001746B0).
 
 ## Status
 

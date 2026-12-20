@@ -22,13 +22,15 @@ bool unlockEverything = false;
 
 } // namespace
 
-void setUnlockEverything(bool on) { unlockEverything = on; }
+void setUnlockEverything(bool on) {
+    unlockEverything = on;
+}
 
 void applyEachFrame() {
-  if (unlockEverything) {
-    auto &memory = GameCall::memory();
-    memory.write8(kUnlockEverything, 1);
-  }
+    if (unlockEverything) {
+        auto& memory = GameCall::memory();
+        memory.write8(kUnlockEverything, 1);
+    }
 }
 
 } // namespace game_cheats

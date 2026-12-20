@@ -29,6 +29,7 @@ struct Output
     float4 texture1 : TEXCOORD3;
     float4 texture2 : TEXCOORD4;
     float4 texture3 : TEXCOORD5;
+    float4 fog : TEXCOORD6; // Unused: these draws have no fog.
     float4 position : SV_Position;
 };
 
@@ -48,5 +49,6 @@ Output main(Input input)
     output.texture1 = input.texture1;
     output.texture2 = input.texture2;
     output.texture3 = input.texture3;
+    output.fog = float4(0, 0, 0, 0);
     return output;
 }

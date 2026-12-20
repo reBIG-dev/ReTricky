@@ -409,6 +409,37 @@ constexpr std::uint32_t kPixelShaderDefinitionSize = 60 * 4;
 
 std::map<std::uint32_t, std::shared_ptr<const game_window::PixelShader>> pixelShaderCache;
 
+// Logs the first time each pixel shader is met that reads the fog register,
+// to see where the game uses fog. Inputs are one byte each, four to a word;
+// the register is the low 4 bits of the byte.
+void reportFogUse(std::uint32_t handle, const game_window::PixelShader& shader) {
+    constexpr std::uint32_t kFogRegister = 0x3;
+    constexpr std::size_t kAlphaInputs = 0;
+    constexpr std::size_t kFinalInputsAToD = 8;
+    constexpr std::size_t kFinalInputsEToG = 9;
+    constexpr std::size_t kRgbInputs = 34;
+    constexpr std::size_t kCombinerCount = 53;
+    auto readsFog = [&](std::uint32_t word, int firstByte) {
+        for (int byte = firstByte; byte < 4; ++byte) {
+            if (((word >> (8 * byte)) & 0xF) == kFogRegister) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto& words = shader.definition;
+    bool reads = readsFog(words[kFinalInputsAToD], 0) || readsFog(words[kFinalInputsEToG], 1);
+    const std::uint32_t stageCount = std::min<std::uint32_t>(words[kCombinerCount] & 0xFF, 8);
+    for (std::uint32_t stage = 0; stage < stageCount; ++stage) {
+        reads = reads || readsFog(words[kRgbInputs + stage], 0) ||
+                readsFog(words[kAlphaInputs + stage], 0);
+    }
+    static std::set<std::uint32_t> reported;
+    if (reads && reported.insert(handle).second) {
+        retricky::core::logInfo("direct3d", "Pixel shader " + hex(handle) + " uses fog");
+    }
+}
+
 // The current pixel shader's settings, or null if none is set.
 std::shared_ptr<const game_window::PixelShader> currentPixelShader() {
     auto& memory = GameCall::memory();
@@ -430,6 +461,7 @@ std::shared_ptr<const game_window::PixelShader> currentPixelShader() {
         std::memcmp(cached->definition.data(), settings, kPixelShaderDefinitionSize) != 0) {
         auto shader = std::make_shared<game_window::PixelShader>();
         std::memcpy(shader->definition.data(), settings, kPixelShaderDefinitionSize);
+        reportFogUse(handle, *shader);
         cached = std::move(shader);
     }
     return cached;
@@ -487,6 +519,64 @@ const game_window::RenderStates& currentRenderStates() {
     return states;
 }
 
+// Direct3D's fog render states, in its render state table (see
+// "Fog" in docs/graphics/3d-drawing.md).
+constexpr std::uint32_t kFogEnable = 0x001747F8;
+constexpr std::uint32_t kFogTableMode = 0x001747FC;
+constexpr std::uint32_t kFogStart = 0x00174800;
+constexpr std::uint32_t kFogEnd = 0x00174804;
+constexpr std::uint32_t kFogDensity = 0x00174808;
+constexpr std::uint32_t kFogColour = 0x00174888;
+
+// Direct3D's fog table modes.
+enum FogTableMode : std::uint32_t {
+    kFogTableNone = 0,
+    kFogTableExponential = 1,
+    kFogTableExponentialSquared = 2,
+    kFogTableLinear = 3,
+};
+
+game_window::Fog currentFog() {
+    auto& memory = GameCall::memory();
+    game_window::Fog fog;
+    if (memory.read32(kFogEnable) == 0) {
+        return fog;
+    }
+    switch (memory.read32(kFogTableMode)) {
+    case kFogTableNone:
+        fog.mode = game_window::Fog::kFromProgram;
+        break;
+    case kFogTableLinear:
+        fog.mode = game_window::Fog::kLinear;
+        break;
+    case kFogTableExponential:
+        fog.mode = game_window::Fog::kExponential;
+        break;
+    default:
+        fog.mode = game_window::Fog::kExponentialSquared;
+        break;
+    }
+    fog.start = readFloat(kFogStart);
+    fog.end = readFloat(kFogEnd);
+    fog.density = readFloat(kFogDensity);
+    fog.colour = memory.read32(kFogColour);
+
+    // Logs the first few different fog settings, to see how the game uses fog.
+    static game_window::Fog lastReported;
+    static int reports = 0;
+    constexpr int kMostReports = 20;
+    if (!(fog == lastReported) && reports < kMostReports) {
+        lastReported = fog;
+        ++reports;
+        char line[160];
+        std::snprintf(line, sizeof(line),
+                      "Fog mode %u, start %.1f, end %.1f, density %.4f, colour %08X", fog.mode,
+                      fog.start, fog.end, fog.density, fog.colour);
+        retricky::core::logInfo("direct3d", line);
+    }
+    return fog;
+}
+
 DrawSetup currentDrawSetup() {
     DrawSetup setup;
     for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
@@ -499,6 +589,7 @@ DrawSetup currentDrawSetup() {
     }
     setup.settings.pixelShader = currentPixelShader();
     setup.settings.states = currentRenderStates();
+    setup.settings.fog = currentFog();
     return setup;
 }
 
@@ -568,7 +659,8 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
         return false; // Not screen-space vertices.
     }
 
-    const DrawSetup setup = currentDrawSetup();
+    DrawSetup setup = currentDrawSetup();
+    setup.settings.fog = {}; // Screen-space vertices carry no fog distance.
     static std::vector<std::uint32_t> order;
     triangleOrder(primitive, count, order);
     std::vector<game_window::Vertex> triangles;
@@ -1265,7 +1357,11 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
             triangles.insert(triangles.end(), {first.vertex, second.vertex, third.vertex});
         }
     }
-    game_window::drawTriangles(setup.settings, std::move(triangles));
+    // Vertices worked out on the processor carry no fog distance yet, so
+    // these draws have no fog.
+    game_window::DrawSettings settings = setup.settings;
+    settings.fog = {};
+    game_window::drawTriangles(settings, std::move(triangles));
     return true;
 }
 

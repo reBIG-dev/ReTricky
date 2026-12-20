@@ -152,7 +152,7 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
     const bool samePixelShader =
         pixelShader == other.pixelShader ||
         (pixelShader && other.pixelShader && *pixelShader == *other.pixelShader);
-    return samePixelShader && states == other.states;
+    return samePixelShader && states == other.states && fog == other.fog;
 }
 
 void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) {

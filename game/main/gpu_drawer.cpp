@@ -295,12 +295,13 @@ struct CombinerUniforms {
     float finalConstant0[4];
     float finalConstant1[4];
     float fogColour[4];
-    std::uint32_t noPixelShader; // 1: texture 0 times the diffuse colour.
-    std::uint32_t unused;
+    std::uint32_t noPixelShader;  // 1: texture 0 times the diffuse colour.
+    std::uint32_t fogMode;        // Fog::Mode.
     std::uint32_t alphaFunction;  // 0: no alpha test; else 1 (never) to 8 (always).
     std::uint32_t alphaReference; // 0 to 255.
+    float fogRange[4];            // Start, end, density, 1 / (end - start).
 };
-static_assert(sizeof(CombinerUniforms) == 464, "Must match Combiners in screen.frag.hlsl");
+static_assert(sizeof(CombinerUniforms) == 480, "Must match Combiners in screen.frag.hlsl");
 
 // Where each part is in a D3DPIXELSHADERDEF (PixelShader::definition).
 constexpr int kAlphaInputs = 0;
@@ -327,9 +328,19 @@ void colourToFloats(std::uint32_t argb, float out[4]) {
     out[3] = static_cast<float>(argb >> 24) / 255.0f;
 }
 
-CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderStates& states) {
+// When fog ends where it starts, Direct3D makes it go from none to full
+// over 1/8192 of a unit.
+constexpr float kSharpFogScale = 8192.0f;
+
+CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderStates& states,
+                                  const Fog& fog) {
     CombinerUniforms uniforms{};
-    uniforms.fogColour[3] = 1.0f; // No fog yet: the fog factor says "all colour, no fog".
+    colourToFloats(fog.colour, uniforms.fogColour);
+    uniforms.fogMode = fog.mode;
+    uniforms.fogRange[0] = fog.start;
+    uniforms.fogRange[1] = fog.end;
+    uniforms.fogRange[2] = fog.density;
+    uniforms.fogRange[3] = fog.end != fog.start ? 1.0f / (fog.end - fog.start) : kSharpFogScale;
     if (states.alphaTest) {
         // 1 (never) to 8 (always), as SDL numbers them; 0 is no test.
         uniforms.alphaFunction = compareOperation(states.alphaFunction);
@@ -1172,7 +1183,7 @@ class GpuDrawer final : public FrameDrawer {
             }
             SDL_BindGPUFragmentSamplers(pass, 0, prepared.textures, kTextureStages);
             const CombinerUniforms combiners =
-                combinerUniforms(batch.settings.pixelShader.get(), states);
+                combinerUniforms(batch.settings.pixelShader.get(), states, batch.settings.fog);
             SDL_PushGPUFragmentUniformData(commands, 0, &combiners, sizeof(combiners));
             if (runsProgram) {
                 SDL_PushGPUVertexUniformData(commands, 0, &prepared.program,

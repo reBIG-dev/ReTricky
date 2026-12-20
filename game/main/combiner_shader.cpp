@@ -44,7 +44,8 @@ cbuffer Combiners : register(b0, space3)
     float4 finalConstant0;
     float4 finalConstant1;
     float4 fogColour;
-    uint4 options; // z: the alpha test, w: its reference.
+    uint4 options; // y: the fog mode, z: the alpha test, w: its reference.
+    float4 fogRange;
 };
 
 struct Input
@@ -55,7 +56,24 @@ struct Input
     float4 texture1 : TEXCOORD3;
     float4 texture2 : TEXCOORD4;
     float4 texture3 : TEXCOORD5;
+    float4 fog : TEXCOORD6; // x: the fog distance.
 };
+
+// How much of the drawn colour stays at a fog distance: 1 = no fog, 0 = only
+// the fog colour. As Direct3D works it out from its fog render states (see
+// "Fog" in docs/graphics/3d-drawing.md); fogRange holds start, end,
+// density and 1 / (end - start).
+float fogAmount(float distance)
+{
+    switch (options.y)
+    {
+    case 1: return saturate(distance); // The vertex program worked it out.
+    case 2: return saturate((fogRange.y - distance) * fogRange.w);
+    case 3: return saturate(exp(-fogRange.z * distance));
+    case 4: return saturate(exp(-(fogRange.z * distance) * (fogRange.z * distance)));
+    default: return 1.0; // No fog.
+    }
+}
 
 float2 projected(float4 coordinates)
 {
@@ -326,7 +344,7 @@ std::string hlslShaderFor(std::span<const std::uint32_t> definition) {
     text += "    float4 zero = float4(0, 0, 0, 0);\n";
     text += "    float4 c0 = zero;\n";
     text += "    float4 c1 = zero;\n";
-    text += "    float4 fog = fogColour;\n";
+    text += "    float4 fog = float4(fogColour.rgb, fogAmount(input.fog.x));\n";
     text += "    float4 v0 = input.diffuse;\n";
     text += "    float4 v1 = input.specular;\n";
     text += "    float4 unused6 = zero;\n";

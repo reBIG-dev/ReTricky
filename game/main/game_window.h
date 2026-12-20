@@ -106,6 +106,26 @@ struct RenderStates {
     bool operator==(const RenderStates&) const = default;
 };
 
+// Fog, as Direct3D's fog render states set it. The fog amount at each pixel
+// (1 = no fog, 0 = only the fog colour) comes from the fog distance the
+// vertex program gave (its oFog output).
+struct Fog {
+    enum Mode : std::uint32_t {
+        kNone = 0,               // No fog.
+        kFromProgram = 1,        // The distance is the amount already.
+        kLinear = 2,             // 1 at start, 0 at end.
+        kExponential = 3,        // e to the power of -(density x distance).
+        kExponentialSquared = 4, // e to the power of -(density x distance) squared.
+    };
+    std::uint32_t mode = kNone;
+    float start = 0;
+    float end = 1;
+    float density = 1;
+    std::uint32_t colour = 0; // 0xAARRGGBB.
+
+    bool operator==(const Fog&) const = default;
+};
+
 // How a draw's triangles are drawn.
 struct DrawSettings {
     // The textures of stages 0 to 3. Any may be null (white).
@@ -115,6 +135,8 @@ struct DrawSettings {
     std::shared_ptr<const PixelShader> pixelShader;
 
     RenderStates states;
+
+    Fog fog;
 
     bool operator==(const DrawSettings& other) const;
 };

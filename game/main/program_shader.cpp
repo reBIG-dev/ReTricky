@@ -55,6 +55,7 @@ struct Output
     float4 texture1 : TEXCOORD3;
     float4 texture2 : TEXCOORD4;
     float4 texture3 : TEXCOORD5;
+    float4 fog : TEXCOORD6; // x: the fog distance the program gave (oFog).
     float4 position : SV_Position;
 };
 
@@ -240,6 +241,7 @@ Output main(uint vertexNumber : SV_VertexID)
     output.texture1 = registers.outputs[10] * float4(textureScaleU.y, textureScaleV.y, 1, 1);
     output.texture2 = registers.outputs[11] * float4(textureScaleU.z, textureScaleV.z, 1, 1);
     output.texture3 = registers.outputs[12] * float4(textureScaleU.w, textureScaleV.w, 1, 1);
+    output.fog = registers.outputs[5];
     return output;
 }
 #endif

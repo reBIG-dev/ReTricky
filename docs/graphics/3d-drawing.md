@@ -433,16 +433,34 @@ letter (0x00100C10), a picture (0x001009D0; menu panels are several), the
 glare's rays (0x00100B60), the sun test square (0x001000E0) and the
 full-screen layer (0x00104330). So the stack tells the kind of piece, and
 whether the race's 2D layer (0x000DDF30, return address 0x000DE1FA) or a
-menu queued it, but not which HUD element it is. `--hud-aspect W:H` (or
-`full`) therefore moves the race's letters and pictures by where they are:
-those in the left third of the 640 pixels move left, those in the right
-third move right, by up to the side margin (game_window::hudMove).
+menu queued it, but not which HUD element it is.
+
+Each piece (a line of text, or a picture) is drawn by one call of the
+letter or picture function, which loops over a list of parts: the letter
+function keeps the piece in edi and the current part in esi, the picture
+function the current part in edi; each entry holds the next at +4. So at the
+first part ReTricky walks the list, runs the program for all the piece's
+vertices and decides once for the whole piece (replaced_direct3d.cpp,
+placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces that
+lie wholly in the left third of the 640 pixels to the left, and those wholly
+in the right third to the right, by up to the side margin
+(game_window::hudMove); text across the middle, such as trick names, stays.
+While the race shows a menu (pause, or the tips before a race) there is a
+picture at least 200 pixels wide in the race's layer; then nothing moves, so
+the menu stays whole.
 
 Between screens the game slides its menu panels to just past the part of
 the picture a TV shows, so their edges peek in at the top and bottom of a
-PC screen. Letters and pictures lying wholly within 20 game pixels of the
-top or bottom are left out (menus start below that); `--show-screen-edge`
-draws them.
+PC screen. Pieces lying wholly within 20 game pixels of the top or bottom,
+or reaching past the edge with at most 60 pixels inside, are left out
+(menus start below that); `--show-screen-edge` draws them.
+
+On wide screens the menus' panels (pictures from x = 30 to 610, outside the
+race) reach out to the screen's sides: for each part of a panel picture that
+lies at the panel's left or right edge, a strip is drawn from that edge to
+the side of the screen, showing one column of the picture 24 game pixels in
+from its edge (past the slanted corners), so the panel's bars carry on in
+their own colours (drawToScreenSides in replaced_direct3d.cpp).
 
 ## The sun's glare
 

@@ -34,7 +34,6 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -1375,10 +1374,14 @@ void stretchLikeTheScene() {
 // ---- Menus and the race HUD ----
 //
 // The menus and the race HUD are drawn flat (w = 1) by the game's 2D drawing
-// code, one draw per letter or picture (a menu panel is several pictures).
+// code. Each piece (a line of text, or a picture such as part of a menu
+// panel) is drawn by one call of a letter or picture function, which draws
+// the piece's parts (one per letter, for text) in a loop over a list. Where
+// a piece is is worked out once, from all its parts, so a line of text stays
+// together.
 
-constexpr GameCode kLetter = {0x00100C10, 0x00100E9B};  // Draws one letter.
-constexpr GameCode kPicture = {0x001009D0, 0x00100AC0}; // Draws one picture.
+constexpr GameCode kLetter = {0x00100C10, 0x00100E9B};  // Draws a line of text.
+constexpr GameCode kPicture = {0x001009D0, 0x00100AC0}; // Draws a picture.
 
 // Where a flat draw is on the game's 640 x 480 screen.
 struct FlatExtent {
@@ -1388,49 +1391,106 @@ struct FlatExtent {
     float bottom = std::numeric_limits<float>::lowest();
 };
 
-// Runs a draw's program on the processor to find where it is. Empty if the
-// draw is not flat after all.
-std::optional<FlatExtent> flatExtent(const vertex_program::Program& program,
-                                     const ProgramInputs& draw,
-                                     const std::vector<std::uint32_t>& numbers,
-                                     const DrawSetup& setup) {
-    vertex_program::Constants constants = state.constants;
+// One piece, and what is done with it.
+struct TwoDPiece {
+    std::vector<std::uint32_t> parts; // The list entries, in the game's memory.
+    bool flat = false;
     FlatExtent extent;
-    for (std::uint32_t number : numbers) {
-        const ShadedVertex shaded = shadeVertexNumber(program, draw, number, constants, setup);
-        if (shaded.vertex.rhw != 1.0f) {
-            return std::nullopt;
+    bool hidden = false;
+    float move = 0; // Game pixels to the right (negative: to the left).
+    // A menu panel's edge, carried on to the side of a wide screen.
+    bool reachLeft = false;
+    bool reachRight = false;
+};
+TwoDPiece currentPiece;
+
+// The game's list entries. A letter's entry holds its first vertex at +0x0A
+// (16 bits) and always has 4; a picture's holds its vertex count at +8 and
+// its first vertex at +0x0C. Both hold the next entry at +4.
+constexpr std::uint32_t kNextPart = 4;
+constexpr std::uint32_t kLetterFirstVertex = 0x0A;
+constexpr std::uint32_t kLetterVertexCount = 4;
+constexpr std::uint32_t kPictureVertexCount = 8;
+constexpr std::uint32_t kPictureFirstVertex = 0x0C;
+constexpr std::uint32_t kMostParts = 512;
+
+// Runs the program on the processor for every vertex of a piece, to find
+// where it is. The parts share the stream set for the piece, so the current
+// draw's inputs serve them all.
+void findWherePieceIs(TwoDPiece& piece, bool letters, const vertex_program::Program& program,
+                      const ProgramInputs& draw, const DrawSetup& setup) {
+    auto& memory = GameCall::memory();
+    vertex_program::Constants constants = state.constants;
+    piece.flat = true;
+    for (std::uint32_t part : piece.parts) {
+        std::uint32_t first = 0;
+        std::uint32_t count = kLetterVertexCount;
+        if (letters) {
+            first = static_cast<std::uint32_t>(
+                static_cast<std::int16_t>(memory.read16(part + kLetterFirstVertex)));
+        } else {
+            count = memory.read32(part + kPictureVertexCount);
+            first = memory.read32(part + kPictureFirstVertex);
         }
-        extent.left = std::min(extent.left, shaded.vertex.x);
-        extent.right = std::max(extent.right, shaded.vertex.x);
-        extent.top = std::min(extent.top, shaded.vertex.y);
-        extent.bottom = std::max(extent.bottom, shaded.vertex.y);
+        if (count > 64) {
+            piece.flat = false; // Not a list entry as expected: leave it alone.
+            return;
+        }
+        for (std::uint32_t vertex = first; vertex < first + count; ++vertex) {
+            const ShadedVertex shaded = shadeVertexNumber(program, draw, vertex, constants, setup);
+            if (shaded.vertex.rhw != 1.0f) {
+                piece.flat = false;
+                return;
+            }
+            piece.extent.left = std::min(piece.extent.left, shaded.vertex.x);
+            piece.extent.right = std::max(piece.extent.right, shaded.vertex.x);
+            piece.extent.top = std::min(piece.extent.top, shaded.vertex.y);
+            piece.extent.bottom = std::max(piece.extent.bottom, shaded.vertex.y);
+        }
     }
-    return extent;
 }
 
 // The screen's edge. Between screens the game slides its menu panels just
 // past the edge of the part of the picture a TV shows, so on a TV they are
-// hidden, but the edge of a panel peeks in at the top and bottom of a PC
-// screen. Pieces that lie wholly in this strip are left out (unless
-// --show-screen-edge is given); the menus themselves start below it.
+// hidden, but their edges peek in at the top and bottom of a PC screen.
+// Pieces lying wholly in this strip, or reaching past the screen's edge
+// with little of them inside it, are left out (unless --show-screen-edge is
+// given). The menus themselves start below the strip.
 constexpr float kScreenEdge = 20.0f; // Game pixels, at the top and at the bottom.
+constexpr float kMostShownOfAParkedPiece = 60.0f;
 
 bool inScreenEdge(const FlatExtent& extent) {
-    return extent.bottom <= kScreenEdge || extent.top >= 480.0f - kScreenEdge;
+    return extent.bottom <= kScreenEdge || extent.top >= 480.0f - kScreenEdge ||
+           (extent.top < 0.0f && extent.bottom <= kMostShownOfAParkedPiece) ||
+           (extent.bottom > 480.0f && extent.top >= 480.0f - kMostShownOfAParkedPiece);
 }
 
-// The race HUD on wide screens. The race's draws are told apart from the
+// The race HUD on wide screens. The race's pieces are told apart from the
 // menus' by the function that draws the race's 2D layer (0x000DDF30),
-// further up the stack. With --hud-aspect wider than 4:3, each one is moved
-// by where it is: pieces in the left third move left, those in the right
-// third move right, and the middle stays, which spreads the HUD out to the
-// shape chosen.
+// further up the stack. With --hud-aspect wider than 4:3, pieces lying wholly
+// in the left third of the screen move left, those wholly in the right third
+// move right, and the rest stay, which spreads the HUD out to the shape
+// chosen. While the race shows a menu (pause, or the tips before a race), it
+// has a wide panel behind it: then nothing moves, so the menu stays whole.
 
 // The return address into 0x000DDF30 from its call to the 2D drawing code.
 constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
+// A picture this wide (in game pixels) in the race's 2D layer is a menu panel.
+constexpr float kMenuPanelWidth = 200.0f;
 
-bool drawnForTheRaceHud() {
+struct RaceMenu {
+    bool seenThisFrame = false;
+    bool seenLastFrame = false;
+};
+RaceMenu raceMenu;
+
+// Called at each Present.
+void startRaceMenuFrame() {
+    raceMenu.seenLastFrame = raceMenu.seenThisFrame;
+    raceMenu.seenThisFrame = false;
+}
+
+bool drawnForTheRace() {
     constexpr std::uint32_t kWordsToScan = 64;
     auto& memory = GameCall::memory();
     const std::uint32_t stack = gameStack();
@@ -1446,15 +1506,163 @@ bool drawnForTheRaceHud() {
     return false;
 }
 
-// Moves a race HUD draw to its side of the wider HUD, by changing the
-// viewport constants its program uses.
-void moveRaceHudDraw(const FlatExtent& extent) {
-    const float middle = (extent.left + extent.right) / 2;
+// Menu panels on wide screens. The game's menu panels run from x = 30 to
+// 610. On a wide screen a picture that ends at either edge is carried on to
+// the side of the screen, so the panel's bars reach the screen's sides as if
+// the menus were made for it. The game pixel next to the edge is stretched
+// out (see drawToScreenSides), so a bar carries on in its own colours.
+constexpr float kPanelLeft = 30.0f;
+constexpr float kPanelRight = 610.0f;
+constexpr float kPanelEdgeTolerance = 1.0f;
+
+void reachScreenSidesIfPanelEdge(TwoDPiece& piece) {
+    piece.reachLeft = std::abs(piece.extent.left - kPanelLeft) <= kPanelEdgeTolerance;
+    piece.reachRight = std::abs(piece.extent.right - kPanelRight) <= kPanelEdgeTolerance;
+}
+
+// Decides what is done with a piece: left out, moved or left alone.
+void decideForPiece(TwoDPiece& piece, bool letters) {
+    if (!piece.flat) {
+        return;
+    }
+    const FlatExtent& extent = piece.extent;
+    if (game_window::screenEdgeHidden() && inScreenEdge(extent)) {
+        piece.hidden = true;
+        return;
+    }
+    if (game_window::sideMargin() <= 0.0f) {
+        return;
+    }
+    if (!drawnForTheRace()) {
+        if (!letters) {
+            reachScreenSidesIfPanelEdge(piece);
+        }
+        return;
+    }
+    if (game_window::hudMove() <= 0.0f) {
+        return;
+    }
+    if (!letters && extent.right - extent.left >= kMenuPanelWidth) {
+        raceMenu.seenThisFrame = true;
+    }
+    if (raceMenu.seenThisFrame || raceMenu.seenLastFrame) {
+        return;
+    }
     constexpr float kThird = 640.0f / 3;
-    if (middle < kThird) {
-        state.constants[kViewportOffset].x -= game_window::hudMove();
-    } else if (middle > 2 * kThird) {
-        state.constants[kViewportOffset].x += game_window::hudMove();
+    if (extent.right <= kThird) {
+        piece.move = -game_window::hudMove();
+    } else if (extent.left >= 2 * kThird) {
+        piece.move = game_window::hudMove();
+    }
+}
+
+// For a draw made by the letter or picture function: returns its piece, or
+// nullptr if it is to be left out, and moves it if it belongs to the race
+// HUD.
+const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const ProgramInputs& draw,
+                               const DrawSetup& setup) {
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    const bool letters = calledFrom({kLetter});
+    // The letter function keeps the piece in edi and the part in esi; the
+    // picture function keeps the part in edi.
+    const std::uint32_t part = letters ? registers.esi : registers.edi;
+    const auto& parts = currentPiece.parts;
+    if (std::find(parts.begin(), parts.end(), part) == parts.end()) {
+        // A new piece, starting at this part.
+        currentPiece = {};
+        auto& memory = GameCall::memory();
+        for (std::uint32_t entry = letters ? registers.edi : part;
+             entry != 0 && currentPiece.parts.size() < kMostParts;
+             entry = memory.read32(entry + kNextPart)) {
+            if (!memory.isRangeCommitted(entry, 0x10)) {
+                break;
+            }
+            currentPiece.parts.push_back(entry);
+        }
+        findWherePieceIs(currentPiece, letters, program, draw, setup);
+        decideForPiece(currentPiece, letters);
+    }
+    if (currentPiece.hidden) {
+        return nullptr;
+    }
+    state.constants[kViewportOffset].x += currentPiece.move;
+    return &currentPiece;
+}
+
+// Draws, for a menu panel picture that reaches out to a side of the screen
+// (see reachScreenSidesIfPanelEdge), a strip from the panel's edge to the
+// side of the screen. The strip shows one column of the picture, a little in
+// from its edge (past the rounded or slanted corners some pictures have), so
+// a bar carries on in its own colours. Pictures are rectangles: two corners
+// at the top and two at the bottom.
+void drawToScreenSides(const TwoDPiece& piece, const vertex_program::Program& program,
+                       const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
+                       const DrawSetup& setup) {
+    if (!piece.reachLeft && !piece.reachRight) {
+        return;
+    }
+    constexpr float kColumnInFromEdge = 24.0f; // Game pixels.
+    std::vector<std::uint32_t> vertices = numbers;
+    std::sort(vertices.begin(), vertices.end());
+    vertices.erase(std::unique(vertices.begin(), vertices.end()), vertices.end());
+    if (vertices.size() != 4) {
+        return;
+    }
+    vertex_program::Constants constants = state.constants;
+    std::vector<game_window::Vertex> corners;
+    for (std::uint32_t number : vertices) {
+        corners.push_back(shadeVertexNumber(program, inputs, number, constants, setup).vertex);
+    }
+    // Top two corners first, each pair left then right.
+    std::sort(corners.begin(), corners.end(),
+              [](const game_window::Vertex& a, const game_window::Vertex& b) { return a.y < b.y; });
+    for (std::size_t row : {std::size_t{0}, std::size_t{2}}) {
+        if (corners[row].x > corners[row + 1].x) {
+            std::swap(corners[row], corners[row + 1]);
+        }
+    }
+    const game_window::Vertex& topLeft = corners[0];
+    const game_window::Vertex& topRight = corners[1];
+    const game_window::Vertex& bottomLeft = corners[2];
+    const game_window::Vertex& bottomRight = corners[3];
+    const float width = topRight.x - topLeft.x;
+    if (width <= 2 * kColumnInFromEdge || topLeft.y == bottomLeft.y) {
+        return;
+    }
+
+    // A corner of the strip: at x, with the picture's colour and texture
+    // where the picture is fraction of the way from its left to its right.
+    auto stripCorner = [](const game_window::Vertex& left, const game_window::Vertex& right,
+                          float fraction, float x) {
+        game_window::Vertex corner = fraction < 0.5f ? left : right;
+        corner.x = x;
+        corner.y = left.y;
+        for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+            corner.texture[stage].u =
+                left.texture[stage].u + (right.texture[stage].u - left.texture[stage].u) * fraction;
+            corner.texture[stage].v =
+                left.texture[stage].v + (right.texture[stage].v - left.texture[stage].v) * fraction;
+        }
+        return corner;
+    };
+    auto drawStrip = [&](float fraction, float from, float to) {
+        const game_window::Vertex a = stripCorner(topLeft, topRight, fraction, from);
+        const game_window::Vertex b = stripCorner(topLeft, topRight, fraction, to);
+        const game_window::Vertex c = stripCorner(bottomLeft, bottomRight, fraction, from);
+        const game_window::Vertex d = stripCorner(bottomLeft, bottomRight, fraction, to);
+        game_window::DrawSettings settings = setup.settings;
+        settings.fog = {};
+        settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
+        game_window::drawTriangles(settings, {a, b, c, b, d, c});
+    };
+    // Only the parts of the picture at the panel's edge reach out.
+    const float margin = game_window::sideMargin();
+    if (piece.reachLeft && std::abs(topLeft.x - piece.extent.left) <= kPanelEdgeTolerance) {
+        drawStrip(kColumnInFromEdge / width, -margin, topLeft.x);
+    }
+    if (piece.reachRight && std::abs(topRight.x - piece.extent.right) <= kPanelEdgeTolerance) {
+        drawStrip(1.0f - kColumnInFromEdge / width, topRight.x, 640.0f + margin);
     }
 }
 
@@ -1569,23 +1777,23 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     }
     // After the visibility test above, which works in the game's own
     // (squeezed) pixels: the window stretches its box itself.
+    const TwoDPiece* piece = nullptr;
     if (game_window::sceneStretch() != 1.0f && drawnForTheWholeScreen()) {
         stretchLikeTheScene();
-    } else if ((game_window::screenEdgeHidden() || game_window::hudMove() > 0.0f) &&
+    } else if ((game_window::screenEdgeHidden() || game_window::sideMargin() > 0.0f) &&
                calledFrom({kLetter, kPicture})) {
-        const std::optional<FlatExtent> extent =
-            flatExtent(*program, {attributes, streams, streamStart}, numbers, setup);
-        if (extent && game_window::screenEdgeHidden() && inScreenEdge(*extent)) {
+        piece = placeTwoDPart(*program, {attributes, streams, streamStart}, setup);
+        if (piece == nullptr) {
             return true; // Left out.
-        }
-        if (extent && game_window::hudMove() > 0.0f && drawnForTheRaceHud()) {
-            moveRaceHudDraw(*extent);
         }
     }
 
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
         GpuDraw draw{cachedProgram->instructionWords, attributes, streams, streamStart, setup};
         drawOnGpu(draw, numbers, lowest, highest);
+        if (piece != nullptr) {
+            drawToScreenSides(*piece, *program, {attributes, streams, streamStart}, numbers, setup);
+        }
         ++timeSpent.gpuProgramDraws;
         return true;
     }
@@ -1992,6 +2200,8 @@ void replaced_Present(void) {
     }
     ++presentCount;
     startOrEndFlatDrawLog();
+    startRaceMenuFrame();
+    currentPiece = {};
     game_cheats::applyEachFrame();
     startFrameTiming();
     call.finish(4);

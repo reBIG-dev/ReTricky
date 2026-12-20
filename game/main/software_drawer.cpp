@@ -95,6 +95,7 @@ class SoftwareDrawer final : public FrameDrawer {
             if (texture == nullptr) {
                 return nullptr;
             }
+            image->waitUntilDecoded();
             SDL_UpdateTexture(texture, nullptr, image->pixels.data(),
                               static_cast<int>(image->width * 4));
             SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
@@ -123,6 +124,7 @@ class SoftwareDrawer final : public FrameDrawer {
             }
         }
         if (fullScreenImage_ != picture) {
+            picture->waitUntilDecoded();
             SDL_UpdateTexture(fullScreen_, nullptr, picture->pixels.data(),
                               static_cast<int>(picture->width * 4));
             fullScreenImage_ = picture;

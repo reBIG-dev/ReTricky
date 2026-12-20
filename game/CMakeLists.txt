@@ -55,6 +55,7 @@ add_executable(retricky
     main/replaced_direct3d.cpp
     main/replaced_directsound.cpp
     main/software_drawer.cpp
+    main/texture_decoder.cpp
     main/vertex_program.cpp
     main/xbox_texture.cpp)
 # Only Windows has a shader compiler built in (see main/shader_compiler.h).

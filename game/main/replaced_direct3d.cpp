@@ -17,12 +17,14 @@
 #include "game_call.h"
 #include "game_cheats.h"
 #include "game_window.h"
+#include "texture_decoder.h"
 #include "vertex_program.h"
 #include "xbox_texture.h"
 
 #include "retricky/core/log.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -320,13 +322,13 @@ constexpr std::uint64_t kFullCheckFrames = 60;
 constexpr auto kSlowDecode = std::chrono::milliseconds(4);
 constexpr int kMostSlowDecodesLogged = 100;
 
+// Called on the decoding threads.
 void reportSlowDecode(const xbox_texture::Description& texture,
                       std::chrono::steady_clock::duration took) {
-    static int logged = 0;
-    if (took < kSlowDecode || logged >= kMostSlowDecodesLogged) {
+    static std::atomic<int> logged = 0;
+    if (took < kSlowDecode || logged.fetch_add(1) >= kMostSlowDecodesLogged) {
         return;
     }
-    ++logged;
     const double milliseconds = std::chrono::duration<double, std::milli>(took).count();
     char line[160];
     std::snprintf(line, sizeof(line), "Texture %ux%u, format %s%s, took %.1f ms to decode",
@@ -376,15 +378,21 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     if (!cached.image || samples != cached.samplesHash || fullCheckDue) {
         const std::uint64_t hash = hashBytes(content);
         if (!cached.image || hash != cached.contentHash) {
-            const auto decodeStart = std::chrono::steady_clock::now();
+            // Decoded on another thread (see texture_decoder.h), from a copy,
+            // as the game may change its texture before then. The window
+            // waits for the pixels when it first uploads the image.
             auto image = std::make_shared<game_window::TextureImage>();
             image->width = found.width;
             image->height = found.height;
-            image->pixels = xbox_texture::decode(found, content);
+            auto copy = std::make_shared<std::vector<std::uint8_t>>(content.begin(), content.end());
+            image->decoded = texture_decoder::runLater([image, copy, description = found] {
+                const auto decodeStart = std::chrono::steady_clock::now();
+                image->pixels = xbox_texture::decode(description, *copy);
+                reportSlowDecode(description, std::chrono::steady_clock::now() - decodeStart);
+            });
             cached.image = std::move(image);
             cached.description = found;
             cached.contentHash = hash;
-            reportSlowDecode(found, std::chrono::steady_clock::now() - decodeStart);
         }
         cached.samplesHash = samples;
         cached.fullyCheckedAt = presentCount;

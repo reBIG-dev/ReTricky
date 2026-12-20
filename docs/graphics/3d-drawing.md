@@ -341,6 +341,15 @@ now takes about 1 ms instead of 4 (the result is byte for byte the same).
 Any texture that still takes 4 ms or more to decode is logged with its size
 and format.
 
+None did: the 40 ms after each loading screen comes from the first frame
+meeting a few hundred new textures at once, each a fraction of a
+millisecond. So textures are now decoded on up to four worker threads
+(texture_decoder.cpp). The game thread only copies the texture's bytes, as
+the game may change them later, and hands the copy over; the window waits
+for a texture's pixels when it first uploads it to the GPU. The game no
+longer waits for decoding at all, and the decoding itself is spread over
+several cores.
+
 ## Culling
 
 SetRenderState_CullMode (0x167170) takes 0 (draw both sides), 0x900 or

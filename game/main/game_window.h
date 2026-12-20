@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <vector>
 
@@ -27,6 +28,15 @@ struct TextureImage {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::vector<std::uint32_t> pixels;
+    // Set while the pixels are still being decoded on another thread (see
+    // texture_decoder.h). Call waitUntilDecoded() before reading them.
+    std::shared_future<void> decoded;
+
+    void waitUntilDecoded() const {
+        if (decoded.valid()) {
+            decoded.wait();
+        }
+    }
 };
 
 // Texture coordinates for one texture stage. Usually u and v, from 0 to 1;

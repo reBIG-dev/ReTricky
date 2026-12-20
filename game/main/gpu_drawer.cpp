@@ -898,6 +898,7 @@ class GpuDrawer final : public FrameDrawer {
             if (texture == nullptr) {
                 return white_;
             }
+            image->waitUntilDecoded();
             uploadPixels(copy, texture, image->pixels.data(), image->width, image->height);
             ++statistics_.textureUploads;
             statistics_.textureBytes += std::uint64_t{image->width} * image->height * 4;
@@ -927,6 +928,7 @@ class GpuDrawer final : public FrameDrawer {
             }
         }
         if (fullScreenImage_ != picture) {
+            picture->waitUntilDecoded();
             uploadPixels(copy, fullScreen_, picture->pixels.data(), picture->width,
                          picture->height);
             ++statistics_.textureUploads;

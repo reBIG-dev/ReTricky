@@ -1474,11 +1474,12 @@ bool inScreenEdge(const FlatExtent& extent) {
 // move right, and the rest stay, which spreads the HUD out to the shape
 // chosen.
 //
-// The race's menus (pause, or the tips before a race) have a wide panel
-// behind them. Everything lying wholly on the panel belongs to the menu and
-// stays in the middle, and the panel's pictures at its left and right edges
-// carry on to the sides of the screen (see drawToScreenEdges). The panel's
-// place is taken from the frame before, as the HUD is drawn before it.
+// The race's menus (pause, or the tips before a race) are drawn after the
+// HUD, starting with a wide panel. So once a panel has been drawn in a frame,
+// everything after it belongs to the menu and stays in the middle, whole,
+// while the HUD drawn before it keeps its wide places. The panel's pictures
+// at its left and right edges carry on to the sides of the screen (see
+// drawToScreenEdges).
 
 // The return address into 0x000DDF30 from its call to the 2D drawing code.
 constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
@@ -1486,27 +1487,14 @@ constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
 constexpr float kMenuPanelWidth = 200.0f;
 
 struct RaceMenu {
-    bool seenThisFrame = false;
-    FlatExtent panelThisFrame; // All the panel pictures together.
-    bool seenLastFrame = false;
-    FlatExtent panelLastFrame;
+    bool started = false; // A panel has been drawn in this frame.
+    FlatExtent panel;     // The panel pictures drawn so far, together.
 };
 RaceMenu raceMenu;
 
 // Called at each Present.
 void startRaceMenuFrame() {
-    raceMenu.seenLastFrame = raceMenu.seenThisFrame;
-    raceMenu.panelLastFrame = raceMenu.panelThisFrame;
-    raceMenu.seenThisFrame = false;
-    raceMenu.panelThisFrame = {};
-}
-
-bool onRaceMenuPanel(const FlatExtent& extent) {
-    const FlatExtent& panel = raceMenu.panelLastFrame;
-    constexpr float kTolerance = 1.0f;
-    return raceMenu.seenLastFrame && extent.left >= panel.left - kTolerance &&
-           extent.right <= panel.right + kTolerance && extent.top >= panel.top - kTolerance &&
-           extent.bottom <= panel.bottom + kTolerance;
+    raceMenu = {};
 }
 
 bool drawnForTheRace() {
@@ -1565,24 +1553,24 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     }
 
     // The race.
-    const bool panel = !letters && extent.right - extent.left >= kMenuPanelWidth;
-    if (panel) {
-        FlatExtent& all = raceMenu.panelThisFrame;
-        raceMenu.seenThisFrame = true;
-        all.left = std::min(all.left, extent.left);
-        all.right = std::max(all.right, extent.right);
-        all.top = std::min(all.top, extent.top);
-        all.bottom = std::max(all.bottom, extent.bottom);
+    if (!letters && extent.right - extent.left >= kMenuPanelWidth) {
+        FlatExtent& panel = raceMenu.panel;
+        raceMenu.started = true;
+        panel.left = std::min(panel.left, extent.left);
+        panel.right = std::max(panel.right, extent.right);
+        panel.top = std::min(panel.top, extent.top);
+        panel.bottom = std::max(panel.bottom, extent.bottom);
     }
-    if (onRaceMenuPanel(extent)) {
+    if (raceMenu.started) {
+        // Part of the menu.
         if (!letters) {
             auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
-            piece.reachLeft = near(extent.left, raceMenu.panelLastFrame.left);
-            piece.reachRight = near(extent.right, raceMenu.panelLastFrame.right);
+            piece.reachLeft = near(extent.left, raceMenu.panel.left);
+            piece.reachRight = near(extent.right, raceMenu.panel.right);
         }
         return;
     }
-    if (panel || game_window::hudMove() <= 0.0f) {
+    if (game_window::hudMove() <= 0.0f) {
         return;
     }
     constexpr float kThird = 640.0f / 3;
@@ -1977,6 +1965,9 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     game_window::DrawSettings settings = setup.settings;
     settings.fog = {};
     game_window::drawTriangles(settings, std::move(triangles));
+    if (piece != nullptr) {
+        drawToScreenEdges(*piece, *program, {attributes, streams, streamStart}, numbers, setup);
+    }
     return true;
 }
 

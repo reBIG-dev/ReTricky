@@ -1153,12 +1153,9 @@ class GpuDrawer final : public FrameDrawer {
         return pass;
     }
 
-    // Binds the frame's vertex, frame data and index buffers to a pass.
+    // Binds the frame's frame data and index buffers to a pass. The vertex
+    // buffer is bound before each draw that reads it (see drawReadyMadeVertices).
     void bindFrameBuffers(SDL_GPURenderPass* pass) {
-        if (pass != nullptr && !vertices_.empty()) {
-            SDL_GPUBufferBinding binding{vertexBuffer_.buffer, 0};
-            SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
-        }
         if (pass != nullptr && !indices_.empty()) {
             SDL_BindGPUVertexStorageBuffers(pass, 0, &frameDataBuffer_.buffer, 1);
             SDL_GPUBufferBinding binding{indexBuffer_.buffer, 0};
@@ -1252,7 +1249,7 @@ class GpuDrawer final : public FrameDrawer {
                                                  sizeof(screenUniforms));
                     screenUniformsSet = true;
                 }
-                SDL_DrawGPUPrimitives(pass, prepared.vertexCount, 1, prepared.firstVertex, 0);
+                drawReadyMadeVertices(pass, prepared);
             }
         }
         SDL_EndGPURenderPass(pass);
@@ -1287,6 +1284,20 @@ class GpuDrawer final : public FrameDrawer {
         SDL_GPUGraphicsPipeline* pipeline = makePipeline(key, true, nullptr, nullptr, true);
         visibilityPipelines_.emplace(key, pipeline);
         return pipeline;
+    }
+
+    // Draws a batch's vertices worked out on the processor. SDL's Direct3D 12
+    // drawer takes the distance between vertices from the pipeline in use
+    // when the vertex buffer is first used after being bound. After a draw of
+    // the game's programs, which reads no vertex buffer, that distance is 0
+    // and every vertex would be the first. So the buffer is bound again for
+    // each batch, starting at the batch's first vertex: a new place, which
+    // makes SDL set it up again with this pipeline's distance.
+    void drawReadyMadeVertices(SDL_GPURenderPass* pass, const PreparedBatch& prepared) {
+        const SDL_GPUBufferBinding binding{
+            vertexBuffer_.buffer, static_cast<Uint32>(prepared.firstVertex * sizeof(GpuVertex))};
+        SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+        SDL_DrawGPUPrimitives(pass, prepared.vertexCount, 1, 0, 0);
     }
 
     // Ends the picture's pass, counts the draw's pixels as above, and

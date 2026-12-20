@@ -445,9 +445,15 @@ placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces that
 lie wholly in the left third of the 640 pixels to the left, and those wholly
 in the right third to the right, by up to the side margin
 (game_window::hudMove); text across the middle, such as trick names, stays.
-While the race shows a menu (pause, or the tips before a race) there is a
-picture at least 200 pixels wide in the race's layer; then nothing moves, so
-the menu stays whole.
+While the race shows a menu (pause, or the tips before a race), the game
+draws the HUD first and then the menu, starting with its panel: pictures
+at least 200 pixels wide in the race's layer (the pause menu's dark band
+runs from x = 9 to 633). So once a panel has been drawn in a frame,
+everything after it belongs to the menu and stays in the middle, whole
+(the "Pause" tab included), while the HUD drawn before it keeps its wide
+places (the rider markers on the left bar included). The panel's pictures
+at its left and right edges carry on to the sides of the screen, as the
+menus' panels do (below).
 
 Between screens the game slides its menu panels to just past the part of
 the picture a TV shows, so their edges peek in at the top and bottom of a
@@ -464,6 +470,14 @@ between it and the screen's edge is drawn too, showing the picture's column
 panel's bars carry on in their own colours (drawToScreenEdges in
 replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
 only.
+
+These areas are drawn from vertices worked out on the processor, in among
+draws whose programs the GPU runs. SDL's Direct3D 12 drawer takes the
+distance between vertices from the pipeline in use when a vertex buffer is
+first used after being bound; after a program draw (which reads no vertex
+buffer) that is 0, and every vertex was read as the first, so on Windows
+they drew nothing. The vertex buffer is now bound again for each such batch
+at its first vertex (gpu_drawer.cpp, drawReadyMadeVertices).
 
 ## The sun's glare
 

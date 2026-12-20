@@ -416,8 +416,7 @@ screen.vert.hlsl. Visibility tests (the sun's glare) are part of the 3D scene:
 their box is stretched the same way and the pixels counted are divided by the
 stretch, so the game gets counts in its own pixels.
 
-Still to do: full-screen fades and other 2D layers that should reach the
-edges stay 4:3, and SDL's simple renderer (no GPU) always draws at 4:3.
+Still to do: SDL's simple renderer (no GPU) always draws at 4:3.
 
 The HUD is meant to get a shape of its own (4:3, 16:9, 21:9 or the whole
 screen), separate from the screen's. Moving it means telling its parts apart
@@ -445,7 +444,10 @@ flickered at 32:9). Draws made by the two game functions that draw them
 (0x001000E0 for the test, 0x00100B60 for the rays, told apart by the return
 address on the stack) are stretched like the 3D scene, by widening the
 viewport constants their programs use. The test's box and pixel count stay
-in the game's own pixels, as before.
+in the game's own pixels, as before. The same is done for the game's
+full-screen layer (a 640 x 480 quad drawn from 0x00104610), which it uses
+for fades and for the white-out when looking into the sun: stretched, it
+covers the whole wide screen instead of a 4:3 box in the middle.
 
 ## Drawing on the GPU
 

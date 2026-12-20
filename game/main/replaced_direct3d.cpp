@@ -1312,29 +1312,36 @@ template <typename Work> void runInParallel(std::size_t count, Work& work) {
     }
 }
 
-// ---- The sun's glare on wide screens ----
+// ---- Flat draws that belong to the whole screen ----
 //
-// The game draws the sun's glare, and the small square it tests to see how
-// much of the sun is in view, flat (w = 1), at the place on its own 640 x 480
-// screen where it worked out the sun to be. On wide screens the 3D scene is
-// stretched out from the middle (see game_window::sceneStretch), so these
-// draws are stretched the same way, or the glare would shine from the wrong
-// place and the test would look at the wrong pixels.
+// Some flat draws (w = 1) are not menus or HUD but part of the view:
+// - the sun's glare, and the small square the game tests to see how much of
+//   the sun is in view, drawn where the game worked out the sun to be on its
+//   own 640 x 480 screen;
+// - the full-screen layer the game fades and flashes with (the white-out
+//   when looking into the sun, and fades between screens).
+// On wide screens the 3D scene is stretched out from the middle (see
+// game_window::sceneStretch), so these draws are stretched the same way.
+// Otherwise the glare would shine from the wrong place, the test would look
+// at the wrong pixels and the fades would only cover the 4:3 middle.
 
-// The game functions that make these draws: they call the draw functions
-// themselves, so the return address on the stack tells them apart.
-struct GameFunction {
+// The game code that makes these draws: it calls the draw functions itself,
+// so the return address on the stack tells it apart.
+struct GameCode {
     std::uint32_t start;
     std::uint32_t end;
 };
-constexpr GameFunction kSunTest = {0x001000E0, 0x001001E4};  // The visibility test square.
-constexpr GameFunction kSunGlare = {0x00100B60, 0x00100C09}; // The rays of the glare.
+constexpr GameCode kSunTest = {0x001000E0, 0x001001E4};  // The visibility test square.
+constexpr GameCode kSunGlare = {0x00100B60, 0x00100C09}; // The rays of the glare.
+// One call, at the end of the function (0x00104330) that builds a
+// 640 x 480 quad.
+constexpr GameCode kFullScreenLayer = {0x00104615, 0x00104616};
 
-bool drawnForTheSun() {
+bool drawnForTheWholeScreen() {
     RetrickyRegisters registers{};
     retricky_read_registers(&registers);
     const std::uint32_t returnAddress = GameCall::memory().read32(registers.esp);
-    for (const GameFunction& function : {kSunTest, kSunGlare}) {
+    for (const GameCode& function : {kSunTest, kSunGlare, kFullScreenLayer}) {
         if (returnAddress >= function.start && returnAddress < function.end) {
             return true;
         }
@@ -1463,7 +1470,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     }
     // After the visibility test above, which works in the game's own
     // (squeezed) pixels: the window stretches its box itself.
-    if (game_window::sceneStretch() != 1.0f && drawnForTheSun()) {
+    if (game_window::sceneStretch() != 1.0f && drawnForTheWholeScreen()) {
         stretchLikeTheScene();
     }
 

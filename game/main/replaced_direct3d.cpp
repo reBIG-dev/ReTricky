@@ -1398,9 +1398,11 @@ struct TwoDPiece {
     FlatExtent extent;
     bool hidden = false;
     float move = 0; // Game pixels to the right (negative: to the left).
-    // A menu panel's edge, carried on to the side of a wide screen.
+    // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
     bool reachRight = false;
+    bool reachTop = false;
+    bool reachBottom = false;
 };
 TwoDPiece currentPiece;
 
@@ -1470,8 +1472,13 @@ bool inScreenEdge(const FlatExtent& extent) {
 // further up the stack. With --hud-aspect wider than 4:3, pieces lying wholly
 // in the left third of the screen move left, those wholly in the right third
 // move right, and the rest stay, which spreads the HUD out to the shape
-// chosen. While the race shows a menu (pause, or the tips before a race), it
-// has a wide panel behind it: then nothing moves, so the menu stays whole.
+// chosen.
+//
+// The race's menus (pause, or the tips before a race) have a wide panel
+// behind them. Everything lying wholly on the panel belongs to the menu and
+// stays in the middle, and the panel's pictures at its left and right edges
+// carry on to the sides of the screen (see drawToScreenEdges). The panel's
+// place is taken from the frame before, as the HUD is drawn before it.
 
 // The return address into 0x000DDF30 from its call to the 2D drawing code.
 constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
@@ -1480,14 +1487,26 @@ constexpr float kMenuPanelWidth = 200.0f;
 
 struct RaceMenu {
     bool seenThisFrame = false;
+    FlatExtent panelThisFrame; // All the panel pictures together.
     bool seenLastFrame = false;
+    FlatExtent panelLastFrame;
 };
 RaceMenu raceMenu;
 
 // Called at each Present.
 void startRaceMenuFrame() {
     raceMenu.seenLastFrame = raceMenu.seenThisFrame;
+    raceMenu.panelLastFrame = raceMenu.panelThisFrame;
     raceMenu.seenThisFrame = false;
+    raceMenu.panelThisFrame = {};
+}
+
+bool onRaceMenuPanel(const FlatExtent& extent) {
+    const FlatExtent& panel = raceMenu.panelLastFrame;
+    constexpr float kTolerance = 1.0f;
+    return raceMenu.seenLastFrame && extent.left >= panel.left - kTolerance &&
+           extent.right <= panel.right + kTolerance && extent.top >= panel.top - kTolerance &&
+           extent.bottom <= panel.bottom + kTolerance;
 }
 
 bool drawnForTheRace() {
@@ -1506,18 +1525,26 @@ bool drawnForTheRace() {
     return false;
 }
 
-// Menu panels on wide screens. The game's menu panels run from x = 30 to
-// 610. On a wide screen a picture that ends at either edge is carried on to
-// the side of the screen, so the panel's bars reach the screen's sides as if
-// the menus were made for it. The game pixel next to the edge is stretched
-// out (see drawToScreenSides), so a bar carries on in its own colours.
+// Menu panels. The game's menu panels run from x = 30 to 610 and, when in
+// place, from y = 22 to 458, leaving a border that a TV does not show. A
+// panel picture is carried on to the edges of the screen (the sides of a wide
+// screen too), so the menus fill the screen as if made for it. The picture's
+// look a little in from its edge is stretched out (see drawToScreenEdges), so
+// a bar carries on in its own colours. While a panel slides in or out it
+// reaches the sides only.
 constexpr float kPanelLeft = 30.0f;
 constexpr float kPanelRight = 610.0f;
+constexpr float kPanelTop = 22.0f;
+constexpr float kPanelBottom = 458.0f;
 constexpr float kPanelEdgeTolerance = 1.0f;
 
-void reachScreenSidesIfPanelEdge(TwoDPiece& piece) {
-    piece.reachLeft = std::abs(piece.extent.left - kPanelLeft) <= kPanelEdgeTolerance;
-    piece.reachRight = std::abs(piece.extent.right - kPanelRight) <= kPanelEdgeTolerance;
+void reachScreenEdgesIfPanel(TwoDPiece& piece) {
+    auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+    piece.reachLeft = near(piece.extent.left, kPanelLeft);
+    piece.reachRight = near(piece.extent.right, kPanelRight);
+    const bool panel = piece.reachLeft || piece.reachRight;
+    piece.reachTop = panel && near(piece.extent.top, kPanelTop);
+    piece.reachBottom = panel && near(piece.extent.bottom, kPanelBottom);
 }
 
 // Decides what is done with a piece: left out, moved or left alone.
@@ -1530,22 +1557,32 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         piece.hidden = true;
         return;
     }
-    if (game_window::sideMargin() <= 0.0f) {
-        return;
-    }
     if (!drawnForTheRace()) {
         if (!letters) {
-            reachScreenSidesIfPanelEdge(piece);
+            reachScreenEdgesIfPanel(piece);
         }
         return;
     }
-    if (game_window::hudMove() <= 0.0f) {
+
+    // The race.
+    const bool panel = !letters && extent.right - extent.left >= kMenuPanelWidth;
+    if (panel) {
+        FlatExtent& all = raceMenu.panelThisFrame;
+        raceMenu.seenThisFrame = true;
+        all.left = std::min(all.left, extent.left);
+        all.right = std::max(all.right, extent.right);
+        all.top = std::min(all.top, extent.top);
+        all.bottom = std::max(all.bottom, extent.bottom);
+    }
+    if (onRaceMenuPanel(extent)) {
+        if (!letters) {
+            auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+            piece.reachLeft = near(extent.left, raceMenu.panelLastFrame.left);
+            piece.reachRight = near(extent.right, raceMenu.panelLastFrame.right);
+        }
         return;
     }
-    if (!letters && extent.right - extent.left >= kMenuPanelWidth) {
-        raceMenu.seenThisFrame = true;
-    }
-    if (raceMenu.seenThisFrame || raceMenu.seenLastFrame) {
+    if (panel || game_window::hudMove() <= 0.0f) {
         return;
     }
     constexpr float kThird = 640.0f / 3;
@@ -1590,19 +1627,20 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     return &currentPiece;
 }
 
-// Draws, for a menu panel picture that reaches out to a side of the screen
-// (see reachScreenSidesIfPanelEdge), a strip from the panel's edge to the
-// side of the screen. The strip shows one column of the picture, a little in
-// from its edge (past the rounded or slanted corners some pictures have), so
-// a bar carries on in its own colours. Pictures are rectangles: two corners
-// at the top and two at the bottom.
-void drawToScreenSides(const TwoDPiece& piece, const vertex_program::Program& program,
+// Draws, for a menu panel picture that reaches out to the screen's edges (see
+// reachScreenEdgesIfPanel), the area between the picture and those edges.
+// Beyond its left or right edge the area shows the picture's column a little
+// in from that edge (past the rounded or slanted corners some pictures have),
+// and above or below it the row a little in, so a bar carries on in its own
+// colours. Only the parts of the picture lying at the panel's edges reach
+// out. Pictures are rectangles: two corners at the top and two at the bottom.
+void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& program,
                        const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
                        const DrawSetup& setup) {
     if (!piece.reachLeft && !piece.reachRight) {
         return;
     }
-    constexpr float kColumnInFromEdge = 24.0f; // Game pixels.
+    constexpr float kLookInFromEdge = 24.0f; // Game pixels.
     std::vector<std::uint32_t> vertices = numbers;
     std::sort(vertices.begin(), vertices.end());
     vertices.erase(std::unique(vertices.begin(), vertices.end()), vertices.end());
@@ -1626,44 +1664,84 @@ void drawToScreenSides(const TwoDPiece& piece, const vertex_program::Program& pr
     const game_window::Vertex& topRight = corners[1];
     const game_window::Vertex& bottomLeft = corners[2];
     const game_window::Vertex& bottomRight = corners[3];
-    const float width = topRight.x - topLeft.x;
-    if (width <= 2 * kColumnInFromEdge || topLeft.y == bottomLeft.y) {
+    const float left = topLeft.x;
+    const float right = topRight.x;
+    const float top = topLeft.y;
+    const float bottom = bottomLeft.y;
+    if (right - left <= 2 * kLookInFromEdge || bottom - top <= 0) {
         return;
     }
 
-    // A corner of the strip: at x, with the picture's colour and texture
-    // where the picture is fraction of the way from its left to its right.
-    auto stripCorner = [](const game_window::Vertex& left, const game_window::Vertex& right,
-                          float fraction, float x) {
-        game_window::Vertex corner = fraction < 0.5f ? left : right;
-        corner.x = x;
-        corner.y = left.y;
+    auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+    const bool toLeft = piece.reachLeft && near(left, piece.extent.left);
+    const bool toRight = piece.reachRight && near(right, piece.extent.right);
+    const bool toTop = piece.reachTop && near(top, piece.extent.top);
+    const bool toBottom = piece.reachBottom && near(bottom, piece.extent.bottom);
+
+    // The look of the picture at a point, given as fractions of the way
+    // across (from left to right) and down (from top to bottom).
+    auto pictureAt = [&](float across, float down, float x, float y) {
+        auto mix = [](float a, float b, float fraction) { return a + (b - a) * fraction; };
+        game_window::Vertex point = (across < 0.5f) == (down < 0.5f)
+                                        ? (down < 0.5f ? topLeft : bottomRight)
+                                        : (down < 0.5f ? topRight : bottomLeft);
+        point.x = x;
+        point.y = y;
         for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
-            corner.texture[stage].u =
-                left.texture[stage].u + (right.texture[stage].u - left.texture[stage].u) * fraction;
-            corner.texture[stage].v =
-                left.texture[stage].v + (right.texture[stage].v - left.texture[stage].v) * fraction;
+            for (float game_window::TextureCoordinates::*coordinate :
+                 {&game_window::TextureCoordinates::u, &game_window::TextureCoordinates::v}) {
+                const float atTop = mix(topLeft.texture[stage].*coordinate,
+                                        topRight.texture[stage].*coordinate, across);
+                const float atBottom = mix(bottomLeft.texture[stage].*coordinate,
+                                           bottomRight.texture[stage].*coordinate, across);
+                point.texture[stage].*coordinate = mix(atTop, atBottom, down);
+            }
         }
-        return corner;
+        return point;
     };
-    auto drawStrip = [&](float fraction, float from, float to) {
-        const game_window::Vertex a = stripCorner(topLeft, topRight, fraction, from);
-        const game_window::Vertex b = stripCorner(topLeft, topRight, fraction, to);
-        const game_window::Vertex c = stripCorner(bottomLeft, bottomRight, fraction, from);
-        const game_window::Vertex d = stripCorner(bottomLeft, bottomRight, fraction, to);
-        game_window::DrawSettings settings = setup.settings;
-        settings.fog = {};
-        settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
-        game_window::drawTriangles(settings, {a, b, c, b, d, c});
+    // Where on the picture a point of the screen takes its look from, for a
+    // point of the area in the given column and row (see below).
+    const float lookAcross = kLookInFromEdge / (right - left);
+    const float lookDown = std::min(kLookInFromEdge / (bottom - top), 0.5f);
+    auto pointAt = [&](int column, int row, float x, float y) {
+        const float across = column == 0   ? lookAcross
+                             : column == 2 ? 1.0f - lookAcross
+                                           : (x - left) / (right - left);
+        const float down = row == 0   ? lookDown
+                           : row == 2 ? 1.0f - lookDown
+                                      : (y - top) / (bottom - top);
+        return pictureAt(across, down, x, y);
     };
-    // Only the parts of the picture at the panel's edge reach out.
+
+    // The screen around the picture in three columns and three rows; the
+    // middle one is the picture itself.
     const float margin = game_window::sideMargin();
-    if (piece.reachLeft && std::abs(topLeft.x - piece.extent.left) <= kPanelEdgeTolerance) {
-        drawStrip(kColumnInFromEdge / width, -margin, topLeft.x);
+    const float columns[4] = {-margin, left, right, 640.0f + margin};
+    const float rows[4] = {0.0f, top, bottom, 480.0f};
+    const bool columnUsed[3] = {toLeft, true, toRight};
+    const bool rowUsed[3] = {toTop, true, toBottom};
+    std::vector<game_window::Vertex> triangles;
+    for (int column = 0; column < 3; ++column) {
+        for (int row = 0; row < 3; ++row) {
+            const bool picture = column == 1 && row == 1;
+            if (picture || !columnUsed[column] || !rowUsed[row] ||
+                columns[column + 1] <= columns[column] || rows[row + 1] <= rows[row]) {
+                continue;
+            }
+            const game_window::Vertex a = pointAt(column, row, columns[column], rows[row]);
+            const game_window::Vertex b = pointAt(column, row, columns[column + 1], rows[row]);
+            const game_window::Vertex c = pointAt(column, row, columns[column], rows[row + 1]);
+            const game_window::Vertex d = pointAt(column, row, columns[column + 1], rows[row + 1]);
+            triangles.insert(triangles.end(), {a, b, c, b, d, c});
+        }
     }
-    if (piece.reachRight && std::abs(topRight.x - piece.extent.right) <= kPanelEdgeTolerance) {
-        drawStrip(1.0f - kColumnInFromEdge / width, topRight.x, 640.0f + margin);
+    if (triangles.empty()) {
+        return;
     }
+    game_window::DrawSettings settings = setup.settings;
+    settings.fog = {};
+    settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
+    game_window::drawTriangles(settings, std::move(triangles));
 }
 
 // Draws one draw call through the current vertex shader's program. Returns
@@ -1792,7 +1870,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         GpuDraw draw{cachedProgram->instructionWords, attributes, streams, streamStart, setup};
         drawOnGpu(draw, numbers, lowest, highest);
         if (piece != nullptr) {
-            drawToScreenSides(*piece, *program, {attributes, streams, streamStart}, numbers, setup);
+            drawToScreenEdges(*piece, *program, {attributes, streams, streamStart}, numbers, setup);
         }
         ++timeSpent.gpuProgramDraws;
         return true;

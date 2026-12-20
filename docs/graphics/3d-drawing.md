@@ -455,12 +455,15 @@ PC screen. Pieces lying wholly within 20 game pixels of the top or bottom,
 or reaching past the edge with at most 60 pixels inside, are left out
 (menus start below that); `--show-screen-edge` draws them.
 
-On wide screens the menus' panels (pictures from x = 30 to 610, outside the
-race) reach out to the screen's sides: for each part of a panel picture that
-lies at the panel's left or right edge, a strip is drawn from that edge to
-the side of the screen, showing one column of the picture 24 game pixels in
-from its edge (past the slanted corners), so the panel's bars carry on in
-their own colours (drawToScreenSides in replaced_direct3d.cpp).
+The menus' panels (pictures from x = 30 to 610 and, when in place, y = 22
+to 458, outside the race) leave a border that a TV does not show. They are
+carried on to the screen's edges, the sides of a wide screen included: for
+each part of a panel picture that lies at an edge of the panel, the area
+between it and the screen's edge is drawn too, showing the picture's column
+(or row) 24 game pixels in from its edge, past the slanted corners, so the
+panel's bars carry on in their own colours (drawToScreenEdges in
+replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
+only.
 
 ## The sun's glare
 

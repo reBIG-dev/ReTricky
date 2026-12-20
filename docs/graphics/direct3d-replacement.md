@@ -115,8 +115,20 @@ BeginVisibilityTest and EndVisibilityTest, then asks GetVisibilityTestResult
 how many of its pixels were drawn, to fade the sun's glare. The original
 function read the count from memory the graphics chip writes and returned
 "not finished yet" until it got there, and the game kept asking, so
-loading Snowdream stopped the game. ReTricky now replaces all three: while a test is open it
-runs the draw's program on the processor and adds up the pixels its
-triangles cover on the screen, and the result is ready at once. The pixels
-are not checked against the depth buffer yet, so the glare also shows while
-the sun is behind a mountain.
+loading Snowdream stopped the game. ReTricky replaces all three, and the
+result is always ready at once.
+
+Each test gets a serial number, and its draws are marked with it. The window
+draws each marked draw a second time, before its normal drawing, into a
+picture of its own (`visibility.frag.hlsl` marks each pixel) against the
+depth buffer as it stands, so pixels behind buildings and mountains are left
+out. It reads back the part of that picture the draw can reach and, once the
+GPU has finished, counts the marked pixels and hands the count back
+(`game_window::visibilityTestPixels`). The GPU draws a frame or two behind
+the game, so GetVisibilityTestResult answers with the newest test of that
+index the window has counted.
+
+Until a count is back, and where the GPU can't count (the software drawer,
+or a draw whose program runs on the processor), the answer is the quad's
+area on the screen: ReTricky runs the draw's program on the processor and
+adds up the pixels its triangles cover inside the viewport.

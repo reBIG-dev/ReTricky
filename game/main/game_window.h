@@ -126,6 +126,22 @@ struct Fog {
     bool operator==(const Fog&) const = default;
 };
 
+// A draw that is part of one of the game's visibility tests: the GPU counts
+// the pixels it reaches that are not hidden behind what is already drawn
+// (see "Visibility tests" in docs/graphics/direct3d-replacement.md).
+struct VisibilityTest {
+    bool active = false;
+    std::uint32_t number = 0; // Different for every test.
+    // Where on the screen the draw can reach, in the game's pixels (640 x
+    // 480): only that part of the picture is read back.
+    float left = 0;
+    float top = 0;
+    float right = 0;
+    float bottom = 0;
+
+    bool operator==(const VisibilityTest&) const = default;
+};
+
 // How a draw's triangles are drawn.
 struct DrawSettings {
     // The textures of stages 0 to 3. Any may be null (white).
@@ -137,6 +153,8 @@ struct DrawSettings {
     RenderStates states;
 
     Fog fog;
+
+    VisibilityTest visibilityTest;
 
     bool operator==(const DrawSettings& other) const;
 };
@@ -187,6 +205,15 @@ bool gpuRunsVertexPrograms();
 
 // Adds a draw whose vertices the GPU works out to the frame being drawn.
 void drawProgram(const DrawSettings& settings, std::shared_ptr<const ProgramDraw> draw);
+
+// The number of the game's pixels the GPU counted for a visibility test
+// (VisibilityTest::number), or -1 if it has not finished counting yet. The
+// GPU draws a frame or two behind the game, so a count comes some frames
+// after the test was drawn. Only program draws are counted.
+std::int64_t visibilityTestPixels(std::uint32_t number);
+
+// For the drawers: hands over the count for a visibility test.
+void reportVisibilityTestPixels(std::uint32_t number, std::uint64_t pixels);
 
 // Fills the frame being drawn with a colour given as 0xAARRGGBB, removing
 // everything drawn into it so far.

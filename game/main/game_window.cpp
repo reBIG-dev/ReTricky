@@ -10,7 +10,9 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -152,7 +154,8 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
     const bool samePixelShader =
         pixelShader == other.pixelShader ||
         (pixelShader && other.pixelShader && *pixelShader == *other.pixelShader);
-    return samePixelShader && states == other.states && fog == other.fog;
+    return samePixelShader && states == other.states && fog == other.fog &&
+           visibilityTest == other.visibilityTest;
 }
 
 void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) {
@@ -221,6 +224,26 @@ void waitForNextFrameTime() {
     } else {
         // Behind (loading, for example): start counting again from now.
         due = now + kFrameTime;
+    }
+}
+
+// Visibility test counts, by test number, until the game has read them.
+// Only the latest few are kept: the game reads each soon after.
+std::mutex visibilityMutex;
+std::map<std::uint32_t, std::uint64_t> visibilityPixels;
+constexpr std::size_t kMostVisibilityCounts = 64;
+
+std::int64_t visibilityTestPixels(std::uint32_t number) {
+    std::lock_guard lock(visibilityMutex);
+    auto found = visibilityPixels.find(number);
+    return found != visibilityPixels.end() ? static_cast<std::int64_t>(found->second) : -1;
+}
+
+void reportVisibilityTestPixels(std::uint32_t number, std::uint64_t pixels) {
+    std::lock_guard lock(visibilityMutex);
+    visibilityPixels[number] += pixels; // A test may have more than one draw.
+    while (visibilityPixels.size() > kMostVisibilityCounts) {
+        visibilityPixels.erase(visibilityPixels.begin());
     }
 }
 

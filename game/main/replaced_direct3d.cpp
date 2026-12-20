@@ -904,18 +904,34 @@ ShadedVertex finishGroupVertex(const vertex_program::GroupOutputs& outputs, std:
 // The game draws a small quad where the sun is, between BeginVisibilityTest
 // and EndVisibilityTest, then asks with GetVisibilityTestResult how many of
 // its pixels were drawn, to fade the sun's glare. On the Xbox the graphics
-// chip counted them. ReTricky works out how many pixels the quad covers on
-// the screen instead. It does not yet check them against the depth buffer,
-// so the glare also shows while the sun is behind something.
+// chip counted them.
+//
+// ReTricky gives each test a serial number and marks the quad's draws with
+// it (game_window::VisibilityTest). The window then counts the pixels of
+// those draws that pass the depth test, so that the sun hides behind what is
+// drawn in front of it, and hands the count back a frame or two later
+// (game_window::visibilityTestPixels). Until a count is back, and where the
+// GPU can't count (the software drawer, or a draw whose program runs on the
+// processor), the result is the quad's area on the screen, worked out here.
 
 struct VisibilityTest {
-    bool open = false; // Between BeginVisibilityTest and EndVisibilityTest.
-    double pixels = 0; // Pixels covered by the draws since it began.
+    bool open = false;        // Between BeginVisibilityTest and EndVisibilityTest.
+    std::uint32_t serial = 0; // Given to the window's draws for this test.
+    double pixels = 0;        // Pixels covered by the draws since it began.
+    // The part of the screen the draws cover, in game pixels.
+    float left = 0, top = 0, right = 0, bottom = 0;
 };
 VisibilityTest visibilityTest;
+std::uint32_t lastVisibilityTestSerial = 0;
 
-// The pixel count of each finished test, by the number the game gave it.
-std::map<std::uint32_t, std::uint32_t> visibilityResults;
+// A finished test, kept under the number the game gave it.
+struct FinishedVisibilityTest {
+    std::uint32_t serial = 0;
+    std::uint32_t pixelsOnScreen = 0; // Without checking the depth.
+};
+// The last few tests of each of the game's numbers, newest last.
+constexpr std::size_t kTestsKeptPerNumber = 4;
+std::map<std::uint32_t, std::vector<FinishedVisibilityTest>> visibilityResults;
 
 struct ScreenPoint {
     float x;
@@ -942,7 +958,8 @@ std::vector<ScreenPoint> keepInside(const std::vector<ScreenPoint>& polygon, Ins
     return kept;
 }
 
-// The area in pixels of the part of a triangle inside the viewport.
+// The area in pixels of the part of a triangle inside the viewport. Also
+// widens the open visibility test's box to take in that part.
 double areaOnScreen(ScreenPoint a, ScreenPoint b, ScreenPoint c, const Viewport& viewport) {
     std::vector<ScreenPoint> polygon = {a, b, c};
     const float left = viewport.x;
@@ -967,6 +984,13 @@ double areaOnScreen(ScreenPoint a, ScreenPoint b, ScreenPoint c, const Viewport&
     polygon = keepInside(
         polygon, [&](ScreenPoint p) { return p.y <= bottom; },
         [&](ScreenPoint p, ScreenPoint q) { return atY(p, q, bottom); });
+
+    for (const ScreenPoint& p : polygon) {
+        visibilityTest.left = std::min(visibilityTest.left, p.x);
+        visibilityTest.top = std::min(visibilityTest.top, p.y);
+        visibilityTest.right = std::max(visibilityTest.right, p.x);
+        visibilityTest.bottom = std::max(visibilityTest.bottom, p.y);
+    }
 
     // The shoelace formula.
     double twiceArea = 0;
@@ -1221,7 +1245,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     state.constants[kViewportOffset] = {viewport.x + viewport.width / 2,
                                         viewport.y + viewport.height / 2, viewport.minimumZ, 0};
 
-    const DrawSetup setup = currentDrawSetup();
+    DrawSetup setup = currentDrawSetup();
 
     // The vertices the triangles use. Each is run once, however many
     // triangles use it.
@@ -1252,6 +1276,13 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
 
     if (visibilityTest.open) {
         addVisiblePixels(*program, attributes, streams, streamStart, numbers, setup);
+        game_window::VisibilityTest& test = setup.settings.visibilityTest;
+        test.active = true;
+        test.number = visibilityTest.serial;
+        test.left = visibilityTest.left;
+        test.top = visibilityTest.top;
+        test.right = visibilityTest.right;
+        test.bottom = visibilityTest.bottom;
     }
 
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
@@ -1722,26 +1753,52 @@ void replaced_BeginVisibilityTest(void) {
     GameCall call;
     visibilityTest = VisibilityTest{};
     visibilityTest.open = true;
+    visibilityTest.serial = ++lastVisibilityTestSerial;
+    // An empty box, widened by each draw.
+    visibilityTest.left = visibilityTest.top = 1e9f;
+    visibilityTest.right = visibilityTest.bottom = -1e9f;
     call.finish(0);
 }
-// EndVisibilityTest(index): keeps the count under the game's number for it.
+// EndVisibilityTest(index): keeps the test under the game's number for it.
 void replaced_EndVisibilityTest(void) {
     GameCall call;
-    visibilityResults[call.argument(0)] = static_cast<std::uint32_t>(visibilityTest.pixels + 0.5);
+    std::vector<FinishedVisibilityTest>& tests = visibilityResults[call.argument(0)];
+    tests.push_back(
+        {visibilityTest.serial, static_cast<std::uint32_t>(visibilityTest.pixels + 0.5)});
+    if (tests.size() > kTestsKeptPerNumber) {
+        tests.erase(tests.begin());
+    }
     visibilityTest.open = false;
     call.finish(1);
 }
+// The pixel count to give the game for one of its numbers: that of the
+// newest test the window has counted, or else the newest test's area on
+// the screen.
+std::uint32_t visibilityTestResult(std::uint32_t index) {
+    auto found = visibilityResults.find(index);
+    if (found == visibilityResults.end() || found->second.empty()) {
+        return 0;
+    }
+    const std::vector<FinishedVisibilityTest>& tests = found->second;
+    for (auto test = tests.rbegin(); test != tests.rend(); ++test) {
+        const std::int64_t counted = game_window::visibilityTestPixels(test->serial);
+        if (counted >= 0) {
+            return static_cast<std::uint32_t>(counted);
+        }
+    }
+    return tests.back().pixelsOnScreen;
+}
 // GetVisibilityTestResult(index, pixel count out, time stamp out): the
-// count is always ready at once. The original read it from memory the
-// graphics chip writes, which nothing writes in ReTricky, and waited for it.
+// result is always ready at once (see visibilityTestResult), as the game
+// waits for it in a loop. The original read it from memory the graphics chip
+// writes, which nothing writes in ReTricky.
 void replaced_GetVisibilityTestResult(void) {
     GameCall call;
     auto& memory = call.memory();
     const std::uint32_t index = call.argument(0);
     const std::uint32_t pixelsOut = call.argument(1);
     const std::uint32_t timeStampOut = call.argument(2);
-    auto found = visibilityResults.find(index);
-    const std::uint32_t pixels = found != visibilityResults.end() ? found->second : 0;
+    const std::uint32_t pixels = visibilityTestResult(index);
     if (pixelsOut != 0) {
         memory.write32(pixelsOut, pixels);
     }

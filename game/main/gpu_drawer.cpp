@@ -426,6 +426,17 @@ class GpuDrawer final : public FrameDrawer {
         for (auto& entry : ownShaderPipelines_) {
             SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
         }
+        for (PendingDownloads& pending : pendingDownloads_) {
+            SDL_WaitForGPUFences(device_, true, &pending.fence, 1);
+            SDL_ReleaseGPUFence(device_, pending.fence);
+            releaseDownloads(pending.downloads);
+        }
+        releaseDownloads(recordedDownloads_);
+        for (auto& entry : visibilityPipelines_) {
+            SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
+        }
+        SDL_ReleaseGPUTexture(device_, visibility_);
+        SDL_ReleaseGPUShader(device_, visibilityShader_);
         programShaders_.reset(); // Releases its shaders.
         SDL_ReleaseGPUShader(device_, vertexShader_);
         SDL_ReleaseGPUShader(device_, programVertexShader_);
@@ -503,6 +514,7 @@ class GpuDrawer final : public FrameDrawer {
             programShaders_->collectFinished();
         }
         newOwnShaderPipelines_ = 0;
+        countFinishedDownloads();
 
         const Clock::time_point prepareStart = Clock::now();
         prepare(commands, frame, frameNumber);
@@ -516,7 +528,14 @@ class GpuDrawer final : public FrameDrawer {
         const Clock::time_point recordEnd = Clock::now();
 
         if (screenshotFile != nullptr && picture_ != nullptr) {
-            submitAndSaveScreenshot(commands, screenshotFile);
+            submitAndSaveScreenshot(commands, screenshotFile); // Waits for the GPU.
+            countDownloads(recordedDownloads_);
+        } else if (!recordedDownloads_.empty()) {
+            SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+            if (fence != nullptr) {
+                pendingDownloads_.push_back({fence, std::move(recordedDownloads_)});
+            }
+            releaseDownloads(recordedDownloads_); // Only if not moved.
         } else {
             SDL_SubmitGPUCommandBuffer(commands);
         }
@@ -643,6 +662,10 @@ class GpuDrawer final : public FrameDrawer {
         programVertexShader_ =
             makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
                        shaderCode(program_vert_spv, program_vert_dxil, program_vert_msl), 0, 1);
+        // Without this one, visibility tests are worked out on the processor.
+        visibilityShader_ = makeShader(
+            SDL_GPU_SHADERSTAGE_FRAGMENT,
+            shaderCode(visibility_frag_spv, visibility_frag_dxil, visibility_frag_msl), 0, 0);
         return vertexShader_ != nullptr && fragmentShader_ != nullptr;
     }
 
@@ -699,10 +722,13 @@ class GpuDrawer final : public FrameDrawer {
 
     // ownVertexShader and ownPixelShader: shaders written for the game's own
     // (see program_shader_cache.h), used instead of the built-in ones. Both or
-    // neither.
+    // neither. forVisibilityTest: for counting a visibility test's pixels
+    // (see countVisiblePixels): only marks them, and changes no depth or
+    // stencil.
     SDL_GPUGraphicsPipeline* makePipeline(const RenderStates& states, bool runsProgram,
                                           SDL_GPUShader* ownVertexShader = nullptr,
-                                          SDL_GPUShader* ownPixelShader = nullptr) {
+                                          SDL_GPUShader* ownPixelShader = nullptr,
+                                          bool forVisibilityTest = false) {
         SDL_GPUVertexBufferDescription buffer{};
         buffer.slot = 0;
         buffer.pitch = sizeof(GpuVertex);
@@ -771,6 +797,13 @@ class GpuDrawer final : public FrameDrawer {
             depth.back_stencil_state = stencil;
             depth.compare_mask = static_cast<Uint8>(states.stencilReadMask);
             depth.write_mask = static_cast<Uint8>(states.stencilWriteMask);
+        }
+
+        if (forVisibilityTest) {
+            info.fragment_shader = visibilityShader_;
+            target.blend_state = SDL_GPUColorTargetBlendState{};
+            depth.enable_depth_write = false;
+            depth.enable_stencil_test = false;
         }
 
         info.target_info.color_target_descriptions = &target;
@@ -912,6 +945,8 @@ class GpuDrawer final : public FrameDrawer {
         }
         SDL_ReleaseGPUTexture(device_, picture_);
         SDL_ReleaseGPUTexture(device_, depth_);
+        SDL_ReleaseGPUTexture(device_, visibility_);
+        visibility_ = nullptr; // Made again at the new size when needed.
         pictureScale_ = scale;
         const Uint32 width = kGameWidth * scale;
         const Uint32 height = kGameHeight * scale;
@@ -1086,8 +1121,10 @@ class GpuDrawer final : public FrameDrawer {
         return true;
     }
 
+    // Starts drawing into the picture. clearColour: null keeps the picture.
+    // clearDepth: false keeps the depth and stencil buffers too.
     SDL_GPURenderPass* beginPicturePass(SDL_GPUCommandBuffer* commands,
-                                        const SDL_FColor* clearColour) {
+                                        const SDL_FColor* clearColour, bool clearDepth = true) {
         SDL_GPUColorTargetInfo colour{};
         colour.texture = picture_;
         colour.load_op = clearColour ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
@@ -1099,13 +1136,20 @@ class GpuDrawer final : public FrameDrawer {
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = depth_;
         depth.clear_depth = 1.0f;
-        depth.load_op = SDL_GPU_LOADOP_CLEAR;
+        const SDL_GPULoadOp depthLoad = clearDepth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+        depth.load_op = depthLoad;
         depth.store_op = SDL_GPU_STOREOP_STORE;
         depth.clear_stencil = 0;
-        depth.stencil_load_op = hasStencil_ ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_DONT_CARE;
+        depth.stencil_load_op = hasStencil_ ? depthLoad : SDL_GPU_LOADOP_DONT_CARE;
         depth.stencil_store_op = hasStencil_ ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
 
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, &depth);
+        bindFrameBuffers(pass);
+        return pass;
+    }
+
+    // Binds the frame's vertex, frame data and index buffers to a pass.
+    void bindFrameBuffers(SDL_GPURenderPass* pass) {
         if (pass != nullptr && !vertices_.empty()) {
             SDL_GPUBufferBinding binding{vertexBuffer_.buffer, 0};
             SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
@@ -1115,7 +1159,6 @@ class GpuDrawer final : public FrameDrawer {
             SDL_GPUBufferBinding binding{indexBuffer_.buffer, 0};
             SDL_BindGPUIndexBuffer(pass, &binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
         }
-        return pass;
     }
 
     void drawBatches(SDL_GPUCommandBuffer* commands, const Frame& frame) {
@@ -1147,6 +1190,13 @@ class GpuDrawer final : public FrameDrawer {
             if (runsProgram ? (prepared.indexCount == 0 || indices_.empty())
                             : (prepared.vertexCount == 0 || vertices_.empty())) {
                 continue;
+            }
+            if (runsProgram && batch.settings.visibilityTest.active) {
+                pass = countVisiblePixels(commands, pass, batch, prepared);
+                if (pass == nullptr) {
+                    return;
+                }
+                screenUniformsSet = false; // The count's draw set the program's.
             }
             const RenderStates& states = batch.settings.states;
             SDL_GPUGraphicsPipeline* pipeline = nullptr;
@@ -1201,6 +1251,159 @@ class GpuDrawer final : public FrameDrawer {
             }
         }
         SDL_EndGPURenderPass(pass);
+    }
+
+    // ---- Visibility tests ----
+    //
+    // A draw that is part of one of the game's visibility tests is drawn once
+    // more, before its normal drawing, into a picture of its own
+    // (visibility_) against the depth drawn so far. The part of that picture
+    // the draw can reach is then read back, and once the GPU has finished,
+    // its marked pixels are counted and handed to the game
+    // (reportVisibilityTestPixels).
+
+    struct VisibilityDownload {
+        std::uint32_t number = 0; // VisibilityTest::number.
+        SDL_GPUTransferBuffer* transfer = nullptr;
+        Uint32 pixelCount = 0; // In the transfer buffer, 4 bytes each.
+    };
+    struct PendingDownloads {
+        SDL_GPUFence* fence = nullptr; // Signalled when the GPU has finished.
+        std::vector<VisibilityDownload> downloads;
+    };
+
+    SDL_GPUGraphicsPipeline* visibilityPipelineFor(const RenderStates& states) {
+        const RenderStates key = pipelineKey(states);
+        auto found = visibilityPipelines_.find(key);
+        if (found != visibilityPipelines_.end()) {
+            return found->second;
+        }
+        // Kept even if null, so that it is not tried again.
+        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key, true, nullptr, nullptr, true);
+        visibilityPipelines_.emplace(key, pipeline);
+        return pipeline;
+    }
+
+    // Ends the picture's pass, counts the draw's pixels as above, and
+    // returns the picture's pass started again (null if that failed).
+    SDL_GPURenderPass* countVisiblePixels(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass,
+                                          const Batch& batch, const PreparedBatch& prepared) {
+        const VisibilityTest& test = batch.settings.visibilityTest;
+        if (visibilityShader_ == nullptr) {
+            return pass;
+        }
+        SDL_GPUGraphicsPipeline* pipeline = visibilityPipelineFor(batch.settings.states);
+        const Uint32 width = kGameWidth * pictureScale_;
+        const Uint32 height = kGameHeight * pictureScale_;
+        if (visibility_ == nullptr) {
+            visibility_ = makeTexture(width, height, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
+        }
+        if (pipeline == nullptr || visibility_ == nullptr) {
+            return pass;
+        }
+
+        // The part of the picture the draw can reach, in the picture's pixels.
+        const float scale = static_cast<float>(pictureScale_);
+        auto toPicture = [scale](float gamePixels, Uint32 limit) {
+            return static_cast<Uint32>(
+                std::clamp(gamePixels * scale, 0.0f, static_cast<float>(limit)));
+        };
+        const Uint32 left = toPicture(std::floor(test.left), width);
+        const Uint32 top = toPicture(std::floor(test.top), height);
+        const Uint32 right = toPicture(std::ceil(test.right), width);
+        const Uint32 bottom = toPicture(std::ceil(test.bottom), height);
+        if (right <= left || bottom <= top) {
+            reportVisibilityTestPixels(test.number, 0); // Off the screen.
+            return pass;
+        }
+
+        SDL_EndGPURenderPass(pass);
+        SDL_GPUColorTargetInfo colour{};
+        colour.texture = visibility_;
+        colour.load_op = SDL_GPU_LOADOP_CLEAR;
+        colour.clear_color = SDL_FColor{0, 0, 0, 0};
+        colour.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUDepthStencilTargetInfo depth{};
+        depth.texture = depth_;
+        depth.load_op = SDL_GPU_LOADOP_LOAD;
+        depth.store_op = SDL_GPU_STOREOP_STORE;
+        depth.stencil_load_op = hasStencil_ ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_DONT_CARE;
+        depth.stencil_store_op = hasStencil_ ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+        SDL_GPURenderPass* testPass = SDL_BeginGPURenderPass(commands, &colour, 1, &depth);
+        if (testPass != nullptr) {
+            bindFrameBuffers(testPass);
+            SDL_BindGPUGraphicsPipeline(testPass, pipeline);
+            SDL_PushGPUVertexUniformData(commands, 0, &prepared.program, sizeof(prepared.program));
+            SDL_DrawGPUIndexedPrimitives(testPass, prepared.indexCount, 1, prepared.firstIndex, 0,
+                                         0);
+            SDL_EndGPURenderPass(testPass);
+        }
+
+        VisibilityDownload download;
+        download.number = test.number;
+        download.pixelCount = (right - left) * (bottom - top);
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        info.size = download.pixelCount * 4;
+        download.transfer = SDL_CreateGPUTransferBuffer(device_, &info);
+        if (download.transfer != nullptr) {
+            SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+            SDL_GPUTextureRegion source{};
+            source.texture = visibility_;
+            source.x = left;
+            source.y = top;
+            source.w = right - left;
+            source.h = bottom - top;
+            source.d = 1;
+            SDL_GPUTextureTransferInfo destination{};
+            destination.transfer_buffer = download.transfer;
+            SDL_DownloadFromGPUTexture(copy, &source, &destination);
+            SDL_EndGPUCopyPass(copy);
+            recordedDownloads_.push_back(download);
+        }
+        return beginPicturePass(commands, nullptr, false);
+    }
+
+    // Counts the marked pixels of finished downloads and hands the counts
+    // over, in the game's pixels.
+    void countDownloads(std::vector<VisibilityDownload>& downloads) {
+        const Uint32 picturePixelsPerGamePixel = pictureScale_ * pictureScale_;
+        for (const VisibilityDownload& download : downloads) {
+            const auto* pixels = static_cast<const std::uint8_t*>(
+                SDL_MapGPUTransferBuffer(device_, download.transfer, false));
+            if (pixels == nullptr) {
+                continue;
+            }
+            std::uint64_t marked = 0;
+            for (Uint32 i = 0; i < download.pixelCount; ++i) {
+                marked += pixels[i * 4] != 0 ? 1 : 0; // Red is 1 where marked.
+            }
+            SDL_UnmapGPUTransferBuffer(device_, download.transfer);
+            reportVisibilityTestPixels(download.number,
+                                       (marked + picturePixelsPerGamePixel / 2) /
+                                           std::max<Uint32>(1, picturePixelsPerGamePixel));
+        }
+        releaseDownloads(downloads);
+    }
+
+    void releaseDownloads(std::vector<VisibilityDownload>& downloads) {
+        for (const VisibilityDownload& download : downloads) {
+            SDL_ReleaseGPUTransferBuffer(device_, download.transfer);
+        }
+        downloads.clear();
+    }
+
+    // Counts the downloads of frames the GPU has finished.
+    void countFinishedDownloads() {
+        for (auto pending = pendingDownloads_.begin(); pending != pendingDownloads_.end();) {
+            if (SDL_QueryGPUFence(device_, pending->fence)) {
+                SDL_ReleaseGPUFence(device_, pending->fence);
+                countDownloads(pending->downloads);
+                pending = pendingDownloads_.erase(pending);
+            } else {
+                ++pending;
+            }
+        }
     }
 
     // Shows the game picture in the window at 4:3, with black bars.
@@ -1322,7 +1525,9 @@ class GpuDrawer final : public FrameDrawer {
     SDL_GPUShader* vertexShader_ = nullptr;
     SDL_GPUShader* fragmentShader_ = nullptr;
     SDL_GPUShader* programVertexShader_ = nullptr; // Runs the game's vertex programs.
+    SDL_GPUShader* visibilityShader_ = nullptr;    // Marks visibility test pixels.
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> pipelines_;
+    std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> visibilityPipelines_;
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> programPipelines_;
     // The vertex programs' own shaders, if this PC can compile them.
     std::unique_ptr<ProgramShaderCache> programShaders_;
@@ -1332,9 +1537,12 @@ class GpuDrawer final : public FrameDrawer {
     SDL_GPUSampler* sampler_ = nullptr;        // Game textures: repeat at the edges.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
 
-    SDL_GPUTexture* picture_ = nullptr; // The game picture being drawn.
-    SDL_GPUTexture* depth_ = nullptr;   // Its depth buffer.
+    SDL_GPUTexture* picture_ = nullptr;    // The game picture being drawn.
+    SDL_GPUTexture* depth_ = nullptr;      // Its depth buffer.
+    SDL_GPUTexture* visibility_ = nullptr; // Visibility test draws mark their pixels here.
     Uint32 pictureScale_ = 0;
+    std::vector<VisibilityDownload> recordedDownloads_; // In this frame's commands.
+    std::vector<PendingDownloads> pendingDownloads_;    // Waiting for the GPU.
 
     SDL_GPUTexture* white_ = nullptr; // Used by untextured draws.
     std::map<const TextureImage*, UploadedTexture> textures_;

@@ -230,6 +230,21 @@ float sideMargin();
 // keep their shape in the middle.
 float sceneStretch();
 
+// Sets the shape of the race HUD, width divided by height: 4/3 (the game's
+// own, in the middle of the screen) up to the picture's own shape. Its left
+// and right parts move out towards the sides of a wide screen.
+void setHudAspectRatio(float widthOverHeight);
+
+// How far, in game pixels, the race HUD's left and right parts move out
+// (0 at 4:3).
+float hudMove();
+
+// Whether menu pieces lying wholly in the strip at the top and bottom of the
+// screen, which a TV would not show, are left out (they are unless switched
+// off). The game parks its menu panels there between screens.
+void setScreenEdgeHidden(bool hidden);
+bool screenEdgeHidden();
+
 // Whether the sun's glare is drawn (it is unless switched off). The game
 // makes the glare brighter the more of the sun it can see; with the glare
 // off, ReTricky tells it none of the sun can be seen.

@@ -10,7 +10,11 @@
 //   --verbose    Also log every kernel call and file opened
 //   --unlock-everything  Switch on the game's own Unlock everything cheat (for testing)
 //   --aspect     The screen's shape, such as 16:9, 21:9 or 32:9 (default: 4:3, the game's own)
+//   --hud-aspect The race HUD's shape, such as 16:9, or "full" for the whole screen
+//                (default: 4:3, in the middle of the screen)
 //   --no-sun-glare    Do not draw the sun's glare
+//   --show-screen-edge  Also draw the menu pieces the game parks at the top and bottom
+//                       edge between screens (a TV hides them)
 //   --log-flat-draws  Log where the menus and HUD are drawn, once every 20 seconds
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
@@ -53,19 +57,21 @@ struct Options {
     bool verbose = false;
     bool unlockEverything = false;
     float aspectRatio = 4.0f / 3.0f; // Width divided by height.
+    float hudAspectRatio = 4.0f / 3.0f;
     bool sunGlare = true;
+    bool showScreenEdge = false;
     bool logFlatDraws = false;
 };
 
 // Reads a screen shape written as width:height, such as 16:9.
-bool parseAspect(std::string_view text, Options& options) {
+bool parseRatio(std::string_view text, float& ratio) {
     float width = 0;
     float height = 0;
     const std::string copy(text);
     if (std::sscanf(copy.c_str(), "%f:%f", &width, &height) != 2 || width <= 0 || height <= 0) {
         return false;
     }
-    options.aspectRatio = width / height;
+    ratio = width / height;
     return true;
 }
 
@@ -81,16 +87,27 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.verbose = true;
         } else if (argument == "--unlock-everything") {
             options.unlockEverything = true;
+        } else if (argument == "--show-screen-edge") {
+            options.showScreenEdge = true;
         } else if (argument == "--no-sun-glare") {
             options.sunGlare = false;
         } else if (argument == "--log-flat-draws") {
             options.logFlatDraws = true;
-        } else if (argument == "--aspect" && i + 1 < argc && parseAspect(argv[i + 1], options)) {
+        } else if (argument == "--aspect" && i + 1 < argc &&
+                   parseRatio(argv[i + 1], options.aspectRatio)) {
+            ++i;
+        } else if (argument == "--hud-aspect" && i + 1 < argc &&
+                   std::string_view(argv[i + 1]) == "full") {
+            options.hudAspectRatio = 100.0f; // Wider than any screen: the whole width.
+            ++i;
+        } else if (argument == "--hud-aspect" && i + 1 < argc &&
+                   parseRatio(argv[i + 1], options.hudAspectRatio)) {
             ++i;
         } else {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
                                  "[--verbose] [--unlock-everything] [--aspect <width:height>] "
-                                 "[--no-sun-glare] [--log-flat-draws]\n");
+                                 "[--hud-aspect <width:height>|full] [--no-sun-glare] "
+                                 "[--show-screen-edge] [--log-flat-draws]\n");
             return false;
         }
     }
@@ -166,11 +183,20 @@ int run(const Options& options) {
     if (options.aspectRatio > 4.0f / 3.0f + 0.01f) {
         char line[120];
         std::snprintf(line, sizeof(line),
-                      "Wide screen: the 3D scene is drawn at %.2f:1, menus and HUD stay 4:3",
+                      "Wide screen: the 3D scene is drawn at %.2f:1, menus stay 4:3",
                       options.aspectRatio);
         core::logInfo("main", line);
     }
+    game_window::setHudAspectRatio(options.hudAspectRatio);
+    if (game_window::hudMove() > 0.0f) {
+        char line[120];
+        std::snprintf(line, sizeof(line),
+                      "Race HUD: its left and right parts move out by %.0f game pixels",
+                      static_cast<double>(game_window::hudMove()));
+        core::logInfo("main", line);
+    }
     game_window::setSunGlare(options.sunGlare);
+    game_window::setScreenEdgeHidden(!options.showScreenEdge);
     if (!options.sunGlare) {
         core::logInfo("main", "The sun's glare is off");
     }

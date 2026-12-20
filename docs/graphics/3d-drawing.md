@@ -425,8 +425,24 @@ draws (w = 1) of one frame every 20 seconds: where each is on the 640 x 480
 screen, its vertex shader and texture, and the game code addresses on the
 stack when it was drawn. On the title screen every letter of the menu text is
 a draw of its own through vertex shader 002E36F1, all from the same game
-functions (00100E8E, 000FFD9F, 001046E9 ...); the addresses further down tell
-which part of the game asked for it.
+functions (00100E8E, 000FFD9F, 001046E9 ...).
+
+A race log showed that the game queues all its 2D pieces and draws them
+later in one go (0x00105CE0), calling one function per kind of piece: a
+letter (0x00100C10), a picture (0x001009D0; menu panels are several), the
+glare's rays (0x00100B60), the sun test square (0x001000E0) and the
+full-screen layer (0x00104330). So the stack tells the kind of piece, and
+whether the race's 2D layer (0x000DDF30, return address 0x000DE1FA) or a
+menu queued it, but not which HUD element it is. `--hud-aspect W:H` (or
+`full`) therefore moves the race's letters and pictures by where they are:
+those in the left third of the 640 pixels move left, those in the right
+third move right, by up to the side margin (game_window::hudMove).
+
+Between screens the game slides its menu panels to just past the part of
+the picture a TV shows, so their edges peek in at the top and bottom of a
+PC screen. Letters and pictures lying wholly within 20 game pixels of the
+top or bottom are left out (menus start below that); `--show-screen-edge`
+draws them.
 
 ## The sun's glare
 

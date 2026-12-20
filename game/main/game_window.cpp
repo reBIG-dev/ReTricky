@@ -186,7 +186,9 @@ void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) 
 std::atomic<int> pictureWidthInGamePixels = kGameWidth;
 
 // Set from the command line before the game starts (see main.cpp).
+float hudAspectRatio = 4.0f / 3.0f;
 bool sunGlare = true;
+bool screenEdge = true; // Hidden.
 bool flatDrawsLogged = false;
 
 void setAspectRatio(float widthOverHeight) {
@@ -201,6 +203,23 @@ int pictureWidth() {
 
 float sceneStretch() {
     return static_cast<float>(pictureWidth()) / kGameWidth;
+}
+
+void setHudAspectRatio(float widthOverHeight) {
+    hudAspectRatio = widthOverHeight;
+}
+
+float hudMove() {
+    const float move = (kGameHeight * hudAspectRatio - kGameWidth) / 2;
+    return std::clamp(move, 0.0f, sideMargin());
+}
+
+void setScreenEdgeHidden(bool hidden) {
+    screenEdge = hidden;
+}
+
+bool screenEdgeHidden() {
+    return screenEdge;
 }
 
 void setSunGlare(bool shown) {

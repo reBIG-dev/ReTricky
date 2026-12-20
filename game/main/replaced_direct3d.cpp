@@ -30,8 +30,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
+#include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -1337,16 +1340,26 @@ constexpr GameCode kSunGlare = {0x00100B60, 0x00100C09}; // The rays of the glar
 // 640 x 480 quad.
 constexpr GameCode kFullScreenLayer = {0x00104615, 0x00104616};
 
-bool drawnForTheWholeScreen() {
+// The game's stack pointer, at the call to the replaced draw function.
+std::uint32_t gameStack() {
     RetrickyRegisters registers{};
     retricky_read_registers(&registers);
-    const std::uint32_t returnAddress = GameCall::memory().read32(registers.esp);
-    for (const GameCode& function : {kSunTest, kSunGlare, kFullScreenLayer}) {
-        if (returnAddress >= function.start && returnAddress < function.end) {
+    return registers.esp;
+}
+
+// True if the draw function was called from one of the given pieces of code.
+bool calledFrom(std::initializer_list<GameCode> code) {
+    const std::uint32_t returnAddress = GameCall::memory().read32(gameStack());
+    for (const GameCode& part : code) {
+        if (returnAddress >= part.start && returnAddress < part.end) {
             return true;
         }
     }
     return false;
+}
+
+bool drawnForTheWholeScreen() {
+    return calledFrom({kSunTest, kSunGlare, kFullScreenLayer});
 }
 
 // Changes the viewport constants so that the draw's flat positions come out
@@ -1357,6 +1370,92 @@ void stretchLikeTheScene() {
     state.constants[kViewportScale].x *= stretch;
     state.constants[kViewportOffset].x =
         (state.constants[kViewportOffset].x - middle) * stretch + middle;
+}
+
+// ---- Menus and the race HUD ----
+//
+// The menus and the race HUD are drawn flat (w = 1) by the game's 2D drawing
+// code, one draw per letter or picture (a menu panel is several pictures).
+
+constexpr GameCode kLetter = {0x00100C10, 0x00100E9B};  // Draws one letter.
+constexpr GameCode kPicture = {0x001009D0, 0x00100AC0}; // Draws one picture.
+
+// Where a flat draw is on the game's 640 x 480 screen.
+struct FlatExtent {
+    float left = std::numeric_limits<float>::max();
+    float right = std::numeric_limits<float>::lowest();
+    float top = std::numeric_limits<float>::max();
+    float bottom = std::numeric_limits<float>::lowest();
+};
+
+// Runs a draw's program on the processor to find where it is. Empty if the
+// draw is not flat after all.
+std::optional<FlatExtent> flatExtent(const vertex_program::Program& program,
+                                     const ProgramInputs& draw,
+                                     const std::vector<std::uint32_t>& numbers,
+                                     const DrawSetup& setup) {
+    vertex_program::Constants constants = state.constants;
+    FlatExtent extent;
+    for (std::uint32_t number : numbers) {
+        const ShadedVertex shaded = shadeVertexNumber(program, draw, number, constants, setup);
+        if (shaded.vertex.rhw != 1.0f) {
+            return std::nullopt;
+        }
+        extent.left = std::min(extent.left, shaded.vertex.x);
+        extent.right = std::max(extent.right, shaded.vertex.x);
+        extent.top = std::min(extent.top, shaded.vertex.y);
+        extent.bottom = std::max(extent.bottom, shaded.vertex.y);
+    }
+    return extent;
+}
+
+// The screen's edge. Between screens the game slides its menu panels just
+// past the edge of the part of the picture a TV shows, so on a TV they are
+// hidden, but the edge of a panel peeks in at the top and bottom of a PC
+// screen. Pieces that lie wholly in this strip are left out (unless
+// --show-screen-edge is given); the menus themselves start below it.
+constexpr float kScreenEdge = 20.0f; // Game pixels, at the top and at the bottom.
+
+bool inScreenEdge(const FlatExtent& extent) {
+    return extent.bottom <= kScreenEdge || extent.top >= 480.0f - kScreenEdge;
+}
+
+// The race HUD on wide screens. The race's draws are told apart from the
+// menus' by the function that draws the race's 2D layer (0x000DDF30),
+// further up the stack. With --hud-aspect wider than 4:3, each one is moved
+// by where it is: pieces in the left third move left, those in the right
+// third move right, and the middle stays, which spreads the HUD out to the
+// shape chosen.
+
+// The return address into 0x000DDF30 from its call to the 2D drawing code.
+constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
+
+bool drawnForTheRaceHud() {
+    constexpr std::uint32_t kWordsToScan = 64;
+    auto& memory = GameCall::memory();
+    const std::uint32_t stack = gameStack();
+    for (std::uint32_t i = 1; i < kWordsToScan; ++i) {
+        const std::uint32_t address = stack + 4 * i;
+        if (!memory.isCommitted(address)) {
+            break;
+        }
+        if (memory.read32(address) == kRaceTwoDLayer) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Moves a race HUD draw to its side of the wider HUD, by changing the
+// viewport constants its program uses.
+void moveRaceHudDraw(const FlatExtent& extent) {
+    const float middle = (extent.left + extent.right) / 2;
+    constexpr float kThird = 640.0f / 3;
+    if (middle < kThird) {
+        state.constants[kViewportOffset].x -= game_window::hudMove();
+    } else if (middle > 2 * kThird) {
+        state.constants[kViewportOffset].x += game_window::hudMove();
+    }
 }
 
 // Draws one draw call through the current vertex shader's program. Returns
@@ -1472,6 +1571,16 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     // (squeezed) pixels: the window stretches its box itself.
     if (game_window::sceneStretch() != 1.0f && drawnForTheWholeScreen()) {
         stretchLikeTheScene();
+    } else if ((game_window::screenEdgeHidden() || game_window::hudMove() > 0.0f) &&
+               calledFrom({kLetter, kPicture})) {
+        const std::optional<FlatExtent> extent =
+            flatExtent(*program, {attributes, streams, streamStart}, numbers, setup);
+        if (extent && game_window::screenEdgeHidden() && inScreenEdge(*extent)) {
+            return true; // Left out.
+        }
+        if (extent && game_window::hudMove() > 0.0f && drawnForTheRaceHud()) {
+            moveRaceHudDraw(*extent);
+        }
     }
 
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {

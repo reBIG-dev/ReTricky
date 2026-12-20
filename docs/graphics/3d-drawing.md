@@ -445,6 +445,9 @@ placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces that
 lie wholly in the left third of the 640 pixels to the left, and those wholly
 in the right third to the right, by up to the side margin
 (game_window::hudMove); text across the middle, such as trick names, stays.
+Along the top (pieces ending above y = 120) the middle of the screen divides
+instead: the boost bar runs from x = 323 to 461, into the middle third, and
+goes right with the score beside it.
 While the race shows a menu (pause, or the tips before a race), the game
 draws the HUD first and then the menu, starting with its panel: pictures
 at least 200 pixels wide in the race's layer (the pause menu's dark band
@@ -466,9 +469,9 @@ to 458, outside the race) leave a border that a TV does not show. They are
 carried on to the screen's edges, the sides of a wide screen included: for
 each part of a panel picture that lies at an edge of the panel, the area
 between it and the screen's edge is drawn too, showing the picture's column
-(or row) 24 game pixels in from its edge, past the slanted corners, so the
-panel's bars carry on in their own colours (drawToScreenEdges in
-replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
+(or row) 6 game pixels in from its edge (24 in the race's menus, past the
+rounded ends of their bars), so the panel's bars carry on in their own
+colours (drawToScreenEdges in replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
 only.
 
 A TV did not show the border, so by default the menus (outside races) are
@@ -476,8 +479,10 @@ shown 480 / 436 times larger, from the middle of the screen, through the
 viewport constants they are placed with (zoomFromTheMiddle): their panels
 then reach the top and bottom of the screen, as they did on a TV, and only
 the sides are filled in. `--full-menus` shows them whole and fills in the
-border instead. Each area reaches 1.5 game pixels over the picture's edge,
+border instead. Each area reaches 2 game pixels over the picture's edge,
 covering the thin frame some pictures have there, which showed as a seam.
+The race's menus are see through, so there the areas meet the picture's
+edge exactly: an overlap is drawn twice and showed as a darker line.
 
 These areas are drawn from vertices worked out on the processor, in among
 draws whose programs the GPU runs. SDL's Direct3D 12 drawer takes the

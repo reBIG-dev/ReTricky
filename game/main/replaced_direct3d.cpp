@@ -1399,6 +1399,7 @@ struct TwoDPiece {
     bool hidden = false;
     float move = 0; // Game pixels to the right (negative: to the left).
     float zoom = 1; // How much larger it is shown, from the middle of the screen.
+    bool inRace = false;
     // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
     bool reachRight = false;
@@ -1574,6 +1575,7 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     }
 
     // The race.
+    piece.inRace = true;
     if (!letters && extent.right - extent.left >= kMenuPanelWidth) {
         FlatExtent& panel = raceMenu.panel;
         raceMenu.started = true;
@@ -1592,6 +1594,21 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         return;
     }
     if (game_window::hudMove() <= 0.0f) {
+        return;
+    }
+    // Along the top of the screen the place (2nd / 6) goes to the left, and
+    // the score with the boost bar beside it to the right, even where the bar
+    // reaches into the middle third. Lower down the HUD goes by thirds, so
+    // the speed and time go left, the Tricky meter right, and the trick names
+    // in the middle stay.
+    constexpr float kTopOfScreen = 120.0f;
+    constexpr float kMiddle = 320.0f;
+    if (extent.bottom <= kTopOfScreen) {
+        if (extent.right <= kMiddle) {
+            piece.move = -game_window::hudMove();
+        } else if (extent.left >= kMiddle) {
+            piece.move = game_window::hudMove();
+        }
         return;
     }
     constexpr float kThird = 640.0f / 3;
@@ -1642,9 +1659,9 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
 // Draws, for a menu panel picture that reaches out to the screen's edges (see
 // reachScreenEdgesIfPanel), the area between the picture and those edges.
 // Beyond its left or right edge the area shows the picture's column a little
-// in from that edge (past the rounded or slanted corners some pictures have),
-// and above or below it the row a little in, so a bar carries on in its own
-// colours. Only the parts of the picture lying at the panel's edges reach
+// in from that edge (past the thin frame, or in the race the rounded ends,
+// some pictures have), and above or below it the row a little in, so a bar
+// carries on in its own colours. Only the parts of the picture lying at the panel's edges reach
 // out. Pictures are rectangles: two corners at the top and two at the bottom.
 void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& program,
                        const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
@@ -1652,7 +1669,7 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     if (!piece.reachLeft && !piece.reachRight) {
         return;
     }
-    constexpr float kLookInFromEdge = 24.0f; // Game pixels.
+    const float lookInFromEdge = piece.inRace ? 24.0f : 6.0f; // Game pixels.
     std::vector<std::uint32_t> vertices = numbers;
     std::sort(vertices.begin(), vertices.end());
     vertices.erase(std::unique(vertices.begin(), vertices.end()), vertices.end());
@@ -1680,7 +1697,7 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     const float right = topRight.x;
     const float top = topLeft.y;
     const float bottom = bottomLeft.y;
-    if (right - left <= 2 * kLookInFromEdge || bottom - top <= 0) {
+    if (right - left <= 2 * lookInFromEdge || bottom - top <= 0) {
         return;
     }
 
@@ -1717,8 +1734,8 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     };
     // Where on the picture a point of the screen takes its look from, for a
     // point of the area in the given column and row (see below).
-    const float lookAcross = kLookInFromEdge / (right - left);
-    const float lookDown = std::min(kLookInFromEdge / (bottom - top), 0.5f);
+    const float lookAcross = lookInFromEdge / (right - left);
+    const float lookDown = std::min(lookInFromEdge / (bottom - top), 0.5f);
     auto pointAt = [&](int column, int row, float x, float y) {
         const float across = column == 0   ? lookAcross
                              : column == 2 ? 1.0f - lookAcross
@@ -1730,15 +1747,17 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     };
 
     // The screen around the picture in three columns and three rows; the
-    // middle one is the picture itself. The areas reach a little over the
-    // picture's edge, covering the thin frame some pictures have there,
-    // which would otherwise show as a seam.
-    constexpr float kOverEdge = 1.5f; // Game pixels.
+    // middle one is the picture itself. In the menus the areas reach a little
+    // over the picture's edge, covering the thin frame some pictures have
+    // there, which would otherwise show as a seam. The race's menus are see
+    // through, so there they meet the picture's edge exactly: drawn over it,
+    // the overlap would show darker.
+    const float overEdge = piece.inRace ? 0.0f : 2.0f; // Game pixels.
     const float margin = game_window::sideMargin();
-    const float columns[4] = {-margin, toLeft ? left + kOverEdge : left,
-                              toRight ? right - kOverEdge : right, 640.0f + margin};
-    const float rows[4] = {0.0f, toTop ? top + kOverEdge : top,
-                           toBottom ? bottom - kOverEdge : bottom, 480.0f};
+    const float columns[4] = {-margin, toLeft ? left + overEdge : left,
+                              toRight ? right - overEdge : right, 640.0f + margin};
+    const float rows[4] = {0.0f, toTop ? top + overEdge : top,
+                           toBottom ? bottom - overEdge : bottom, 480.0f};
     const bool columnUsed[3] = {toLeft, true, toRight};
     const bool rowUsed[3] = {toTop, true, toBottom};
     std::vector<game_window::Vertex> triangles;

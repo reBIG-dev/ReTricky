@@ -208,6 +208,20 @@ struct ProgramDraw {
 // it nothing is saved.
 void setShaderCacheFolder(const std::filesystem::path& folder);
 
+// Sets the shape of the picture, width divided by height: 4/3 (the game's
+// own) or wider, for wide screens. The 3D scene is drawn across the whole
+// width; the game's menus and HUD stay 4:3 in the middle. Call before
+// anything is drawn.
+void setAspectRatio(float widthOverHeight);
+
+// The width of the picture drawn, in game pixels: kGameWidth at 4:3, more on
+// wider screens (see setAspectRatio). The game's own 640 x 480 sits in the
+// middle, and the 3D scene is drawn across the whole width.
+int pictureWidth();
+
+// Game pixels left (and right) of the game's own 640 x 480.
+float sideMargin();
+
 // True if the window draws with the GPU and can take ProgramDraws. If not
 // (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),
 // the programs are run on the processor and drawn with drawTriangles.

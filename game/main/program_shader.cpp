@@ -231,7 +231,8 @@ Output main(uint vertexNumber : SV_VertexID)
     Registers registers = runProgram(vertexNumber);
     float4 position = registers.outputs[0];
     float w = position.w;
-    float2 clip = float2(position.x / screen.x * 2.0 - 1.0, 1.0 - position.y / screen.y * 2.0);
+    float2 clip = float2((position.x + screen.z) / screen.x * 2.0 - 1.0,
+                         1.0 - position.y / screen.y * 2.0);
 
     Output output;
     output.position = float4(clip * w, position.z * w, w);

@@ -6,7 +6,8 @@ using namespace metal;
 struct type_Screen
 {
     float2 screenSize;
-    float2 unused;
+    float leftMargin;
+    float unused;
 };
 
 struct main0_out
@@ -35,14 +36,14 @@ struct main0_in
 vertex main0_out main0(main0_in in [[stage_in]], constant type_Screen& Screen [[buffer(0)]])
 {
     main0_out out = {};
-    float _68;
+    float _71;
     if (in.in_var_TEXCOORD0.w > 0.0)
     {
-        _68 = 1.0 / in.in_var_TEXCOORD0.w;
+        _71 = 1.0 / in.in_var_TEXCOORD0.w;
     }
     else
     {
-        _68 = 1.0;
+        _71 = 1.0;
     }
     out.out_var_TEXCOORD0 = in.in_var_TEXCOORD1;
     out.out_var_TEXCOORD1 = in.in_var_TEXCOORD2;
@@ -51,7 +52,7 @@ vertex main0_out main0(main0_in in [[stage_in]], constant type_Screen& Screen [[
     out.out_var_TEXCOORD4 = in.in_var_TEXCOORD5;
     out.out_var_TEXCOORD5 = in.in_var_TEXCOORD6;
     out.out_var_TEXCOORD6 = float4(0.0);
-    out.gl_Position = float4(float2(((in.in_var_TEXCOORD0.x / Screen.screenSize.x) * 2.0) - 1.0, 1.0 - ((in.in_var_TEXCOORD0.y / Screen.screenSize.y) * 2.0)) * _68, in.in_var_TEXCOORD0.z * _68, _68);
+    out.gl_Position = float4(float2((((in.in_var_TEXCOORD0.x + Screen.leftMargin) / Screen.screenSize.x) * 2.0) - 1.0, 1.0 - ((in.in_var_TEXCOORD0.y / Screen.screenSize.y) * 2.0)) * _71, in.in_var_TEXCOORD0.z * _71, _71);
     return out;
 }
 

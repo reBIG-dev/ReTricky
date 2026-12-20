@@ -6,8 +6,9 @@
 
 cbuffer Screen : register(b0, space1)
 {
-    float2 screenSize; // The game's picture size in pixels (640 x 480).
-    float2 unused;
+    float2 screenSize; // The picture's size in game pixels (640 x 480 at 4:3).
+    float leftMargin;  // Game pixels left of the game's 640 x 480 (0 at 4:3).
+    float unused;
 };
 
 struct Input
@@ -36,7 +37,7 @@ struct Output
 Output main(Input input)
 {
     Output output;
-    float2 clip = float2(input.position.x / screenSize.x * 2.0 - 1.0,
+    float2 clip = float2((input.position.x + leftMargin) / screenSize.x * 2.0 - 1.0,
                          1.0 - input.position.y / screenSize.y * 2.0);
 
     // Multiplying everything by w (1 / rhw) gives the GPU back the w it needs

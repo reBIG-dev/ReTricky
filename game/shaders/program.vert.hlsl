@@ -26,7 +26,8 @@ cbuffer Draw : register(b0, space1)
     uint instructionCount;
     uint constantsStart;   // Byte address of the draw's 192 constants.
     uint unused;
-    float4 screen;         // The game's picture size in pixels (640, 480, -, -).
+    float4 screen;         // The picture's width and height in game pixels, and the
+                           // margin left of the game's 640 x 480 (see pictureWidth).
     float4 textureScaleU;  // Texture coordinate scale per stage, for textures
     float4 textureScaleV;  // whose coordinates are in texels.
     uint4 attributes[16];
@@ -363,7 +364,8 @@ Output main(uint vertexNumber : SV_VertexID)
     // and keep textures and colours in perspective.
     float4 position = outputs[0];
     float w = position.w;
-    float2 clip = float2(position.x / screen.x * 2.0 - 1.0, 1.0 - position.y / screen.y * 2.0);
+    float2 clip = float2((position.x + screen.z) / screen.x * 2.0 - 1.0,
+                         1.0 - position.y / screen.y * 2.0);
 
     Output output;
     output.position = float4(clip * w, position.z * w, w);

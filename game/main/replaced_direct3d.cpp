@@ -970,9 +970,12 @@ std::vector<ScreenPoint> keepInside(const std::vector<ScreenPoint>& polygon, Ins
 // widens the open visibility test's box to take in that part.
 double areaOnScreen(ScreenPoint a, ScreenPoint b, ScreenPoint c, const Viewport& viewport) {
     std::vector<ScreenPoint> polygon = {a, b, c};
-    const float left = viewport.x;
+    // A viewport as wide as the game's screen reaches across a wider picture.
+    const bool fullWidth = viewport.x == 0 && viewport.width >= 640;
+    const float margin = fullWidth ? game_window::sideMargin() : 0;
+    const float left = viewport.x - margin;
     const float top = viewport.y;
-    const float right = viewport.x + viewport.width;
+    const float right = viewport.x + viewport.width + margin;
     const float bottom = viewport.y + viewport.height;
     auto atX = [](ScreenPoint p, ScreenPoint q, float x) {
         return ScreenPoint{x, p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x)};

@@ -69,6 +69,10 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 >> dist\start-retricky-unlocked.bat echo cd /d "%%~dp0"
 >> dist\start-retricky-unlocked.bat echo retricky.exe --game-data game-data --unlock-everything
 >> dist\start-retricky-unlocked.bat echo if errorlevel 1 pause
+> dist\start-retricky-16x9.bat echo @echo off
+>> dist\start-retricky-16x9.bat echo cd /d "%%~dp0"
+>> dist\start-retricky-16x9.bat echo retricky.exe --game-data game-data --unlock-everything --aspect 16:9
+>> dist\start-retricky-16x9.bat echo if errorlevel 1 pause
 > dist\README.txt echo ReTricky
 >> dist\README.txt echo.
 >> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
@@ -76,6 +80,8 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 >> dist\README.txt echo Start the game with start-retricky.bat. Saves go into user-data, logs into logs.
 >> dist\README.txt echo For testing, start-retricky-unlocked.bat starts it with every track, rider, outfit
 >> dist\README.txt echo and board unlocked. Your save is not changed.
+>> dist\README.txt echo start-retricky-16x9.bat does the same on a 16:9 screen. For another shape,
+>> dist\README.txt echo copy it and change 16:9 (21:9 and 32:9 work too).
 >> dist\README.txt echo If Windows says VCRUNTIME140.dll is missing, install the Microsoft Visual C++
 >> dist\README.txt echo Redistributable (x64) from Microsoft.
 

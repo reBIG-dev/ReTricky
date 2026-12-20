@@ -807,7 +807,7 @@ vertex main0_out main0(constant type_Draw& Draw [[buffer(0)]], const device type
     out.out_var_TEXCOORD4 = outputs[11] * float4(Draw.textureScaleU.z, Draw.textureScaleV.z, 1.0, 1.0);
     out.out_var_TEXCOORD5 = outputs[12] * float4(Draw.textureScaleU.w, Draw.textureScaleV.w, 1.0, 1.0);
     out.out_var_TEXCOORD6 = outputs[5];
-    out.gl_Position = float4(float2(((outputs[0].x / Draw.screen.x) * 2.0) - 1.0, 1.0 - ((outputs[0].y / Draw.screen.y) * 2.0)) * outputs[0].w, outputs[0].z * outputs[0].w, outputs[0].w);
+    out.gl_Position = float4(float2((((outputs[0].x + Draw.screen.z) / Draw.screen.x) * 2.0) - 1.0, 1.0 - ((outputs[0].y / Draw.screen.y) * 2.0)) * outputs[0].w, outputs[0].z * outputs[0].w, outputs[0].w);
     return out;
 }
 

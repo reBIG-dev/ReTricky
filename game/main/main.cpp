@@ -9,6 +9,7 @@
 //                shaders are kept (default: user-data)
 //   --verbose    Also log every kernel call and file opened
 //   --unlock-everything  Switch on the game's own Unlock everything cheat (for testing)
+//   --aspect     The screen's shape, such as 16:9, 21:9 or 32:9 (default: 4:3, the game's own)
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.
@@ -49,7 +50,20 @@ struct Options {
     std::filesystem::path userData = "user-data";
     bool verbose = false;
     bool unlockEverything = false;
+    float aspectRatio = 4.0f / 3.0f; // Width divided by height.
 };
+
+// Reads a screen shape written as width:height, such as 16:9.
+bool parseAspect(std::string_view text, Options& options) {
+    float width = 0;
+    float height = 0;
+    const std::string copy(text);
+    if (std::sscanf(copy.c_str(), "%f:%f", &width, &height) != 2 || width <= 0 || height <= 0) {
+        return false;
+    }
+    options.aspectRatio = width / height;
+    return true;
+}
 
 // Returns false (after printing why) if the command line is not understood.
 bool parseArguments(int argc, char** argv, Options& options) {
@@ -63,9 +77,11 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.verbose = true;
         } else if (argument == "--unlock-everything") {
             options.unlockEverything = true;
+        } else if (argument == "--aspect" && i + 1 < argc && parseAspect(argv[i + 1], options)) {
+            ++i;
         } else {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
-                                 "[--verbose] [--unlock-everything]\n");
+                                 "[--verbose] [--unlock-everything] [--aspect <width:height>]\n");
             return false;
         }
     }
@@ -137,6 +153,14 @@ int run(const Options& options) {
     kernel::installKernel(memory, xbe);
     kernel::mountFolders(options.gameData, options.userData);
     game_window::setShaderCacheFolder(options.userData / "shader-cache");
+    game_window::setAspectRatio(options.aspectRatio);
+    if (options.aspectRatio > 4.0f / 3.0f + 0.01f) {
+        char line[120];
+        std::snprintf(line, sizeof(line),
+                      "Wide screen: the 3D scene is drawn at %.2f:1, menus and HUD stay 4:3",
+                      options.aspectRatio);
+        core::logInfo("main", line);
+    }
     if (options.unlockEverything) {
         game_cheats::setUnlockEverything(true);
         core::logInfo("main", "Unlock everything is on: every track, rider, outfit and board "

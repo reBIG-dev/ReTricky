@@ -7,8 +7,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
@@ -68,7 +70,7 @@ void runWindow() {
         windowFailedToOpen(SDL_GetError());
         return;
     }
-    SDL_Window* window = SDL_CreateWindow("ReTricky", kGameWidth * kStartScale,
+    SDL_Window* window = SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale,
                                           kGameHeight * kStartScale, SDL_WINDOW_RESIZABLE);
     if (window == nullptr) {
         windowFailedToOpen(SDL_GetError());
@@ -173,6 +175,23 @@ void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) 
     batch.settings = settings;
     batch.triangles = std::move(triangles);
     drawing.batches.push_back(std::move(batch));
+}
+
+// The picture's width in game pixels, set once before the window opens.
+std::atomic<int> pictureWidthInGamePixels = kGameWidth;
+
+void setAspectRatio(float widthOverHeight) {
+    // An even number, so the margins on both sides are whole pixels.
+    const int width = 2 * static_cast<int>(std::lround(kGameHeight * widthOverHeight / 2));
+    pictureWidthInGamePixels = std::max(kGameWidth, width);
+}
+
+int pictureWidth() {
+    return pictureWidthInGamePixels;
+}
+
+float sideMargin() {
+    return static_cast<float>(pictureWidth() - kGameWidth) / 2;
 }
 
 void setShaderCacheFolder(const std::filesystem::path& folder) {

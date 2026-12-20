@@ -81,9 +81,10 @@ struct GpuVertex {
 
 // Uniforms for screen.vert.hlsl.
 struct ScreenUniforms {
-    float width = kGameWidth;
+    float width = static_cast<float>(pictureWidth());
     float height = kGameHeight;
-    float unused[2] = {};
+    float leftMargin = sideMargin();
+    float unused = 0;
 };
 
 // Uniforms for program.vert.hlsl, one set per draw (see ProgramDraw).
@@ -92,7 +93,7 @@ struct ProgramUniforms {
     Uint32 instructionCount = 0;
     Uint32 constantsStart = 0;
     Uint32 unused = 0;
-    float screen[4] = {kGameWidth, kGameHeight, 0, 0};
+    float screen[4] = {static_cast<float>(pictureWidth()), kGameHeight, sideMargin(), 0};
     float textureScaleU[4] = {};
     float textureScaleV[4] = {};
     Uint32 attributes[16][4] = {}; // Offset, stride, type, components.
@@ -938,8 +939,9 @@ class GpuDrawer final : public FrameDrawer {
         return fullScreen_;
     }
 
-    // The game picture is drawn at the largest multiple of 640 x 480 that is
-    // not taller than the window (at least 640 x 480), so it stays sharp.
+    // The game picture is drawn at the largest multiple of its size in game
+    // pixels (640 x 480 at 4:3) that is not taller than the window, so it
+    // stays sharp.
     void makePictureFor(Uint32 windowHeight) {
         const Uint32 scale = std::max<Uint32>(1, windowHeight / kGameHeight);
         if (picture_ != nullptr && scale == pictureScale_) {
@@ -950,7 +952,7 @@ class GpuDrawer final : public FrameDrawer {
         SDL_ReleaseGPUTexture(device_, visibility_);
         visibility_ = nullptr; // Made again at the new size when needed.
         pictureScale_ = scale;
-        const Uint32 width = kGameWidth * scale;
+        const Uint32 width = static_cast<Uint32>(pictureWidth()) * scale;
         const Uint32 height = kGameHeight * scale;
         picture_ = makeTexture(width, height,
                                SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
@@ -1295,7 +1297,7 @@ class GpuDrawer final : public FrameDrawer {
             return pass;
         }
         SDL_GPUGraphicsPipeline* pipeline = visibilityPipelineFor(batch.settings.states);
-        const Uint32 width = kGameWidth * pictureScale_;
+        const Uint32 width = static_cast<Uint32>(pictureWidth()) * pictureScale_;
         const Uint32 height = kGameHeight * pictureScale_;
         if (visibility_ == nullptr) {
             visibility_ = makeTexture(width, height, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
@@ -1310,9 +1312,10 @@ class GpuDrawer final : public FrameDrawer {
             return static_cast<Uint32>(
                 std::clamp(gamePixels * scale, 0.0f, static_cast<float>(limit)));
         };
-        const Uint32 left = toPicture(std::floor(test.left), width);
+        const float margin = sideMargin();
+        const Uint32 left = toPicture(std::floor(test.left + margin), width);
         const Uint32 top = toPicture(std::floor(test.top), height);
-        const Uint32 right = toPicture(std::ceil(test.right), width);
+        const Uint32 right = toPicture(std::ceil(test.right + margin), width);
         const Uint32 bottom = toPicture(std::ceil(test.bottom), height);
         if (right <= left || bottom <= top) {
             reportVisibilityTestPixels(test.number, 0); // Off the screen.
@@ -1408,17 +1411,19 @@ class GpuDrawer final : public FrameDrawer {
         }
     }
 
-    // Shows the game picture in the window at 4:3, with black bars.
+    // Shows the game picture in the window at its own shape (4:3 or wider),
+    // with black bars.
     void copyPictureToWindow(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* window,
                              Uint32 windowWidth, Uint32 windowHeight) {
-        const float scale = std::min(static_cast<float>(windowWidth) / kGameWidth,
+        const auto pictureWidthInGamePixels = static_cast<float>(pictureWidth());
+        const float scale = std::min(static_cast<float>(windowWidth) / pictureWidthInGamePixels,
                                      static_cast<float>(windowHeight) / kGameHeight);
-        const auto width = static_cast<Uint32>(std::lround(kGameWidth * scale));
+        const auto width = static_cast<Uint32>(std::lround(pictureWidthInGamePixels * scale));
         const auto height = static_cast<Uint32>(std::lround(kGameHeight * scale));
 
         SDL_GPUBlitInfo blit{};
         blit.source.texture = picture_;
-        blit.source.w = kGameWidth * pictureScale_;
+        blit.source.w = static_cast<Uint32>(pictureWidth()) * pictureScale_;
         blit.source.h = kGameHeight * pictureScale_;
         blit.destination.texture = window;
         blit.destination.x = (windowWidth - width) / 2;
@@ -1432,7 +1437,7 @@ class GpuDrawer final : public FrameDrawer {
     }
 
     void submitAndSaveScreenshot(SDL_GPUCommandBuffer* commands, const char* fileName) {
-        const Uint32 width = kGameWidth * pictureScale_;
+        const Uint32 width = static_cast<Uint32>(pictureWidth()) * pictureScale_;
         const Uint32 height = kGameHeight * pictureScale_;
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;

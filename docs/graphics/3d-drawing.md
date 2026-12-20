@@ -445,9 +445,11 @@ placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces that
 lie wholly in the left third of the 640 pixels to the left, and those wholly
 in the right third to the right, by up to the side margin
 (game_window::hudMove); text across the middle, such as trick names, stays.
-Along the top (pieces ending above y = 120) the middle of the screen divides
-instead: the boost bar runs from x = 323 to 461, into the middle third, and
-goes right with the score beside it.
+Along the top (pieces ending above y = 120) pieces that touched or
+overlapped in the last frame go together, judged by where they reach as a
+whole: the boost bar is a row of pictures with its number over them, and
+reaches further into the middle the more it fills (x = 323 to 461, or from
+about 280), so it goes right as a whole with the score beside it.
 While the race shows a menu (pause, or the tips before a race), the game
 draws the HUD first and then the menu, starting with its panel: pictures
 at least 200 pixels wide in the race's layer (the pause menu's dark band
@@ -479,10 +481,16 @@ shown 480 / 436 times larger, from the middle of the screen, through the
 viewport constants they are placed with (zoomFromTheMiddle): their panels
 then reach the top and bottom of the screen, as they did on a TV, and only
 the sides are filled in. `--full-menus` shows them whole and fills in the
-border instead. The areas meet the picture's edge exactly: many menu
-pictures are see through (such as the dark shade over a menu's background,
-which fills the 4:3 picture), and an area reaching over the edge darkened
-it twice, showing a line down the screen there. Thin lines along a panel
+border instead. On solid panel pictures (textured, vertex alpha 255,
+outside races) each area reaches 2 game pixels over the picture's edge,
+covering the light bevel the panels have along it. Elsewhere the areas meet
+the edge exactly: many menu pictures are see through (such as the dark shade
+over a menu's background, untextured, which fills the 4:3 picture), and an
+area reaching over the edge darkened it twice, showing a line down the
+screen there. Beside the race's menus the bars above and below the dark band
+carry on only from their yellow line inwards (from 58% of the way down the
+top bar, to 52% of the way down the bottom one), leaving out the dark
+see-through strip outside the line. Thin lines along a panel
 (at most 12 pixels high and 60 wide) may start up to 8 pixels in from its
 edge and still reach out, as the border lines of the yellow course screen
 do.

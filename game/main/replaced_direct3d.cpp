@@ -1494,9 +1494,42 @@ struct RaceMenu {
 };
 RaceMenu raceMenu;
 
+// The HUD pieces along the top of the screen, this frame and the last. The
+// boost bar is drawn as a row of pictures (its ends and middle) with its
+// number over them; how far it reaches into the middle changes as it fills.
+struct TopOfHud {
+    std::vector<FlatExtent> lastFrame;
+    std::vector<FlatExtent> thisFrame;
+};
+TopOfHud topOfHud;
+
 // Called at each Present.
 void startRaceMenuFrame() {
     raceMenu = {};
+    topOfHud.lastFrame.swap(topOfHud.thisFrame);
+    topOfHud.thisFrame.clear();
+}
+
+// The piece together with the pieces next to or over it along the top of the
+// HUD in the last frame, and those next to them, and so on: the whole boost
+// bar, say, for one of its parts.
+FlatExtent joinedAlongTheTop(const FlatExtent& extent) {
+    constexpr float kTouching = 2.0f; // Game pixels.
+    FlatExtent joined = extent;
+    bool grew = true;
+    while (grew) {
+        grew = false;
+        for (const FlatExtent& other : topOfHud.lastFrame) {
+            const bool touches =
+                other.left <= joined.right + kTouching && other.right >= joined.left - kTouching;
+            if (touches && (other.left < joined.left || other.right > joined.right)) {
+                joined.left = std::min(joined.left, other.left);
+                joined.right = std::max(joined.right, other.right);
+                grew = true;
+            }
+        }
+    }
+    return joined;
 }
 
 bool drawnForTheRace() {
@@ -1611,22 +1644,23 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     if (game_window::hudMove() <= 0.0f) {
         return;
     }
-    // Along the top of the screen the place (2nd / 6) goes to the left, and
-    // the score with the boost bar beside it to the right, even where the bar
-    // reaches into the middle third. Lower down the HUD goes by thirds, so
-    // the speed and time go left, the Tricky meter right, and the trick names
-    // in the middle stay.
+    // The HUD goes by thirds: the speed and time go left, the Tricky meter
+    // right, and the trick names in the middle stay. Along the top of the
+    // screen pieces that touch go together, so the boost bar, which can reach
+    // well into the middle, goes right as a whole, with the score beside it,
+    // and the place (2nd / 6) goes left.
+    constexpr float kThird = 640.0f / 3;
     constexpr float kTopOfScreen = 120.0f;
-    constexpr float kMiddle = 320.0f;
     if (extent.bottom <= kTopOfScreen) {
-        if (extent.right <= kMiddle) {
+        topOfHud.thisFrame.push_back(extent);
+        const FlatExtent joined = joinedAlongTheTop(extent);
+        if (joined.right <= kThird) {
             piece.move = -game_window::hudMove();
-        } else if (extent.left >= kMiddle) {
+        } else if (joined.right >= 2 * kThird) {
             piece.move = game_window::hudMove();
         }
         return;
     }
-    constexpr float kThird = 640.0f / 3;
     if (extent.right <= kThird) {
         piece.move = -game_window::hudMove();
     } else if (extent.left >= 2 * kThird) {
@@ -1763,12 +1797,40 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     };
 
     // The screen around the picture in three columns and three rows; the
-    // middle one is the picture itself. The areas meet the picture's edge
-    // exactly: many pictures are see through (the dark shade over a menu's
-    // background), so an area drawn over the picture would show darker there.
+    // middle one is the picture itself. On solid menu panels (textured and
+    // not faded) the areas reach a little over the picture's edge, covering
+    // the light bevel along it, which would otherwise show as a line.
+    // See-through pictures, such as the dark shade over a menu's background or
+    // the race's menus, would show darker where drawn over, so there the
+    // areas meet the edge exactly.
+    constexpr std::uint32_t kOpaque = 0xFF;
+    const bool solid = !piece.inRace && setup.settings.textures[0] != nullptr &&
+                       (topLeft.colour >> 24) == kOpaque && (bottomRight.colour >> 24) == kOpaque;
+    const float overEdge = solid ? 2.0f : 0.0f; // Game pixels.
     const float margin = game_window::sideMargin();
-    const float columns[4] = {-margin, left, right, 640.0f + margin};
-    const float rows[4] = {0.0f, top, bottom, 480.0f};
+    const float columns[4] = {-margin, toLeft ? left + overEdge : left,
+                              toRight ? right - overEdge : right, 640.0f + margin};
+    const float rows[4] = {0.0f, toTop ? top + overEdge : top,
+                           toBottom ? bottom - overEdge : bottom, 480.0f};
+
+    // The race menu's bars (the pictures above and below its dark band) have
+    // a dark see-through strip outside their yellow line. Beside the menu
+    // only the yellow line and what is inside it carry on, so the sides show
+    // a clean line over the race. The line starts 58% of the way down the
+    // top bar, and ends 52% of the way down the bottom one.
+    constexpr float kBarHeight = 40.0f;
+    constexpr float kTopBarLineStarts = 0.58f;
+    constexpr float kBottomBarLineEnds = 0.52f;
+    float sideTop = top;
+    float sideBottom = bottom;
+    if (piece.inRace && setup.settings.textures[0] != nullptr && bottom - top <= kBarHeight) {
+        const float menuMiddle = (raceMenu.panel.top + raceMenu.panel.bottom) / 2;
+        if ((top + bottom) / 2 < menuMiddle) {
+            sideTop = top + (bottom - top) * kTopBarLineStarts;
+        } else {
+            sideBottom = top + (bottom - top) * kBottomBarLineEnds;
+        }
+    }
     const bool columnUsed[3] = {toLeft, true, toRight};
     const bool rowUsed[3] = {toTop, true, toBottom};
     std::vector<game_window::Vertex> triangles;
@@ -1779,10 +1841,16 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
                 columns[column + 1] <= columns[column] || rows[row + 1] <= rows[row]) {
                 continue;
             }
-            const game_window::Vertex a = pointAt(column, row, columns[column], rows[row]);
-            const game_window::Vertex b = pointAt(column, row, columns[column + 1], rows[row]);
-            const game_window::Vertex c = pointAt(column, row, columns[column], rows[row + 1]);
-            const game_window::Vertex d = pointAt(column, row, columns[column + 1], rows[row + 1]);
+            float areaTop = rows[row];
+            float areaBottom = rows[row + 1];
+            if (row == 1 && column != 1) {
+                areaTop = sideTop;
+                areaBottom = sideBottom;
+            }
+            const game_window::Vertex a = pointAt(column, row, columns[column], areaTop);
+            const game_window::Vertex b = pointAt(column, row, columns[column + 1], areaTop);
+            const game_window::Vertex c = pointAt(column, row, columns[column], areaBottom);
+            const game_window::Vertex d = pointAt(column, row, columns[column + 1], areaBottom);
             triangles.insert(triangles.end(), {a, b, c, b, d, c});
         }
     }

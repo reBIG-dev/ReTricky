@@ -225,13 +225,22 @@ struct Registers
 )";
 
 constexpr const char* kEnd = R"(
+// The 3D scene is stretched across wide screens; see program.vert.hlsl.
+float stretchedX(float x, float w)
+{
+    if (w == 1.0) {
+        return x;
+    }
+    return (x - 320.0) * screen.w + 320.0;
+}
+
 #ifndef RETRICKY_NO_ENTRY_POINT
 Output main(uint vertexNumber : SV_VertexID)
 {
     Registers registers = runProgram(vertexNumber);
     float4 position = registers.outputs[0];
     float w = position.w;
-    float2 clip = float2((position.x + screen.z) / screen.x * 2.0 - 1.0,
+    float2 clip = float2((stretchedX(position.x, w) + screen.z) / screen.x * 2.0 - 1.0,
                          1.0 - position.y / screen.y * 2.0);
 
     Output output;

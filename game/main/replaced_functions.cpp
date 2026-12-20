@@ -12,12 +12,20 @@
 //   functions the game calls to find and read controllers, and answers them
 //   from the PC's gamepads and keyboard (game_input.cpp). Memory units and
 //   headsets are never plugged in.
+//
+// Display mode
+//   The game can draw for a normal TV, letterboxed, or for a 16:9 TV, where it
+//   squeezes a wider view into its 640 pixels for the TV to stretch back out.
+//   ReTricky uses the same squeeze for any wide screen and stretches the 3D
+//   scene back out itself (see game_window::sceneStretch).
 
 #include "game_call.h"
 #include "game_input.h"
+#include "game_window.h"
 
 #include "retricky/core/log.h"
 
+#include <bit>
 #include <cstdint>
 #include <string>
 
@@ -199,6 +207,35 @@ void replaced_XInputSetState(void) {
                           memory.read16(feedback + kMotors + 2));
     memory.write32(feedback, kSuccess);
     call.finish(2, kSuccess);
+}
+
+// The renderer's SetDisplayMode(mode), a method (ecx: the renderer). Mode 0 is
+// a normal 4:3 TV, 1 letterboxed (the 3D scene in a band 3/4 of the height,
+// starting 1/8 down) and 2 a 16:9 TV. The renderer keeps the mode at +0x530,
+// the band's top and height at +0x534 and +0x538, and at +0x53C how much
+// narrower a pixel is than on a 4:3 TV. Both ways the game sets up its camera
+// divide the screen's shape by that, so a smaller number gives a wider view,
+// and the culling follows it. The game asks for mode 0 here.
+void replaced_SetDisplayMode(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    const std::uint32_t renderer = call.ecx();
+    const std::uint32_t mode = call.argument(0);
+    auto writeFloat = [&](std::uint32_t offset, float value) {
+        memory.write32(renderer + offset, std::bit_cast<std::uint32_t>(value));
+    };
+    memory.write32(renderer + 0x530, mode);
+    if (mode <= 2) {
+        const bool letterboxed = mode == 1;
+        writeFloat(0x534, letterboxed ? 0.125f : 0.0f);
+        writeFloat(0x538, letterboxed ? 0.75f : 1.0f);
+        // On a wide screen the pixels are as many times narrower as the
+        // picture is wider than the game's own.
+        const float pixelWidth = mode == 2 ? 0.75f : 1.0f / game_window::sceneStretch();
+        writeFloat(0x53C, pixelWidth);
+        writeFloat(0x540, 1.0f); // Keeps the view's height (see sub_000FE770).
+    }
+    call.finish(1);
 }
 
 } // extern "C"

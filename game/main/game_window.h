@@ -222,6 +222,14 @@ int pictureWidth();
 // Game pixels left (and right) of the game's own 640 x 480.
 float sideMargin();
 
+// How many times wider the 3D scene is drawn than the game made it: 1 at 4:3.
+// On wider screens the game is told the screen's shape (see
+// replaced_SetDisplayMode), so it squeezes a wider view, culling included,
+// into its 640 pixels, and the drawers stretch it back out by this much.
+// Only the 3D scene is stretched: menus and the HUD are drawn with w = 1 and
+// keep their shape in the middle.
+float sceneStretch();
+
 // True if the window draws with the GPU and can take ProgramDraws. If not
 // (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),
 // the programs are run on the processor and drawn with drawTriangles.

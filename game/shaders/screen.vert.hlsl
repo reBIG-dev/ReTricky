@@ -8,7 +8,7 @@ cbuffer Screen : register(b0, space1)
 {
     float2 screenSize; // The picture's size in game pixels (640 x 480 at 4:3).
     float leftMargin;  // Game pixels left of the game's 640 x 480 (0 at 4:3).
-    float unused;
+    float sceneStretch; // How much to stretch the 3D scene (1 at 4:3).
 };
 
 struct Input
@@ -36,13 +36,21 @@ struct Output
 
 Output main(Input input)
 {
-    Output output;
-    float2 clip = float2((input.position.x + leftMargin) / screenSize.x * 2.0 - 1.0,
-                         1.0 - input.position.y / screenSize.y * 2.0);
-
     // Multiplying everything by w (1 / rhw) gives the GPU back the w it needs
     // to interpolate colours and textures with the right perspective.
     float w = input.position.w > 0.0 ? 1.0 / input.position.w : 1.0;
+
+    // On wide screens the game squeezes its 3D scene into its 640 pixels (see
+    // sceneStretch in game_window.h); this stretches it back out from the
+    // middle. Menus and the HUD are drawn with w = 1 and keep their shape.
+    float x = input.position.x;
+    if (w != 1.0) {
+        x = (x - 320.0) * sceneStretch + 320.0;
+    }
+
+    Output output;
+    float2 clip = float2((x + leftMargin) / screenSize.x * 2.0 - 1.0,
+                         1.0 - input.position.y / screenSize.y * 2.0);
     output.position = float4(clip * w, input.position.z * w, w);
     output.diffuse = input.diffuse;
     output.specular = input.specular;

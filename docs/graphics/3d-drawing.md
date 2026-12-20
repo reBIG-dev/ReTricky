@@ -392,13 +392,32 @@ pixel shaders that use fog and the first fog settings the game makes.
 
 ## Wider screens
 
-Running the vertex programs on the CPU also gives one place to widen the
-picture for 16:9, 21:9 and 32:9 (a separate setting for the menus, so the
-whole venue shows in the lounge): scale the horizontal position of every 3D
-vertex, and keep 2D screens and the HUD at 4:3, centred or pinned to the
-edges. The game skips objects it thinks are off screen, so its view and
-culling settings must be found and widened as well, or objects at the sides
-will be missing.
+`--aspect W:H` (for example 16:9, 21:9 or 32:9) makes the picture wider than
+the game's 640 x 480: game_window::pictureWidth() game pixels wide, with the
+game's own 640 in the middle (game_window::sideMargin() on each side).
+
+The game can already draw for a 16:9 TV. Its renderer has a display mode
+(SetDisplayMode, 0x000F9EA0: normal, letterboxed or 16:9 TV) that stores how
+much narrower a pixel is than on a 4:3 TV (renderer + 0x53C; 0.75 for 16:9).
+Both of the game's camera setups divide the screen's shape by that number
+before building the projection, so a smaller number gives a wider view
+squeezed into the same 640 pixels, and the game's culling follows the view.
+ReTricky replaces SetDisplayMode (replaced_functions.cpp) and sets that
+number to 640 / pictureWidth, whatever mode the game asks for (it asks for
+the normal one), and keeps the view's height.
+
+The drawers then stretch the squeezed 3D scene back out from the middle of
+the screen by game_window::sceneStretch() (pictureWidth / 640). A vertex
+belongs to the 3D scene if its w is not 1: menus, the HUD and full-screen
+pictures are drawn with w = 1 (orthographic matrices, or screen-space
+vertices with 1/w = 1) and keep their shape, 4:3 in the middle. The same rule
+is in program.vert.hlsl, the shaders program_shader.cpp writes, and
+screen.vert.hlsl. Visibility tests (the sun's glare) are part of the 3D scene:
+their box is stretched the same way and the pixels counted are divided by the
+stretch, so the game gets counts in its own pixels.
+
+Still to do: full-screen fades and other 2D layers that should reach the
+edges stay 4:3, and SDL's simple renderer (no GPU) always draws at 4:3.
 
 ## Drawing on the GPU
 

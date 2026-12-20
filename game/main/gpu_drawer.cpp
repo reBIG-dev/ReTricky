@@ -84,7 +84,7 @@ struct ScreenUniforms {
     float width = static_cast<float>(pictureWidth());
     float height = kGameHeight;
     float leftMargin = sideMargin();
-    float unused = 0;
+    float sceneStretch = game_window::sceneStretch();
 };
 
 // Uniforms for program.vert.hlsl, one set per draw (see ProgramDraw).
@@ -93,7 +93,8 @@ struct ProgramUniforms {
     Uint32 instructionCount = 0;
     Uint32 constantsStart = 0;
     Uint32 unused = 0;
-    float screen[4] = {static_cast<float>(pictureWidth()), kGameHeight, sideMargin(), 0};
+    float screen[4] = {static_cast<float>(pictureWidth()), kGameHeight, sideMargin(),
+                       game_window::sceneStretch()};
     float textureScaleU[4] = {};
     float textureScaleV[4] = {};
     Uint32 attributes[16][4] = {}; // Offset, stride, type, components.
@@ -1307,15 +1308,19 @@ class GpuDrawer final : public FrameDrawer {
         }
 
         // The part of the picture the draw can reach, in the picture's pixels.
+        // The tests belong to the 3D scene, which is stretched on wide screens.
         const float scale = static_cast<float>(pictureScale_);
         auto toPicture = [scale](float gamePixels, Uint32 limit) {
             return static_cast<Uint32>(
                 std::clamp(gamePixels * scale, 0.0f, static_cast<float>(limit)));
         };
-        const float margin = sideMargin();
-        const Uint32 left = toPicture(std::floor(test.left + margin), width);
+        auto stretched = [](float x) {
+            return (x - kGameWidth / 2.0f) * sceneStretch() +
+                   static_cast<float>(pictureWidth()) / 2.0f;
+        };
+        const Uint32 left = toPicture(std::floor(stretched(test.left)), width);
         const Uint32 top = toPicture(std::floor(test.top), height);
-        const Uint32 right = toPicture(std::ceil(test.right + margin), width);
+        const Uint32 right = toPicture(std::ceil(stretched(test.right)), width);
         const Uint32 bottom = toPicture(std::ceil(test.bottom), height);
         if (right <= left || bottom <= top) {
             reportVisibilityTestPixels(test.number, 0); // Off the screen.
@@ -1372,7 +1377,10 @@ class GpuDrawer final : public FrameDrawer {
     // Counts the marked pixels of finished downloads and hands the counts
     // over, in the game's pixels.
     void countDownloads(std::vector<VisibilityDownload>& downloads) {
-        const Uint32 picturePixelsPerGamePixel = pictureScale_ * pictureScale_;
+        // The game counts in its own pixels; the 3D scene is stretched on wide
+        // screens, so each of its pixels covers more of the picture.
+        const double picturePixelsPerGamePixel =
+            static_cast<double>(pictureScale_) * pictureScale_ * sceneStretch();
         for (const VisibilityDownload& download : downloads) {
             const auto* pixels = static_cast<const std::uint8_t*>(
                 SDL_MapGPUTransferBuffer(device_, download.transfer, false));
@@ -1384,9 +1392,9 @@ class GpuDrawer final : public FrameDrawer {
                 marked += pixels[i * 4] != 0 ? 1 : 0; // Red is 1 where marked.
             }
             SDL_UnmapGPUTransferBuffer(device_, download.transfer);
+            const double gamePixels = static_cast<double>(marked) / picturePixelsPerGamePixel;
             reportVisibilityTestPixels(download.number,
-                                       (marked + picturePixelsPerGamePixel / 2) /
-                                           std::max<Uint32>(1, picturePixelsPerGamePixel));
+                                       static_cast<std::uint64_t>(std::llround(gamePixels)));
         }
         releaseDownloads(downloads);
     }

@@ -72,6 +72,9 @@ REPLACED_FUNCTIONS = {
     "0x00180997": "replaced_XInputGetCapabilities",
     "0x00180B89": "replaced_XInputGetState",
     "0x00180BFA": "replaced_XInputSetState",
+    # The renderer's display mode (normal, letterboxed or 16:9 TV). ReTricky
+    # sets the picture's real shape so the 3D scene fills wide screens.
+    "0x000F9EA0": "replaced_SetDisplayMode",
     # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
     # ReTricky replaces the functions that do so and draws through the host.
     # See docs/graphics/direct3d-replacement.md.

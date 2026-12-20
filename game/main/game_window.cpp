@@ -80,6 +80,11 @@ void runWindow() {
     std::unique_ptr<FrameDrawer> drawer = createGpuDrawer(window);
     if (!drawer) {
         drawer = createSoftwareDrawer(window);
+        if (drawer && pictureWidth() != kGameWidth) {
+            // It draws the game's own 640 x 480 only.
+            retricky::core::logInfo("window", "Wide screens need the GPU; drawing at 4:3");
+            setAspectRatio(4.0f / 3.0f);
+        }
     }
     if (!drawer) {
         windowFailedToOpen("no way to draw in it");
@@ -188,6 +193,10 @@ void setAspectRatio(float widthOverHeight) {
 
 int pictureWidth() {
     return pictureWidthInGamePixels;
+}
+
+float sceneStretch() {
+    return static_cast<float>(pictureWidth()) / kGameWidth;
 }
 
 float sideMargin() {

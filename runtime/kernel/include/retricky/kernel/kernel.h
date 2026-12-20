@@ -11,9 +11,11 @@
 #include "retricky/core/guest_memory.h"
 #include "retricky/xbe/xbe_file.h"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <stdexcept>
+#include <string>
 
 namespace retricky::kernel {
 
@@ -63,6 +65,20 @@ class OtherGameThreadsMayRun {
     OtherGameThreadsMayRun(const OtherGameThreadsMayRun&) = delete;
     OtherGameThreadsMayRun& operator=(const OtherGameThreadsMayRun&) = delete;
 };
+
+// How long the calling game thread has been without the CPU since it
+// started: in all (waiting for something, or for its turn), and waiting for
+// its turn alone. For finding where a slow frame's time went.
+struct CpuWaits {
+    std::chrono::steady_clock::duration withoutCpu{};
+    std::chrono::steady_clock::duration waitingForTurn{};
+};
+CpuWaits cpuWaitsOfThisThread();
+
+// The longest time another game thread than the calling one kept the CPU
+// while some thread waited for it, since the last call, for the log (for
+// example "thread 4, 25 ms in NtReadFile"). Empty if none did.
+std::string takeLongestCpuHold();
 
 // Runs one call from the game to kernel function number ordinal.
 void callKernelFunction(std::uint32_t ordinal);

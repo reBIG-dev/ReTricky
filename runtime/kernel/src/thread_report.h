@@ -10,6 +10,7 @@
 #include "retricky/kernel/kernel_exports.h"
 
 #include <cstdint>
+#include <string_view>
 
 namespace retricky::kernel::thread_report {
 
@@ -28,5 +29,11 @@ void leftKernelFunction();
 // Called from loops in the game code (only while another thread is waiting
 // for the CPU, see guest_cpu.h), with the loop's address in the game.
 void inLoop(std::uint32_t address);
+
+// The number of the game thread the calling host thread runs (0 if none),
+// and the name of the kernel function it is in (empty while it runs game
+// code).
+std::uint32_t currentThreadNumber();
+std::string_view currentKernelFunction();
 
 } // namespace retricky::kernel::thread_report

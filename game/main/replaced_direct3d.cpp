@@ -245,7 +245,7 @@ struct TimeSpent {
     std::uint64_t processorVertices = 0;            // Vertices those shaded.
     // The longest time between two frames, from the end of one Present to
     // the start of the next: the game's own work plus drawing. Shows
-    // stutters that the average hides.
+    // stutters that the average hides (see endFrameTiming).
     std::chrono::steady_clock::duration longestFrame{};
 };
 TimeSpent timeSpent;
@@ -1216,6 +1216,68 @@ void logFrameRate() {
     framesAtStart = presentCount;
 }
 
+// ---- Slow frames ----
+
+// A frame that takes at least this long between two Presents is logged with
+// where its time went, to find the cause of stutters. Loading screens are
+// slow on purpose, so only the first kMostSlowFramesLogged are logged.
+constexpr auto kSlowFrame = std::chrono::milliseconds(50);
+constexpr int kMostSlowFramesLogged = 300;
+
+// The totals at the end of the last Present.
+struct FrameStart {
+    std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::duration drawing{};
+    std::chrono::steady_clock::duration textures{};
+    retricky::kernel::CpuWaits waits; // Of the thread below.
+    std::thread::id thread;
+};
+FrameStart frameStart;
+
+void startFrameTiming() {
+    frameStart.at = std::chrono::steady_clock::now();
+    frameStart.drawing = timeSpent.drawing;
+    frameStart.textures = timeSpent.textures;
+    frameStart.waits = retricky::kernel::cpuWaitsOfThisThread();
+    frameStart.thread = std::this_thread::get_id();
+    retricky::kernel::takeLongestCpuHold(); // Starts the frame's count afresh.
+}
+
+// Called at the start of Present: logs the frame if it was slow.
+void endFrameTiming() {
+    using std::chrono::steady_clock;
+    const steady_clock::duration frameTime = steady_clock::now() - frameStart.at;
+    timeSpent.longestFrame = std::max(timeSpent.longestFrame, frameTime);
+    const std::string longestHold = retricky::kernel::takeLongestCpuHold();
+    static int slowFramesLogged = 0;
+    // The waits are counted per thread, so a frame started on another thread
+    // cannot be split up.
+    if (frameTime < kSlowFrame || slowFramesLogged >= kMostSlowFramesLogged ||
+        frameStart.thread != std::this_thread::get_id()) {
+        return;
+    }
+    ++slowFramesLogged;
+    const retricky::kernel::CpuWaits waits = retricky::kernel::cpuWaitsOfThisThread();
+    auto milliseconds = [](steady_clock::duration time) {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.1f",
+                      std::chrono::duration<double, std::milli>(time).count());
+        return std::string(text);
+    };
+    std::string text =
+        "Slow frame " + std::to_string(presentCount) + ": " + milliseconds(frameTime) +
+        " ms (drawing " + milliseconds(timeSpent.drawing - frameStart.drawing) +
+        ", of which textures " + milliseconds(timeSpent.textures - frameStart.textures) +
+        "; without the CPU " + milliseconds(waits.withoutCpu - frameStart.waits.withoutCpu) +
+        ", of which waiting for its turn " +
+        milliseconds(waits.waitingForTurn - frameStart.waits.waitingForTurn) +
+        "; the rest is game code and kernel calls)";
+    if (!longestHold.empty()) {
+        text += ". Longest another thread was kept waiting: " + longestHold;
+    }
+    retricky::core::logInfo("direct3d", text);
+}
+
 } // namespace
 
 extern "C" {
@@ -1336,9 +1398,7 @@ void replaced_Present(void) {
         drawBackBuffer();
         backBufferWritten = false;
     }
-    static std::chrono::steady_clock::time_point lastPresentEnd = std::chrono::steady_clock::now();
-    timeSpent.longestFrame =
-        std::max(timeSpent.longestFrame, std::chrono::steady_clock::now() - lastPresentEnd);
+    endFrameTiming();
     logFrameRate();
     {
         // Waiting for the next frame's time; loading and sound go on meanwhile.
@@ -1346,8 +1406,8 @@ void replaced_Present(void) {
         Timer timer(timeSpent.waiting);
         game_window::present();
     }
-    lastPresentEnd = std::chrono::steady_clock::now();
     ++presentCount;
+    startFrameTiming();
     call.finish(4);
 }
 

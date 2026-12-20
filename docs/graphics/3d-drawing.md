@@ -321,6 +321,16 @@ cause of the occasional short stutter. At most two new pipelines are made per
 frame (it was four), as making one can take the GPU driver several
 milliseconds.
 
+The Windows log then showed the window side steady (worst frame 10 to 25
+ms) but a game frame of 50 to 300 ms every 10 to 30 seconds. Any game frame
+of 50 ms or more is now logged ("Slow frame") with its drawing and texture
+time, how long the game thread was without the CPU and how much of that it
+waited for its turn (see runtime/kernel/src/guest_cpu.h), and which other
+game thread kept it waiting longest and in what. The priorities the game
+gives its threads are logged too: thread 4 asks for one step above normal
+and thread 5 for the highest, so on the Xbox both ran before the main
+thread whenever they were ready.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the

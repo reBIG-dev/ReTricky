@@ -119,6 +119,18 @@ void leftKernelFunction() {
     }
 }
 
+std::uint32_t currentThreadNumber() {
+    return t_activity != nullptr ? t_activity->id.load() : 0;
+}
+
+std::string_view currentKernelFunction() {
+    if (t_activity == nullptr) {
+        return {};
+    }
+    const KernelExport* function = t_activity->kernelFunction.load();
+    return function != nullptr ? function->name : std::string_view();
+}
+
 void inLoop(std::uint32_t address) {
     if (t_activity != nullptr) {
         t_activity->lastLoop.store(address, std::memory_order_relaxed);

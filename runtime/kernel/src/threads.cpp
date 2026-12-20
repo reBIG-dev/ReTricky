@@ -272,6 +272,11 @@ std::uint64_t KeSetBasePriorityThread(KernelCall& call) {
     }
     const std::int32_t previous = found->second.priority;
     found->second.priority = static_cast<std::int32_t>(call.argument(1));
+    if (found->second.priority != previous) {
+        // Logged to see which threads the game wants to run first.
+        core::logInfo("threads", "Thread " + std::to_string(found->second.id) +
+                                     " priority set to " + std::to_string(found->second.priority));
+    }
     return static_cast<std::uint32_t>(previous);
 }
 

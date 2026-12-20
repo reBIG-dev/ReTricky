@@ -185,6 +185,10 @@ void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) 
 // The picture's width in game pixels, set once before the window opens.
 std::atomic<int> pictureWidthInGamePixels = kGameWidth;
 
+// Set from the command line before the game starts (see main.cpp).
+bool sunGlare = true;
+bool flatDrawsLogged = false;
+
 void setAspectRatio(float widthOverHeight) {
     // An even number, so the margins on both sides are whole pixels.
     const int width = 2 * static_cast<int>(std::lround(kGameHeight * widthOverHeight / 2));
@@ -197,6 +201,22 @@ int pictureWidth() {
 
 float sceneStretch() {
     return static_cast<float>(pictureWidth()) / kGameWidth;
+}
+
+void setSunGlare(bool shown) {
+    sunGlare = shown;
+}
+
+bool sunGlareShown() {
+    return sunGlare;
+}
+
+void setLogFlatDraws(bool on) {
+    flatDrawsLogged = on;
+}
+
+bool logFlatDraws() {
+    return flatDrawsLogged;
 }
 
 float sideMargin() {

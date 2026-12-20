@@ -419,6 +419,24 @@ stretch, so the game gets counts in its own pixels.
 Still to do: full-screen fades and other 2D layers that should reach the
 edges stay 4:3, and SDL's simple renderer (no GPU) always draws at 4:3.
 
+The HUD is meant to get a shape of its own (4:3, 16:9, 21:9 or the whole
+screen), separate from the screen's. Moving it means telling its parts apart
+from the menus, which are drawn the same way. `--log-flat-draws` logs the flat
+draws (w = 1) of one frame every 20 seconds: where each is on the 640 x 480
+screen, its vertex shader and texture, and the game code addresses on the
+stack when it was drawn. On the title screen every letter of the menu text is
+a draw of its own through vertex shader 002E36F1, all from the same game
+functions (00100E8E, 000FFD9F, 001046E9 ...); the addresses further down tell
+which part of the game asked for it.
+
+## The sun's glare
+
+The game's only visibility tests are for the sun: it draws a small quad
+where the sun is, counts the pixels that pass the depth test, and makes the
+glare brighter the more it saw. `--no-sun-glare` switches the glare off by
+answering every test with 0 pixels (visibilityTestResult in
+replaced_direct3d.cpp), as if the sun were behind a mountain.
+
 ## Drawing on the GPU
 
 The window draws through the SDL3 GPU API (game/main/gpu_drawer.cpp):

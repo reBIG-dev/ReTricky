@@ -230,6 +230,17 @@ float sideMargin();
 // keep their shape in the middle.
 float sceneStretch();
 
+// Whether the sun's glare is drawn (it is unless switched off). The game
+// makes the glare brighter the more of the sun it can see; with the glare
+// off, ReTricky tells it none of the sun can be seen.
+void setSunGlare(bool shown);
+bool sunGlareShown();
+
+// Switches on logging of the flat draws (menus, HUD, text) of one frame
+// every 20 seconds, used to work out the HUD's layout on wide screens.
+void setLogFlatDraws(bool on);
+bool logFlatDraws();
+
 // True if the window draws with the GPU and can take ProgramDraws. If not
 // (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),
 // the programs are run on the processor and drawn with drawTriangles.

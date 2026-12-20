@@ -10,6 +10,8 @@
 //   --verbose    Also log every kernel call and file opened
 //   --unlock-everything  Switch on the game's own Unlock everything cheat (for testing)
 //   --aspect     The screen's shape, such as 16:9, 21:9 or 32:9 (default: 4:3, the game's own)
+//   --no-sun-glare    Do not draw the sun's glare
+//   --log-flat-draws  Log where the menus and HUD are drawn, once every 20 seconds
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.
@@ -51,6 +53,8 @@ struct Options {
     bool verbose = false;
     bool unlockEverything = false;
     float aspectRatio = 4.0f / 3.0f; // Width divided by height.
+    bool sunGlare = true;
+    bool logFlatDraws = false;
 };
 
 // Reads a screen shape written as width:height, such as 16:9.
@@ -77,11 +81,16 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.verbose = true;
         } else if (argument == "--unlock-everything") {
             options.unlockEverything = true;
+        } else if (argument == "--no-sun-glare") {
+            options.sunGlare = false;
+        } else if (argument == "--log-flat-draws") {
+            options.logFlatDraws = true;
         } else if (argument == "--aspect" && i + 1 < argc && parseAspect(argv[i + 1], options)) {
             ++i;
         } else {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
-                                 "[--verbose] [--unlock-everything] [--aspect <width:height>]\n");
+                                 "[--verbose] [--unlock-everything] [--aspect <width:height>] "
+                                 "[--no-sun-glare] [--log-flat-draws]\n");
             return false;
         }
     }
@@ -161,6 +170,11 @@ int run(const Options& options) {
                       options.aspectRatio);
         core::logInfo("main", line);
     }
+    game_window::setSunGlare(options.sunGlare);
+    if (!options.sunGlare) {
+        core::logInfo("main", "The sun's glare is off");
+    }
+    game_window::setLogFlatDraws(options.logFlatDraws);
     if (options.unlockEverything) {
         game_cheats::setUnlockEverything(true);
         core::logInfo("main", "Unlock everything is on: every track, rider, outfit and board "

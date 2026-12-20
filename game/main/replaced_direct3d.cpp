@@ -650,6 +650,98 @@ void triangleOrder(std::uint32_t primitive, std::uint32_t count,
     }
 }
 
+// ---- Logging flat draws, to work out the HUD's layout ----
+//
+// With --log-flat-draws, the flat draws (those drawn with w = 1: menus, the
+// HUD and text) of one frame every 20 seconds are logged: where each one is
+// on the game's 640 x 480 screen, and the game code addresses on the stack
+// when it was drawn, which tell apart the parts of the game that drew it.
+
+struct FlatDrawLog {
+    bool thisFrame = false; // Logging the draws of the frame being drawn.
+    int drawsLogged = 0;
+    std::chrono::steady_clock::time_point nextFrameAt{};
+};
+FlatDrawLog flatDrawLog;
+
+constexpr std::chrono::seconds kTimeBetweenLoggedFrames{20};
+constexpr int kMostFlatDrawsLoggedPerFrame = 400;
+
+// Called at each Present: ends the logged frame, and picks the next one.
+void startOrEndFlatDrawLog() {
+    if (!game_window::logFlatDraws()) {
+        return;
+    }
+    if (flatDrawLog.thisFrame) {
+        retricky::core::logInfo("direct3d", "End of frame " + std::to_string(presentCount) + ": " +
+                                                std::to_string(flatDrawLog.drawsLogged) +
+                                                " flat draws");
+        flatDrawLog.thisFrame = false;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now >= flatDrawLog.nextFrameAt) {
+        flatDrawLog.thisFrame = true;
+        flatDrawLog.drawsLogged = 0;
+        flatDrawLog.nextFrameAt = now + kTimeBetweenLoggedFrames;
+        retricky::core::logInfo("direct3d",
+                                "Flat draws of frame " + std::to_string(presentCount + 1) + ":");
+    }
+}
+
+// The values near the top of the game's stack that point into its code,
+// newest first. Most are return addresses: the game functions that led to
+// this draw.
+std::string codeAddressesOnStack() {
+    constexpr std::uint32_t kCodeStart = 0x00011000; // Start of the game's code.
+    constexpr std::uint32_t kCodeEnd = 0x001872E0;   // Start of its read-only data.
+    constexpr std::uint32_t kWordsToScan = 96;
+    constexpr int kMostAddresses = 10;
+    auto& memory = GameCall::memory();
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    std::string text;
+    int found = 0;
+    for (std::uint32_t i = 0; i < kWordsToScan && found < kMostAddresses; ++i) {
+        const std::uint32_t address = registers.esp + 4 * i;
+        if (!memory.isCommitted(address)) {
+            break;
+        }
+        const std::uint32_t value = memory.read32(address);
+        if (value >= kCodeStart && value < kCodeEnd) {
+            text += " " + hex(value);
+            ++found;
+        }
+    }
+    return text;
+}
+
+// Logs one flat draw of the logged frame, given its corners on the screen.
+void logFlatDraw(const char* kind, const std::vector<game_window::Vertex>& corners) {
+    if (!flatDrawLog.thisFrame || corners.empty() ||
+        flatDrawLog.drawsLogged >= kMostFlatDrawsLoggedPerFrame) {
+        return;
+    }
+    float left = corners[0].x;
+    float right = corners[0].x;
+    float top = corners[0].y;
+    float bottom = corners[0].y;
+    for (const game_window::Vertex& corner : corners) {
+        left = std::min(left, corner.x);
+        right = std::max(right, corner.x);
+        top = std::min(top, corner.y);
+        bottom = std::max(bottom, corner.y);
+    }
+    ++flatDrawLog.drawsLogged;
+    char line[200];
+    std::snprintf(line, sizeof(line),
+                  "Flat draw %d (%s): x %.0f to %.0f, y %.0f to %.0f, %zu corners, "
+                  "vertex shader %08X, texture %08X, from",
+                  flatDrawLog.drawsLogged, kind, static_cast<double>(left),
+                  static_cast<double>(right), static_cast<double>(top), static_cast<double>(bottom),
+                  corners.size(), state.vertexShader, state.textures[0]);
+    retricky::core::logInfo("direct3d", line + codeAddressesOnStack());
+}
+
 // Draws vertices from stream 0 if they are screen-space vertices, and
 // returns whether it did. Used for draws with a fixed vertex format (an even
 // vertex shader handle). vertexAt maps a position in the draw to a vertex
@@ -687,6 +779,7 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
         vertex.texture[0].v = readFloat(address + 24) * setup.vScale[0];
         triangles.push_back(vertex);
     }
+    logFlatDraw("screen vertices", triangles);
     game_window::drawTriangles(setup.settings, std::move(triangles));
     return true;
 }
@@ -1012,28 +1105,60 @@ double areaOnScreen(ScreenPoint a, ScreenPoint b, ScreenPoint c, const Viewport&
     return std::abs(twiceArea) / 2;
 }
 
+// A draw's vertices as its program reads them: where each attribute is, and
+// where each stream's vertices start.
+struct ProgramInputs {
+    const std::array<Attribute, vertex_program::kInputCount>& attributes;
+    const std::vector<Stream>& streams;
+    const std::vector<std::uint32_t>& streamStart;
+};
+
+// Runs a program on the processor for one vertex, by its number.
+ShadedVertex shadeVertexNumber(const vertex_program::Program& program, const ProgramInputs& draw,
+                               std::uint32_t number, vertex_program::Constants& constants,
+                               const DrawSetup& setup) {
+    auto& memory = GameCall::memory();
+    vertex_program::Inputs inputs = state.attributeValues;
+    for (std::uint32_t a = 0; a < vertex_program::kInputCount; ++a) {
+        const Attribute& attribute = draw.attributes[a];
+        if (attribute.components != 0) {
+            const std::uint32_t address = draw.streamStart[attribute.stream] +
+                                          number * draw.streams[attribute.stream].stride +
+                                          attribute.offset;
+            inputs[a] = readAttribute(attribute, memory.hostPointer(address));
+        }
+    }
+    return shadeVertex(program, inputs, constants, setup);
+}
+
+// In the logged frame (see logFlatDraw), runs a draw's program on the
+// processor and logs the draw if it is flat: every vertex with w = 1.
+void logProgramDrawIfFlat(const vertex_program::Program& program, const ProgramInputs& draw,
+                          const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
+    if (!flatDrawLog.thisFrame) {
+        return;
+    }
+    vertex_program::Constants constants = state.constants;
+    std::vector<game_window::Vertex> corners;
+    corners.reserve(numbers.size());
+    for (std::uint32_t number : numbers) {
+        const ShadedVertex shaded = shadeVertexNumber(program, draw, number, constants, setup);
+        if (shaded.vertex.rhw != 1.0f) {
+            return; // Part of the 3D scene.
+        }
+        corners.push_back(shaded.vertex);
+    }
+    logFlatDraw("vertex program", corners);
+}
+
 // Runs a draw's program on the processor (visibility test quads are only a
 // few vertices) and adds the pixels its triangles cover to the open test.
 // numbers holds three vertex numbers per triangle.
-void addVisiblePixels(const vertex_program::Program& program,
-                      const std::array<Attribute, vertex_program::kInputCount>& attributes,
-                      const std::vector<Stream>& streams,
-                      const std::vector<std::uint32_t>& streamStart,
+void addVisiblePixels(const vertex_program::Program& program, const ProgramInputs& draw,
                       const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
-    auto& memory = GameCall::memory();
     vertex_program::Constants constants = state.constants;
     auto shade = [&](std::uint32_t number) {
-        vertex_program::Inputs inputs = state.attributeValues;
-        for (std::uint32_t a = 0; a < vertex_program::kInputCount; ++a) {
-            const Attribute& attribute = attributes[a];
-            if (attribute.components != 0) {
-                const std::uint32_t address = streamStart[attribute.stream] +
-                                              number * streams[attribute.stream].stride +
-                                              attribute.offset;
-                inputs[a] = readAttribute(attribute, memory.hostPointer(address));
-            }
-        }
-        return shadeVertex(program, inputs, constants, setup);
+        return shadeVertexNumber(program, draw, number, constants, setup);
     };
     for (std::size_t i = 0; i + 2 < numbers.size(); i += 3) {
         const ShadedVertex a = shade(numbers[i]);
@@ -1284,8 +1409,10 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         }
     }
 
+    logProgramDrawIfFlat(*program, {attributes, streams, streamStart}, numbers, setup);
+
     if (visibilityTest.open) {
-        addVisiblePixels(*program, attributes, streams, streamStart, numbers, setup);
+        addVisiblePixels(*program, {attributes, streams, streamStart}, numbers, setup);
         game_window::VisibilityTest& test = setup.settings.visibilityTest;
         test.active = true;
         test.number = visibilityTest.serial;
@@ -1703,6 +1830,7 @@ void replaced_Present(void) {
         game_window::present();
     }
     ++presentCount;
+    startOrEndFlatDrawLog();
     game_cheats::applyEachFrame();
     startFrameTiming();
     call.finish(4);
@@ -1785,6 +1913,11 @@ void replaced_EndVisibilityTest(void) {
 // newest test the window has counted, or else the newest test's area on
 // the screen.
 std::uint32_t visibilityTestResult(std::uint32_t index) {
+    // The game's only visibility tests are for the sun: the more of it can be
+    // seen, the brighter its glare. With the glare off, none of it can.
+    if (!game_window::sunGlareShown()) {
+        return 0;
+    }
     auto found = visibilityResults.find(index);
     if (found == visibilityResults.end() || found->second.empty()) {
         return 0;

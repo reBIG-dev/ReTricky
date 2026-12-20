@@ -33,6 +33,7 @@ Frame finished; // Handed to the window thread.
 bool hasFinishedFrame = false;
 std::atomic<bool> drawerRunsVertexPrograms = false;
 std::once_flag startOnce;
+std::filesystem::path savedShaderFolder; // Guarded by mutex.
 
 void quit() {
     retricky::core::logInfo("window", "Window closed, quitting");
@@ -169,6 +170,16 @@ void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) 
     batch.settings = settings;
     batch.triangles = std::move(triangles);
     drawing.batches.push_back(std::move(batch));
+}
+
+void setShaderCacheFolder(const std::filesystem::path& folder) {
+    std::lock_guard lock(mutex);
+    savedShaderFolder = folder;
+}
+
+std::filesystem::path shaderCacheFolder() {
+    std::lock_guard lock(mutex);
+    return savedShaderFolder;
 }
 
 bool gpuRunsVertexPrograms() {

@@ -150,6 +150,36 @@ float4 readAttribute(uint number, uint vertexNumber)
     return value;
 }
 
+// readAttribute for an attribute whose number type and component count are
+// known when the shader is written: with those as plain numbers, the
+// compiler leaves out the code for every other type.
+float4 readAttributeAs(uint number, uint vertexNumber, uint type, uint components)
+{
+    if (components == 0u) {
+        return attributeValues[number];
+    }
+    uint address = attributes[number].x + vertexNumber * attributes[number].y;
+    if (type == kPackedNormal) {
+        uint packed = loadWord(address);
+        return float4(signedBits(packed, 0u, 11u), signedBits(packed, 11u, 11u),
+                      signedBits(packed, 22u, 10u), 1.0);
+    }
+    float4 value = float4(0, 0, 0, 1);
+    if (components > 0u) {
+        value.x = attributeComponent(type, address, 0u, value.x);
+    }
+    if (components > 1u) {
+        value.y = attributeComponent(type, address, 1u, value.y);
+    }
+    if (components > 2u) {
+        value.z = attributeComponent(type, address, 2u, value.z);
+    }
+    if (components > 3u) {
+        value.w = attributeComponent(type, address, 3u, value.w);
+    }
+    return value;
+}
+
 float4 readConstant(int index)
 {
     index = clamp(index, 0, 191);
@@ -362,9 +392,9 @@ std::string instructionStatements(const Instruction& instruction, std::size_t nu
     return text;
 }
 
-} // namespace
-
-std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords) {
+// The program's instructions up to the last one. Empty if it writes a
+// constant.
+std::vector<Instruction> decodeProgram(std::span<const std::uint32_t> instructionWords) {
     constexpr std::size_t kWordsPerInstruction = 4;
     std::vector<Instruction> instructions;
     for (std::size_t first = 0; first + kWordsPerInstruction <= instructionWords.size();
@@ -379,24 +409,52 @@ std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords) {
             break;
         }
     }
+    return instructions;
+}
 
-    // Only the inputs the program reads are read from the vertex data.
-    std::array<bool, kInputCount> inputRead{};
+std::uint32_t inputsReadBy(const std::vector<Instruction>& instructions) {
+    std::uint32_t mask = 0;
     for (const Instruction& instruction : instructions) {
         const bool readsInput = (readsA(instruction) && instruction.a.kind == kFromInput) ||
                                 (readsB(instruction) && instruction.b.kind == kFromInput) ||
                                 (readsC(instruction) && instruction.c.kind == kFromInput);
         if (readsInput) {
-            inputRead[static_cast<std::size_t>(instruction.input)] = true;
+            mask |= 1u << instruction.input;
         }
     }
+    return mask;
+}
 
+} // namespace
+
+std::uint32_t inputsRead(std::span<const std::uint32_t> instructionWords) {
+    return inputsReadBy(decodeProgram(instructionWords));
+}
+
+std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
+                          std::span<const std::uint32_t> attributeFormats) {
+    const std::vector<Instruction> instructions = decodeProgram(instructionWords);
+    if (instructions.empty()) {
+        return {};
+    }
+
+    // Only the inputs the program reads are read from the vertex data.
+    const std::uint32_t inputMask = inputsReadBy(instructions);
     std::string text = kStart;
     text += "\nRegisters runProgram(uint vertexNumber)\n{\n";
-    for (std::size_t input = 0; input < inputRead.size(); ++input) {
-        if (inputRead[input]) {
-            text += "    float4 v" + std::to_string(input) + " = readAttribute(" +
-                    std::to_string(input) + "u, vertexNumber);\n";
+    for (std::uint32_t input = 0; input < static_cast<std::uint32_t>(kInputCount); ++input) {
+        if ((inputMask & (1u << input)) == 0) {
+            continue;
+        }
+        const std::string number = std::to_string(input) + "u";
+        if (attributeFormats.size() > input) {
+            const std::uint32_t format = attributeFormats[input];
+            text += "    float4 v" + std::to_string(input) + " = readAttributeAs(" + number +
+                    ", vertexNumber, " + std::to_string(format >> 8) + "u, " +
+                    std::to_string(format & 0xFF) + "u);\n";
+        } else {
+            text += "    float4 v" + std::to_string(input) + " = readAttribute(" + number +
+                    ", vertexNumber);\n";
         }
     }
     // The temporaries start at zero. The zero comes from a uniform that is

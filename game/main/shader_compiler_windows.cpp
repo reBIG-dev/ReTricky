@@ -91,4 +91,8 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
     return true;
 }
 
+std::string compilerVersion() {
+    return "d3dcompiler_47, shader model 5.1, optimisation level 1";
+}
+
 } // namespace shader_compiler

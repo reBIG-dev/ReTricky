@@ -11,6 +11,7 @@
 #include "game_window.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <vector>
 
@@ -61,6 +62,9 @@ constexpr int kGameHeight = 480;
 
 // Return null if they cannot draw in this window.
 std::unique_ptr<FrameDrawer> createGpuDrawer(SDL_Window* window);
+
+// The folder given to setShaderCacheFolder, or an empty path.
+std::filesystem::path shaderCacheFolder();
 std::unique_ptr<FrameDrawer> createSoftwareDrawer(SDL_Window* window);
 
 } // namespace game_window

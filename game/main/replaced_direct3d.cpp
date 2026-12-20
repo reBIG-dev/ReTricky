@@ -122,6 +122,10 @@ struct DrawingState {
     // Graphics chip settings given with SetRenderState_Simple, by method
     // number (see ChipMethod below).
     std::map<std::uint32_t, std::uint32_t> chipSettings;
+
+    // Counts changes to the settings above, so the render states worked out
+    // from them are only worked out again after a change.
+    std::uint64_t renderStateChanges = 0;
 };
 DrawingState state;
 
@@ -239,6 +243,10 @@ struct TimeSpent {
     std::uint64_t gpuProgramDraws = 0;              // Vertex programs run on the GPU.
     std::uint64_t processorProgramDraws = 0;        // Vertex programs run here.
     std::uint64_t processorVertices = 0;            // Vertices those shaded.
+    // The longest time between two frames, from the end of one Present to
+    // the start of the next: the game's own work plus drawing. Shows
+    // stutters that the average hides.
+    std::chrono::steady_clock::duration longestFrame{};
 };
 TimeSpent timeSpent;
 
@@ -259,6 +267,7 @@ class Timer {
 };
 
 struct CachedTexture {
+    xbox_texture::Description description;
     std::uint64_t contentHash = 0;
     std::uint64_t samplesHash = 0;
     std::uint64_t checkedAt = 0;
@@ -313,6 +322,14 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     const std::uint32_t data = memory.read32(texture + 4) | 0x80000000u;
     const std::uint32_t format = memory.read32(texture + 12);
     const std::uint32_t size = memory.read32(texture + 16);
+
+    // Most draws use textures already checked this frame.
+    CachedTexture& cached = textureCache[{data, format, size}];
+    if (cached.image && cached.checkedAt == presentCount) {
+        found = cached.description;
+        return cached.image;
+    }
+
     if (!xbox_texture::describe(format, size, found)) {
         static std::set<std::uint32_t> reported;
         if (reported.insert(found.colourFormat).second) {
@@ -327,10 +344,6 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     }
 
     Timer timer(timeSpent.textures);
-    CachedTexture& cached = textureCache[{data, format, size}];
-    if (cached.image && cached.checkedAt == presentCount) {
-        return cached.image;
-    }
     const std::span<const std::uint8_t> content(
         reinterpret_cast<const std::uint8_t*>(memory.hostPointer(data)), bytes);
     // Most textures never change, so a full check runs only when the quick
@@ -345,6 +358,7 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
             image->height = found.height;
             image->pixels = xbox_texture::decode(found, content);
             cached.image = std::move(image);
+            cached.description = found;
             cached.contentHash = hash;
         }
         cached.samplesHash = samples;
@@ -381,15 +395,17 @@ std::shared_ptr<const game_window::PixelShader> currentPixelShader() {
     if (!memory.isRangeCommitted(definition, kPixelShaderDefinitionSize)) {
         return nullptr;
     }
-    game_window::PixelShader shader;
-    for (std::size_t i = 0; i < shader.definition.size(); ++i) {
-        shader.definition[i] = memory.read32(definition + static_cast<std::uint32_t>(4 * i));
-    }
     // The same object is handed out while the settings stay the same, so
-    // the window can join draws that use it.
+    // the window can join draws that use it. (The Xbox is little-endian like
+    // the PCs ReTricky runs on, so the words can be compared as they are.)
+    static_assert(sizeof(game_window::PixelShader::definition) == kPixelShaderDefinitionSize);
+    const std::byte* settings = memory.hostPointer(definition);
     auto& cached = pixelShaderCache[handle];
-    if (!cached || *cached != shader) {
-        cached = std::make_shared<const game_window::PixelShader>(shader);
+    if (!cached ||
+        std::memcmp(cached->definition.data(), settings, kPixelShaderDefinitionSize) != 0) {
+        auto shader = std::make_shared<game_window::PixelShader>();
+        std::memcpy(shader->definition.data(), settings, kPixelShaderDefinitionSize);
+        cached = std::move(shader);
     }
     return cached;
 }
@@ -404,7 +420,7 @@ struct DrawSetup {
 };
 
 // The render states for the next draw, from the settings the game made.
-game_window::RenderStates currentRenderStates() {
+game_window::RenderStates renderStatesFromSettings() {
     game_window::RenderStates states;
     auto setting = [](std::uint32_t method, std::uint32_t otherwise) {
         auto found = state.chipSettings.find(method);
@@ -433,6 +449,18 @@ game_window::RenderStates currentRenderStates() {
     return states;
 }
 
+// The same, worked out again only when a setting has changed: most draws
+// follow other draws with the same settings.
+const game_window::RenderStates& currentRenderStates() {
+    static game_window::RenderStates states;
+    static std::uint64_t workedOutAt = ~std::uint64_t{0};
+    if (workedOutAt != state.renderStateChanges) {
+        states = renderStatesFromSettings();
+        workedOutAt = state.renderStateChanges;
+    }
+    return states;
+}
+
 DrawSetup currentDrawSetup() {
     DrawSetup setup;
     for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
@@ -448,11 +476,16 @@ DrawSetup currentDrawSetup() {
     return setup;
 }
 
-// Turns the vertex numbers of one draw into a list of triangles.
-std::vector<std::uint32_t> triangleOrder(std::uint32_t primitive, std::uint32_t count) {
-    std::vector<std::uint32_t> order;
+// Turns the vertex numbers of one draw into a list of triangles, three
+// numbers each, in order (which the caller keeps, so its memory is reused).
+void triangleOrder(std::uint32_t primitive, std::uint32_t count,
+                   std::vector<std::uint32_t>& order) {
+    order.clear();
+    order.reserve(3 * static_cast<std::size_t>(count));
     auto add = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c) {
-        order.insert(order.end(), {a, b, c});
+        order.push_back(a);
+        order.push_back(b);
+        order.push_back(c);
     };
     switch (primitive) {
     case kTriangleList:
@@ -490,7 +523,6 @@ std::vector<std::uint32_t> triangleOrder(std::uint32_t primitive, std::uint32_t 
     default:
         break;
     }
-    return order;
 }
 
 // Draws vertices from stream 0 if they are screen-space vertices, and
@@ -511,8 +543,10 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
     }
 
     const DrawSetup setup = currentDrawSetup();
+    static std::vector<std::uint32_t> order;
+    triangleOrder(primitive, count, order);
     std::vector<game_window::Vertex> triangles;
-    for (std::uint32_t index : triangleOrder(primitive, count)) {
+    for (std::uint32_t index : order) {
         const std::uint32_t address = base + vertexAt(index) * stride;
         if (!memory.isRangeCommitted(address, stride)) {
             return true;
@@ -550,7 +584,7 @@ constexpr std::size_t kViewportScale = vertex_program::kConstantBias - 38;
 constexpr std::size_t kViewportOffset = vertex_program::kConstantBias - 37;
 
 struct CachedProgram {
-    std::uint64_t commandsHash = 0;
+    std::vector<std::uint32_t> commands; // As read from the shader object.
     vertex_program::Program program;
     // Its instructions, shared with the draws that run it on the GPU.
     std::shared_ptr<const std::vector<std::uint32_t>> instructionWords;
@@ -569,17 +603,17 @@ const CachedProgram* shaderProgram(std::uint32_t handle) {
         !memory.isRangeCommitted(object + kShaderCommands, wordCount * 4)) {
         return nullptr;
     }
-    std::vector<std::uint32_t> words(wordCount);
-    std::memcpy(words.data(), memory.hostPointer(object + kShaderCommands), wordCount * 4);
-    const std::uint64_t hash = hashBytes(std::span<const std::uint8_t>(
-        reinterpret_cast<const std::uint8_t*>(words.data()), words.size() * 4));
-
+    // Compared with the commands read last time, in place: copying them
+    // first would cost more than the comparison.
+    const std::byte* commands = memory.hostPointer(object + kShaderCommands);
     CachedProgram& cached = programCache[handle];
-    if (cached.program.empty() || cached.commandsHash != hash) {
-        cached.program = vertex_program::Program::fromCommands(words);
+    if (cached.program.empty() || cached.commands.size() != wordCount ||
+        std::memcmp(cached.commands.data(), commands, wordCount * 4) != 0) {
+        cached.commands.resize(wordCount);
+        std::memcpy(cached.commands.data(), commands, wordCount * 4);
+        cached.program = vertex_program::Program::fromCommands(cached.commands);
         cached.instructionWords =
             std::make_shared<const std::vector<std::uint32_t>>(cached.program.instructionWords());
-        cached.commandsHash = hash;
         retricky::core::logDebug("direct3d", "Vertex shader " + hex(handle) + " has " +
                                                  std::to_string(cached.program.size()) +
                                                  " instructions");
@@ -787,9 +821,15 @@ void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, st
     }
 
     // Copy each stream's vertices from lowest to highest. The copy starts at
-    // a multiple of 4 bytes, as the GPU reads whole 4-byte words.
-    std::vector<std::uint32_t> streamCopyStart(gpu.streams.size(), 0);
-    std::vector<std::uint32_t> streamCopyOffset(gpu.streams.size(), 0);
+    // a multiple of 4 bytes, as the GPU reads whole 4-byte words. Worked out
+    // for every stream first, so the copy's memory is set aside only once.
+    static std::vector<std::uint32_t> streamCopyStart;
+    static std::vector<std::uint32_t> streamCopyBytes;
+    static std::vector<std::uint32_t> streamCopyOffset;
+    streamCopyStart.assign(gpu.streams.size(), 0);
+    streamCopyBytes.assign(gpu.streams.size(), 0);
+    streamCopyOffset.assign(gpu.streams.size(), 0);
+    std::size_t totalBytes = 0;
     for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
         std::uint32_t attributesEnd = 0; // How far into a vertex the attributes reach.
         for (const Attribute& attribute : gpu.attributes) {
@@ -809,9 +849,16 @@ void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, st
             return;
         }
         streamCopyStart[i] = copyStart;
-        streamCopyOffset[i] = static_cast<std::uint32_t>(draw->vertexData.size());
-        const std::byte* source = memory.hostPointer(copyStart);
-        draw->vertexData.insert(draw->vertexData.end(), source, source + paddedBytes);
+        streamCopyBytes[i] = paddedBytes;
+        streamCopyOffset[i] = static_cast<std::uint32_t>(totalBytes);
+        totalBytes += paddedBytes;
+    }
+    draw->vertexData.resize(totalBytes);
+    for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
+        if (streamCopyBytes[i] != 0) { // 0 for streams no attribute reads.
+            std::memcpy(draw->vertexData.data() + streamCopyOffset[i],
+                        memory.hostPointer(streamCopyStart[i]), streamCopyBytes[i]);
+        }
     }
 
     for (std::size_t a = 0; a < vertex_program::kInputCount; ++a) {
@@ -839,7 +886,9 @@ void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, st
         const std::uint32_t b = numbers[corner + 1];
         const std::uint32_t c = numbers[corner + 2];
         if (a != b && b != c && a != c) {
-            draw->indices.insert(draw->indices.end(), {a - lowest, b - lowest, c - lowest});
+            draw->indices.push_back(a - lowest);
+            draw->indices.push_back(b - lowest);
+            draw->indices.push_back(c - lowest);
         }
     }
     if (!draw->indices.empty()) {
@@ -890,19 +939,28 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     const std::uint32_t object = handle - 1;
     std::array<Attribute, vertex_program::kInputCount> attributes;
     std::uint32_t streamsUsed = 0;
+    const std::uint32_t attributeTable = object + kShaderAttributes;
+    if (!memory.isRangeCommitted(attributeTable,
+                                 vertex_program::kInputCount * kShaderAttributeSize)) {
+        return false;
+    }
     for (std::uint32_t i = 0; i < vertex_program::kInputCount; ++i) {
-        const std::uint32_t entry = object + kShaderAttributes + i * kShaderAttributeSize;
-        const std::uint32_t format = memory.read32(entry + 8);
-        attributes[i] = {memory.read32(entry), memory.read32(entry + 4), format & 0xF,
-                         (format >> 4) & 0xF};
+        // Each entry: stream, offset, format.
+        std::uint32_t entry[3];
+        std::memcpy(entry, memory.hostPointer(attributeTable + i * kShaderAttributeSize),
+                    sizeof(entry));
+        attributes[i] = {entry[0], entry[1], entry[2] & 0xF, (entry[2] >> 4) & 0xF};
         if (attributes[i].components != 0) {
             streamsUsed = std::max(streamsUsed, attributes[i].stream + 1);
         }
     }
 
     // The streams: those given with SetVertexShaderInput, else those set
-    // with SetStreamSource.
-    std::vector<Stream> streams = state.streams;
+    // with SetStreamSource. This list and the ones below are kept between
+    // draws so that their memory is reused; only one game thread draws at a
+    // time.
+    static std::vector<Stream> streams;
+    streams = state.streams;
     if (streams.empty()) {
         for (std::uint32_t i = 0; i < streamsUsed && i < kMaxStreams; ++i) {
             const std::uint32_t source = kStreamSources + i * kStreamSourceSize;
@@ -914,7 +972,8 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     }
 
     // Where each stream's vertices start.
-    std::vector<std::uint32_t> streamStart(streams.size(), 0);
+    static std::vector<std::uint32_t> streamStart;
+    streamStart.assign(streams.size(), 0);
     for (std::size_t i = 0; i < streams.size(); ++i) {
         if (streams[i].buffer == 0 || !memory.isRangeCommitted(streams[i].buffer, 8)) {
             return false;
@@ -934,14 +993,14 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
 
     // The vertices the triangles use. Each is run once, however many
     // triangles use it.
-    const std::vector<std::uint32_t> order = triangleOrder(primitive, count);
-    std::vector<std::uint32_t> numbers(order.size());
+    static std::vector<std::uint32_t> numbers;
+    triangleOrder(primitive, count, numbers);
     std::uint32_t lowest = 0xFFFFFFFFu;
     std::uint32_t highest = 0;
-    for (std::size_t i = 0; i < order.size(); ++i) {
-        numbers[i] = vertexAt(order[i]);
-        lowest = std::min(lowest, numbers[i]);
-        highest = std::max(highest, numbers[i]);
+    for (std::uint32_t& number : numbers) {
+        number = vertexAt(number); // From a position in the draw to a vertex number.
+        lowest = std::min(lowest, number);
+        highest = std::max(highest, number);
     }
     if (numbers.empty()) {
         return true;
@@ -1132,6 +1191,12 @@ void logFrameRate() {
                       milliseconds / static_cast<double>(std::max<std::uint64_t>(frames, 1)));
         return std::string(text);
     };
+    auto milliseconds = [](std::chrono::steady_clock::duration time) {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.1f",
+                      std::chrono::duration<double, std::milli>(time).count());
+        return std::string(text);
+    };
     auto perFrameCount = [frames](std::uint64_t total) {
         return std::to_string(total / std::max<std::uint64_t>(frames, 1));
     };
@@ -1144,7 +1209,8 @@ void logFrameRate() {
             ", waiting for the next frame " + perFrame(timeSpent.waiting) +
             "). Vertex programs per frame: " + perFrameCount(timeSpent.gpuProgramDraws) +
             " on the GPU, " + perFrameCount(timeSpent.processorProgramDraws) +
-            " on the processor (" + perFrameCount(timeSpent.processorVertices) + " vertices)");
+            " on the processor (" + perFrameCount(timeSpent.processorVertices) +
+            " vertices). Longest frame " + milliseconds(timeSpent.longestFrame) + " ms");
     timeSpent = {};
     intervalStart = now;
     framesAtStart = presentCount;
@@ -1231,6 +1297,7 @@ void replaced_SetRenderState_Simple(void) {
     GameCall call;
     constexpr std::uint32_t kMethodBits = 0x0003FFFF;
     state.chipSettings[call.ecx() & kMethodBits] = call.edx();
+    ++state.renderStateChanges;
     call.finish(0);
 }
 
@@ -1248,12 +1315,14 @@ void replaced_SetRenderState_FillMode(void) {
 void replaced_SetRenderState_ZEnable(void) {
     GameCall call;
     state.depthTest = call.argument(0) != 0;
+    ++state.renderStateChanges;
     call.finish(1);
 }
 // SetRenderState_StencilEnable(value).
 void replaced_SetRenderState_StencilEnable(void) {
     GameCall call;
     state.stencilTest = call.argument(0) != 0;
+    ++state.renderStateChanges;
     call.finish(1);
 }
 void replaced_SetRenderState_StencilFail(void) {
@@ -1267,6 +1336,9 @@ void replaced_Present(void) {
         drawBackBuffer();
         backBufferWritten = false;
     }
+    static std::chrono::steady_clock::time_point lastPresentEnd = std::chrono::steady_clock::now();
+    timeSpent.longestFrame =
+        std::max(timeSpent.longestFrame, std::chrono::steady_clock::now() - lastPresentEnd);
     logFrameRate();
     {
         // Waiting for the next frame's time; loading and sound go on meanwhile.
@@ -1274,6 +1346,7 @@ void replaced_Present(void) {
         Timer timer(timeSpent.waiting);
         game_window::present();
     }
+    lastPresentEnd = std::chrono::steady_clock::now();
     ++presentCount;
     call.finish(4);
 }

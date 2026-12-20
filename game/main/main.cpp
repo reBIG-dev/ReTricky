@@ -5,11 +5,14 @@
 //
 // Usage: retricky [--game-data <folder>] [--user-data <folder>] [--verbose]
 //   --game-data  The folder rtinstall extracted the disc into (default: game-data)
-//   --user-data  Where the game's hard disk lives: saves and cache (default: user-data)
+//   --user-data  Where the game's hard disk lives (saves and cache) and where compiled
+//                shaders are kept (default: user-data)
 //   --verbose    Also log every kernel call and file opened
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.
+
+#include "game_window.h"
 
 #include "retricky/core/build_info.h"
 #include "retricky/core/crash_handler.h"
@@ -128,6 +131,7 @@ int run(const Options& options) {
     const kernel::LoadedImage image = kernel::loadXbe(xbe, memory);
     kernel::installKernel(memory, xbe);
     kernel::mountFolders(options.gameData, options.userData);
+    game_window::setShaderCacheFolder(options.userData / "shader-cache");
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));

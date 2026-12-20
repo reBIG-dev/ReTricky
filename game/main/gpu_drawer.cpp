@@ -35,10 +35,11 @@ namespace {
 // Textures not used for this many frames are removed from the GPU.
 constexpr std::uint64_t kTextureUnusedFrames = 300;
 
-// At most this many pipelines for the vertex programs' own shaders are made
-// in one frame, as making one can take the GPU driver a while. Draws that
-// would need more use the general program shader for that frame.
-constexpr int kNewOwnShaderPipelinesPerFrame = 4;
+// At most this many pipelines for the shaders written for the game's own are
+// made in one frame, as making one can take the GPU driver several
+// milliseconds. Draws that would need more use the general shaders for that
+// frame.
+constexpr int kNewOwnShaderPipelinesPerFrame = 2;
 
 // How often the window's own timings are written to the log.
 constexpr std::chrono::seconds kStatisticsInterval(10);
@@ -65,6 +66,9 @@ struct WindowStatistics {
     std::uint64_t dataBytes = 0;      // Vertices, programs and constants uploaded.
     std::uint64_t textureUploads = 0;
     std::uint64_t textureBytes = 0;
+    double slowestFrame = 0; // Milliseconds, from preparing to submitted.
+    std::uint64_t newPipelines = 0;
+    double makingPipelines = 0; // Milliseconds, included in recording.
 };
 
 // The vertex layout the shaders read (screen.vert.hlsl).
@@ -443,7 +447,7 @@ class GpuDrawer final : public FrameDrawer {
         // shaders, to compare the two.
         if (programVertexShader_ != nullptr &&
             SDL_getenv("RETRICKY_NO_PROGRAM_SHADERS") == nullptr) {
-            programShaders_ = std::make_unique<ProgramShaderCache>(device_);
+            programShaders_ = std::make_unique<ProgramShaderCache>(device_, shaderCacheFolder());
             if (!programShaders_->start()) {
                 programShaders_.reset();
             }
@@ -512,6 +516,8 @@ class GpuDrawer final : public FrameDrawer {
         statistics_.preparing += millisecondsBetween(prepareStart, recordStart);
         statistics_.recording += millisecondsBetween(recordStart, recordEnd);
         statistics_.submitting += millisecondsBetween(recordEnd, drawEnd);
+        statistics_.slowestFrame =
+            std::max(statistics_.slowestFrame, millisecondsBetween(prepareStart, drawEnd));
         ++statistics_.frames;
         logStatisticsIfDue();
     }
@@ -640,7 +646,7 @@ class GpuDrawer final : public FrameDrawer {
         if (found != pipelines.end()) {
             return found->second;
         }
-        SDL_GPUGraphicsPipeline* pipeline = makePipeline(key, runsProgram);
+        SDL_GPUGraphicsPipeline* pipeline = timedMakePipeline(key, runsProgram);
         pipelines.emplace(key, pipeline);
         return pipeline;
     }
@@ -661,8 +667,22 @@ class GpuDrawer final : public FrameDrawer {
         ++newOwnShaderPipelines_;
         // Kept even if null, so that it is not tried again.
         SDL_GPUGraphicsPipeline* pipeline =
-            makePipeline(key.states, runsProgram, vertexShader, pixelShader);
+            timedMakePipeline(key.states, runsProgram, vertexShader, pixelShader);
         ownShaderPipelines_.emplace(key, pipeline);
+        return pipeline;
+    }
+
+    // makePipeline, adding the time it takes to the statistics: the GPU
+    // driver can take several milliseconds over a new pipeline, which shows
+    // as a stutter.
+    SDL_GPUGraphicsPipeline* timedMakePipeline(const RenderStates& states, bool runsProgram,
+                                               SDL_GPUShader* ownVertexShader = nullptr,
+                                               SDL_GPUShader* ownPixelShader = nullptr) {
+        const Clock::time_point start = Clock::now();
+        SDL_GPUGraphicsPipeline* pipeline =
+            makePipeline(states, runsProgram, ownVertexShader, ownPixelShader);
+        statistics_.makingPipelines += millisecondsBetween(start, Clock::now());
+        ++statistics_.newPipelines;
         return pipeline;
     }
 
@@ -1114,7 +1134,8 @@ class GpuDrawer final : public FrameDrawer {
             if (programShaders_) {
                 // Both are asked for, so both get queued if they are new.
                 SDL_GPUShader* vertexShader =
-                    runsProgram ? programShaders_->vertexShaderFor(batch.program->instructions)
+                    runsProgram ? programShaders_->vertexShaderFor(batch.program->instructions,
+                                                                   batch.program->attributes)
                                 : programShaders_->screenVertexShader();
                 SDL_GPUShader* pixelShader =
                     programShaders_->pixelShaderFor(batch.settings.pixelShader);
@@ -1235,20 +1256,22 @@ class GpuDrawer final : public FrameDrawer {
         }
         const double seconds = std::chrono::duration<double>(now - s.intervalStart).count();
         const auto frames = static_cast<double>(s.frames);
-        char text[480];
+        char text[640];
         std::snprintf(
             text, sizeof(text),
             "%.0f frames shown a second (ms per frame: waiting for the screen and GPU "
             "%.1f, preparing %.1f, recording %.1f, submitting %.1f). Per frame: %.0f batches "
             "(%.0f with shaders of their own), %.0f program draws, %.0f corners, %.0f KB of data, "
-            "%.1f texture uploads (%.0f KB); %zu textures on the GPU",
+            "%.1f texture uploads (%.0f KB); %zu textures on the GPU. Slowest frame %.0f ms; "
+            "%llu new pipelines took %.0f ms in all",
             frames / seconds, s.waitingForScreen / frames, s.preparing / frames,
             s.recording / frames, s.submitting / frames, static_cast<double>(s.batches) / frames,
             static_cast<double>(s.ownShaderDraws) / frames,
             static_cast<double>(s.programDraws) / frames, static_cast<double>(s.corners) / frames,
             static_cast<double>(s.dataBytes) / frames / 1024.0,
             static_cast<double>(s.textureUploads) / frames,
-            static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size());
+            static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size(), s.slowestFrame,
+            static_cast<unsigned long long>(s.newPipelines), s.makingPipelines);
         retricky::core::logInfo("window", text);
         s = WindowStatistics{};
     }

@@ -20,8 +20,18 @@ namespace vertex_program {
 // takes the same data and uniforms as program.vert.hlsl and gives the same
 // results. Empty if the program writes constants (the GPU cannot run those).
 //
+// attributeFormats, if given, holds for each of the 16 inputs its number type
+// and component count as (type << 8) | components, as every draw with this
+// shader will have them (components 0: the attribute's fixed value). The
+// shader is then smaller and quicker, both to compile and to run, but only
+// right for draws with those formats. If empty, any formats work.
+//
 // The shader's entry point is main. Its runProgram function, which returns
 // the output registers, can also be called from a test shader.
-std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords);
+std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
+                          std::span<const std::uint32_t> attributeFormats = {});
+
+// The inputs the program reads, one bit each (bit n for v n).
+std::uint32_t inputsRead(std::span<const std::uint32_t> instructionWords);
 
 } // namespace vertex_program

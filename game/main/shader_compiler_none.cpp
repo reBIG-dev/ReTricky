@@ -14,4 +14,8 @@ bool compile(const std::string& /*source*/, SDL_GPUShaderStage /*stage*/,
     return false;
 }
 
+std::string compilerVersion() {
+    return "none";
+}
+
 } // namespace shader_compiler

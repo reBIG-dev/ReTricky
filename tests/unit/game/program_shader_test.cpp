@@ -47,6 +47,23 @@ void readsOnlyTheInputsUsed() {
     CHECK(!contains(shader, "float4 v1 = "));
 }
 
+void readsGivenFormatsTheFixedWay() {
+    // Input 0: three floats (type 2); input 3: four bytes (type 0). Not
+    // read: input 1.
+    std::vector<std::uint32_t> formats(16, 0);
+    formats[0] = (2u << 8) | 3u;
+    formats[1] = (2u << 8) | 4u;
+    formats[3] = (0u << 8) | 4u;
+    const std::string shader = vertex_program::hlslShaderFor(twoInstructions(), formats);
+    CHECK(contains(shader, "float4 v0 = readAttributeAs(0u, vertexNumber, 2u, 3u);"));
+    CHECK(contains(shader, "float4 v3 = readAttributeAs(3u, vertexNumber, 0u, 4u);"));
+    CHECK(!contains(shader, "float4 v1 = "));
+}
+
+void listsTheInputsRead() {
+    CHECK(vertex_program::inputsRead(twoInstructions()) == ((1u << 0) | (1u << 3)));
+}
+
 void stopsAtTheLastInstruction() {
     std::vector<std::uint32_t> words = twoInstructions();
     const std::vector<std::uint32_t> extra(words.begin(), words.begin() + 4);
@@ -65,6 +82,8 @@ void writingConstantsGivesNoShader() {
 int main() {
     RUN_TEST(writesOneBlockPerInstruction);
     RUN_TEST(readsOnlyTheInputsUsed);
+    RUN_TEST(readsGivenFormatsTheFixedWay);
+    RUN_TEST(listsTheInputsRead);
     RUN_TEST(stopsAtTheLastInstruction);
     RUN_TEST(writingConstantsGivesNoShader);
     return simple_test::finish();

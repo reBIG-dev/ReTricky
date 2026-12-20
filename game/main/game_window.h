@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <vector>
 
@@ -143,6 +144,11 @@ struct ProgramDraw {
     std::array<float, kTextureStages> textureScaleU = {1, 1, 1, 1};
     std::array<float, kTextureStages> textureScaleV = {1, 1, 1, 1};
 };
+
+// Sets the folder where compiled shaders are saved, so that later runs of the
+// game need not compile them again. Call before anything is drawn; without
+// it nothing is saved.
+void setShaderCacheFolder(const std::filesystem::path& folder);
 
 // True if the window draws with the GPU and can take ProgramDraws. If not
 // (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),

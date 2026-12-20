@@ -270,6 +270,57 @@ a vertex program), give the same picture pixel for pixel as the general
 shaders. On the software GPU the random scene drew about four times faster.
 Unit test: tests/unit/game/combiner_shader_test.cpp.
 
+## Compiling the shaders sooner
+
+With the pixel shaders done, races ran at 50 to 60 frames a second on
+Windows, but a new vertex program still took 1 to 6.6 seconds to compile, and
+its draws used the slower general shader until then. Three changes:
+
+- **Fixed input formats.** The general vertex shader reads each input in
+  whatever format the draw gives (floats, bytes, packed normals), choosing at
+  run time. A program's own shader is now written for the formats its draws
+  use, so each input is read one fixed way, which is much less code for the
+  compiler. The formats are part of the shader's key (only those of inputs the
+  program reads), so a program drawn with two different vertex layouts gets
+  two shaders.
+- **Several compiles at once.** Up to four worker threads (half the
+  processor's cores, at least one) compile shaders side by side.
+- **Saved shaders.** Each compiled shader is saved in
+  `user-data/shader-cache`, named by a hash of the compiler version, the
+  shader stage and the HLSL source, and read back the next time it is needed
+  instead of being compiled again. A change to how ReTricky writes a shader
+  changes its source, so old files are simply not used; the folder can be
+  deleted at any time. The log says how many saved shaders were read back.
+
+Checked in the GPU test program: the pictures with fixed formats, with saved
+shaders read back, and with the general shaders are the same pixel for pixel,
+and a second run compiles nothing.
+
+## Less work per draw on the processor
+
+In busy races the game thread spent 9 to 10 ms a frame handing about 1,000
+draws to the window, enough to drop the game below 60 frames a second at
+times. Measured on the Linux VM, the time was spread thinly: copying and
+hashing the vertex program's commands on every draw, reading the pixel
+shader's 60 words one at a time, working out the render states from the
+settings map, checking every texture's whole memory range even when it was
+already checked that frame, and a few short-lived lists per draw. Now:
+
+- a program's commands are compared with the copy from last time in place;
+- the pixel shader's settings are compared and copied in one go;
+- the render states are only worked out again after a setting changes;
+- a texture already checked this frame is found before anything else is read;
+- the lists a draw needs are kept between draws, and each draw's vertex data
+  is set aside in one piece.
+
+On the VM's title screen this halved the time per draw (about 24 to 12
+microseconds there; a Windows PC is several times faster). The `direct3d` log
+line now also gives the longest frame in each 10 seconds, and the `window`
+line the slowest frame and the time spent making new pipelines, to find the
+cause of the occasional short stutter. At most two new pipelines are made per
+frame (it was four), as making one can take the GPU driver several
+milliseconds.
+
 ## Wider screens
 
 Running the vertex programs on the CPU also gives one place to widen the
@@ -391,3 +442,7 @@ were moved out of an array (see Pixel shader registers).
 A test with a small window then showed the cost is per pixel, so each pixel
 shader now gets a shader of its own too (see Each pixel shader its own
 shader).
+Then the GPU waited about 0.2 ms a frame, so the work moved to the
+processor side: shaders compile sooner and are saved (see Compiling the
+shaders sooner), and each draw costs less (see Less work per draw on the
+processor).

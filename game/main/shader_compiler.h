@@ -33,4 +33,8 @@ bool available(SDL_GPUDevice* device, std::string& how);
 bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader& compiled,
              std::string& error);
 
+// Names the compiler and the settings it compiles with. Compiled shaders
+// saved on disk are only reused while this stays the same.
+std::string compilerVersion();
+
 } // namespace shader_compiler

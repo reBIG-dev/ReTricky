@@ -437,6 +437,16 @@ glare brighter the more it saw. `--no-sun-glare` switches the glare off by
 answering every test with 0 pixels (visibilityTestResult in
 replaced_direct3d.cpp), as if the sun were behind a mountain.
 
+Both the test square and the glare's rays are flat draws (w = 1), placed
+where the game worked out the sun to be on its own 640 x 480 screen. On wide
+screens they would stay put while the 3D scene is stretched, so the glare
+shone from the wrong place and the test counted the wrong pixels (the glare
+flickered at 32:9). Draws made by the two game functions that draw them
+(0x001000E0 for the test, 0x00100B60 for the rays, told apart by the return
+address on the stack) are stretched like the 3D scene, by widening the
+viewport constants their programs use. The test's box and pixel count stay
+in the game's own pixels, as before.
+
 ## Drawing on the GPU
 
 The window draws through the SDL3 GPU API (game/main/gpu_drawer.cpp):

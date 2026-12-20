@@ -1312,6 +1312,46 @@ template <typename Work> void runInParallel(std::size_t count, Work& work) {
     }
 }
 
+// ---- The sun's glare on wide screens ----
+//
+// The game draws the sun's glare, and the small square it tests to see how
+// much of the sun is in view, flat (w = 1), at the place on its own 640 x 480
+// screen where it worked out the sun to be. On wide screens the 3D scene is
+// stretched out from the middle (see game_window::sceneStretch), so these
+// draws are stretched the same way, or the glare would shine from the wrong
+// place and the test would look at the wrong pixels.
+
+// The game functions that make these draws: they call the draw functions
+// themselves, so the return address on the stack tells them apart.
+struct GameFunction {
+    std::uint32_t start;
+    std::uint32_t end;
+};
+constexpr GameFunction kSunTest = {0x001000E0, 0x001001E4};  // The visibility test square.
+constexpr GameFunction kSunGlare = {0x00100B60, 0x00100C09}; // The rays of the glare.
+
+bool drawnForTheSun() {
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    const std::uint32_t returnAddress = GameCall::memory().read32(registers.esp);
+    for (const GameFunction& function : {kSunTest, kSunGlare}) {
+        if (returnAddress >= function.start && returnAddress < function.end) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Changes the viewport constants so that the draw's flat positions come out
+// stretched from the middle of the screen, as the 3D scene is.
+void stretchLikeTheScene() {
+    const float stretch = game_window::sceneStretch();
+    const float middle = 320.0f; // The middle of the game's 640 pixels.
+    state.constants[kViewportScale].x *= stretch;
+    state.constants[kViewportOffset].x =
+        (state.constants[kViewportOffset].x - middle) * stretch + middle;
+}
+
 // Draws one draw call through the current vertex shader's program. Returns
 // false if the draw is not one this can handle yet.
 template <typename VertexNumber>
@@ -1420,6 +1460,11 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         test.top = visibilityTest.top;
         test.right = visibilityTest.right;
         test.bottom = visibilityTest.bottom;
+    }
+    // After the visibility test above, which works in the game's own
+    // (squeezed) pixels: the window stretches its box itself.
+    if (game_window::sceneStretch() != 1.0f && drawnForTheSun()) {
+        stretchLikeTheScene();
     }
 
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {

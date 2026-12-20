@@ -471,6 +471,14 @@ panel's bars carry on in their own colours (drawToScreenEdges in
 replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
 only.
 
+A TV did not show the border, so by default the menus (outside races) are
+shown 480 / 436 times larger, from the middle of the screen, through the
+viewport constants they are placed with (zoomFromTheMiddle): their panels
+then reach the top and bottom of the screen, as they did on a TV, and only
+the sides are filled in. `--full-menus` shows them whole and fills in the
+border instead. Each area reaches 1.5 game pixels over the picture's edge,
+covering the thin frame some pictures have there, which showed as a seam.
+
 These areas are drawn from vertices worked out on the processor, in among
 draws whose programs the GPU runs. SDL's Direct3D 12 drawer takes the
 distance between vertices from the pipeline in use when a vertex buffer is

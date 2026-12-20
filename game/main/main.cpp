@@ -15,6 +15,8 @@
 //   --no-sun-glare    Do not draw the sun's glare
 //   --show-screen-edge  Also draw the menu pieces the game parks at the top and bottom
 //                       edge between screens (a TV hides them)
+//   --full-menus  Show the menus whole, filling in the border round their panels,
+//                 instead of a little larger with that border off the screen as on a TV
 //   --log-flat-draws  Log where the menus and HUD are drawn, once every 20 seconds
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
@@ -60,6 +62,7 @@ struct Options {
     float hudAspectRatio = 4.0f / 3.0f;
     bool sunGlare = true;
     bool showScreenEdge = false;
+    bool fullMenus = false;
     bool logFlatDraws = false;
 };
 
@@ -89,6 +92,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.unlockEverything = true;
         } else if (argument == "--show-screen-edge") {
             options.showScreenEdge = true;
+        } else if (argument == "--full-menus") {
+            options.fullMenus = true;
         } else if (argument == "--no-sun-glare") {
             options.sunGlare = false;
         } else if (argument == "--log-flat-draws") {
@@ -107,7 +112,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
                                  "[--verbose] [--unlock-everything] [--aspect <width:height>] "
                                  "[--hud-aspect <width:height>|full] [--no-sun-glare] "
-                                 "[--show-screen-edge] [--log-flat-draws]\n");
+                                 "[--show-screen-edge] [--full-menus] [--log-flat-draws]\n");
             return false;
         }
     }
@@ -197,6 +202,7 @@ int run(const Options& options) {
     }
     game_window::setSunGlare(options.sunGlare);
     game_window::setScreenEdgeHidden(!options.showScreenEdge);
+    game_window::setMenusCroppedLikeTv(!options.fullMenus);
     if (!options.sunGlare) {
         core::logInfo("main", "The sun's glare is off");
     }

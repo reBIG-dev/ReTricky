@@ -1398,6 +1398,7 @@ struct TwoDPiece {
     FlatExtent extent;
     bool hidden = false;
     float move = 0; // Game pixels to the right (negative: to the left).
+    float zoom = 1; // How much larger it is shown, from the middle of the screen.
     // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
     bool reachRight = false;
@@ -1526,6 +1527,23 @@ constexpr float kPanelTop = 22.0f;
 constexpr float kPanelBottom = 458.0f;
 constexpr float kPanelEdgeTolerance = 1.0f;
 
+// A TV shows a little less than the whole picture, so the game's menus left
+// a border round their panels. Shown this much larger, the panels reach the
+// top and bottom of the screen, as they did on a TV (unless --full-menus).
+constexpr float kMenuZoomLikeTv = 480.0f / (kPanelBottom - kPanelTop);
+
+// Makes a flat draw larger by the given amount, from the middle of the
+// game's 640 x 480 screen, through the viewport constants it is placed with.
+void zoomFromTheMiddle(float zoom) {
+    const vertex_program::Vector middle{320.0f, 240.0f, 0.0f, 0.0f};
+    vertex_program::Vector& scale = state.constants[kViewportScale];
+    vertex_program::Vector& offset = state.constants[kViewportOffset];
+    scale.x *= zoom;
+    scale.y *= zoom;
+    offset.x = (offset.x - middle.x) * zoom + middle.x;
+    offset.y = (offset.y - middle.y) * zoom + middle.y;
+}
+
 void reachScreenEdgesIfPanel(TwoDPiece& piece) {
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
     piece.reachLeft = near(piece.extent.left, kPanelLeft);
@@ -1548,6 +1566,9 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     if (!drawnForTheRace()) {
         if (!letters) {
             reachScreenEdgesIfPanel(piece);
+        }
+        if (game_window::menusCroppedLikeTv()) {
+            piece.zoom = kMenuZoomLikeTv;
         }
         return;
     }
@@ -1611,6 +1632,9 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     if (currentPiece.hidden) {
         return nullptr;
     }
+    if (currentPiece.zoom != 1.0f) {
+        zoomFromTheMiddle(currentPiece.zoom);
+    }
     state.constants[kViewportOffset].x += currentPiece.move;
     return &currentPiece;
 }
@@ -1660,11 +1684,15 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
         return;
     }
 
+    // The piece's edges where it is shown (the corners above are), and
+    // whether this part lies at them.
+    auto shownX = [&piece](float x) { return (x - 320.0f) * piece.zoom + 320.0f + piece.move; };
+    auto shownY = [&piece](float y) { return (y - 240.0f) * piece.zoom + 240.0f; };
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
-    const bool toLeft = piece.reachLeft && near(left, piece.extent.left);
-    const bool toRight = piece.reachRight && near(right, piece.extent.right);
-    const bool toTop = piece.reachTop && near(top, piece.extent.top);
-    const bool toBottom = piece.reachBottom && near(bottom, piece.extent.bottom);
+    const bool toLeft = piece.reachLeft && near(left, shownX(piece.extent.left));
+    const bool toRight = piece.reachRight && near(right, shownX(piece.extent.right));
+    const bool toTop = piece.reachTop && near(top, shownY(piece.extent.top));
+    const bool toBottom = piece.reachBottom && near(bottom, shownY(piece.extent.bottom));
 
     // The look of the picture at a point, given as fractions of the way
     // across (from left to right) and down (from top to bottom).
@@ -1702,10 +1730,15 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
     };
 
     // The screen around the picture in three columns and three rows; the
-    // middle one is the picture itself.
+    // middle one is the picture itself. The areas reach a little over the
+    // picture's edge, covering the thin frame some pictures have there,
+    // which would otherwise show as a seam.
+    constexpr float kOverEdge = 1.5f; // Game pixels.
     const float margin = game_window::sideMargin();
-    const float columns[4] = {-margin, left, right, 640.0f + margin};
-    const float rows[4] = {0.0f, top, bottom, 480.0f};
+    const float columns[4] = {-margin, toLeft ? left + kOverEdge : left,
+                              toRight ? right - kOverEdge : right, 640.0f + margin};
+    const float rows[4] = {0.0f, toTop ? top + kOverEdge : top,
+                           toBottom ? bottom - kOverEdge : bottom, 480.0f};
     const bool columnUsed[3] = {toLeft, true, toRight};
     const bool rowUsed[3] = {toTop, true, toBottom};
     std::vector<game_window::Vertex> triangles;

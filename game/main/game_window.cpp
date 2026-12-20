@@ -189,6 +189,7 @@ std::atomic<int> pictureWidthInGamePixels = kGameWidth;
 float hudAspectRatio = 4.0f / 3.0f;
 bool sunGlare = true;
 bool screenEdge = true; // Hidden.
+bool menusCropped = true;
 bool flatDrawsLogged = false;
 
 void setAspectRatio(float widthOverHeight) {
@@ -220,6 +221,14 @@ void setScreenEdgeHidden(bool hidden) {
 
 bool screenEdgeHidden() {
     return screenEdge;
+}
+
+void setMenusCroppedLikeTv(bool cropped) {
+    menusCropped = cropped;
+}
+
+bool menusCroppedLikeTv() {
+    return menusCropped;
 }
 
 void setSunGlare(bool shown) {

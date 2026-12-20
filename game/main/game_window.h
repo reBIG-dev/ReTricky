@@ -245,6 +245,12 @@ float hudMove();
 void setScreenEdgeHidden(bool hidden);
 bool screenEdgeHidden();
 
+// Whether the menus are shown a little larger, so the border round their
+// panels that a TV would not show is off the screen, as on a TV (they are
+// unless switched off). Otherwise the border is filled in.
+void setMenusCroppedLikeTv(bool cropped);
+bool menusCroppedLikeTv();
+
 // Whether the sun's glare is drawn (it is unless switched off). The game
 // makes the glare brighter the more of the sun it can see; with the glare
 // off, ReTricky tells it none of the sun can be seen.

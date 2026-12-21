@@ -61,7 +61,7 @@ The launcher never patches the game while it runs. Before launch it writes:
 It then starts the game with `--settings <path> --loadplan <path> --gamelink <endpoint>`.
 The game can also be run without the launcher: it falls back to defaults and an empty load plan, and logs that it did so.
 
-For now (2026-12-21), before the launcher and the per-user settings folder exist, the game reads `user-data/game.toml` itself, written with the defaults if missing (docs/game/settings.md). Command-line options win over it.
+For now (2026-12-21), before the per-user settings folder exists, the game reads `user-data/game.toml` itself, written with the defaults if missing (docs/game/settings.md); command-line options win over it. The first launcher, `retricky-launcher` beside the game `retricky` (the names above come later), edits that same file through the shared `settings/` library and starts the game with `--game-data` and `--user-data` (docs/launcher.md).
 
 ### 3.2 Game ↔ launcher: GameLink IPC
 A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON. Full spec: `docs/phase0/07-discord-rich-presence.md` §3.

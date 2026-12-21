@@ -37,7 +37,7 @@ if errorlevel 1 goto failed
 
 echo.
 echo [2/3] Configuring...
-cmake --preset windows-msvc-release -DRETRICKY_BUILD_GAME=ON
+cmake --preset windows-msvc-release -DRETRICKY_BUILD_GAME=ON -DRETRICKY_BUILD_LAUNCHER=ON
 if errorlevel 1 goto failed
 
 echo.
@@ -61,6 +61,16 @@ if errorlevel 8 (
 :dist_without_game_data
 copy /y build\windows-msvc-release\game\retricky.exe dist\ >nul
 if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc-release\game\retricky.pdb dist\ >nul
+rem The launcher, its screens, and the licences of the libraries it is built with.
+copy /y build\windows-msvc-release\launcher\retricky-launcher.exe dist\ >nul
+if exist build\windows-msvc-release\launcher\retricky-launcher.pdb copy /y build\windows-msvc-release\launcher\retricky-launcher.pdb dist\ >nul
+robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL /NJH /NJS /NP >nul
+if not exist dist\licences mkdir dist\licences
+copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\RmlUi.txt >nul
+copy /y build\windows-msvc-release\_deps\freetype-src\docs\FTL.TXT dist\licences\FreeType.txt >nul
+copy /y build\windows-msvc-release\_deps\sdl3-src\LICENSE.txt dist\licences\SDL3.txt >nul
+rem The launcher shows the latest changes in its Release Notes panel.
+git log -15 --format=%%s > dist\release-notes.txt 2>nul
 > dist\start-retricky.bat echo @echo off
 >> dist\start-retricky.bat echo cd /d "%%~dp0"
 >> dist\start-retricky.bat echo retricky.exe --game-data game-data
@@ -77,7 +87,10 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 >> dist\README.txt echo.
 >> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
 >> dist\README.txt echo game-data comes from your own disc: never share this folder.
->> dist\README.txt echo Start the game with start-retricky.bat. Saves go into user-data, logs into logs.
+>> dist\README.txt echo Start ReTricky with retricky-launcher.exe: change the settings there and press
+>> dist\README.txt echo Play Game. The settings are kept in user-data\game.toml.
+>> dist\README.txt echo start-retricky.bat starts the game without the launcher. Saves go into
+>> dist\README.txt echo user-data, logs into logs.
 >> dist\README.txt echo For testing, start-retricky-unlocked.bat starts it with every track, rider, outfit
 >> dist\README.txt echo and board unlocked. Your save is not changed.
 >> dist\README.txt echo start-retricky-16x9.bat does the same on a 16:9 screen. For another shape,
@@ -87,6 +100,7 @@ if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc
 
 echo.
 echo Build finished: build\windows-msvc-release\game\retricky.exe
+echo and the launcher, build\windows-msvc-release\launcher\retricky-launcher.exe
 echo Ready to copy to another PC of yours: the dist folder
 
 if /i "%~1"=="run" (

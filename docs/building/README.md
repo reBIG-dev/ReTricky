@@ -84,6 +84,11 @@ it needs an internet connection once. On Linux, SDL3 needs the usual window
 system development packages first; see
 https://wiki.libsdl.org/SDL3/README-linux#build-dependencies
 
+The launcher (`launcher/`, the settings screen and Play button) builds when
+`-DRETRICKY_BUILD_LAUNCHER=ON` is given, as `build-game.bat` does. It downloads
+RmlUi (from its Git repository, so Git must be installed) and FreeType the
+first time as well. See docs/launcher.md.
+
 After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4
 for you, as an optimised build (preset `windows-msvc-release`, in
 `build\windows-msvc-release`; the plain `windows-msvc` preset is a debug build and

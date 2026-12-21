@@ -1,0 +1,174 @@
+/* The launcher's look: orange and bold italic, like the game's own menus.
+   Sizes are in dp: one dp is one pixel of a 1280 x 720 window, so the
+   screens grow and shrink with the window. */
+
+/* RmlUi has no built-in styles: say how each element is laid out. */
+body, div, h1, p {
+    display: block;
+}
+
+body {
+    width: 100%;
+    height: 100%;
+    font-family: "ReTricky Body";
+    font-size: 20dp;
+    color: #ffffff;
+    font-effect: outline(2dp #0b2768);
+}
+
+/* Big titles and buttons use the display font: bold italic. */
+h1, .button, .tab, .row-name, .row-value, .arrow, .quote {
+    font-family: "ReTricky Display";
+    font-style: italic;
+    font-weight: bold;
+}
+
+/* See-through panels, as in the mockups. */
+.panel {
+    position: absolute;
+    background-color: #7a2e0070;
+    border: 1dp #ffffff30;
+    border-radius: 14dp;
+    padding: 18dp 24dp;
+}
+
+/* The ReTricky logo and the quote under it, top right. */
+#logo {
+    position: absolute;
+    top: 105dp;
+    right: 70dp;
+    width: 530dp;
+    height: 70dp;
+}
+.quote {
+    position: absolute;
+    top: 185dp;
+    right: 70dp;
+    width: 620dp;
+    text-align: right;
+    font-size: 19dp;
+}
+
+/* A line shown when something needs the player's attention. */
+#status {
+    position: absolute;
+    bottom: 24dp;
+    right: 40dp;
+    width: 760dp;
+    text-align: right;
+    font-size: 19dp;
+    color: #fff3b0;
+}
+
+/* Home screen. */
+#notes {
+    left: 30dp;
+    top: 22dp;
+    width: 250dp;
+    height: 392dp;
+    overflow: hidden auto;
+}
+#notes h1 {
+    font-size: 22dp;
+    margin-bottom: 10dp;
+}
+#notes p {
+    font-size: 15dp;
+    margin-bottom: 6dp;
+}
+#menu {
+    left: 30dp;
+    top: 470dp;
+    width: 250dp;
+    height: 160dp;
+    padding-top: 34dp;
+    text-align: center;
+}
+.button {
+    display: block;
+    font-size: 28dp;
+    padding: 6dp 0;
+    cursor: pointer;
+    text-transform: uppercase;
+}
+.button:hover {
+    color: #ffd23a;
+}
+
+/* Settings screen. */
+#title {
+    position: absolute;
+    left: 60dp;
+    top: 18dp;
+    font-size: 86dp;
+    text-transform: uppercase;
+    font-effect: outline(4dp #0b2768);
+}
+#settings {
+    left: 30dp;
+    top: 125dp;
+    width: 520dp;
+    height: 540dp;
+}
+#tabs {
+    margin-bottom: 18dp;
+}
+.tab {
+    display: inline-block;
+    font-size: 22dp;
+    margin-right: 26dp;
+    cursor: pointer;
+    text-transform: uppercase;
+}
+.tab:hover, .tab.chosen {
+    color: #ffd23a;
+}
+.row {
+    height: 40dp;
+    line-height: 40dp;
+    border-bottom: 1dp #ffffff30;
+}
+.row-name {
+    float: left;
+    font-size: 19dp;
+}
+.row-choice {
+    float: right;
+}
+.row-value {
+    display: inline-block;
+    width: 170dp;
+    text-align: center;
+    font-size: 19dp;
+    cursor: pointer;
+}
+.arrow {
+    display: inline-block;
+    width: 22dp;
+    text-align: center;
+    font-size: 19dp;
+    cursor: pointer;
+}
+.row-value:hover, .arrow:hover {
+    color: #ffd23a;
+}
+#note {
+    position: absolute;
+    left: 24dp;
+    right: 24dp;
+    bottom: 70dp;
+    height: 80dp;
+    font-size: 16dp;
+    color: #fff3d0;
+}
+#settings-buttons {
+    position: absolute;
+    left: 24dp;
+    right: 24dp;
+    bottom: 14dp;
+}
+#settings-buttons .button {
+    display: inline-block;
+    font-size: 24dp;
+    margin-right: 30dp;
+}

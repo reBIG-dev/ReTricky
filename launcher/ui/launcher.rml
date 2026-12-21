@@ -1,0 +1,55 @@
+<!-- The launcher's two screens: home, and the game's settings. Which one shows
+     is chosen by "page" in the launcher's data (launcher/launcher_screens.cpp). -->
+<rml>
+<head>
+    <title>ReTricky</title>
+    <link type="text/rcss" href="launcher.rcss"/>
+</head>
+<body data-model="launcher">
+
+    <img id="logo" src="retricky-logo.png"/>
+    <p class="quote">{{quote}}</p>
+
+    <!-- Home -->
+    <div data-if="page == 'home'">
+        <div id="notes" class="panel">
+            <h1>Release Notes:</h1>
+            <p data-for="line : notes">{{line}}</p>
+        </div>
+        <div id="menu" class="panel">
+            <p class="button" data-event-click="play">Play Game</p>
+            <p class="button" data-event-click="show('settings')">Settings</p>
+            <p class="button" data-event-click="quit">Quit</p>
+        </div>
+    </div>
+
+    <!-- Settings -->
+    <div data-if="page == 'settings'">
+        <h1 id="title">Settings</h1>
+        <div id="settings" class="panel">
+            <div id="tabs">
+                <p class="tab" data-class-chosen="tab == 'display'"
+                   data-event-click="choose_tab('display')">Display</p>
+                <p class="tab" data-class-chosen="tab == 'game'"
+                   data-event-click="choose_tab('game')">Game</p>
+            </div>
+            <div class="row" data-for="row : rows" data-event-mouseover="point_at(it_index)">
+                <p class="row-name">{{row.name}}:</p>
+                <p class="row-choice">
+                    <span class="arrow" data-event-click="change(it_index, -1)">‹</span>
+                    <span class="row-value" data-event-click="change(it_index, 1)">{{row.value}}</span>
+                    <span class="arrow" data-event-click="change(it_index, 1)">›</span>
+                </p>
+            </div>
+            <p id="note">{{note}}</p>
+            <div id="settings-buttons">
+                <p class="button" data-event-click="show('home')">Back</p>
+                <p class="button" data-event-click="reset">Defaults</p>
+                <p class="button" data-event-click="play">Play</p>
+            </div>
+        </div>
+    </div>
+
+    <p id="status">{{status}}</p>
+</body>
+</rml>

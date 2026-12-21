@@ -5,8 +5,10 @@ file is missing it writes one with the defaults, each with a line saying what
 it does. Options given on the command line win over the file, so a shortcut
 such as `start-retricky-16x9.bat` still works.
 
-The launcher will edit this same file; until then it can be edited by hand
-with any text editor.
+The launcher's settings screen edits this same file (docs/launcher.md); it can
+also be edited by hand with any text editor. Both the game and the launcher
+read and write it through `settings/` (GameSettings), where each setting's
+name, default and note are written down once.
 
 ## What is in it
 

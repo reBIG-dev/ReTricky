@@ -108,3 +108,9 @@ The owner will not pay for an Apple Developer account or a Windows certificate.
 ## D-010 Read the owner's existing OpenTricky mod formats — Approved (2026-12-14)
 
 ReTricky's mod core reads, through its own code, the package formats from the owner's OpenTricky branches (`texture.json` packageFormat 1/2, Slopesmith map folders, music packs), so existing mods work without repackaging. A `retricky-mod.toml` manifest is optional for these "legacy" packages: missing metadata is derived from their own JSON. See docs/phase0/11.
+
+---
+
+## D-011 FreeType for the launcher's text — Approved (2026-12-21)
+
+RmlUi draws text through FreeType. FreeType is offered under two licences; ReTricky uses the FreeType Licence (FTL), a BSD-style licence that asks for a credit in the documentation and works with GPL-3.0-or-later. Like SDL3, it is downloaded and built with the launcher, never kept in the repository. No font is shipped: the launcher uses fonts that come with the computer, or ones the player puts in their theme folder.

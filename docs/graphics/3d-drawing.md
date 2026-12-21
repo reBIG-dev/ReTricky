@@ -421,7 +421,10 @@ Still to do: SDL's simple renderer (no GPU) always draws at 4:3.
 The HUD is meant to get a shape of its own (4:3, 16:9, 21:9 or the whole
 screen), separate from the screen's. Moving it means telling its parts apart
 from the menus, which are drawn the same way. `--log-flat-draws` logs the flat
-draws (w = 1) of one frame every 20 seconds: where each is on the 640 x 480
+draws (w = 1) of one frame every 20 seconds, and of a frame whose number of
+draw calls changed a lot from the one before (a new screen, at most once a
+second, so brief screens such as the course screen while a race loads are
+caught): where each is on the 640 x 480
 screen, its vertex shader and texture, and the game code addresses on the
 stack when it was drawn. On the title screen every letter of the menu text is
 a draw of its own through vertex shader 002E36F1, all from the same game
@@ -490,7 +493,15 @@ area reaching over the edge darkened it twice, showing a line down the
 screen there. Beside the race's menus the bars above and below the dark band
 carry on only from their yellow line inwards (from 58% of the way down the
 top bar, to 52% of the way down the bottom one), leaving out the dark
-see-through strip outside the line. Thin lines along a panel
+see-through strip outside the line.
+
+Shown larger like a TV, the list of buttons at the bottom right of the
+menus (select, previous, options: text from x = 506, button pictures ending
+at 591, from y = 378) crowds the line across the bottom panel, which it
+already reached into. Pieces of it (each line within x 495 to 600, y 370 to
+450, at most 25 high) are shown at 75% from the point (591, 456), so the
+list sits under the line (zoomFrom in replaced_direct3d.cpp). `--full-menus`
+leaves it as the game drew it. Thin lines along a panel
 (at most 12 pixels high and 60 wide) may start up to 8 pixels in from its
 edge and still reach out, as the border lines of the yellow course screen
 do.

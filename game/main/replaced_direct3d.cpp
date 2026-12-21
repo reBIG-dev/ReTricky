@@ -658,16 +658,32 @@ void triangleOrder(std::uint32_t primitive, std::uint32_t count,
 // HUD and text) of one frame every 20 seconds are logged: where each one is
 // on the game's 640 x 480 screen, and the game code addresses on the stack
 // when it was drawn, which tell apart the parts of the game that drew it.
+// So that screens shown only briefly (such as the course screen while a
+// race loads) are logged too, a frame is also logged when the number of draw
+// calls changes a lot from one frame to the next, at most once a second.
 
 struct FlatDrawLog {
     bool thisFrame = false; // Logging the draws of the frame being drawn.
     int drawsLogged = 0;
     std::chrono::steady_clock::time_point nextFrameAt{};
+    // Draw calls in the frame being drawn and the one before.
+    int drawCalls = 0;
+    int drawCallsLastFrame = 0;
+    std::chrono::steady_clock::time_point nextChangeLoggedAt{};
 };
 FlatDrawLog flatDrawLog;
 
 constexpr std::chrono::seconds kTimeBetweenLoggedFrames{20};
+constexpr std::chrono::seconds kTimeBetweenLoggedChanges{1};
 constexpr int kMostFlatDrawsLoggedPerFrame = 400;
+
+// True if the number of draw calls changed enough between two frames to be a
+// new screen.
+bool looksLikeNewScreen(int drawCalls, int drawCallsBefore) {
+    constexpr int kSmallestChange = 10;
+    const int change = std::abs(drawCalls - drawCallsBefore);
+    return change >= std::max(kSmallestChange, drawCallsBefore / 5);
+}
 
 // Called at each Present: ends the logged frame, and picks the next one.
 void startOrEndFlatDrawLog() {
@@ -681,10 +697,18 @@ void startOrEndFlatDrawLog() {
         flatDrawLog.thisFrame = false;
     }
     const auto now = std::chrono::steady_clock::now();
-    if (now >= flatDrawLog.nextFrameAt) {
+    const bool newScreen =
+        looksLikeNewScreen(flatDrawLog.drawCalls, flatDrawLog.drawCallsLastFrame) &&
+        now >= flatDrawLog.nextChangeLoggedAt;
+    flatDrawLog.drawCallsLastFrame = flatDrawLog.drawCalls;
+    flatDrawLog.drawCalls = 0;
+    if (now >= flatDrawLog.nextFrameAt || newScreen) {
         flatDrawLog.thisFrame = true;
         flatDrawLog.drawsLogged = 0;
-        flatDrawLog.nextFrameAt = now + kTimeBetweenLoggedFrames;
+        flatDrawLog.nextChangeLoggedAt = now + kTimeBetweenLoggedChanges;
+        if (!newScreen) {
+            flatDrawLog.nextFrameAt = now + kTimeBetweenLoggedFrames;
+        }
         retricky::core::logInfo("direct3d",
                                 "Flat draws of frame " + std::to_string(presentCount + 1) + ":");
     }
@@ -1397,8 +1421,9 @@ struct TwoDPiece {
     bool flat = false;
     FlatExtent extent;
     bool hidden = false;
-    float move = 0; // Game pixels to the right (negative: to the left).
-    float zoom = 1; // How much larger it is shown, from the middle of the screen.
+    float move = 0;   // Game pixels to the right (negative: to the left).
+    float zoom = 1;   // How much larger it is shown, from the middle of the screen.
+    float shrink = 1; // How much smaller it is shown, from kButtonListCorner.
     bool inRace = false;
     // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
@@ -1566,16 +1591,37 @@ constexpr float kPanelEdgeTolerance = 1.0f;
 // top and bottom of the screen, as they did on a TV (unless --full-menus).
 constexpr float kMenuZoomLikeTv = 480.0f / (kPanelBottom - kPanelTop);
 
-// Makes a flat draw larger by the given amount, from the middle of the
-// game's 640 x 480 screen, through the viewport constants it is placed with.
-void zoomFromTheMiddle(float zoom) {
-    const vertex_program::Vector middle{320.0f, 240.0f, 0.0f, 0.0f};
+// The list of buttons at the bottom right of the menus (select, previous,
+// options) starts above the line across the bottom panel. Shown larger like
+// a TV, it crowds that line, so it is shown smaller, from its bottom right
+// corner, to fit under it. It lies within this box (the lines of text start
+// at x = 506 or more, the button pictures end at 591).
+constexpr FlatExtent kButtonList = {495.0f, 600.0f, 370.0f, 450.0f};
+constexpr float kButtonListShrink = 0.75f;
+constexpr float kButtonListCornerX = 591.0f;
+constexpr float kButtonListCornerY = 456.0f;
+constexpr float kButtonListLineHeight = 25.0f;
+
+bool inButtonList(const FlatExtent& extent) {
+    return extent.left >= kButtonList.left && extent.right <= kButtonList.right &&
+           extent.top >= kButtonList.top && extent.bottom <= kButtonList.bottom &&
+           extent.bottom - extent.top <= kButtonListLineHeight;
+}
+
+// Makes a flat draw larger (or smaller) by the given amount, from the given
+// point of the game's 640 x 480 screen, through the viewport constants it is
+// placed with.
+void zoomFrom(float zoom, float x, float y) {
     vertex_program::Vector& scale = state.constants[kViewportScale];
     vertex_program::Vector& offset = state.constants[kViewportOffset];
     scale.x *= zoom;
     scale.y *= zoom;
-    offset.x = (offset.x - middle.x) * zoom + middle.x;
-    offset.y = (offset.y - middle.y) * zoom + middle.y;
+    offset.x = (offset.x - x) * zoom + x;
+    offset.y = (offset.y - y) * zoom + y;
+}
+
+void zoomFromTheMiddle(float zoom) {
+    zoomFrom(zoom, 320.0f, 240.0f);
 }
 
 // Thin lines along a panel can start a few pixels in from its edge, as the
@@ -1618,6 +1664,9 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         }
         if (game_window::menusCroppedLikeTv()) {
             piece.zoom = kMenuZoomLikeTv;
+            if (inButtonList(extent)) {
+                piece.shrink = kButtonListShrink;
+            }
         }
         return;
     }
@@ -1697,6 +1746,9 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     }
     if (currentPiece.hidden) {
         return nullptr;
+    }
+    if (currentPiece.shrink != 1.0f) {
+        zoomFrom(currentPiece.shrink, kButtonListCornerX, kButtonListCornerY);
     }
     if (currentPiece.zoom != 1.0f) {
         zoomFromTheMiddle(currentPiece.zoom);
@@ -2526,6 +2578,7 @@ void replaced_GetVisibilityTestResult(void) {
 void replaced_DrawVertices(void) {
     GameCall call;
     noteNotDrawnYet("DrawVertices");
+    ++flatDrawLog.drawCalls;
     const std::uint32_t start = call.argument(1);
     describeDraw("DrawVertices", call.argument(0), start, call.argument(2), 0);
     auto vertexAt = [start](std::uint32_t index) { return start + index; };
@@ -2536,6 +2589,7 @@ void replaced_DrawVertices(void) {
 void replaced_DrawIndexedVertices(void) {
     GameCall call;
     noteNotDrawnYet("DrawIndexedVertices");
+    ++flatDrawLog.drawCalls;
     const std::uint32_t indices = call.argument(2);
     const std::uint32_t count = call.argument(1);
     describeDraw("DrawIndexedVertices", call.argument(0), 0, count, indices);

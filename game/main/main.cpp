@@ -18,6 +18,7 @@
 //   --full-menus  Show the menus whole, filling in the border round their panels,
 //                 instead of a little larger with that border off the screen as on a TV
 //   --log-flat-draws  Log where the menus and HUD are drawn, once every 20 seconds
+//                     and when a new screen shows
 //
 // At this stage (milestone 1.4) the game stops at the first kernel function
 // ReTricky does not implement yet, with a message naming it.

@@ -13,6 +13,13 @@
 //   --hud-aspect The race HUD's shape, such as 16:9, or "full" for the whole screen
 //                (default: 4:3, in the middle of the screen)
 //   --no-sun-glare    Do not draw the sun's glare
+//   --draw-distance  How far the camera sees: original (as on the Xbox), far (twice
+//                    as far) or max (four times)
+//   --field-of-view  The camera's field of view in percent of the game's own (75 to 150)
+//   --hud-size   The race HUD's size in percent of the game's own (50 to 150)
+//   --render-scale  How many pixels the game is drawn with, in percent of the window's
+//                   (100 to 400; above 100 the picture is shrunk to fit, smoothing edges)
+//   --borderless  Cover the whole screen without a border (Alt+Enter switches too)
 //   --sharper-textures  Add 16x anisotropic filtering, so the ground stays sharp into the
 //                       distance (default: textures read as the game asks, as on the Xbox)
 //   --show-screen-edge  Also draw the menu pieces the game parks at the top and bottom
@@ -42,6 +49,7 @@
 #include "retricky/settings/game_settings.h"
 #include "retricky/xbe/xbe_file.h"
 
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -50,6 +58,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 // Defined in lifted_code_bridge.c.
@@ -71,6 +80,11 @@ struct Options {
     float hudAspectRatio = 4.0f / 3.0f;
     bool sunGlare = true;
     bool sharperTextures = false;
+    float drawDistance = 1.0f;
+    int fieldOfView = 100; // Percent of the game's own.
+    int hudSize = 100;     // Percent of the game's own.
+    int renderScale = 100; // Percent of the window's size.
+    bool borderless = false;
     bool showScreenEdge = false;
     bool fullMenus = false;
     bool logFlatDraws = false;
@@ -83,6 +97,32 @@ bool parseRatio(std::string_view text, float& ratio) {
         return false;
     }
     ratio = *shape;
+    return true;
+}
+
+// Reads a draw distance: original, far or max.
+bool parseDrawDistance(std::string_view text, float& multiple) {
+    if (text == "original") {
+        multiple = 1.0f;
+    } else if (text == "far") {
+        multiple = 2.0f;
+    } else if (text == "max") {
+        multiple = 4.0f;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// Reads a whole number from lowest to highest, such as a percentage.
+bool parseNumber(std::string_view text, int lowest, int highest, int& number) {
+    int value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc() || end != text.data() + text.size() || value < lowest ||
+        value > highest) {
+        return false;
+    }
+    number = value;
     return true;
 }
 
@@ -104,6 +144,23 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.fullMenus = true;
         } else if (argument == "--no-sun-glare") {
             options.sunGlare = false;
+        } else if (argument == "--draw-distance" && i + 1 < argc &&
+                   parseDrawDistance(argv[i + 1], options.drawDistance)) {
+            ++i;
+        } else if (argument == "--field-of-view" && i + 1 < argc &&
+                   parseNumber(argv[i + 1], settings::kLowestFieldOfView,
+                               settings::kHighestFieldOfView, options.fieldOfView)) {
+            ++i;
+        } else if (argument == "--hud-size" && i + 1 < argc &&
+                   parseNumber(argv[i + 1], settings::kLowestHudSize, settings::kHighestHudSize,
+                               options.hudSize)) {
+            ++i;
+        } else if (argument == "--render-scale" && i + 1 < argc &&
+                   parseNumber(argv[i + 1], settings::kLowestRenderScale,
+                               settings::kHighestRenderScale, options.renderScale)) {
+            ++i;
+        } else if (argument == "--borderless") {
+            options.borderless = true;
         } else if (argument == "--sharper-textures") {
             options.sharperTextures = true;
         } else if (argument == "--log-flat-draws") {
@@ -122,6 +179,9 @@ bool parseArguments(int argc, char** argv, Options& options) {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
                                  "[--verbose] [--unlock-everything] [--aspect <width:height>] "
                                  "[--hud-aspect <width:height>|full] [--no-sun-glare] "
+                                 "[--draw-distance original|far|max] "
+                                 "[--field-of-view <75-150>] [--hud-size <50-150>] "
+                                 "[--render-scale <100-400>] [--borderless] "
                                  "[--sharper-textures] [--show-screen-edge] [--full-menus] "
                                  "[--log-flat-draws]\n");
             return false;
@@ -169,6 +229,12 @@ void readSettings(Options& options) {
     options.showScreenEdge = values.showScreenEdge;
     options.unlockEverything = values.unlockEverything;
     options.sharperTextures = values.sharperTextures;
+    parseDrawDistance(values.drawDistance, options.drawDistance);
+    // The settings library has already checked the ranges.
+    options.fieldOfView = values.fieldOfView;
+    options.hudSize = values.hudSize;
+    options.renderScale = values.renderScale;
+    options.borderless = values.windowMode == "borderless";
 }
 
 std::vector<char> readFile(const std::filesystem::path& path) {
@@ -257,6 +323,26 @@ int run(const Options& options) {
     game_window::setMenusCroppedLikeTv(!options.fullMenus);
     if (!options.sunGlare) {
         core::logInfo("main", "The sun's glare is off");
+    }
+    game_window::setDrawDistance(options.drawDistance);
+    if (options.drawDistance != 1.0f) {
+        char line[80];
+        std::snprintf(line, sizeof(line), "Draw distance: %.0f times the game's own",
+                      static_cast<double>(options.drawDistance));
+        core::logInfo("main", line);
+    }
+    game_window::setFieldOfView(static_cast<float>(options.fieldOfView) / 100.0f);
+    game_window::setHudSize(static_cast<float>(options.hudSize) / 100.0f);
+    game_window::setRenderScale(options.renderScale);
+    game_window::setBorderlessFullScreen(options.borderless);
+    if (options.fieldOfView != 100 || options.hudSize != 100 || options.renderScale != 100 ||
+        options.borderless) {
+        char line[160];
+        std::snprintf(line, sizeof(line),
+                      "Field of view %d%%, race HUD size %d%%, render scale %d%%, %s",
+                      options.fieldOfView, options.hudSize, options.renderScale,
+                      options.borderless ? "borderless full screen" : "in a window");
+        core::logInfo("main", line);
     }
     if (options.sharperTextures) {
         game_window::setTextureFiltering(game_window::TextureFiltering::kSharper);

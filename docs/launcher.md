@@ -2,9 +2,29 @@
 
 `retricky-launcher` is the window you start ReTricky from. Its home screen has
 the release notes and a menu (Play Game, Settings, Quit). Its settings screen
-changes the game's settings file, `user-data/game.toml` (see
-docs/game/settings.md), as soon as a setting is clicked. Play starts the game
-with them and hides the launcher until the game closes.
+changes the game's settings; Save writes them to the settings file,
+`user-data/game.toml` (see docs/game/settings.md), and Play saves them too
+before starting the game. The launcher hides until the game closes.
+
+The settings screen has three tabs: Display (display mode, render scale,
+field of view, screen and HUD shape, HUD size and the rest), Game (unlock
+everything, and the disk import) and Controls (the keys and controller
+buttons the game uses). Number settings are sliders.
+
+## Keys and controllers
+
+The launcher works without a mouse:
+
+| Keyboard | Controller | Does |
+|----------|------------|------|
+| Arrow keys | D-pad or left stick | Move between buttons and rows; left and right change a setting |
+| Enter, Space | A, Start | Press the chosen button |
+| Escape, Backspace | B | Back to the home screen |
+| Page Up / Page Down, Tab | Left / right shoulder | Previous / next settings tab |
+
+The first key or button only shows which button is chosen (with an amber
+frame). Moving the mouse hides the frame again. This is in
+`launcher/launcher_input.cpp`.
 
 The look: a dark see-through card on the left holding each screen, over a
 background picture, with white text, the bold italic display font for titles
@@ -20,7 +40,7 @@ The launcher expects the dist folder's layout, as `build-game.bat` makes it:
 ```
 retricky-launcher.exe   the launcher
 retricky.exe            the game
-launcher\               the launcher's screens and the ReTricky logo
+launcher\               the launcher's screens, the ReTricky logo and links.txt
 game-data\              the files from your disc
 user-data\              saves, game.toml, and the theme folder
 release-notes.txt       shown in the Release Notes panel (latest changes)
@@ -30,7 +50,7 @@ licences\               licences of the libraries the launcher is built with
 ## Importing the disk
 
 Without game-data (the files from the disc), the Play button says INSERT
-DISK and leads to the Disk tab of the settings. There, "Import disc image..."
+DISK and leads to the Game tab of the settings. There, "Import disc image..."
 asks for the image of the player's own disc (.iso or .xiso). It is checked
 to be the supported disc (SSX Tricky, Xbox, USA, by the SHA-256 of its
 default.xbe), then its files are copied into `game-data.importing` with a
@@ -61,6 +81,20 @@ To publish a release the launcher can install:
 - GitHub can only be asked about releases of a public repository; while the
   repository is private the launcher simply finds none.
 
+## Site buttons
+
+The buttons at the bottom right of the home screen (TrickyHUB, Slopesmith,
+Discord) come from `launcher\links.txt`, one site per line:
+
+```
+Discord = https://discord.gg/TQJJsWuSwu
+```
+
+A click opens the address in the player's web browser. Only `https://`
+addresses are used, and a line starting with `#` is hidden. The GitHub line is
+hidden while the repository is private. The file can be edited without a new
+build; its source is `launcher/ui/links.txt`.
+
 ## The player's own art and quotes
 
 Nothing from the game is shipped. The background is drawn by the launcher
@@ -74,9 +108,21 @@ like the mockups with files of their own in `user-data\theme`:
 | `characters.png` | Stands at the bottom right, three quarters of the window high |
 | `quotes.txt` | One quote per line; one is picked at random each start, such as `"I got the skills to pay the bills!" ~Mac Fraser` |
 | `display.ttf`, `body.ttf`, `body-bold.ttf` | The fonts for titles, for the rest, and for bold text |
+| `settings.ttf` | The settings screen's font |
 
 Without fonts in the theme folder, the computer's own are used: Arial on
 Windows and macOS, Liberation Sans or DejaVu Sans on Linux.
+
+The settings screen is written in the game's own menu lettering, the one
+thing the launcher takes from the game: `assets/fonts/menu-font.ttf`, copied
+to the launcher folder. It was made from the game's `data\fonts\menu.ffn`
+with `tools/fonts` (`ffn-to-ttf menu.ffn menu-font.ttf`), each pixel a small
+square so the letters keep their blocky look at any size. A `settings.ttf` in
+the theme folder is used instead if there is one.
+
+The launcher's icon is the ReTricky snowflake, `assets/branding/retricky-icon.ico`
+(the program in Explorer, through `launcher/retricky-launcher.rc`) and
+`retricky-icon.png` (the window, copied to the launcher folder).
 
 ## How it is built
 
@@ -89,6 +135,7 @@ Windows and macOS, Liberation Sans or DejaVu Sans on Linux.
 - `launcher/game_starter.cpp`: starts the game and notices when it closes.
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
 - `launcher/updater.cpp`: finds, downloads and installs updates.
+- `launcher/launcher_input.cpp`: keys and controllers.
 - `launcher/launcher_art.cpp`, `launcher/launcher_fonts.cpp`: the background
   and the fonts.
 - `launcher/rml_sdl_renderer.cpp`, `launcher/rml_sdl_system.cpp`: connect
@@ -101,7 +148,6 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-The settings screen has the Display and Game tabs for what the game can do
-today. Still to come: controller and keyboard control of the launcher, the
-other tabs from the mockups (Graphics, Audio, Launcher), building the game
-from the imported disk, mods, Discord, and the icons at the top right.
+Still to come: changing the keys and buttons on the Controls tab, an Audio
+tab, building the game from the imported disk, mods (from TrickyHUB) and
+Discord.

@@ -59,10 +59,20 @@ if errorlevel 8 (
     goto failed
 )
 :dist_without_game_data
+rem A program that is open cannot be replaced, so a failed copy stops here
+rem instead of leaving the old one in dist.
 copy /y build\windows-msvc-release\game\retricky.exe dist\ >nul
+if errorlevel 1 (
+    echo Could not copy retricky.exe into dist. Is the game still open? Close it and build again.
+    goto failed
+)
 if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc-release\game\retricky.pdb dist\ >nul
 rem The launcher, its screens, and the licences of the libraries it is built with.
 copy /y build\windows-msvc-release\launcher\retricky-launcher.exe dist\ >nul
+if errorlevel 1 (
+    echo Could not copy retricky-launcher.exe into dist. Is the launcher still open? Close it and build again.
+    goto failed
+)
 if exist build\windows-msvc-release\launcher\retricky-launcher.pdb copy /y build\windows-msvc-release\launcher\retricky-launcher.pdb dist\ >nul
 robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL /NJH /NJS /NP >nul
 if not exist dist\licences mkdir dist\licences

@@ -476,6 +476,7 @@ class GpuDrawer final : public FrameDrawer {
         }
         SDL_ReleaseGPUSampler(device_, sampler_);
         SDL_ReleaseGPUSampler(device_, pictureSampler_);
+        SDL_ReleaseGPUSampler(device_, shownLevelSampler_);
         for (auto& entry : samplers_) {
             SDL_ReleaseGPUSampler(device_, entry.second);
         }
@@ -572,7 +573,7 @@ class GpuDrawer final : public FrameDrawer {
             logGpuError("Could not get the window's picture");
         }
         if (window != nullptr) {
-            makePictureFor(windowHeight);
+            makePictureFor(windowWidth, windowHeight);
         }
         if (programShaders_) {
             programShaders_->collectFinished();
@@ -585,6 +586,12 @@ class GpuDrawer final : public FrameDrawer {
         const Clock::time_point recordStart = Clock::now();
         if (picture_ != nullptr) {
             drawBatches(commands, frame);
+            if (pictureLevels_ > 1) {
+                // Each level half the one before: the picture shrunk in
+                // steps, so a picture drawn much larger than the window
+                // does not shimmer when shown.
+                SDL_GenerateMipmapsForGPUTexture(commands, picture_);
+            }
         }
         if (window != nullptr && picture_ != nullptr) {
             copyPictureToWindow(commands, window, windowWidth, windowHeight, frame.gammaRamp.get());
@@ -1065,22 +1072,50 @@ class GpuDrawer final : public FrameDrawer {
     }
 
     // The game picture is drawn at the largest multiple of its size in game
-    // pixels (640 x 480 at 4:3) that is not taller than the window, so it
-    // stays sharp.
-    void makePictureFor(Uint32 windowHeight) {
-        const Uint32 scale = std::max<Uint32>(1, windowHeight / kGameHeight);
-        if (picture_ != nullptr && scale == pictureScale_) {
+    // pixels (640 x 480 at 4:3) that is not taller than it is shown in the
+    // window, times the render scale, so it stays sharp. A picture at least
+    // twice as tall as it is shown gets smaller copies of itself (mip
+    // levels) down to the size it is shown at.
+    void makePictureFor(Uint32 windowWidth, Uint32 windowHeight) {
+        const Uint32 shownHeight = shownPictureSize(windowWidth, windowHeight).second;
+        const Uint32 wantedHeight = shownHeight * static_cast<Uint32>(renderScale()) / 100;
+        Uint32 scale = std::max<Uint32>(1, wantedHeight / kGameHeight);
+        while (scale > 1 && static_cast<Uint32>(pictureWidth()) * scale > kLargestPicture) {
+            --scale;
+        }
+        Uint32 levels = 1;
+        while ((kGameHeight * scale >> levels) >= shownHeight && levels < kMostPictureLevels) {
+            ++levels;
+        }
+        if (picture_ != nullptr && scale == pictureScale_ && levels == pictureLevels_) {
             return;
         }
         SDL_ReleaseGPUTexture(device_, picture_);
         SDL_ReleaseGPUTexture(device_, depth_);
         SDL_ReleaseGPUTexture(device_, visibility_);
         visibility_ = nullptr; // Made again at the new size when needed.
+        SDL_ReleaseGPUSampler(device_, shownLevelSampler_);
+        shownLevelSampler_ = nullptr;
         pictureScale_ = scale;
+        pictureLevels_ = levels;
         const Uint32 width = static_cast<Uint32>(pictureWidth()) * scale;
         const Uint32 height = kGameHeight * scale;
         picture_ = makeTexture(width, height,
-                               SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+                               SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                               kPictureFormat, levels);
+        if (levels > 1) {
+            // Reads only the level the size it is shown at.
+            SDL_GPUSamplerCreateInfo info{};
+            info.min_filter = SDL_GPU_FILTER_LINEAR;
+            info.mag_filter = SDL_GPU_FILTER_LINEAR;
+            info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+            info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+            info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+            info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+            info.min_lod = static_cast<float>(levels - 1);
+            info.max_lod = static_cast<float>(levels - 1);
+            shownLevelSampler_ = SDL_CreateGPUSampler(device_, &info);
+        }
         depth_ =
             makeTexture(width, height, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, depthFormat_);
         if (picture_ == nullptr || depth_ == nullptr) {
@@ -1091,7 +1126,9 @@ class GpuDrawer final : public FrameDrawer {
             return;
         }
         retricky::core::logInfo("window", "Drawing the game at " + std::to_string(width) + " x " +
-                                              std::to_string(height));
+                                              std::to_string(height) + " (render scale " +
+                                              std::to_string(renderScale()) + "%, shown at " +
+                                              std::to_string(height >> (levels - 1)) + " high)");
     }
 
     // Uploads the frame's new textures and all its vertices.
@@ -1560,24 +1597,35 @@ class GpuDrawer final : public FrameDrawer {
         }
     }
 
+    // The width and height the game picture is shown at in the window: as
+    // large as fits, at its own shape (4:3 or wider).
+    static std::pair<Uint32, Uint32> shownPictureSize(Uint32 windowWidth, Uint32 windowHeight) {
+        const auto pictureWidthInGamePixels = static_cast<float>(pictureWidth());
+        const float scale = std::min(static_cast<float>(windowWidth) / pictureWidthInGamePixels,
+                                     static_cast<float>(windowHeight) / kGameHeight);
+        return {static_cast<Uint32>(std::lround(pictureWidthInGamePixels * scale)),
+                std::max<Uint32>(1, static_cast<Uint32>(std::lround(kGameHeight * scale)))};
+    }
+
     // Shows the game picture in the window at its own shape (4:3 or wider),
     // with black bars, through the game's gamma ramp if it has set one.
     void copyPictureToWindow(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* window,
                              Uint32 windowWidth, Uint32 windowHeight, const GammaRamp* gammaRamp) {
-        const auto pictureWidthInGamePixels = static_cast<float>(pictureWidth());
-        const float scale = std::min(static_cast<float>(windowWidth) / pictureWidthInGamePixels,
-                                     static_cast<float>(windowHeight) / kGameHeight);
-        const auto width = static_cast<Uint32>(std::lround(pictureWidthInGamePixels * scale));
-        const auto height = static_cast<Uint32>(std::lround(kGameHeight * scale));
+        const auto [width, height] = shownPictureSize(windowWidth, windowHeight);
         const Uint32 left = (windowWidth - width) / 2;
         const Uint32 top = (windowHeight - height) / 2;
+        const Uint32 shownLevel = pictureLevels_ - 1;
 
         SDL_GPUGraphicsPipeline* pipeline = gammaRamp != nullptr ? windowPipeline() : nullptr;
+        if (pipeline != nullptr && shownLevel > 0 && shownLevelSampler_ == nullptr) {
+            pipeline = nullptr; // No sampler for the level: copied as it is.
+        }
         if (pipeline == nullptr) {
             SDL_GPUBlitInfo blit{};
             blit.source.texture = picture_;
-            blit.source.w = static_cast<Uint32>(pictureWidth()) * pictureScale_;
-            blit.source.h = kGameHeight * pictureScale_;
+            blit.source.mip_level = shownLevel;
+            blit.source.w = static_cast<Uint32>(pictureWidth()) * pictureScale_ >> shownLevel;
+            blit.source.h = kGameHeight * pictureScale_ >> shownLevel;
             blit.destination.texture = window;
             blit.destination.x = left;
             blit.destination.y = top;
@@ -1608,7 +1656,8 @@ class GpuDrawer final : public FrameDrawer {
                                        1.0f};
         SDL_SetGPUViewport(pass, &viewport);
         SDL_BindGPUGraphicsPipeline(pass, pipeline);
-        const SDL_GPUTextureSamplerBinding binding{picture_, pictureSampler_};
+        const SDL_GPUTextureSamplerBinding binding{picture_, shownLevel > 0 ? shownLevelSampler_
+                                                                            : pictureSampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
         // The ramp as window.frag.hlsl reads it: red, green and blue from 0
         // to 1 for each brightness.
@@ -1744,6 +1793,10 @@ class GpuDrawer final : public FrameDrawer {
 
     // RGBA, one byte each, as TextureImage holds its pixels.
     static constexpr SDL_GPUTextureFormat kPictureFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    // The widest picture drawn: the largest texture Direct3D 12 and most
+    // Vulkan GPUs can make.
+    static constexpr Uint32 kLargestPicture = 16384;
+    static constexpr Uint32 kMostPictureLevels = 8;
 
     SDL_GPUDevice* device_;
     SDL_Window* window_;
@@ -1779,6 +1832,8 @@ class GpuDrawer final : public FrameDrawer {
     SDL_GPUTexture* depth_ = nullptr;      // Its depth buffer.
     SDL_GPUTexture* visibility_ = nullptr; // Visibility test draws mark their pixels here.
     Uint32 pictureScale_ = 0;
+    Uint32 pictureLevels_ = 1;                          // 1, or more when shrunk to be shown.
+    SDL_GPUSampler* shownLevelSampler_ = nullptr;       // Reads the level that is shown.
     std::vector<VisibilityDownload> recordedDownloads_; // In this frame's commands.
     std::vector<PendingDownloads> pendingDownloads_;    // Waiting for the GPU.
 

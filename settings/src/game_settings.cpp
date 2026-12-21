@@ -15,9 +15,10 @@ namespace {
 
 // Every setting's full name, as written in the file.
 const std::vector<std::string> kKnownNames = {
-    "display.aspect",        "display.hud_aspect",       "display.menus",
-    "display.sun_glare",     "display.sharper_textures", "display.show_screen_edge",
-    "game.unlock_everything"};
+    "display.window",        "display.render_scale",     "display.field_of_view",
+    "display.hud_size",      "display.aspect",           "display.hud_aspect",
+    "display.menus",         "display.sun_glare",        "display.sharper_textures",
+    "display.draw_distance", "display.show_screen_edge", "game.unlock_everything"};
 
 std::string trueOrFalse(bool value) {
     return value ? "true" : "false";
@@ -37,6 +38,22 @@ std::optional<float> wholeNumber(std::string_view text) {
     return value;
 }
 
+// Reads a whole number setting between lowest and highest. Anything else is
+// reported in messages and leaves value as it was.
+void readWholeNumber(const core::SettingsFile& file, const std::string& name, int lowest,
+                     int highest, int& value, std::vector<std::string>& messages) {
+    const std::optional<double> number = file.number(name);
+    if (!number) {
+        return;
+    }
+    if (*number >= lowest && *number <= highest && *number == std::floor(*number)) {
+        value = static_cast<int>(*number);
+    } else {
+        messages.push_back(name + " should be a whole number from " + std::to_string(lowest) +
+                           " to " + std::to_string(highest));
+    }
+}
+
 } // namespace
 
 std::string GameSettings::fileText() const {
@@ -45,6 +62,15 @@ std::string GameSettings::fileText() const {
     text += "# here. Options given on the game's command line win over them.\n";
     text += "\n";
     text += "[display]\n";
+    text += "# \"windowed\", or \"borderless\" (the whole screen, without a border).\n";
+    text += "window = \"" + windowMode + "\"\n";
+    text += "# How sharp the picture is drawn, in percent: 100 fits the window, up to 400\n";
+    text += "# (drawn four times as wide and tall, then shrunk: smoother, more work).\n";
+    text += "render_scale = " + std::to_string(renderScale) + "\n";
+    text += "# The camera's field of view, in percent of the game's own (75 to 150).\n";
+    text += "field_of_view = " + std::to_string(fieldOfView) + "\n";
+    text += "# The race HUD's size, in percent of the game's own (50 to 150).\n";
+    text += "hud_size = " + std::to_string(hudSize) + "\n";
     text += "# The screen's shape, such as \"4:3\" (the game's own), \"16:9\", \"21:9\"\n";
     text += "# or \"32:9\".\n";
     text += "aspect = \"" + aspect + "\"\n";
@@ -59,6 +85,9 @@ std::string GameSettings::fileText() const {
     text += "# 16x anisotropic filtering, so the ground stays sharp into the distance.\n";
     text += "# false: the Xbox's own filtering.\n";
     text += "sharper_textures = " + trueOrFalse(sharperTextures) + "\n";
+    text += "# How far the camera sees: \"original\" (as on the Xbox), \"far\" (twice as\n";
+    text += "# far) or \"max\" (four times).\n";
+    text += "draw_distance = \"" + drawDistance + "\"\n";
     text += "# Also draw the menu pieces the game parks at the top and bottom edge\n";
     text += "# between screens (a TV hid them).\n";
     text += "show_screen_edge = " + trueOrFalse(showScreenEdge) + "\n";
@@ -79,6 +108,19 @@ ReadResult gameSettingsFromText(std::string_view text) {
     result.fileFound = true;
     GameSettings& settings = result.settings;
 
+    if (const std::optional<std::string> window = file.text("display.window")) {
+        if (*window == "windowed" || *window == "borderless") {
+            settings.windowMode = *window;
+        } else {
+            result.messages.push_back("display.window should be \"windowed\" or \"borderless\"");
+        }
+    }
+    readWholeNumber(file, "display.render_scale", kLowestRenderScale, kHighestRenderScale,
+                    settings.renderScale, result.messages);
+    readWholeNumber(file, "display.field_of_view", kLowestFieldOfView, kHighestFieldOfView,
+                    settings.fieldOfView, result.messages);
+    readWholeNumber(file, "display.hud_size", kLowestHudSize, kHighestHudSize, settings.hudSize,
+                    result.messages);
     if (const std::optional<std::string> aspect = file.text("display.aspect")) {
         if (widthOverHeight(*aspect)) {
             settings.aspect = *aspect;
@@ -99,6 +141,14 @@ ReadResult gameSettingsFromText(std::string_view text) {
             settings.menusLikeTv = *menus == "tv";
         } else {
             result.messages.push_back("display.menus should be \"tv\" or \"full\"");
+        }
+    }
+    if (const std::optional<std::string> distance = file.text("display.draw_distance")) {
+        if (*distance == "original" || *distance == "far" || *distance == "max") {
+            settings.drawDistance = *distance;
+        } else {
+            result.messages.push_back(
+                "display.draw_distance should be \"original\", \"far\" or \"max\"");
         }
     }
     settings.sunGlare = file.yesOrNo("display.sun_glare").value_or(settings.sunGlare);

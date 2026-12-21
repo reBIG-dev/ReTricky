@@ -419,6 +419,40 @@ sampler for each combination it meets. SDL has no border colour, so
 get 16x anisotropic filtering, so the ground stays sharp at shallow angles
 further away than on the Xbox.
 
+## Draw distance
+
+The game sets up its camera with D3DX's D3DXMatrixPerspectiveFovLH
+(0x0017770D; field of view, aspect, near and far distances), from the
+renderer's camera set-up (0x000FFC2F; the far distance comes from the
+camera, renderer +0x814). ReTricky replaces it (replaced_PerspectiveFov)
+and multiplies the far distance by the chosen draw distance: 1 (original),
+2 (far) or 4 (max), from `--draw-distance` or `display.draw_distance`. The
+log names the far distances the game asks for. Whether the game also leaves
+out scenery further away by its own checks is not known yet.
+
+The field of view setting (`--field-of-view`, `display.field_of_view`, 75 to
+150 percent) multiplies the angle the game passes in the same function, up
+to about 172 degrees. The game may still leave out things it thinks are
+outside its own, narrower view; the "Camera:" log line shows both angles.
+
+## Render scale and the window
+
+The game picture is drawn at a whole multiple of 640 x 480 (wider on wide
+screens): the largest that is not taller than the picture is shown in the
+window, times the render scale (`--render-scale`, `display.render_scale`,
+100 to 400 percent), and never wider than 16384 pixels, the largest texture
+Direct3D 12 makes. When the picture is at least twice as tall as it is
+shown, it gets mip levels (SDL_GenerateMipmapsForGPUTexture after each
+frame), each half the one before, and the level nearest the shown size is
+copied to the window. Each step averages 2 x 2 pixels, so fine detail
+becomes smooth edges instead of shimmering.
+
+The window is a normal one unless `--borderless` or `display.window =
+"borderless"` is given: then it covers the whole screen without a border at
+the desktop's own resolution (SDL full screen without a display mode, so
+the screen never switches modes). Alt+Enter switches between the two while
+the game runs.
+
 ## The game's gamma ramp
 
 The Xbox applied a gamma ramp as it sent the picture to the TV: each colour
@@ -426,8 +460,10 @@ channel's brightness (0 to 255) was looked up in a table of 256. The game
 sets the table with SetGammaRamp from 0x000FE4F0, as a straight line:
 brightness x (1.25 x level + 0.25), clamped at 255, where the level comes
 from the course being raced (0x0009E2B9) or from the game's options. A level
-above 0.6 brightens the whole picture. ReTricky ignored the call before, so
-the game looked darker than on the Xbox.
+above 0.6 brightens the whole picture, below it darkens it. In practice
+(Windows log, 2026-12-21) the game sets it once, at start-up, so that
+brightness 100 shows as 87: the Xbox picture was about 13% darker than
+what is drawn.
 
 The GPU drawer now shows the picture through the ramp (window.vert.hlsl and
 window.frag.hlsl), when it copies it to the window; until the game sets a

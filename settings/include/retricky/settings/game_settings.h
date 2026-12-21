@@ -14,6 +14,16 @@
 namespace retricky::settings {
 
 struct GameSettings {
+    // "windowed", or "borderless": the whole screen, without a border.
+    std::string windowMode = "windowed";
+    // How sharp the picture is drawn, in percent of the window's size: 100
+    // fits the window, 400 draws it four times as wide and tall and then
+    // shrinks it (smoother edges, more work for the graphics card).
+    int renderScale = 100;
+    // The camera's field of view, in percent of the game's own (75 to 150).
+    int fieldOfView = 100;
+    // The race HUD's size, in percent of the game's own (50 to 150).
+    int hudSize = 100;
     // The screen's shape, such as "4:3" (the game's own), "16:9" or "32:9".
     std::string aspect = "4:3";
     // The race HUD's shape, such as "4:3" or "16:9", or "full" for the whole
@@ -27,6 +37,9 @@ struct GameSettings {
     // 16x anisotropic filtering: the ground stays sharp into the distance.
     // Off: the Xbox's own filtering.
     bool sharperTextures = false;
+    // How far the camera sees: "original" (as on the Xbox), "far" (twice as
+    // far) or "max" (four times).
+    std::string drawDistance = "original";
     // Also draw the menu pieces the game parks at the top and bottom edge
     // between screens (a TV hid them).
     bool showScreenEdge = false;
@@ -63,6 +76,14 @@ ReadResult gameSettingsFromText(std::string_view text);
 // beside the old one first and then swapped in, so a crash never leaves half
 // a file. Returns false if it could not be written.
 bool writeGameSettings(const GameSettings& settings, const std::filesystem::path& path);
+
+// The lowest and highest values of the number settings (inclusive).
+inline constexpr int kLowestRenderScale = 100;
+inline constexpr int kHighestRenderScale = 400;
+inline constexpr int kLowestFieldOfView = 75;
+inline constexpr int kHighestFieldOfView = 150;
+inline constexpr int kLowestHudSize = 50;
+inline constexpr int kHighestHudSize = 150;
 
 // The width divided by the height of a shape written as "16:9". Nothing if the
 // text is not a shape.

@@ -13,6 +13,12 @@
 //   from the PC's gamepads and keyboard (game_input.cpp). Memory units and
 //   headsets are never plugged in.
 //
+// Draw distance
+//   The game sets up its camera's view with Direct3D's
+//   D3DXMatrixPerspectiveFovLH. ReTricky's version moves the far end of the
+//   view further out when a longer draw distance is chosen, and widens or
+//   narrows the view when another field of view is chosen.
+//
 // Display mode
 //   The game can draw for a normal TV, letterboxed, or for a 16:9 TV, where it
 //   squeezes a wider view into its 640 pixels for the TV to stretch back out.
@@ -25,8 +31,11 @@
 
 #include "retricky/core/log.h"
 
+#include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 namespace {
@@ -236,6 +245,59 @@ void replaced_SetDisplayMode(void) {
         writeFloat(0x540, 1.0f); // Keeps the view's height (see sub_000FE770).
     }
     call.finish(1);
+}
+
+// D3DXMatrixPerspectiveFovLH(matrix out, field of view, aspect, near, far):
+// the camera's projection, as D3DX worked it out (a left-handed view, depth
+// 0 at near to 1 at far). Anything further than "far" is cut off, so the far
+// distance is multiplied by game_window::drawDistance(), and the field of
+// view (from top to bottom, in radians) by game_window::fieldOfView().
+// Returns the matrix.
+void replaced_PerspectiveFov(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    const std::uint32_t matrix = call.argument(0);
+    auto floatArgument = [&](std::uint32_t index) {
+        return std::bit_cast<float>(call.argument(index));
+    };
+    const float gameFieldOfView = floatArgument(1);
+    const float aspect = floatArgument(2);
+    const float nearDistance = floatArgument(3);
+    const float gameFarDistance = floatArgument(4);
+    const float farDistance = gameFarDistance * game_window::drawDistance();
+    // Wider or narrower than the game's own view, short of a half turn.
+    constexpr float kWidestView = 3.0f; // About 172 degrees.
+    const float fieldOfView = std::min(gameFieldOfView * game_window::fieldOfView(), kWidestView);
+
+    // Logs the first few different far distances, to see what the game uses.
+    static float lastLogged = 0.0f;
+    static int logged = 0;
+    constexpr int kMostLogged = 20;
+    if (gameFarDistance != lastLogged && logged < kMostLogged) {
+        lastLogged = gameFarDistance;
+        ++logged;
+        char line[160];
+        std::snprintf(line, sizeof(line),
+                      "Camera: near %.2f, far %.1f (drawn to %.1f), field of view %.3f (drawn "
+                      "with %.3f)",
+                      nearDistance, gameFarDistance, farDistance, gameFieldOfView, fieldOfView);
+        retricky::core::logInfo("display", line);
+    }
+
+    const float yScale = std::cos(fieldOfView / 2) / std::sin(fieldOfView / 2);
+    const float depthScale = farDistance / (farDistance - nearDistance);
+    // Row by row, as D3DX lays out a matrix.
+    const float rows[4][4] = {{yScale / aspect, 0, 0, 0},
+                              {0, yScale, 0, 0},
+                              {0, 0, depthScale, 1},
+                              {0, 0, -depthScale * nearDistance, 0}};
+    for (std::uint32_t row = 0; row < 4; ++row) {
+        for (std::uint32_t column = 0; column < 4; ++column) {
+            memory.write32(matrix + (row * 4 + column) * 4,
+                           std::bit_cast<std::uint32_t>(rows[row][column]));
+        }
+    }
+    call.finish(5, matrix);
 }
 
 } // extern "C"

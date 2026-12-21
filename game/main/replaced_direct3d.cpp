@@ -1492,7 +1492,8 @@ struct TwoDPiece {
     bool hidden = false;
     float move = 0; // Game pixels to the right (negative: to the left).
     float zoom = 1; // How much larger it is shown, from the middle of the screen.
-    // How much smaller it is shown, from the point (shrinkX, shrinkY).
+    // How much smaller (or, above 1, larger) it is shown, from the point
+    // (shrinkX, shrinkY).
     float shrink = 1;
     float shrinkX = 0;
     float shrinkY = 0;
@@ -1780,9 +1781,6 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         }
         return;
     }
-    if (game_window::hudMove() <= 0.0f) {
-        return;
-    }
     // The HUD goes by thirds: the speed and time go left, the Tricky meter
     // right, and the trick names in the middle stay. Along the top of the
     // screen pieces that touch go together, so the boost bar, which can reach
@@ -1790,20 +1788,35 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     // and the place (2nd / 6) goes left.
     constexpr float kThird = 640.0f / 3;
     constexpr float kTopOfScreen = 120.0f;
+    int side = 0; // -1 left, 0 middle, 1 right.
     if (extent.bottom <= kTopOfScreen) {
         topOfHud.thisFrame.push_back(extent);
         const FlatExtent joined = joinedAlongTheTop(extent);
         if (joined.right <= kThird) {
-            piece.move = -game_window::hudMove();
+            side = -1;
         } else if (joined.right >= 2 * kThird) {
-            piece.move = game_window::hudMove();
+            side = 1;
         }
-        return;
-    }
-    if (extent.right <= kThird) {
-        piece.move = -game_window::hudMove();
+    } else if (extent.right <= kThird) {
+        side = -1;
     } else if (extent.left >= 2 * kThird) {
-        piece.move = game_window::hudMove();
+        side = 1;
+    }
+    piece.move = static_cast<float>(side) * std::max(game_window::hudMove(), 0.0f);
+
+    // A larger or smaller HUD grows from the corner or edge of the screen it
+    // sits at, so each piece keeps its place beside the others there.
+    if (game_window::hudSize() != 1.0f) {
+        const float middleY = (extent.top + extent.bottom) / 2;
+        piece.shrink = game_window::hudSize();
+        piece.shrinkX = 320.0f + static_cast<float>(side) * 320.0f;
+        if (middleY < 160.0f) {
+            piece.shrinkY = 0.0f;
+        } else if (middleY > 320.0f) {
+            piece.shrinkY = 480.0f;
+        } else {
+            piece.shrinkY = 240.0f;
+        }
     }
 }
 

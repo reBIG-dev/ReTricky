@@ -3,7 +3,7 @@
    1280 x 720 window, so the screens grow and shrink with the window. */
 
 /* RmlUi has no built-in styles: say how each element is laid out. */
-body, div, h1, h2, p {
+body, div, h1, h2, h3, p {
     display: block;
 }
 
@@ -59,9 +59,10 @@ h1, h2, .quote {
 }
 
 /* A message in a small dark box, bottom right. */
+/* Above the site buttons. */
 #status {
     position: absolute;
-    bottom: 32dp;
+    bottom: 84dp;
     right: 48dp;
     max-width: 620dp;
     padding: 10dp 18dp;
@@ -113,11 +114,11 @@ h2 {
     bottom: 230dp;
     overflow: hidden auto;
 }
-#notes scrollbarvertical {
+#notes scrollbarvertical, #rows scrollbarvertical {
     width: 6dp;
     margin-left: 6dp;
 }
-#notes scrollbarvertical sliderbar {
+#notes scrollbarvertical sliderbar, #rows scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
 }
@@ -135,10 +136,43 @@ h2 {
     bottom: 28dp;
 }
 
-/* Settings screen. */
+/* The site buttons, bottom right of the home screen. */
+#links {
+    position: absolute;
+    right: 32dp;
+    bottom: 32dp;
+    width: 900dp;
+    text-align: right;
+}
+.button.link {
+    display: inline-block;
+    width: auto;
+    margin-left: 10dp;
+    padding: 9dp 18dp;
+    border-radius: 18dp;
+    font-size: 14dp;
+    background-color: #0b1220c8;
+    border: 1dp #ffffff30;
+}
+.button.link:hover {
+    background-color: #1a2740e0;
+    border-color: #ffb52e;
+}
+
+/* Settings screen, in the game's menu lettering (see launcher_fonts.h). */
+#settings-card, #settings-card h1, #settings-card h3 {
+    font-family: "ReTricky Settings";
+    font-style: normal;
+}
 h1 {
     font-size: 40dp;
-    margin-bottom: 18dp;
+    margin-bottom: 14dp;
+}
+h3 {
+    font-size: 19dp;
+    font-weight: bold;
+    color: #ffb52e;
+    margin: 10dp 0 8dp 0;
 }
 #tabs {
     display: block;
@@ -164,12 +198,23 @@ h1 {
     background-color: #ffffff26;
     color: #ffffff;
 }
+/* The rows scroll when there are more than fit. */
+#rows {
+    position: absolute;
+    left: 28dp;
+    width: 560dp;
+    top: 156dp;
+    bottom: 150dp;
+    overflow: hidden auto;
+}
 .row {
-    height: 48dp;
-    line-height: 48dp;
+    height: 44dp;
+    line-height: 44dp;
     padding: 0 8dp 0 16dp;
-    margin-bottom: 8dp;
+    margin-bottom: 6dp;
+    margin-right: 12dp;
     border-radius: 12dp;
+    border: 2dp #00000000;
     background-color: #ffffff0f;
 }
 .row:hover {
@@ -181,7 +226,7 @@ h1 {
 }
 .row-choice {
     float: right;
-    margin-top: 8dp;
+    margin-top: 4dp;
     height: 32dp;
     line-height: 32dp;
     border-radius: 9dp;
@@ -193,7 +238,80 @@ h1 {
     text-align: center;
     cursor: pointer;
 }
+/* A slider: a track with a round handle, and the value beside it. */
+.row-slider {
+    float: right;
+    width: 250dp;
+}
+input.range {
+    display: inline-block;
+    vertical-align: middle;
+    width: 180dp;
+    height: 18dp;
+    cursor: pointer;
+}
+input.range slidertrack {
+    margin-top: 7dp;
+    height: 4dp;
+    border-radius: 2dp;
+    background-color: #00000080;
+}
+input.range sliderbar {
+    width: 18dp;
+    height: 18dp;
+    border-radius: 9dp;
+    background-color: #ffb52e;
+}
+input.range sliderbar:hover {
+    background-color: #ffd27a;
+}
+input.range sliderarrowdec, input.range sliderarrowinc {
+    display: none;
+}
+.slider-value {
+    display: inline-block;
+    width: 58dp;
+    text-align: right;
+}
+
+/* The Controls tab: a table of keys and controller buttons. */
+.control {
+    height: 30dp;
+    line-height: 30dp;
+    margin-right: 12dp;
+    border-bottom: 1dp #ffffff14;
+}
+.control.heading {
+    color: #ffb52e;
+    font-weight: bold;
+}
+.control-action, .control-key, .control-pad {
+    display: inline-block;
+}
+.control-action {
+    width: 160dp;
+}
+.control-key {
+    width: 170dp;
+}
+
+/* The button chosen with keys or a controller. */
+.focused, .button.focused, .row.focused {
+    border: 2dp #ffb52e;
+}
+.row.focused {
+    background-color: #ffffff24;
+}
+.button.main.focused {
+    border-color: #ffffff;
+}
+#tabs.focused .tab.chosen {
+    background-color: #ffb52e;
+    color: #1a1206;
+}
+
 .arrow {
+    font-family: "ReTricky Body";
     display: inline-block;
     width: 32dp;
     text-align: center;
@@ -209,7 +327,7 @@ h1 {
     position: absolute;
     left: 28dp;
     width: 560dp;
-    bottom: 96dp;
+    bottom: 92dp;
     font-size: 15dp;
     color: #c9d3e6;
 }
@@ -221,15 +339,22 @@ h1 {
 }
 #settings-buttons .button {
     display: inline-block;
-    width: 150dp;
+    font-size: 16dp;
+    white-space: nowrap;
+    width: 112dp;
     margin-right: 12dp;
 }
 #settings-buttons .button.main {
-    width: 176dp;
+    width: 188dp;
     margin-right: 0;
 }
+/* Save stands out while there are changes to save. */
+#settings-buttons .button.unsaved {
+    color: #ffb52e;
+    border-color: #ffb52e;
+}
 
-/* The Disk tab. */
+/* The disk part of the Game tab. */
 #disk-message {
     font-weight: bold;
     margin-bottom: 16dp;

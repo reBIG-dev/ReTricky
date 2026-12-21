@@ -30,6 +30,9 @@ constexpr int kStartScale = 2;
 // showing the last frame again.
 constexpr std::chrono::milliseconds kLongestWait(50);
 
+// Set from the command line before the window opens (see main.cpp).
+bool borderlessFullScreen = false;
+
 std::mutex mutex;
 std::condition_variable frameReady;
 Frame drawing;  // Being drawn by the game.
@@ -59,6 +62,13 @@ const char* screenshotFileFor(std::uint64_t frameNumber) {
     return "screenshot.bmp";
 }
 
+// Alt+Enter: a normal window becomes borderless full screen (at the
+// desktop's own resolution, no mode change) and back.
+void switchFullScreen(SDL_Window* window) {
+    const bool isFullScreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    SDL_SetWindowFullscreen(window, !isFullScreen);
+}
+
 void windowFailedToOpen(const std::string& reason) {
     retricky::core::logError("window", "Could not open the window: " + reason);
 }
@@ -70,8 +80,10 @@ void runWindow() {
         windowFailedToOpen(SDL_GetError());
         return;
     }
-    SDL_Window* window = SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale,
-                                          kGameHeight * kStartScale, SDL_WINDOW_RESIZABLE);
+    const SDL_WindowFlags fullScreen = borderlessFullScreen ? SDL_WINDOW_FULLSCREEN : 0;
+    SDL_Window* window =
+        SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale, kGameHeight * kStartScale,
+                         SDL_WINDOW_RESIZABLE | fullScreen);
     if (window == nullptr) {
         windowFailedToOpen(SDL_GetError());
         return;
@@ -109,6 +121,11 @@ void runWindow() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 quit();
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_RETURN &&
+                (event.key.mod & SDL_KMOD_ALT) != 0 && !event.key.repeat) {
+                switchFullScreen(window);
+                continue; // Not handed to the game as a press of Enter.
             }
             game_input::handleEvent(event);
         }
@@ -193,6 +210,10 @@ std::atomic<int> pictureWidthInGamePixels = kGameWidth;
 // Set from the command line before the game starts (see main.cpp).
 float hudAspectRatio = 4.0f / 3.0f;
 bool sunGlare = true;
+float drawDistanceMultiple = 1.0f;
+float fieldOfViewMultiple = 1.0f;
+float hudSizeMultiple = 1.0f;
+std::atomic<int> renderScalePercent = 100;
 bool screenEdge = true; // Hidden.
 bool menusCropped = true;
 bool flatDrawsLogged = false;
@@ -246,6 +267,42 @@ void setSunGlare(bool shown) {
 
 bool sunGlareShown() {
     return sunGlare;
+}
+
+void setDrawDistance(float multiple) {
+    drawDistanceMultiple = multiple;
+}
+
+float drawDistance() {
+    return drawDistanceMultiple;
+}
+
+void setFieldOfView(float multiple) {
+    fieldOfViewMultiple = multiple;
+}
+
+float fieldOfView() {
+    return fieldOfViewMultiple;
+}
+
+void setHudSize(float multiple) {
+    hudSizeMultiple = multiple;
+}
+
+float hudSize() {
+    return hudSizeMultiple;
+}
+
+void setRenderScale(int percent) {
+    renderScalePercent = percent;
+}
+
+int renderScale() {
+    return renderScalePercent;
+}
+
+void setBorderlessFullScreen(bool fullScreen) {
+    borderlessFullScreen = fullScreen;
 }
 
 void setTextureFiltering(TextureFiltering filtering) {

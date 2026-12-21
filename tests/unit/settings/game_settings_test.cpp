@@ -10,11 +10,16 @@ using retricky::settings::ReadResult;
 
 void theWrittenFileReadsBackTheSame() {
     GameSettings settings;
+    settings.windowMode = "borderless";
+    settings.renderScale = 400;
+    settings.fieldOfView = 120;
+    settings.hudSize = 80;
     settings.aspect = "32:9";
     settings.hudAspect = "full";
     settings.menusLikeTv = false;
     settings.sunGlare = false;
     settings.sharperTextures = true;
+    settings.drawDistance = "max";
     settings.showScreenEdge = true;
     settings.unlockEverything = true;
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
@@ -29,15 +34,21 @@ void theDefaultFileHasNoMistakes() {
 }
 
 void mistakesKeepTheDefaults() {
-    const ReadResult result = retricky::settings::gameSettingsFromText("[display]\n"
-                                                                       "aspect = \"wide\"\n"
-                                                                       "hud_aspect = \"0:9\"\n"
-                                                                       "menus = \"big\"\n"
-                                                                       "sun_glare = flase\n"
-                                                                       "[extra]\n"
-                                                                       "thing = 1\n");
+    const ReadResult result =
+        retricky::settings::gameSettingsFromText("[display]\n"
+                                                 "window = \"big\"\n"
+                                                 "render_scale = 500\n"
+                                                 "field_of_view = 99.5\n"
+                                                 "hud_size = \"large\"\n"
+                                                 "aspect = \"wide\"\n"
+                                                 "hud_aspect = \"0:9\"\n"
+                                                 "menus = \"big\"\n"
+                                                 "sun_glare = flase\n"
+                                                 "draw_distance = \"far away\"\n"
+                                                 "[extra]\n"
+                                                 "thing = 1\n");
     CHECK(result.settings == GameSettings{});
-    CHECK_EQUAL(result.messages.size(), std::size_t{5});
+    CHECK_EQUAL(result.messages.size(), std::size_t{10});
 }
 
 void shapesAreRead() {

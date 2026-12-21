@@ -296,6 +296,30 @@ bool menusCroppedLikeTv();
 void setSunGlare(bool shown);
 bool sunGlareShown();
 
+// How far the game's camera sees, as a multiple of the game's own distance:
+// 1 as on the Xbox, more to see further (see replaced_PerspectiveFov).
+void setDrawDistance(float multiple);
+float drawDistance();
+
+// How wide the game's camera sees, as a multiple of the game's own field of
+// view: 1 as on the Xbox (see replaced_PerspectiveFov).
+void setFieldOfView(float multiple);
+float fieldOfView();
+
+// The race HUD's size, as a multiple of the game's own: 1 as on the Xbox.
+void setHudSize(float multiple);
+float hudSize();
+
+// How many pixels the game is drawn with, in percent of the window's own:
+// 100 draws at the window's size, 400 draws four times as wide and four
+// times as tall and shrinks the picture to the window, which smooths edges.
+void setRenderScale(int percent);
+int renderScale();
+
+// Whether the window covers the whole screen without a border (it is a
+// normal window unless asked). Alt+Enter switches between the two.
+void setBorderlessFullScreen(bool fullScreen);
+
 // How smooth textures look. kAsTheGame reads them as the game asks (the
 // Xbox's look); kSharper adds 16x anisotropic filtering to textures that
 // have mip levels, so the ground stays sharp into the distance.

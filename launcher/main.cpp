@@ -14,9 +14,11 @@
 #include "game_starter.h"
 #include "launcher_art.h"
 #include "launcher_fonts.h"
+#include "launcher_input.h"
 #include "launcher_screens.h"
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
+#include "site_links.h"
 #include "updater.h"
 
 #include "retricky/settings/game_settings.h"
@@ -209,7 +211,7 @@ int main(int argc, char** argv) {
     if (!parseArguments(argc, argv, options)) {
         return 2;
     }
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         return fail(std::string("Could not start SDL: ") + SDL_GetError());
     }
 
@@ -227,6 +229,12 @@ int main(int argc, char** argv) {
     }
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetWindowMinimumSize(window, 640, 360);
+    // The snowflake in the title bar and task bar.
+    if (SDL_Surface* icon =
+            SDL_LoadSurface((folder / "launcher" / "retricky-icon.png").string().c_str())) {
+        SDL_SetWindowIcon(window, icon);
+        SDL_DestroySurface(icon);
+    }
 
     RmlSdlRenderer rmlRenderer(renderer);
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
@@ -234,7 +242,7 @@ int main(int argc, char** argv) {
     Rml::SetSystemInterface(&rmlSystem);
     Rml::Initialise();
 
-    if (const std::string problem = loadFonts(themeFolder); !problem.empty()) {
+    if (const std::string problem = loadFonts(themeFolder, folder / "launcher"); !problem.empty()) {
         return fail(problem);
     }
 
@@ -256,7 +264,9 @@ int main(int argc, char** argv) {
          [&] {
              startLauncherAgain(folder);
              quit = true;
-         }});
+         },
+         [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
+    screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     if (!screens.connect(*context)) {
         return fail("Could not set up the launcher's screens.");
     }
@@ -278,6 +288,8 @@ int main(int argc, char** argv) {
 
     LauncherArt art(renderer, nextBackground(themeFolder, userData / "launcher.toml"), themeFolder);
     bool gameWasRunning = false;
+    LauncherInput input;
+    bool scrollToChosen = false;
     DiskImporter::State lastImportState = DiskImporter::State::kIdle;
     int framesDrawn = 0;
     while (!quit) {
@@ -287,8 +299,8 @@ int main(int argc, char** argv) {
         while (haveEvent) {
             if (event.type == SDL_EVENT_QUIT) {
                 quit = true;
-            } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
-                screens.showPage("home");
+            } else if (!gameWasRunning && input.handle(event, screens)) {
+                scrollToChosen = true;
             } else {
                 passMouseEvent(*context, event, SDL_GetWindowPixelDensity(window));
             }
@@ -337,7 +349,17 @@ int main(int argc, char** argv) {
         // One dp is one pixel of a 720-pixel-high window.
         context->SetDensityIndependentPixelRatio(static_cast<float>(pixelHeight) /
                                                  static_cast<float>(kLayoutHeight));
+        if (input.update(screens)) {
+            scrollToChosen = true;
+        }
         context->Update();
+        // Keep the button chosen with keys in view when the rows scroll.
+        if (scrollToChosen) {
+            if (Rml::Element* chosen = document->QuerySelector(".focused")) {
+                chosen->ScrollIntoView(Rml::ScrollIntoViewOptions(Rml::ScrollAlignment::Nearest));
+            }
+            scrollToChosen = false;
+        }
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);

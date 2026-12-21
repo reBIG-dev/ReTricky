@@ -3,8 +3,10 @@
 //
 // The layout and look are in ui/launcher.rml and ui/launcher.rcss; this class
 // fills in their data ("page", "rows", "note" and so on) and answers their
-// clicks.
+// clicks, keys and controller buttons.
 #pragma once
+
+#include "site_links.h"
 
 #include "retricky/settings/game_settings.h"
 
@@ -27,12 +29,20 @@ class LauncherScreens {
         std::function<void()> chooseDisk; // Ask for a disc image and import it.
         std::function<void()> update;     // Install the newer release.
         std::function<void()> restart;    // Open the launcher again, updated.
+        // Opens a web address in the player's browser.
+        std::function<void(const std::string&)> openAddress;
     };
 
-    // settingsPath: the game's settings file, read now and written on every
-    // change. releaseNotes: lines for the home screen's notes panel.
+    // What a key or controller button asks for (see launcher_input.h).
+    enum class Move { kUp, kDown, kLeft, kRight, kAccept, kBack, kPreviousTab, kNextTab };
+
+    // settingsPath: the game's settings file, read now and written by Save.
+    // releaseNotes: lines for the home screen's notes panel.
     LauncherScreens(std::filesystem::path settingsPath, std::vector<std::string> releaseNotes,
                     std::string quote, Actions actions);
+
+    // The site buttons on the home screen. Call before connect.
+    void setSiteLinks(std::vector<SiteLink> links);
 
     // Makes the data the screens show. Call before loading launcher.rml.
     bool connect(Rml::Context& context);
@@ -44,12 +54,19 @@ class LauncherScreens {
     void showPage(const std::string& page);
 
     // Shows where the disk import is. Without an imported disk the Play
-    // button says INSERT DISK and leads to the Disk tab.
+    // button says INSERT DISK and leads to the disk part of the Game tab.
     void showDisk(bool imported, bool working, int percent, const std::string& message);
 
     // Shows a line about an update ("" hides it), with a button: "Update now",
     // "Restart" or "" for none.
     void showUpdate(const std::string& text, const std::string& button);
+
+    // A key or controller button. The first one shows which button is
+    // chosen; after that each one moves or presses.
+    void press(Move move);
+
+    // The mouse moved: the chosen-button mark goes until the next key.
+    void mouseMoved();
 
   private:
     // One choice for a setting: what the file holds, and what is shown.
@@ -65,23 +82,46 @@ class LauncherScreens {
         std::vector<Choice> choices;
         std::function<std::string(const settings::GameSettings&)> read;
         std::function<void(settings::GameSettings&, const std::string&)> write;
+        bool slider = false; // Shown as a slider instead of arrows.
     };
     // What a row shows.
     struct Row {
         std::string name;
-        std::string value;
+        std::string value; // The chosen value's label.
+        bool slider = false;
+        int position = 0; // For sliders: the chosen value's place in the list,
+        int last = 0;     // from 0 to last.
+    };
+    // One line of the Controls tab.
+    struct Control {
+        std::string action;
+        std::string keyboard;
+        std::string controller;
     };
 
     static std::vector<Setting> describeSettings();
+    static std::vector<Control> describeControls();
     // The settings on the chosen tab, in order.
     std::vector<const Setting*> settingsOnTab() const;
     void fillRows();
+    void chooseTab(const std::string& tab);
+    void showChanges();
     void save();
 
     void change(int rowIndex, int step);
+    void choose(int rowIndex, int choiceIndex);
+    void play();
+    void pointAt(int rowIndex);
+
+    // Moving round the screen with keys: the buttons on the current screen,
+    // as lines from top to bottom, each with its buttons from left to right.
+    std::vector<std::vector<std::string>> focusLines() const;
+    void setFocus(const std::string& name);
+    void pressFocused();
 
     std::filesystem::path settingsPath_;
-    settings::GameSettings values_;
+    settings::GameSettings values_; // As shown; written to the file by Save.
+    settings::GameSettings saved_;  // As in the file.
     std::vector<Setting> settings_;
     Actions actions_;
     Rml::DataModelHandle model_;
@@ -90,6 +130,7 @@ class LauncherScreens {
     std::string page_ = "home";
     std::string tab_ = "display";
     std::vector<Row> rows_;
+    std::vector<Control> controls_;
     std::string note_;
     std::string status_;
     std::string quote_;
@@ -101,6 +142,11 @@ class LauncherScreens {
     std::string diskMessage_;
     std::string updateText_;
     std::string updateButton_;
+    std::vector<SiteLink> siteLinks_;
+    bool unsaved_ = false;
+    // The button chosen with keys or a controller, such as "play", "row2" or
+    // "save"; "" while the mouse is used.
+    std::string focus_;
 };
 
 } // namespace retricky::launcher

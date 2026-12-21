@@ -1,7 +1,10 @@
 #include "launcher_screens.h"
 
 #include <RmlUi/Core/DataModelHandle.h>
+#include <RmlUi/Core/Event.h>
 
+#include <algorithm>
+#include <string>
 #include <utility>
 
 namespace retricky::launcher {
@@ -12,6 +15,8 @@ LauncherScreens::LauncherScreens(std::filesystem::path settingsPath,
     : settingsPath_(std::move(settingsPath)), settings_(describeSettings()),
       actions_(std::move(actions)), quote_(std::move(quote)), notes_(std::move(releaseNotes)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
+    saved_ = values_;
+    controls_ = describeControls();
     fillRows();
 }
 
@@ -32,7 +37,46 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                        }};
     };
 
+    // A slider from lowest to highest in steps, shown as percent.
+    auto percentSetting = [](std::string tab, std::string name, std::string note, int lowest,
+                             int highest, int step, int GameSettings::*field) {
+        std::vector<Choice> choices;
+        for (int value = lowest; value <= highest; value += step) {
+            choices.push_back({std::to_string(value), std::to_string(value) + "%"});
+        }
+        Setting setting{
+            std::move(tab),
+            std::move(name),
+            std::move(note),
+            std::move(choices),
+            [field](const GameSettings& values) { return std::to_string(values.*field); },
+            [field](GameSettings& values, const std::string& value) {
+                values.*field = std::stoi(value);
+            }};
+        setting.slider = true;
+        return setting;
+    };
+
     std::vector<Setting> list;
+    list.push_back(
+        Setting{"display",
+                "Display mode",
+                "Windowed: the game in a window you can move and resize. Borderless: the whole "
+                "screen, without a border, and other windows are a click away.",
+                {{"windowed", "Windowed"}, {"borderless", "Borderless"}},
+                [](const GameSettings& values) { return values.windowMode; },
+                [](GameSettings& values, const std::string& value) { values.windowMode = value; }});
+    list.push_back(percentSetting(
+        "display", "Render scale",
+        "How sharp the picture is. 100% fits the window; higher draws it larger and shrinks it "
+        "for smoother edges, which asks more of your graphics card.",
+        settings::kLowestRenderScale, settings::kHighestRenderScale, 25,
+        &GameSettings::renderScale));
+    list.push_back(percentSetting("display", "Field of view",
+                                  "How wide the camera sees, compared with the game's own "
+                                  "(100%). Higher shows more around you.",
+                                  settings::kLowestFieldOfView, settings::kHighestFieldOfView, 5,
+                                  &GameSettings::fieldOfView));
     list.push_back(Setting{
         "display",
         "Screen shape",
@@ -54,6 +98,11 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                  {"full", "Whole screen"}},
                 [](const GameSettings& values) { return values.hudAspect; },
                 [](GameSettings& values, const std::string& value) { values.hudAspect = value; }});
+    list.push_back(percentSetting("display", "Race HUD size",
+                                  "The size of the race HUD (times, tricks, the boost bar), "
+                                  "compared with the game's own (100%).",
+                                  settings::kLowestHudSize, settings::kHighestHudSize, 5,
+                                  &GameSettings::hudSize));
     list.push_back(Setting{
         "display",
         "Menus",
@@ -71,6 +120,14 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                                 "16x anisotropic filtering: the ground and walls stay sharp into "
                                 "the distance. Off is the Xbox's own filtering.",
                                 &GameSettings::sharperTextures));
+    list.push_back(Setting{
+        "display",
+        "Draw distance",
+        "How far ahead you can see. Original is the Xbox's own; Far sees twice as far and Max "
+        "four times, so distant mountains and scenery stay in view.",
+        {{"original", "Original"}, {"far", "Far"}, {"max", "Max"}},
+        [](const GameSettings& values) { return values.drawDistance; },
+        [](GameSettings& values, const std::string& value) { values.drawDistance = value; }});
     list.push_back(onOffSetting("display", "Screen edge pieces",
                                 "Menu pieces the game parks at the top and bottom edge between "
                                 "screens. A TV hid them; On draws them anyway.",
@@ -82,6 +139,28 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
     return list;
 }
 
+std::vector<LauncherScreens::Control> LauncherScreens::describeControls() {
+    // The keys are fixed in game/main/game_input.cpp; they go by position on
+    // the keyboard, so they are in the same place on any layout.
+    return {
+        {"Left stick", "Arrow keys", "Left stick"},
+        {"A", "Space", "A"},
+        {"B", "Escape", "B"},
+        {"X", "E", "X"},
+        {"Y", "R", "Y"},
+        {"White", "Q", "Left shoulder"},
+        {"Black", "F", "Right shoulder"},
+        {"Left trigger", "Left Shift", "Left trigger"},
+        {"Right trigger", "Left Ctrl", "Right trigger"},
+        {"Start", "Enter", "Start"},
+        {"Back", "Tab", "Back / View"},
+    };
+}
+
+void LauncherScreens::setSiteLinks(std::vector<SiteLink> links) {
+    siteLinks_ = std::move(links);
+}
+
 bool LauncherScreens::connect(Rml::Context& context) {
     Rml::DataModelConstructor constructor = context.CreateDataModel("launcher");
     if (!constructor) {
@@ -90,13 +169,27 @@ bool LauncherScreens::connect(Rml::Context& context) {
     if (Rml::StructHandle<Row> row = constructor.RegisterStruct<Row>()) {
         row.RegisterMember("name", &Row::name);
         row.RegisterMember("value", &Row::value);
+        row.RegisterMember("slider", &Row::slider);
+        row.RegisterMember("position", &Row::position);
+        row.RegisterMember("last", &Row::last);
     }
     constructor.RegisterArray<std::vector<Row>>();
+    if (Rml::StructHandle<Control> control = constructor.RegisterStruct<Control>()) {
+        control.RegisterMember("action", &Control::action);
+        control.RegisterMember("keyboard", &Control::keyboard);
+        control.RegisterMember("controller", &Control::controller);
+    }
+    constructor.RegisterArray<std::vector<Control>>();
+    if (Rml::StructHandle<SiteLink> link = constructor.RegisterStruct<SiteLink>()) {
+        link.RegisterMember("name", &SiteLink::name);
+    }
+    constructor.RegisterArray<std::vector<SiteLink>>();
     constructor.RegisterArray<std::vector<std::string>>();
 
     constructor.Bind("page", &page_);
     constructor.Bind("tab", &tab_);
     constructor.Bind("rows", &rows_);
+    constructor.Bind("controls", &controls_);
     constructor.Bind("note", &note_);
     constructor.Bind("status", &status_);
     constructor.Bind("quote", &quote_);
@@ -107,6 +200,9 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.Bind("disk_message", &diskMessage_);
     constructor.Bind("update_text", &updateText_);
     constructor.Bind("update_button", &updateButton_);
+    constructor.Bind("links", &siteLinks_);
+    constructor.Bind("unsaved", &unsaved_);
+    constructor.Bind("focus", &focus_);
 
     // The screens' clicks. Each gets the values written in the brackets in
     // launcher.rml, such as change(it_index, 1).
@@ -119,10 +215,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.BindEventCallback(
         "choose_tab", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             if (!values.empty()) {
-                tab_ = values[0].Get<std::string>();
-                note_.clear();
-                fillRows();
-                model_.DirtyAllVariables();
+                chooseTab(values[0].Get<std::string>());
             }
         });
     constructor.BindEventCallback(
@@ -131,34 +224,44 @@ bool LauncherScreens::connect(Rml::Context& context) {
                 change(values[0].Get<int>(), values[1].Get<int>());
             }
         });
+    // A slider was moved: the row, and the slider's new place.
+    constructor.BindEventCallback(
+        "slide", [this](Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& values) {
+            if (!values.empty()) {
+                const auto place = event.GetParameter<float>("value", 0.0f);
+                choose(values[0].Get<int>(), static_cast<int>(place + 0.5f));
+            }
+        });
     constructor.BindEventCallback(
         "point_at", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
-            const std::vector<const Setting*> shown = settingsOnTab();
-            const int index = values.empty() ? -1 : values[0].Get<int>();
-            if (index >= 0 && index < static_cast<int>(shown.size()) &&
-                note_ != shown[static_cast<std::size_t>(index)]->note) {
-                note_ = shown[static_cast<std::size_t>(index)]->note;
-                model_.DirtyVariable("note");
-            }
+            pointAt(values.empty() ? -1 : values[0].Get<int>());
         });
     constructor.BindEventCallback(
         "reset", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             values_ = settings::GameSettings{};
-            save();
-            fillRows();
-            model_.DirtyVariable("rows");
+            showChanges();
         });
     constructor.BindEventCallback(
-        "play", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            if (!diskImported_) {
-                // No game yet: go to where the disk is imported.
-                tab_ = "disk";
-                fillRows();
-                showPage("settings");
-                return;
+        "save", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { save(); });
+    constructor.BindEventCallback(
+        "play", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { play(); });
+    constructor.BindEventCallback("choose_disk",
+                                  [this](Rml::DataModelHandle, Rml::Event&,
+                                         const Rml::VariantList&) { actions_.chooseDisk(); });
+    constructor.BindEventCallback(
+        "update", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
+            if (updateButton_ == "Restart") {
+                actions_.restart();
+            } else {
+                actions_.update();
             }
-            const std::string problem = actions_.play();
-            setStatus(problem.empty() ? "Starting the game..." : problem);
+        });
+    constructor.BindEventCallback(
+        "open_link", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
+            const int index = values.empty() ? -1 : values[0].Get<int>();
+            if (index >= 0 && index < static_cast<int>(siteLinks_.size())) {
+                actions_.openAddress(siteLinks_[static_cast<std::size_t>(index)].address);
+            }
         });
     constructor.BindEventCallback("quit", [this](Rml::DataModelHandle, Rml::Event&,
                                                  const Rml::VariantList&) { actions_.quit(); });
@@ -175,8 +278,16 @@ void LauncherScreens::setStatus(const std::string& text) {
 }
 
 void LauncherScreens::showPage(const std::string& page) {
+    if (page_ == "settings" && page != "settings" && unsaved_) {
+        setStatus("Your settings changes are not saved yet: press Save to keep them.");
+    } else if (page == "settings") {
+        setStatus("");
+    }
     page_ = page;
     note_.clear();
+    if (!focus_.empty()) {
+        focus_ = page_ == "home" ? "play" : "tabs";
+    }
     model_.DirtyAllVariables();
 }
 
@@ -220,14 +331,40 @@ void LauncherScreens::fillRows() {
         const std::string value = setting->read(values_);
         // A value not in the list (typed into the file by hand) is shown as
         // it is.
-        std::string label = value;
-        for (const Choice& choice : setting->choices) {
-            if (choice.value == value) {
-                label = choice.label;
+        Row row{setting->name, value, setting->slider, 0,
+                static_cast<int>(setting->choices.size()) - 1};
+        for (std::size_t i = 0; i < setting->choices.size(); ++i) {
+            if (setting->choices[i].value == value) {
+                row.value = setting->choices[i].label;
+                row.position = static_cast<int>(i);
             }
         }
-        rows_.push_back(Row{setting->name, label});
+        rows_.push_back(row);
     }
+}
+
+void LauncherScreens::chooseTab(const std::string& tab) {
+    tab_ = tab;
+    note_.clear();
+    fillRows();
+    model_.DirtyAllVariables();
+}
+
+void LauncherScreens::showChanges() {
+    unsaved_ = !(values_ == saved_);
+    fillRows();
+    model_.DirtyVariable("rows");
+    model_.DirtyVariable("unsaved");
+}
+
+void LauncherScreens::save() {
+    if (settings::writeGameSettings(values_, settingsPath_)) {
+        saved_ = values_;
+        setStatus("Settings saved.");
+    } else {
+        setStatus("Could not save the settings to " + settingsPath_.string());
+    }
+    showChanges();
 }
 
 void LauncherScreens::change(int rowIndex, int step) {
@@ -238,8 +375,8 @@ void LauncherScreens::change(int rowIndex, int step) {
     const Setting& setting = *shown[static_cast<std::size_t>(rowIndex)];
     const int count = static_cast<int>(setting.choices.size());
 
-    // Step from the current choice, round the list. A value not in the list
-    // steps to the first (or last) choice.
+    // Step from the current choice. Lists go round; sliders stop at the
+    // ends. A value not in the list steps to the first (or last) choice.
     const std::string current = setting.read(values_);
     int index = step > 0 ? -1 : count;
     for (int i = 0; i < count; ++i) {
@@ -247,17 +384,189 @@ void LauncherScreens::change(int rowIndex, int step) {
             index = i;
         }
     }
-    index = ((index + step) % count + count) % count;
-    setting.write(values_, setting.choices[static_cast<std::size_t>(index)].value);
-
-    save();
-    fillRows();
-    model_.DirtyVariable("rows");
+    if (setting.slider) {
+        index = std::clamp(index + step, 0, count - 1);
+    } else {
+        index = ((index + step) % count + count) % count;
+    }
+    choose(rowIndex, index);
 }
 
-void LauncherScreens::save() {
-    if (!settings::writeGameSettings(values_, settingsPath_)) {
-        setStatus("Could not save the settings to " + settingsPath_.string());
+void LauncherScreens::choose(int rowIndex, int choiceIndex) {
+    const std::vector<const Setting*> shown = settingsOnTab();
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(shown.size())) {
+        return;
+    }
+    const Setting& setting = *shown[static_cast<std::size_t>(rowIndex)];
+    if (choiceIndex < 0 || choiceIndex >= static_cast<int>(setting.choices.size())) {
+        return;
+    }
+    setting.write(values_, setting.choices[static_cast<std::size_t>(choiceIndex)].value);
+    showChanges();
+}
+
+void LauncherScreens::play() {
+    if (!diskImported_) {
+        // No game yet: go to where the disk is imported.
+        if (!focus_.empty()) {
+            focus_ = "disk";
+        }
+        page_ = "settings";
+        chooseTab("game");
+        return;
+    }
+    // Play with what is on the screen.
+    if (unsaved_) {
+        save();
+    }
+    const std::string problem = actions_.play();
+    setStatus(problem.empty() ? "Starting the game..." : problem);
+}
+
+void LauncherScreens::pointAt(int rowIndex) {
+    const std::vector<const Setting*> shown = settingsOnTab();
+    if (rowIndex >= 0 && rowIndex < static_cast<int>(shown.size()) &&
+        note_ != shown[static_cast<std::size_t>(rowIndex)]->note) {
+        note_ = shown[static_cast<std::size_t>(rowIndex)]->note;
+        model_.DirtyVariable("note");
+    }
+}
+
+std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
+    std::vector<std::vector<std::string>> lines;
+    if (page_ == "home") {
+        lines = {{"play"}, {"settings"}, {"quit"}};
+        std::vector<std::string> links;
+        for (std::size_t i = 0; i < siteLinks_.size(); ++i) {
+            links.push_back("link" + std::to_string(i));
+        }
+        if (!links.empty()) {
+            lines.push_back(links);
+        }
+        return lines;
+    }
+    lines.push_back({"tabs"});
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        lines.push_back({"row" + std::to_string(i)});
+    }
+    if (tab_ == "game" && !diskWorking_) {
+        lines.push_back({"disk"});
+    }
+    lines.push_back({"back", "defaults", "save", "play"});
+    return lines;
+}
+
+void LauncherScreens::setFocus(const std::string& name) {
+    focus_ = name;
+    if (name.rfind("row", 0) == 0) {
+        pointAt(std::stoi(name.substr(3)));
+    }
+    model_.DirtyVariable("focus");
+}
+
+void LauncherScreens::mouseMoved() {
+    if (!focus_.empty()) {
+        focus_.clear();
+        model_.DirtyVariable("focus");
+    }
+}
+
+void LauncherScreens::press(Move move) {
+    const std::vector<std::vector<std::string>> lines = focusLines();
+    // Where the chosen button is: its line, and its place on the line.
+    int line = -1;
+    int place = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        for (std::size_t j = 0; j < lines[i].size(); ++j) {
+            if (lines[i][j] == focus_) {
+                line = static_cast<int>(i);
+                place = static_cast<int>(j);
+            }
+        }
+    }
+    // The first key only shows which button is chosen.
+    if (line < 0) {
+        setFocus(page_ == "home" ? "play" : "tabs");
+        return;
+    }
+    const bool onRow = focus_.rfind("row", 0) == 0;
+    const auto lineCount = static_cast<int>(lines.size());
+    auto moveTo = [&](int newLine, int newPlace) {
+        newLine = std::clamp(newLine, 0, lineCount - 1);
+        const std::vector<std::string>& target = lines[static_cast<std::size_t>(newLine)];
+        newPlace = std::clamp(newPlace, 0, static_cast<int>(target.size()) - 1);
+        setFocus(target[static_cast<std::size_t>(newPlace)]);
+    };
+    const std::vector<std::string> tabs = {"display", "game", "controls"};
+    auto nextTab = [&](int step) {
+        const auto found = std::find(tabs.begin(), tabs.end(), tab_);
+        const int index = found == tabs.end() ? 0 : static_cast<int>(found - tabs.begin());
+        const int count = static_cast<int>(tabs.size());
+        chooseTab(tabs[static_cast<std::size_t>(((index + step) % count + count) % count)]);
+    };
+
+    switch (move) {
+    case Move::kUp:
+        moveTo(line - 1, place);
+        break;
+    case Move::kDown:
+        moveTo(line + 1, place);
+        break;
+    case Move::kLeft:
+    case Move::kRight: {
+        const int step = move == Move::kLeft ? -1 : 1;
+        if (focus_ == "tabs") {
+            nextTab(step);
+        } else if (onRow) {
+            change(std::stoi(focus_.substr(3)), step);
+        } else {
+            moveTo(line, place + step);
+        }
+        break;
+    }
+    case Move::kAccept:
+        pressFocused();
+        break;
+    case Move::kBack:
+        if (page_ == "settings") {
+            showPage("home");
+        }
+        break;
+    case Move::kPreviousTab:
+    case Move::kNextTab:
+        if (page_ == "settings") {
+            nextTab(move == Move::kPreviousTab ? -1 : 1);
+            setFocus("tabs");
+        }
+        break;
+    }
+}
+
+void LauncherScreens::pressFocused() {
+    if (focus_ == "play") {
+        play();
+    } else if (focus_ == "settings") {
+        showPage("settings");
+    } else if (focus_ == "quit") {
+        actions_.quit();
+    } else if (focus_.rfind("link", 0) == 0) {
+        const auto index = static_cast<std::size_t>(std::stoi(focus_.substr(4)));
+        if (index < siteLinks_.size()) {
+            actions_.openAddress(siteLinks_[index].address);
+        }
+    } else if (focus_ == "tabs") {
+        press(Move::kNextTab);
+    } else if (focus_.rfind("row", 0) == 0) {
+        change(std::stoi(focus_.substr(3)), 1);
+    } else if (focus_ == "disk") {
+        actions_.chooseDisk();
+    } else if (focus_ == "back") {
+        showPage("home");
+    } else if (focus_ == "defaults") {
+        values_ = settings::GameSettings{};
+        showChanges();
+    } else if (focus_ == "save") {
+        save();
     }
 }
 

@@ -3,3 +3,4 @@
 add_subdirectory(iso)
 add_subdirectory(xbe)
 add_subdirectory(rtinstall)
+add_subdirectory(fonts)

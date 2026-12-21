@@ -75,6 +75,9 @@ REPLACED_FUNCTIONS = {
     # The renderer's display mode (normal, letterboxed or 16:9 TV). ReTricky
     # sets the picture's real shape so the 3D scene fills wide screens.
     "0x000F9EA0": "replaced_SetDisplayMode",
+    # D3DXMatrixPerspectiveFovLH: the camera's view. ReTricky can move its far
+    # end out, for a longer draw distance.
+    "0x0017770D": "replaced_PerspectiveFov",
     # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
     # ReTricky replaces the functions that do so and draws through the host.
     # See docs/graphics/direct3d-replacement.md.

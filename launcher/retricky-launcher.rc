@@ -1,0 +1,2 @@
+// The launcher's icon in Explorer and the task bar (Windows only).
+IDI_RETRICKY ICON "../assets/branding/retricky-icon.ico"

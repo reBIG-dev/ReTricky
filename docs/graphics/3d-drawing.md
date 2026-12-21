@@ -495,16 +495,20 @@ carry on only from their yellow line inwards (from 58% of the way down the
 top bar, to 52% of the way down the bottom one), leaving out the dark
 see-through strip outside the line.
 
-Shown larger like a TV, the list of buttons at the bottom right of the
-menus (select, previous, options: text from x = 506, button pictures ending
-at 591, from y = 378) crowds the line across the bottom panel, which it
-already reached into. Pieces of it (each line within x 495 to 600, y 370 to
-450, at most 25 high) are shown at 75% from the point (591, 456), so the
-list sits under the line (zoomFrom in replaced_direct3d.cpp). `--full-menus`
-leaves it as the game drew it. Thin lines along a panel
-(at most 12 pixels high and 60 wide) may start up to 8 pixels in from its
-edge and still reach out, as the border lines of the yellow course screen
-do.
+Shown larger like a TV, what the bottom panel of the menus holds crowds
+the line across it (y = 392), which it already reached into: the list of
+buttons at the right (select, previous, options: text from x = 506, button
+pictures ending at 591, from y = 378) and, at the left, the description of
+what is picked or a rider's stats (from y = 384). These pieces are shown at
+75% (shrinkIfInBottomPanel in replaced_direct3d.cpp): the button list
+(lines within x 495 to 600, y 370 to 450, at most 25 high) from the point
+(591, 456), the rest (within x 40 to 495, y 380 to 452, under 200 wide, so
+not the panel itself) from (60, 456), so they sit under the line and stay
+lined up with each other. `--full-menus` leaves them as the game drew them. Plain (untextured)
+pictures may sit up to 8 pixels off the panel's edge and still reach out:
+the yellow course screen shown while a race loads is drawn from plain
+pictures, and its dark border is a drop shadow 7 pixels right of and below
+the shapes it follows (from x = 37, some to 617).
 
 These areas are drawn from vertices worked out on the processor, in among
 draws whose programs the GPU runs. SDL's Direct3D 12 drawer takes the

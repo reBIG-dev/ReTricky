@@ -1421,9 +1421,12 @@ struct TwoDPiece {
     bool flat = false;
     FlatExtent extent;
     bool hidden = false;
-    float move = 0;   // Game pixels to the right (negative: to the left).
-    float zoom = 1;   // How much larger it is shown, from the middle of the screen.
-    float shrink = 1; // How much smaller it is shown, from kButtonListCorner.
+    float move = 0; // Game pixels to the right (negative: to the left).
+    float zoom = 1; // How much larger it is shown, from the middle of the screen.
+    // How much smaller it is shown, from the point (shrinkX, shrinkY).
+    float shrink = 1;
+    float shrinkX = 0;
+    float shrinkY = 0;
     bool inRace = false;
     // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
@@ -1591,21 +1594,43 @@ constexpr float kPanelEdgeTolerance = 1.0f;
 // top and bottom of the screen, as they did on a TV (unless --full-menus).
 constexpr float kMenuZoomLikeTv = 480.0f / (kPanelBottom - kPanelTop);
 
-// The list of buttons at the bottom right of the menus (select, previous,
-// options) starts above the line across the bottom panel. Shown larger like
-// a TV, it crowds that line, so it is shown smaller, from its bottom right
-// corner, to fit under it. It lies within this box (the lines of text start
-// at x = 506 or more, the button pictures end at 591).
+// The bottom panel of the menus holds, under a line across it at y = 392,
+// the list of buttons at the right (select, previous, options) and, at the
+// left, the description of what is picked or a rider's stats. They start a
+// little above the line. Shown larger like a TV, they crowd it, so they are
+// shown at 75%, the button list from its bottom right corner and the rest
+// from the panel's bottom left, so they fit under the line and keep lined
+// up with each other.
+constexpr float kBottomPanelShrink = 0.75f;
+constexpr float kBottomPanelInnerBottom = 456.0f;
+// The button list: lines of text starting at x = 506 or more, and button
+// pictures ending at 591, from y = 378.
 constexpr FlatExtent kButtonList = {495.0f, 600.0f, 370.0f, 450.0f};
-constexpr float kButtonListShrink = 0.75f;
-constexpr float kButtonListCornerX = 591.0f;
-constexpr float kButtonListCornerY = 456.0f;
+constexpr float kButtonListRight = 591.0f;
 constexpr float kButtonListLineHeight = 25.0f;
+// The description and stats: text and bars from y = 384, starting at x = 83
+// or more. Wider pictures (200 or more) are the panel itself.
+constexpr FlatExtent kBottomLeft = {40.0f, 495.0f, 380.0f, 452.0f};
+constexpr float kBottomLeftEdge = 60.0f;
+constexpr float kWidestBottomPiece = 200.0f;
 
-bool inButtonList(const FlatExtent& extent) {
-    return extent.left >= kButtonList.left && extent.right <= kButtonList.right &&
-           extent.top >= kButtonList.top && extent.bottom <= kButtonList.bottom &&
-           extent.bottom - extent.top <= kButtonListLineHeight;
+bool inside(const FlatExtent& extent, const FlatExtent& box) {
+    return extent.left >= box.left && extent.right <= box.right && extent.top >= box.top &&
+           extent.bottom <= box.bottom;
+}
+
+// Shows the piece smaller if it lies in the bottom panel (see above).
+void shrinkIfInBottomPanel(TwoDPiece& piece) {
+    const FlatExtent& extent = piece.extent;
+    if (inside(extent, kButtonList) && extent.bottom - extent.top <= kButtonListLineHeight) {
+        piece.shrink = kBottomPanelShrink;
+        piece.shrinkX = kButtonListRight;
+        piece.shrinkY = kBottomPanelInnerBottom;
+    } else if (inside(extent, kBottomLeft) && extent.right - extent.left < kWidestBottomPiece) {
+        piece.shrink = kBottomPanelShrink;
+        piece.shrinkX = kBottomLeftEdge;
+        piece.shrinkY = kBottomPanelInnerBottom;
+    }
 }
 
 // Makes a flat draw larger (or smaller) by the given amount, from the given
@@ -1624,23 +1649,19 @@ void zoomFromTheMiddle(float zoom) {
     zoomFrom(zoom, 320.0f, 240.0f);
 }
 
-// Thin lines along a panel can start a few pixels in from its edge, as the
-// border lines of the course screen (the yellow one shown while a race
-// loads) do. They carry on to the sides of the screen too.
-constexpr float kLineInset = 8.0f;
-constexpr float kLineHeight = 12.0f;
-constexpr float kLineWidth = 60.0f;
+// Plain (untextured) pictures may sit a few pixels off the panel's edge and
+// still reach out: the course screen (the yellow one shown while a race
+// loads) draws its dark border as a drop shadow, 7 pixels right of and below
+// the shapes it follows, so it starts at x = 37 and can end at 617.
+constexpr float kShadowOffset = 8.0f;
 
 void reachScreenEdgesIfPanel(TwoDPiece& piece) {
     const FlatExtent& extent = piece.extent;
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
-    const bool line =
-        extent.bottom - extent.top <= kLineHeight && extent.right - extent.left >= kLineWidth;
-    // How far in from the panel's edge a piece may start and still reach out.
-    const float mostInset = line ? kLineInset : kPanelEdgeTolerance;
-    auto atEdge = [mostInset](float inset) {
-        return inset >= -kPanelEdgeTolerance && inset <= mostInset;
-    };
+    const bool plain = state.textures[0] == 0;
+    // How far off the panel's edge a piece may start and still reach out.
+    const float mostOff = plain ? kShadowOffset : kPanelEdgeTolerance;
+    auto atEdge = [mostOff](float off) { return std::abs(off) <= mostOff; };
     piece.reachLeft = atEdge(extent.left - kPanelLeft);
     piece.reachRight = atEdge(kPanelRight - extent.right);
     const bool panel = piece.reachLeft || piece.reachRight;
@@ -1664,9 +1685,7 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         }
         if (game_window::menusCroppedLikeTv()) {
             piece.zoom = kMenuZoomLikeTv;
-            if (inButtonList(extent)) {
-                piece.shrink = kButtonListShrink;
-            }
+            shrinkIfInBottomPanel(piece);
         }
         return;
     }
@@ -1748,7 +1767,7 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
         return nullptr;
     }
     if (currentPiece.shrink != 1.0f) {
-        zoomFrom(currentPiece.shrink, kButtonListCornerX, kButtonListCornerY);
+        zoomFrom(currentPiece.shrink, currentPiece.shrinkX, currentPiece.shrinkY);
     }
     if (currentPiece.zoom != 1.0f) {
         zoomFromTheMiddle(currentPiece.zoom);

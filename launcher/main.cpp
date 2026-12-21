@@ -100,7 +100,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
         if (argument == "--page" && i + 1 < argc) {
             options.page = argv[++i];
         } else if (argument == "--screenshot" && i + 1 < argc) {
-            options.screenshot = argv[++i];
+            // Made absolute now, as the launcher moves to its own folder later.
+            options.screenshot = std::filesystem::absolute(argv[++i]).string();
         } else {
             std::fprintf(stderr, "Usage: retricky-launcher [--page settings] "
                                  "[--screenshot <file.bmp>]\n");
@@ -228,7 +229,7 @@ int main(int argc, char** argv) {
     SDL_SetWindowMinimumSize(window, 640, 360);
 
     RmlSdlRenderer rmlRenderer(renderer);
-    RmlSdlSystem rmlSystem;
+    RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
     Rml::Initialise();
@@ -260,10 +261,15 @@ int main(int argc, char** argv) {
         return fail("Could not set up the launcher's screens.");
     }
 
-    const std::filesystem::path page = folder / "launcher" / "launcher.rml";
-    Rml::ElementDocument* document = context->LoadDocument(page.string());
+    // The screens are loaded by a path relative to the launcher's own folder.
+    // RmlUi reads a Windows path with a drive letter ("G:\...") as a web
+    // address and then cannot find the pictures the screens use.
+    std::error_code folderProblem;
+    std::filesystem::current_path(folder, folderProblem);
+    const std::filesystem::path page = std::filesystem::path("launcher") / "launcher.rml";
+    Rml::ElementDocument* document = context->LoadDocument(page.generic_string());
     if (!document) {
-        return fail("Could not load " + page.string() +
+        return fail("Could not load " + (folder / page).string() +
                     ". Is the launcher folder next to "
                     "retricky-launcher?");
     }

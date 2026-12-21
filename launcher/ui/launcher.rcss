@@ -102,13 +102,24 @@ h2 {
     font-size: 20dp;
     margin-bottom: 14dp;
 }
+/* Boxes placed with left and top get an explicit width: when the notes
+   need a scroll bar, RmlUi otherwise shrinks the box to its narrowest
+   word. They match the width inside the card (300dp). */
 #notes {
     position: absolute;
     left: 28dp;
-    right: 28dp;
     top: 28dp;
+    width: 300dp;
     bottom: 230dp;
     overflow: hidden auto;
+}
+#notes scrollbarvertical {
+    width: 6dp;
+    margin-left: 6dp;
+}
+#notes scrollbarvertical sliderbar {
+    background-color: #ffffff40;
+    border-radius: 3dp;
 }
 #notes p {
     font-size: 14dp;
@@ -120,7 +131,7 @@ h2 {
 #menu {
     position: absolute;
     left: 28dp;
-    right: 28dp;
+    width: 300dp;
     bottom: 28dp;
 }
 
@@ -193,10 +204,11 @@ h1 {
 .arrow:hover, .row-value:hover {
     color: #ffd27a;
 }
+/* These match the width inside the settings card (560dp). */
 #note {
     position: absolute;
     left: 28dp;
-    right: 28dp;
+    width: 560dp;
     bottom: 96dp;
     font-size: 15dp;
     color: #c9d3e6;
@@ -204,7 +216,7 @@ h1 {
 #settings-buttons {
     position: absolute;
     left: 28dp;
-    right: 28dp;
+    width: 560dp;
     bottom: 28dp;
 }
 #settings-buttons .button {

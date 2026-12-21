@@ -4,13 +4,20 @@
 
 namespace retricky::launcher {
 
-RmlSdlSystem::RmlSdlSystem()
+RmlSdlSystem::RmlSdlSystem(const std::filesystem::path& logFile)
     : arrow_(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT)),
-      hand_(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER)) {}
+      hand_(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER)) {
+    std::error_code problem;
+    std::filesystem::create_directories(logFile.parent_path(), problem);
+    log_ = SDL_IOFromFile(logFile.string().c_str(), "w");
+}
 
 RmlSdlSystem::~RmlSdlSystem() {
     SDL_DestroyCursor(arrow_);
     SDL_DestroyCursor(hand_);
+    if (log_) {
+        SDL_CloseIO(log_);
+    }
 }
 
 double RmlSdlSystem::GetElapsedTime() {
@@ -25,6 +32,10 @@ bool RmlSdlSystem::LogMessage(Rml::Log::Type type, const Rml::String& message) {
         kind = "Warning";
     }
     std::fprintf(stderr, "%s: %s\n", kind, message.c_str());
+    if (log_) {
+        SDL_IOprintf(log_, "%s: %s\n", kind, message.c_str());
+        SDL_FlushIO(log_);
+    }
     return true;
 }
 

@@ -64,6 +64,7 @@ Rml::TextureHandle RmlSdlRenderer::LoadTexture(Rml::Vector2i& size, const Rml::S
     Rml::FileInterface* files = Rml::GetFileInterface();
     const Rml::FileHandle file = files->Open(source);
     if (!file) {
+        Rml::Log::Message(Rml::Log::LT_WARNING, "Could not open the picture %s", source.c_str());
         return {};
     }
     const std::size_t length = files->Length(file);

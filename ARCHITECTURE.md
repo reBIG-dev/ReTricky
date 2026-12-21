@@ -61,6 +61,8 @@ The launcher never patches the game while it runs. Before launch it writes:
 It then starts the game with `--settings <path> --loadplan <path> --gamelink <endpoint>`.
 The game can also be run without the launcher: it falls back to defaults and an empty load plan, and logs that it did so.
 
+For now (2026-12-21), before the launcher and the per-user settings folder exist, the game reads `user-data/game.toml` itself, written with the defaults if missing (docs/game/settings.md). Command-line options win over it.
+
 ### 3.2 Game ↔ launcher: GameLink IPC
 A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON. Full spec: `docs/phase0/07-discord-rich-presence.md` §3.
 

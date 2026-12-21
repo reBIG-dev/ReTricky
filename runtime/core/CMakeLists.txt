@@ -1,5 +1,6 @@
 # retricky_core: basic facts about the build and the platform it runs on,
-# SHA-256 hashing, logging, crash reports and the game's (guest) memory.
+# SHA-256 hashing, logging, crash reports, settings files and the game's
+# (guest) memory.
 
 configure_file(
     src/version.h.in
@@ -11,6 +12,7 @@ add_library(retricky_core
     src/crash_handler.cpp
     src/guest_memory.cpp
     src/log.cpp
+    src/settings_file.cpp
     src/sha1.cpp
     src/sha256.cpp)
 

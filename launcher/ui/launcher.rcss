@@ -15,8 +15,9 @@ body {
     color: #ffffff;
 }
 
-/* Titles in the bold italic display font. */
-h1, h2, .quote {
+/* Headings and buttons in the display font (Bullet SmallCaps, see
+   launcher_fonts.h); everything else in the body font. */
+h1, h2, .button {
     font-family: "ReTricky Display";
     font-style: italic;
     font-weight: bold;
@@ -159,11 +160,6 @@ h2 {
     border-color: #ffb52e;
 }
 
-/* Settings screen, in the game's menu lettering (see launcher_fonts.h). */
-#settings-card, #settings-card h1, #settings-card h3 {
-    font-family: "ReTricky Settings";
-    font-style: normal;
-}
 h1 {
     font-size: 40dp;
     margin-bottom: 14dp;
@@ -223,6 +219,11 @@ h3 {
 .row-name {
     float: left;
     font-weight: bold;
+}
+/* "(Experimental)" after a row's name: smaller, in amber. */
+.row-tag {
+    font-size: 12dp;
+    color: #ffb52e;
 }
 .row-choice {
     float: right;

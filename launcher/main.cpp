@@ -242,7 +242,7 @@ int main(int argc, char** argv) {
     Rml::SetSystemInterface(&rmlSystem);
     Rml::Initialise();
 
-    if (const std::string problem = loadFonts(themeFolder, folder / "launcher"); !problem.empty()) {
+    if (const std::string problem = loadFonts(themeFolder); !problem.empty()) {
         return fail(problem);
     }
 

@@ -237,6 +237,30 @@ void readSettings(Options& options) {
     options.borderless = values.windowMode == "borderless";
 }
 
+// Logs every display and game option the game goes by, from the settings
+// file or the command line, so a log shows what each one was set to.
+void logSettingsInUse(const Options& options) {
+    auto onOff = [](bool on) { return on ? "on" : "off"; };
+    char hudShape[32] = "whole screen";
+    if (options.hudAspectRatio < 50.0f) { // 100 stands for the whole screen.
+        std::snprintf(hudShape, sizeof(hudShape), "%.2f:1",
+                      static_cast<double>(options.hudAspectRatio));
+    }
+    char line[512];
+    std::snprintf(
+        line, sizeof(line),
+        "Settings in use: %s; screen shape %.2f:1; race HUD shape %s; race HUD size %d%%; "
+        "menus %s; sun glare %s; sharper textures %s; draw distance %.0fx; field of view "
+        "%d%%; render scale %d%%; screen edge pieces %s; unlock everything %s",
+        options.borderless ? "borderless full screen" : "in a window",
+        static_cast<double>(options.aspectRatio), hudShape, options.hudSize,
+        options.fullMenus ? "whole" : "like a TV", onOff(options.sunGlare),
+        onOff(options.sharperTextures), static_cast<double>(options.drawDistance),
+        options.fieldOfView, options.renderScale, onOff(options.showScreenEdge),
+        onOff(options.unlockEverything));
+    core::logInfo("main", line);
+}
+
 std::vector<char> readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -335,15 +359,6 @@ int run(const Options& options) {
     game_window::setHudSize(static_cast<float>(options.hudSize) / 100.0f);
     game_window::setRenderScale(options.renderScale);
     game_window::setBorderlessFullScreen(options.borderless);
-    if (options.fieldOfView != 100 || options.hudSize != 100 || options.renderScale != 100 ||
-        options.borderless) {
-        char line[160];
-        std::snprintf(line, sizeof(line),
-                      "Field of view %d%%, race HUD size %d%%, render scale %d%%, %s",
-                      options.fieldOfView, options.hudSize, options.renderScale,
-                      options.borderless ? "borderless full screen" : "in a window");
-        core::logInfo("main", line);
-    }
     if (options.sharperTextures) {
         game_window::setTextureFiltering(game_window::TextureFiltering::kSharper);
         core::logInfo("main", "Sharper textures: 16x anisotropic filtering");
@@ -354,6 +369,7 @@ int run(const Options& options) {
         core::logInfo("main", "Unlock everything is on: every track, rider, outfit and board "
                               "can be picked (the save is not changed)");
     }
+    logSettingsInUse(options);
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));

@@ -27,8 +27,8 @@ frame). Moving the mouse hides the frame again. This is in
 `launcher/launcher_input.cpp`.
 
 The look: a dark see-through card on the left holding each screen, over a
-background picture, with white text, the bold italic display font for titles
-and an amber Play button. The window opens 16:9, at most two thirds of the
+background picture, with white text and an amber Play button. Titles and buttons use Bullet
+SmallCaps; all other text uses Eurostile Extended Bold. The window opens 16:9, at most two thirds of the
 screen's height, and can be resized. The screens are laid out in `launcher/ui/launcher.rml` and
 styled in `launcher/ui/launcher.rcss`, so they can be changed without touching
 the code.
@@ -107,18 +107,16 @@ like the mockups with files of their own in `user-data\theme`:
 | `background.png` | Joins the turns too |
 | `characters.png` | Stands at the bottom right, three quarters of the window high |
 | `quotes.txt` | One quote per line; one is picked at random each start, such as `"I got the skills to pay the bills!" ~Mac Fraser` |
-| `display.ttf`, `body.ttf`, `body-bold.ttf` | The fonts for titles, for the rest, and for bold text |
-| `settings.ttf` | The settings screen's font |
+| `display.ttf` (or `.otf`) | The font for titles and buttons, instead of Bullet SmallCaps |
+| `body.ttf` (or `.otf`) | The font for all other text, instead of Eurostile Extended Bold |
 
-Without fonts in the theme folder, the computer's own are used: Arial on
-Windows and macOS, Liberation Sans or DejaVu Sans on Linux.
-
-The settings screen is written in the game's own menu lettering, the one
-thing the launcher takes from the game: `assets/fonts/menu-font.ttf`, copied
-to the launcher folder. It was made from the game's `data\fonts\menu.ffn`
-with `tools/fonts` (`ffn-to-ttf menu.ffn menu-font.ttf`), each pixel a small
-square so the letters keep their blocky look at any size. A `settings.ttf` in
-the theme folder is used instead if there is one.
+Neither font is shipped, as both are sold fonts. Without them in the theme
+folder, the launcher looks for them among the computer's installed fonts
+(`launcher/launcher_fonts.cpp`), by file name or by the names inside the font
+file. A font is only used if it has ordinary letters and numbers. If Bullet
+SmallCaps or Eurostile Extended Bold is not installed, the computer's own
+fonts stand in: Arial on Windows and macOS, Liberation Sans or DejaVu Sans on
+Linux.
 
 The launcher's icon is the ReTricky snowflake, `assets/branding/retricky-icon.ico`
 (the program in Explorer, through `launcher/retricky-launcher.rc`) and

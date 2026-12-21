@@ -1,11 +1,11 @@
-// The launcher's fonts: "ReTricky Display" (bold italic, for titles and
-// buttons), "ReTricky Body", and "ReTricky Settings" for the settings screen.
-// No font is shipped: they are taken from the theme folder (display.ttf,
-// body.ttf, body-bold.ttf, settings.ttf) if the player put fonts there, and
-// otherwise from fonts on the computer (Arial on Windows and macOS,
-// Liberation Sans or DejaVu Sans on Linux). The settings font is the game's
-// menu lettering, menu-font.ttf in the launcher folder (made with
-// tools/fonts), unless the theme folder has a settings.ttf.
+// The launcher's two fonts:
+//   "ReTricky Display"  headings and buttons: Bullet SmallCaps
+//   "ReTricky Body"     all other text: Eurostile Extended Bold
+// Neither is shipped (both are sold fonts): they are used when installed on
+// the computer, or when the player puts them in the theme folder as
+// display.ttf and body.ttf (or .otf). Without them the computer's own fonts
+// stand in: Arial on Windows and macOS, Liberation Sans or DejaVu Sans on
+// Linux.
 #pragma once
 
 #include <filesystem>
@@ -13,9 +13,8 @@
 
 namespace retricky::launcher {
 
-// Loads the fonts into RmlUi. Returns "" on success, otherwise what is
+// Loads both fonts into RmlUi. Returns "" on success, otherwise what is
 // missing.
-std::string loadFonts(const std::filesystem::path& themeFolder,
-                      const std::filesystem::path& launcherFolder);
+std::string loadFonts(const std::filesystem::path& themeFolder);
 
 } // namespace retricky::launcher

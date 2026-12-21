@@ -1080,8 +1080,10 @@ class GpuDrawer final : public FrameDrawer {
         const Uint32 shownHeight = shownPictureSize(windowWidth, windowHeight).second;
         const Uint32 wantedHeight = shownHeight * static_cast<Uint32>(renderScale()) / 100;
         Uint32 scale = std::max<Uint32>(1, wantedHeight / kGameHeight);
+        bool limited = false;
         while (scale > 1 && static_cast<Uint32>(pictureWidth()) * scale > kLargestPicture) {
             --scale;
+            limited = true;
         }
         Uint32 levels = 1;
         while ((kGameHeight * scale >> levels) >= shownHeight && levels < kMostPictureLevels) {
@@ -1125,10 +1127,15 @@ class GpuDrawer final : public FrameDrawer {
             depth_ = nullptr;
             return;
         }
-        retricky::core::logInfo("window", "Drawing the game at " + std::to_string(width) + " x " +
-                                              std::to_string(height) + " (render scale " +
-                                              std::to_string(renderScale()) + "%, shown at " +
-                                              std::to_string(height >> (levels - 1)) + " high)");
+        // The render scale drawn can differ from the one asked for: the
+        // picture is a whole multiple of the game's own size.
+        const Uint32 drawnPercent = height * 100 / shownHeight;
+        retricky::core::logInfo(
+            "window", "Drawing the game at " + std::to_string(width) + " x " +
+                          std::to_string(height) + ", shown " + std::to_string(shownHeight) +
+                          " high in the window: render scale " + std::to_string(drawnPercent) +
+                          "% (asked for " + std::to_string(renderScale()) + "%" +
+                          (limited ? "; held back by the largest picture the GPU can make)" : ")"));
     }
 
     // Uploads the frame's new textures and all its vertices.

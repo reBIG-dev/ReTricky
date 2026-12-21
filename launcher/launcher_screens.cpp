@@ -79,6 +79,24 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                                   &GameSettings::fieldOfView));
     list.push_back(Setting{
         "display",
+        "Menus",
+        "Like a TV: the menus a little larger, with the border round their panels off the "
+        "screen, as a TV showed them. Whole: all of the menus, border filled in.",
+        {{"tv", "Like a TV"}, {"full", "Whole"}},
+        [](const GameSettings& values) { return std::string(values.menusLikeTv ? "tv" : "full"); },
+        [](GameSettings& values, const std::string& value) {
+            values.menusLikeTv = value == "tv";
+        }});
+    list.push_back(Setting{
+        "display",
+        "Draw distance",
+        "How far ahead you can see. Original is the Xbox's own; Far sees twice as far and Max "
+        "four times, so distant mountains and scenery stay in view.",
+        {{"original", "Original"}, {"far", "Far"}, {"max", "Max"}},
+        [](const GameSettings& values) { return values.drawDistance; },
+        [](GameSettings& values, const std::string& value) { values.drawDistance = value; }});
+    list.push_back(Setting{
+        "display",
         "Screen shape",
         "The shape of your screen. Wider shapes show more of the mountain at the sides; "
         "the menus stay 4:3 in the middle.",
@@ -98,21 +116,13 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                  {"full", "Whole screen"}},
                 [](const GameSettings& values) { return values.hudAspect; },
                 [](GameSettings& values, const std::string& value) { values.hudAspect = value; }});
-    list.push_back(percentSetting("display", "Race HUD size",
-                                  "The size of the race HUD (times, tricks, the boost bar), "
-                                  "compared with the game's own (100%).",
-                                  settings::kLowestHudSize, settings::kHighestHudSize, 5,
-                                  &GameSettings::hudSize));
-    list.push_back(Setting{
-        "display",
-        "Menus",
-        "Like a TV: the menus a little larger, with the border round their panels off the "
-        "screen, as a TV showed them. Whole: all of the menus, border filled in.",
-        {{"tv", "Like a TV"}, {"full", "Whole"}},
-        [](const GameSettings& values) { return std::string(values.menusLikeTv ? "tv" : "full"); },
-        [](GameSettings& values, const std::string& value) {
-            values.menusLikeTv = value == "tv";
-        }});
+    Setting hudSize = percentSetting("display", "Race HUD size",
+                                     "The size of the race HUD (times, tricks, the boost bar), "
+                                     "compared with the game's own (100%).",
+                                     settings::kLowestHudSize, settings::kHighestHudSize, 5,
+                                     &GameSettings::hudSize);
+    hudSize.experimental = true;
+    list.push_back(hudSize);
     list.push_back(onOffSetting("display", "Sun glare",
                                 "The bright glare when looking towards the sun.",
                                 &GameSettings::sunGlare));
@@ -120,14 +130,6 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                                 "16x anisotropic filtering: the ground and walls stay sharp into "
                                 "the distance. Off is the Xbox's own filtering.",
                                 &GameSettings::sharperTextures));
-    list.push_back(Setting{
-        "display",
-        "Draw distance",
-        "How far ahead you can see. Original is the Xbox's own; Far sees twice as far and Max "
-        "four times, so distant mountains and scenery stay in view.",
-        {{"original", "Original"}, {"far", "Far"}, {"max", "Max"}},
-        [](const GameSettings& values) { return values.drawDistance; },
-        [](GameSettings& values, const std::string& value) { values.drawDistance = value; }});
     list.push_back(onOffSetting("display", "Screen edge pieces",
                                 "Menu pieces the game parks at the top and bottom edge between "
                                 "screens. A TV hid them; On draws them anyway.",
@@ -172,6 +174,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
         row.RegisterMember("slider", &Row::slider);
         row.RegisterMember("position", &Row::position);
         row.RegisterMember("last", &Row::last);
+        row.RegisterMember("experimental", &Row::experimental);
     }
     constructor.RegisterArray<std::vector<Row>>();
     if (Rml::StructHandle<Control> control = constructor.RegisterStruct<Control>()) {
@@ -331,8 +334,12 @@ void LauncherScreens::fillRows() {
         const std::string value = setting->read(values_);
         // A value not in the list (typed into the file by hand) is shown as
         // it is.
-        Row row{setting->name, value, setting->slider, 0,
-                static_cast<int>(setting->choices.size()) - 1};
+        Row row{setting->name,
+                value,
+                setting->slider,
+                0,
+                static_cast<int>(setting->choices.size()) - 1,
+                setting->experimental};
         for (std::size_t i = 0; i < setting->choices.size(); ++i) {
             if (setting->choices[i].value == value) {
                 row.value = setting->choices[i].label;

@@ -39,6 +39,5 @@ add_custom_target(retricky-launcher-screens ALL
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/links.txt"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-logo.png"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-icon.png"
-        "${PROJECT_SOURCE_DIR}/assets/fonts/menu-font.ttf"
         "$<TARGET_FILE_DIR:retricky-launcher>/launcher")
 add_dependencies(retricky-launcher retricky-launcher-screens)

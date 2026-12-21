@@ -82,7 +82,8 @@ class LauncherScreens {
         std::vector<Choice> choices;
         std::function<std::string(const settings::GameSettings&)> read;
         std::function<void(settings::GameSettings&, const std::string&)> write;
-        bool slider = false; // Shown as a slider instead of arrows.
+        bool slider = false;       // Shown as a slider instead of arrows.
+        bool experimental = false; // Marked "(Experimental)" after the name.
     };
     // What a row shows.
     struct Row {
@@ -91,6 +92,7 @@ class LauncherScreens {
         bool slider = false;
         int position = 0; // For sliders: the chosen value's place in the list,
         int last = 0;     // from 0 to last.
+        bool experimental = false;
     };
     // One line of the Controls tab.
     struct Control {

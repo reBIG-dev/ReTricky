@@ -67,6 +67,8 @@ const char* screenshotFileFor(std::uint64_t frameNumber) {
 void switchFullScreen(SDL_Window* window) {
     const bool isFullScreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
     SDL_SetWindowFullscreen(window, !isFullScreen);
+    retricky::core::logInfo("window", isFullScreen ? "Alt+Enter: back to a window"
+                                                   : "Alt+Enter: borderless full screen");
 }
 
 void windowFailedToOpen(const std::string& reason) {
@@ -105,6 +107,15 @@ void runWindow() {
     game_input::start();
     retricky::core::logInfo("window",
                             std::string("Window open, drawing with ") + drawer->description());
+    int windowWidth = 0;
+    int windowHeight = 0;
+    SDL_SyncWindow(window); // Full screen may take a moment.
+    SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight);
+    const bool isFullScreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    retricky::core::logInfo(
+        "window", std::string(isFullScreen ? "Borderless full screen, " : "In a window, ") +
+                      std::to_string(windowWidth) + " x " + std::to_string(windowHeight) +
+                      " pixels");
     if (drawer->runsVertexPrograms()) {
         if (SDL_getenv("RETRICKY_CPU_VERTEX_PROGRAMS") != nullptr) {
             retricky::core::logInfo("window", "Vertex programs run on the processor, as asked");

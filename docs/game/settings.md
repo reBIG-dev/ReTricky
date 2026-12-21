@@ -18,6 +18,7 @@ name, default and note are written down once.
 | `display.hud_aspect` | `"W:H"` or `"full"` | `"4:3"` | `--hud-aspect` |
 | `display.menus` | `"tv"` or `"full"` | `"tv"` | `--full-menus` |
 | `display.sun_glare` | `true` or `false` | `true` | `--no-sun-glare` |
+| `display.sharper_textures` | `true` or `false` | `false` | `--sharper-textures` |
 | `display.show_screen_edge` | `true` or `false` | `false` | `--show-screen-edge` |
 | `game.unlock_everything` | `true` or `false` | `false` | `--unlock-everything` |
 

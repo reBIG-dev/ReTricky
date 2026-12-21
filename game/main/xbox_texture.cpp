@@ -1,6 +1,7 @@
 #include "xbox_texture.h"
 
 #include <algorithm>
+#include <bit>
 
 namespace xbox_texture {
 
@@ -184,14 +185,41 @@ void decodeCompressed(const Description& description, std::span<const std::uint8
 } // namespace
 
 std::uint32_t Description::dataSize() const {
+    return levelSize(0);
+}
+
+std::uint32_t Description::levelWidth(std::uint32_t level) const {
+    return std::max(1u, width >> level);
+}
+
+std::uint32_t Description::levelHeight(std::uint32_t level) const {
+    return std::max(1u, height >> level);
+}
+
+std::uint32_t Description::levelSize(std::uint32_t level) const {
+    const std::uint32_t levelWide = levelWidth(level);
+    const std::uint32_t levelHigh = levelHeight(level);
     if (compressed) {
+        // Whole 4 x 4 blocks, even for levels smaller than a block.
         const std::uint32_t blockBytes = colourFormat == kDxt1 ? 8 : 16;
-        return std::max(1u, width / 4) * std::max(1u, height / 4) * blockBytes;
+        return std::max(1u, levelWide / 4) * std::max(1u, levelHigh / 4) * blockBytes;
     }
     if (!swizzled && pitch != 0) {
-        return pitch * height;
+        return pitch * levelHigh;
     }
-    return width * height * bytesPerPixel;
+    return levelWide * levelHigh * bytesPerPixel;
+}
+
+std::uint32_t Description::levelStart(std::uint32_t level) const {
+    std::uint32_t start = 0;
+    for (std::uint32_t before = 0; before < level; ++before) {
+        start += levelSize(before);
+    }
+    return start;
+}
+
+std::uint32_t Description::allLevelsSize() const {
+    return levelStart(levels);
 }
 
 bool describe(std::uint32_t formatWord, std::uint32_t sizeWord, Description& description) {
@@ -234,7 +262,8 @@ bool describe(std::uint32_t formatWord, std::uint32_t sizeWord, Description& des
     }
 
     if (sizeWord != 0) {
-        // Linear textures: width and height minus one, in bits 0-11 and 12-23.
+        // Linear textures (never mip mapped): width and height minus one, in
+        // bits 0-11 and 12-23.
         description.width = (sizeWord & 0xFFF) + 1;
         description.height = ((sizeWord >> 12) & 0xFFF) + 1;
         // Bytes per row, in units of 64, minus one, in bits 24-31.
@@ -243,8 +272,29 @@ bool describe(std::uint32_t formatWord, std::uint32_t sizeWord, Description& des
         // Power-of-two textures: log2 of width and height in bits 20-23 and 24-27.
         description.width = 1u << ((formatWord >> 20) & 0xF);
         description.height = 1u << ((formatWord >> 24) & 0xF);
+        // The number of mip levels, in bits 16-19. A level smaller than 1
+        // pixel each way cannot exist, whatever the word says.
+        const auto mostLevels = static_cast<std::uint32_t>(
+            std::bit_width(std::max(description.width, description.height)));
+        description.levels = std::clamp((formatWord >> 16) & 0xF, 1u, mostLevels);
     }
     return true;
+}
+
+std::vector<std::uint32_t> decodeLevel(const Description& description,
+                                       std::span<const std::uint8_t> data, std::uint32_t level) {
+    // A mip level is decoded as a texture of its own size, starting where it
+    // starts.
+    Description levelDescription = description;
+    levelDescription.width = description.levelWidth(level);
+    levelDescription.height = description.levelHeight(level);
+    levelDescription.levels = 1;
+    const std::size_t start = description.levelStart(level);
+    if (level >= description.levels || start > data.size()) {
+        return std::vector<std::uint32_t>(
+            static_cast<std::size_t>(levelDescription.width) * levelDescription.height, kMagenta);
+    }
+    return decode(levelDescription, data.subspan(start));
 }
 
 std::vector<std::uint32_t> decode(const Description& description,

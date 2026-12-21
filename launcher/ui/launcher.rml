@@ -11,45 +11,61 @@
     <p class="quote">{{quote}}</p>
 
     <!-- Home -->
-    <div data-if="page == 'home'">
-        <div id="notes" class="panel">
-            <h1>Release Notes:</h1>
+    <div id="home-card" class="card" data-if="page == 'home'">
+        <div id="notes">
+            <h2>Release Notes</h2>
             <p data-for="line : notes">{{line}}</p>
         </div>
-        <div id="menu" class="panel">
-            <p class="button" data-event-click="play">Play Game</p>
+        <div id="menu">
+            <p class="button main" data-event-click="play">{{play_label}}</p>
             <p class="button" data-event-click="show('settings')">Settings</p>
             <p class="button" data-event-click="quit">Quit</p>
         </div>
     </div>
 
     <!-- Settings -->
-    <div data-if="page == 'settings'">
-        <h1 id="title">Settings</h1>
-        <div id="settings" class="panel">
-            <div id="tabs">
-                <p class="tab" data-class-chosen="tab == 'display'"
-                   data-event-click="choose_tab('display')">Display</p>
-                <p class="tab" data-class-chosen="tab == 'game'"
-                   data-event-click="choose_tab('game')">Game</p>
+    <div id="settings-card" class="card" data-if="page == 'settings'">
+        <h1>Settings</h1>
+        <div id="tabs">
+            <p class="tab" data-class-chosen="tab == 'display'"
+               data-event-click="choose_tab('display')">Display</p><p class="tab"
+               data-class-chosen="tab == 'game'" data-event-click="choose_tab('game')">Game</p><p
+               class="tab" data-class-chosen="tab == 'disk'"
+               data-event-click="choose_tab('disk')">Disk</p>
+        </div>
+        <div class="row" data-for="row : rows" data-event-mouseover="point_at(it_index)">
+            <p class="row-name">{{row.name}}</p>
+            <p class="row-choice">
+                <span class="arrow" data-event-click="change(it_index, -1)">‹</span>
+                <span class="row-value" data-event-click="change(it_index, 1)">{{row.value}}</span>
+                <span class="arrow" data-event-click="change(it_index, 1)">›</span>
+            </p>
+        </div>
+        <!-- The Disk tab: import the game from the player's own disc image. -->
+        <div id="disk" data-if="tab == 'disk'">
+            <p id="disk-message">{{disk_message}}</p>
+            <div class="progress" data-if="disk_working">
+                <div class="progress-fill" data-style-width="disk_percent + '%'"></div>
             </div>
-            <div class="row" data-for="row : rows" data-event-mouseover="point_at(it_index)">
-                <p class="row-name">{{row.name}}:</p>
-                <p class="row-choice">
-                    <span class="arrow" data-event-click="change(it_index, -1)">‹</span>
-                    <span class="row-value" data-event-click="change(it_index, 1)">{{row.value}}</span>
-                    <span class="arrow" data-event-click="change(it_index, 1)">›</span>
-                </p>
-            </div>
-            <p id="note">{{note}}</p>
-            <div id="settings-buttons">
-                <p class="button" data-event-click="show('home')">Back</p>
-                <p class="button" data-event-click="reset">Defaults</p>
-                <p class="button" data-event-click="play">Play</p>
-            </div>
+            <p class="progress-text" data-if="disk_working">{{disk_percent}}%</p>
+            <p class="button" data-if="!disk_working" data-event-click="choose_disk">Import disc image...</p>
+            <p class="hint">Make the image from your own SSX Tricky disc (Xbox, USA). It is checked,
+                then its files are copied into the game-data folder. Nothing is uploaded.</p>
+        </div>
+        <p id="note">{{note}}</p>
+        <div id="settings-buttons">
+            <p class="button" data-event-click="show('home')">Back</p>
+            <p class="button" data-event-click="reset">Defaults</p>
+            <p class="button main" data-event-click="play">{{play_label == 'PLAY GAME' ? 'PLAY' : play_label}}</p>
         </div>
     </div>
 
-    <p id="status">{{status}}</p>
+    <p id="status" data-if="status != ''">{{status}}</p>
+
+    <!-- An update from GitHub, top right under the quote. -->
+    <div id="update" data-if="update_text != ''">
+        <p id="update-text">{{update_text}}</p>
+        <p class="button main" data-if="update_button != ''" data-event-click="update">{{update_button}}</p>
+    </div>
 </body>
 </rml>

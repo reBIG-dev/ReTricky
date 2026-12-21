@@ -1,14 +1,23 @@
 #include "launcher_art.h"
 
+#include "retricky/core/settings_file.h"
+
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <fstream>
 #include <numbers>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <vector>
 
 namespace retricky::launcher {
 
 namespace {
 
 SDL_Texture* loadPicture(SDL_Renderer* renderer, const std::filesystem::path& path) {
-    if (!std::filesystem::exists(path)) {
+    if (path.empty() || !std::filesystem::exists(path)) {
         return nullptr;
     }
     SDL_Surface* surface = SDL_LoadSurface(path.string().c_str());
@@ -30,8 +39,9 @@ SDL_FColor colour(int red, int green, int blue, float alpha = 1.0f) {
 
 } // namespace
 
-LauncherArt::LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& themeFolder)
-    : renderer_(renderer), background_(loadPicture(renderer, themeFolder / "background.png")),
+LauncherArt::LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
+                         const std::filesystem::path& themeFolder)
+    : renderer_(renderer), background_(loadPicture(renderer, background)),
       characters_(loadPicture(renderer, themeFolder / "characters.png")) {}
 
 LauncherArt::~LauncherArt() {
@@ -144,6 +154,44 @@ void LauncherArt::drawSnowflake(float x, float y, float size, float alpha) {
             }
         }
     }
+}
+
+std::filesystem::path nextBackground(const std::filesystem::path& themeFolder,
+                                     const std::filesystem::path& stateFile) {
+    std::vector<std::filesystem::path> pictures;
+    if (std::filesystem::exists(themeFolder / "background.png")) {
+        pictures.push_back(themeFolder / "background.png");
+    }
+    std::error_code error;
+    for (const auto& entry :
+         std::filesystem::directory_iterator(themeFolder / "backgrounds", error)) {
+        std::string extension = entry.path().extension().string();
+        std::transform(
+            extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+        if (entry.is_regular_file() && (extension == ".png" || extension == ".bmp")) {
+            pictures.push_back(entry.path());
+        }
+    }
+    if (pictures.empty()) {
+        return {};
+    }
+    std::sort(pictures.begin(), pictures.end());
+
+    // Take the one the state file says is next, and note the one after it.
+    std::size_t next = 0;
+    if (const std::optional<core::SettingsFile> state = core::SettingsFile::read(stateFile)) {
+        const double saved = state->number("launcher.next_background").value_or(0);
+        next = static_cast<std::size_t>(std::max(saved, 0.0));
+    }
+    next %= pictures.size();
+    std::filesystem::create_directories(stateFile.parent_path(), error);
+    std::ofstream out(stateFile, std::ios::binary);
+    out << "# The launcher's own notes. It changes this file itself.\n"
+        << "[launcher]\n"
+        << "# Which background picture in user-data/theme/backgrounds shows next.\n"
+        << "next_background = " << (next + 1) % pictures.size() << "\n";
+    return pictures[next];
 }
 
 } // namespace retricky::launcher

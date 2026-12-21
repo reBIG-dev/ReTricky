@@ -59,8 +59,14 @@ std::string loadFonts(const std::filesystem::path& themeFolder) {
         "ReTricky Display", Rml::Style::FontStyle::Italic, Rml::Style::FontWeight::Bold);
     const bool body = loadFirstFound(
         themeFolder / "body.ttf",
+        {"arial.ttf", "Arial.ttf", "LiberationSans-Regular.ttf", "DejaVuSans.ttf"}, "ReTricky Body",
+        Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal);
+    // Bold for buttons and setting names; without it bold text is drawn with
+    // the plain font.
+    loadFirstFound(
+        themeFolder / "body-bold.ttf",
         {"arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf"},
-        "ReTricky Body", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto);
+        "ReTricky Body", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Bold);
     if (!display || !body) {
         return "Could not find a font to show the launcher's text. Put a .ttf font in " +
                themeFolder.string() + " named display.ttf and body.ttf.";

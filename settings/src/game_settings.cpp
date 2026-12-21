@@ -15,8 +15,9 @@ namespace {
 
 // Every setting's full name, as written in the file.
 const std::vector<std::string> kKnownNames = {
-    "display.aspect",    "display.hud_aspect",       "display.menus",
-    "display.sun_glare", "display.show_screen_edge", "game.unlock_everything"};
+    "display.aspect",        "display.hud_aspect",       "display.menus",
+    "display.sun_glare",     "display.sharper_textures", "display.show_screen_edge",
+    "game.unlock_everything"};
 
 std::string trueOrFalse(bool value) {
     return value ? "true" : "false";
@@ -55,6 +56,9 @@ std::string GameSettings::fileText() const {
     text += std::string("menus = \"") + (menusLikeTv ? "tv" : "full") + "\"\n";
     text += "# The sun's glare when looking towards the sun.\n";
     text += "sun_glare = " + trueOrFalse(sunGlare) + "\n";
+    text += "# 16x anisotropic filtering, so the ground stays sharp into the distance.\n";
+    text += "# false: the Xbox's own filtering.\n";
+    text += "sharper_textures = " + trueOrFalse(sharperTextures) + "\n";
     text += "# Also draw the menu pieces the game parks at the top and bottom edge\n";
     text += "# between screens (a TV hid them).\n";
     text += "show_screen_edge = " + trueOrFalse(showScreenEdge) + "\n";
@@ -98,6 +102,8 @@ ReadResult gameSettingsFromText(std::string_view text) {
         }
     }
     settings.sunGlare = file.yesOrNo("display.sun_glare").value_or(settings.sunGlare);
+    settings.sharperTextures =
+        file.yesOrNo("display.sharper_textures").value_or(settings.sharperTextures);
     settings.showScreenEdge =
         file.yesOrNo("display.show_screen_edge").value_or(settings.showScreenEdge);
     settings.unlockEverything =

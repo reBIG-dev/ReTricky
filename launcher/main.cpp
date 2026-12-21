@@ -10,12 +10,14 @@
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
 
+#include "disk_importer.h"
 #include "game_starter.h"
 #include "launcher_art.h"
 #include "launcher_fonts.h"
 #include "launcher_screens.h"
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
+#include "updater.h"
 
 #include "retricky/settings/game_settings.h"
 
@@ -24,9 +26,12 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -37,9 +42,10 @@ using namespace retricky::launcher;
 
 namespace {
 
-// The window's size when it opens, and the size the screens are laid out for.
-constexpr int kWindowWidth = 1280;
-constexpr int kWindowHeight = 720;
+// The size the screens are laid out for. The window opens at this shape,
+// smaller if the screen is small (see windowSize).
+constexpr int kLayoutWidth = 1280;
+constexpr int kLayoutHeight = 720;
 
 // Shown under the logo when the player has no quotes of their own.
 constexpr const char* kTagline =
@@ -104,12 +110,88 @@ bool parseArguments(int argc, char** argv, Options& options) {
     return true;
 }
 
+// A 16:9 window at most two thirds of the screen's height, so it opens as a
+// window with room around it, also on small screens and ones that are scaled.
+SDL_Point windowSize() {
+    SDL_Rect usable = {};
+    if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) || usable.h <= 0) {
+        return {kLayoutWidth, kLayoutHeight};
+    }
+    int height = std::min(kLayoutHeight, usable.h * 2 / 3);
+    int width = height * 16 / 9;
+    if (width > usable.w * 9 / 10) {
+        width = usable.w * 9 / 10;
+        height = width * 9 / 16;
+    }
+    return {width, height};
+}
+
 void saveScreenshot(SDL_Renderer* renderer, const std::string& path) {
     SDL_Surface* picture = SDL_RenderReadPixels(renderer, nullptr);
     if (!picture || !SDL_SaveBMP(picture, path.c_str())) {
         std::fprintf(stderr, "Could not save %s: %s\n", path.c_str(), SDL_GetError());
     }
     SDL_DestroySurface(picture);
+}
+
+// The disc image the player picked in the file window. The window answers on
+// another thread, so the choice waits here until the next frame takes it.
+struct PickedDiskImage {
+    std::mutex lock;
+    std::optional<std::filesystem::path> path;
+};
+
+void SDLCALL diskImagePicked(void* userData, const char* const* files, int) {
+    if (files && files[0]) {
+        auto* picked = static_cast<PickedDiskImage*>(userData);
+        const std::lock_guard<std::mutex> guard(picked->lock);
+        picked->path = std::filesystem::path(files[0]);
+    }
+}
+
+void askForDiskImage(SDL_Window* window, PickedDiskImage& picked) {
+    static const SDL_DialogFileFilter kFilters[] = {{"Xbox disc images", "iso;xiso"},
+                                                    {"All files", "*"}};
+    SDL_ShowOpenFileDialog(diskImagePicked, &picked, window, kFilters, 2, nullptr, false);
+}
+
+// Opens the launcher again (after an update) in the background.
+void startLauncherAgain(const std::filesystem::path& folder) {
+#ifdef _WIN32
+    const std::string program = (folder / "retricky-launcher.exe").string();
+#else
+    const std::string program = (folder / "retricky-launcher").string();
+#endif
+    const char* arguments[] = {program.c_str(), nullptr};
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, arguments);
+    SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+    SDL_Process* process = SDL_CreateProcessWithProperties(properties);
+    SDL_DestroyProperties(properties);
+    if (process) {
+        SDL_DestroyProcess(process);
+    }
+}
+
+// What the update line says, and its button, for the updater's state.
+void showUpdateState(const Updater& updater, LauncherScreens& screens) {
+    switch (updater.state()) {
+    case Updater::State::kAvailable:
+        screens.showUpdate("ReTricky " + updater.newVersion() + " is out.", "Update now");
+        break;
+    case Updater::State::kInstalling:
+        screens.showUpdate("Updating to ReTricky " + updater.newVersion() + "...", "");
+        break;
+    case Updater::State::kInstalled:
+        screens.showUpdate("Updated to ReTricky " + updater.newVersion() + ".", "Restart");
+        break;
+    case Updater::State::kFailed:
+        screens.showUpdate(updater.message(), "");
+        break;
+    default:
+        screens.showUpdate("", "");
+        break;
+    }
 }
 
 // Says what went wrong in a message box (the launcher has no console).
@@ -136,13 +218,14 @@ int main(int argc, char** argv) {
 
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("ReTricky", kWindowWidth, kWindowHeight,
+    const SDL_Point size = windowSize();
+    if (!SDL_CreateWindowAndRenderer("ReTricky", size.x, size.y,
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window,
                                      &renderer)) {
         return fail(std::string("Could not open the launcher's window: ") + SDL_GetError());
     }
     SDL_SetRenderVSync(renderer, 1);
-    SDL_SetWindowMinimumSize(window, 960, 540);
+    SDL_SetWindowMinimumSize(window, 640, 360);
 
     RmlSdlRenderer rmlRenderer(renderer);
     RmlSdlSystem rmlSystem;
@@ -161,9 +244,18 @@ int main(int argc, char** argv) {
 
     bool quit = false;
     GameStarter game(folder);
-    LauncherScreens screens(settings::gameSettingsPath(userData), readReleaseNotes(folder),
-                            pickQuote(themeFolder),
-                            {[&game] { return game.start(); }, [&quit] { quit = true; }});
+    DiskImporter importer(folder);
+    PickedDiskImage pickedImage;
+    Updater updater(folder);
+    updater.startChecking();
+    LauncherScreens screens(
+        settings::gameSettingsPath(userData), readReleaseNotes(folder), pickQuote(themeFolder),
+        {[&game] { return game.start(); }, [&quit] { quit = true; },
+         [&] { askForDiskImage(window, pickedImage); }, [&updater] { updater.startInstalling(); },
+         [&] {
+             startLauncherAgain(folder);
+             quit = true;
+         }});
     if (!screens.connect(*context)) {
         return fail("Could not set up the launcher's screens.");
     }
@@ -178,8 +270,9 @@ int main(int argc, char** argv) {
     document->Show();
     screens.showPage(options.page);
 
-    LauncherArt art(renderer, themeFolder);
+    LauncherArt art(renderer, nextBackground(themeFolder, userData / "launcher.toml"), themeFolder);
     bool gameWasRunning = false;
+    DiskImporter::State lastImportState = DiskImporter::State::kIdle;
     int framesDrawn = 0;
     while (!quit) {
         // Wake for input, or often enough for hover effects and the game check.
@@ -195,6 +288,29 @@ int main(int argc, char** argv) {
             }
             haveEvent = SDL_PollEvent(&event);
         }
+
+        // A disc image picked in the file window starts importing.
+        {
+            const std::lock_guard<std::mutex> guard(pickedImage.lock);
+            if (pickedImage.path) {
+                importer.start(*pickedImage.path);
+                pickedImage.path.reset();
+            }
+        }
+        const DiskImporter::State importState = importer.state();
+        std::string diskMessage = importer.message();
+        if (importState == DiskImporter::State::kIdle) {
+            diskMessage = importer.diskImported() ? "Your disk is imported. Ready to play."
+                                                  : "No disk imported yet.";
+        }
+        screens.showDisk(importer.diskImported(), importState == DiskImporter::State::kWorking,
+                         importer.percent(), diskMessage);
+        // Once the import is done, back to the home screen and its Play button.
+        if (importState == DiskImporter::State::kDone && lastImportState != importState) {
+            screens.showPage("home");
+        }
+        lastImportState = importState;
+        showUpdateState(updater, screens);
 
         // Out of the way while the game runs; back when it closes.
         const bool gameRunning = game.running();
@@ -214,7 +330,7 @@ int main(int argc, char** argv) {
         context->SetDimensions({pixelWidth, pixelHeight});
         // One dp is one pixel of a 720-pixel-high window.
         context->SetDensityIndependentPixelRatio(static_cast<float>(pixelHeight) /
-                                                 static_cast<float>(kWindowHeight));
+                                                 static_cast<float>(kLayoutHeight));
         context->Update();
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);

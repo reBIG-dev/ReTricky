@@ -8,24 +8,28 @@ include(Sdl3)
 include(RmlUi)
 
 add_executable(retricky-launcher
+    disk_importer.cpp
     game_starter.cpp
     launcher_art.cpp
     launcher_fonts.cpp
     launcher_screens.cpp
     main.cpp
     rml_sdl_renderer.cpp
-    rml_sdl_system.cpp)
+    rml_sdl_system.cpp
+    updater.cpp)
 # A window program on Windows: no console window opens with it.
 set_target_properties(retricky-launcher PROPERTIES WIN32_EXECUTABLE ON)
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::settings RmlUi::RmlUi SDL3::SDL3-static)
+    retricky::settings retricky::iso RmlUi::RmlUi SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 
-# The screens and the logo go in a "launcher" folder beside the program.
-add_custom_command(TARGET retricky-launcher POST_BUILD
+# The screens and the logo go in a "launcher" folder beside the program. This
+# runs on every build, so a change to the screens alone is copied too.
+add_custom_target(retricky-launcher-screens ALL
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:retricky-launcher>/launcher"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rml"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rcss"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-logo.png"
         "$<TARGET_FILE_DIR:retricky-launcher>/launcher")
+add_dependencies(retricky-launcher retricky-launcher-screens)

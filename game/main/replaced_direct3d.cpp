@@ -284,6 +284,10 @@ struct CachedTexture {
 };
 std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, CachedTexture> textureCache;
 
+// Textures decoded so far, and how many of them had mip levels, for the log.
+std::uint64_t texturesDecoded = 0;
+std::uint64_t texturesWithMipLevels = 0;
+
 std::uint64_t hashBytes(std::span<const std::uint8_t> bytes) {
     std::uint64_t hash = 0xCBF29CE484222325ull; // FNV-1a, 8 bytes at a time.
     std::size_t position = 0;
@@ -365,9 +369,15 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
         }
         return nullptr;
     }
-    const std::uint32_t bytes = found.dataSize();
+    // The mip levels are read too if they are all in memory, else only the
+    // full-size picture.
+    std::uint32_t bytes = found.allLevelsSize();
     if (!memory.isRangeCommitted(data, bytes)) {
-        return nullptr;
+        found.levels = 1;
+        bytes = found.dataSize();
+        if (!memory.isRangeCommitted(data, bytes)) {
+            return nullptr;
+        }
     }
 
     Timer timer(timeSpent.textures);
@@ -386,10 +396,17 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
             auto image = std::make_shared<game_window::TextureImage>();
             image->width = found.width;
             image->height = found.height;
+            image->levels = found.levels;
+            ++texturesDecoded;
+            texturesWithMipLevels += found.levels > 1 ? 1 : 0;
             auto copy = std::make_shared<std::vector<std::uint8_t>>(content.begin(), content.end());
             image->decoded = texture_decoder::runLater([image, copy, description = found] {
                 const auto decodeStart = std::chrono::steady_clock::now();
                 image->pixels = xbox_texture::decode(description, *copy);
+                for (std::uint32_t level = 1; level < description.levels; ++level) {
+                    image->smallerLevels.push_back(
+                        xbox_texture::decodeLevel(description, *copy, level));
+                }
                 reportSlowDecode(description, std::chrono::steady_clock::now() - decodeStart);
             });
             cached.image = std::move(image);
@@ -587,6 +604,55 @@ game_window::Fog currentFog() {
     return fog;
 }
 
+// Direct3D's texture stage states, in its table of them: 32 words for each
+// stage, each word one state (see docs/graphics/direct3d-replacement.md). The
+// game's version of Direct3D numbers them differently from later ones.
+constexpr std::uint32_t kTextureStageStates = 0x001744B0;
+constexpr std::uint32_t kStatesPerStage = 32;
+enum TextureStageState : std::uint32_t {
+    kAddressU = 10,
+    kAddressV = 11,
+    kAddressW = 12,
+    kMagnifyFilter = 13,
+    kMinifyFilter = 14,
+    kMipFilter = 15,
+    kMipLevelBias = 16,
+    kMaxAnisotropy = 18,
+};
+
+// The furthest the mip level bias can move from the level the GPU picks.
+constexpr float kMostMipLevelBias = 4.0f;
+
+// How a texture stage reads its texture, from the game's texture stage
+// states. States the game never set are 0, which reads as Direct3D's own
+// starting values.
+game_window::TextureSampling textureSampling(std::uint32_t stage) {
+    auto& memory = GameCall::memory();
+    auto stageState = [&](std::uint32_t number) {
+        return memory.read32(kTextureStageStates + (stage * kStatesPerStage + number) * 4);
+    };
+    auto stateOr = [&](std::uint32_t number, std::uint32_t otherwise) {
+        const std::uint32_t value = stageState(number);
+        return value != 0 ? value : otherwise;
+    };
+    using Sampling = game_window::TextureSampling;
+    Sampling sampling;
+    sampling.addressU = stateOr(kAddressU, Sampling::kWrap);
+    sampling.addressV = stateOr(kAddressV, Sampling::kWrap);
+    sampling.addressW = stateOr(kAddressW, Sampling::kWrap);
+    sampling.magnifyFilter = stateOr(kMagnifyFilter, Sampling::kPoint);
+    sampling.minifyFilter = stateOr(kMinifyFilter, Sampling::kPoint);
+    sampling.mipFilter = stageState(kMipFilter);
+    sampling.maxAnisotropy = std::max(1u, stageState(kMaxAnisotropy));
+    // The bias is a float, stored as its bits.
+    const float bias =
+        readFloat(kTextureStageStates + (stage * kStatesPerStage + kMipLevelBias) * 4);
+    if (std::isfinite(bias)) {
+        sampling.mipLevelBias = std::clamp(bias, -kMostMipLevelBias, kMostMipLevelBias);
+    }
+    return sampling;
+}
+
 DrawSetup currentDrawSetup() {
     DrawSetup setup;
     for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
@@ -595,6 +661,9 @@ DrawSetup currentDrawSetup() {
         if (setup.settings.textures[stage] && !description.swizzled) {
             setup.uScale[stage] = 1.0f / static_cast<float>(description.width);
             setup.vScale[stage] = 1.0f / static_cast<float>(description.height);
+        }
+        if (setup.settings.textures[stage]) {
+            setup.settings.sampling[stage] = textureSampling(stage);
         }
     }
     setup.settings.pixelShader = currentPixelShader();
@@ -2260,7 +2329,9 @@ void logFrameRate() {
             "). Vertex programs per frame: " + perFrameCount(timeSpent.gpuProgramDraws) +
             " on the GPU, " + perFrameCount(timeSpent.processorProgramDraws) +
             " on the processor (" + perFrameCount(timeSpent.processorVertices) +
-            " vertices). Longest frame " + milliseconds(timeSpent.longestFrame) + " ms");
+            " vertices). Longest frame " + milliseconds(timeSpent.longestFrame) + " ms. " +
+            std::to_string(texturesWithMipLevels) + " of " + std::to_string(texturesDecoded) +
+            " textures so far have mip levels");
     timeSpent = {};
     intervalStart = now;
     framesAtStart = presentCount;
@@ -2496,8 +2567,35 @@ void replaced_Clear(void) {
     call.finish(6);
 }
 // SetGammaRamp(flags, ramp).
+// SetGammaRamp(flags, ramp): the ramp is 256 bytes each of red, green and
+// blue. The game uses it to brighten the whole picture (game function
+// 0x000FE4F0 makes a straight line, brightness x (1.25 x setting + 0.25)).
 void replaced_SetGammaRamp(void) {
-    ignoreCall("SetGammaRamp", 2);
+    GameCall call;
+    const std::uint32_t ramp = call.argument(1);
+    auto& memory = GameCall::memory();
+    game_window::GammaRamp values;
+    if (memory.isRangeCommitted(ramp, values.size())) {
+        std::memcpy(values.data(), memory.hostPointer(ramp), values.size());
+        game_window::setGammaRamp(values);
+
+        // Logs the first few different ramps, by what a middle grey becomes.
+        static game_window::GammaRamp lastLogged = {};
+        static int logged = 0;
+        constexpr int kMostLogged = 20;
+        constexpr std::size_t kGreen = 256;
+        constexpr std::size_t kBlue = 512;
+        if (values != lastLogged && logged < kMostLogged) {
+            lastLogged = values;
+            ++logged;
+            char line[120];
+            std::snprintf(line, sizeof(line),
+                          "Gamma ramp: brightness 100 shows as %u red, %u green, %u blue",
+                          values[100], values[kGreen + 100], values[kBlue + 100]);
+            retricky::core::logInfo("direct3d", line);
+        }
+    }
+    call.finish(2);
 }
 // Reset(presentation parameters).
 void replaced_Reset(void) {

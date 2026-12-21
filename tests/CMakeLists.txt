@@ -66,3 +66,7 @@ target_include_directories(game_program_shader_test PRIVATE "${PROJECT_SOURCE_DI
 retricky_add_unit_test(game_combiner_shader_test unit/game/combiner_shader_test.cpp)
 target_sources(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/combiner_shader.cpp")
 target_include_directories(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_xbox_texture_test unit/game/xbox_texture_test.cpp)
+target_sources(game_xbox_texture_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")
+target_include_directories(game_xbox_texture_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")

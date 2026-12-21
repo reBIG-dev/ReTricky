@@ -24,6 +24,9 @@ struct GameSettings {
     bool menusLikeTv = true;
     // The sun's glare when looking towards the sun.
     bool sunGlare = true;
+    // 16x anisotropic filtering: the ground stays sharp into the distance.
+    // Off: the Xbox's own filtering.
+    bool sharperTextures = false;
     // Also draw the menu pieces the game parks at the top and bottom edge
     // between screens (a TV hid them).
     bool showScreenEdge = false;

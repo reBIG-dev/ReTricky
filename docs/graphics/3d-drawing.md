@@ -390,6 +390,51 @@ so they can differ a little inside large triangles. Draws with screen-space
 vertices, and programs run on the processor, have no fog. The log names the
 pixel shaders that use fog and the first fog settings the game makes.
 
+## Textures: mip levels and sampling
+
+An Xbox texture can carry mip levels: smaller copies, each half the size of
+the one before, which the chip reads for ground and scenery far away so they
+do not shimmer. The log's frame rate line says how many of the game's
+textures have them. The format word gives their number (bits 16 to 19);
+they follow the full-size picture in memory one after another, each swizzled
+on its own, and compressed levels take at least one 4 x 4 block
+(xbox_texture.h). ReTricky decodes every level and uploads them all to the
+GPU. Before, only the full-size picture was used, so distant snow and
+scenery could sparkle.
+
+How each texture stage reads its texture comes from Direct3D's texture stage
+states (table at 0x001744B0, see direct3d-replacement.md). The game sets them
+once at start-up (0x001053A6 onwards) and then only the edge modes per
+material (0x000FAE48):
+
+| Stage | Filters | Mip levels |
+|-------|---------|------------|
+| 0 and 2 | Anisotropic (at most 1x, so in effect bilinear) | Blended between levels (trilinear) |
+| 1 and 3 | The same | Not read: the full-size picture only |
+
+Each material says whether its textures repeat past their edges or stop at
+them (address mode 1 or 3, both directions). The GPU drawer makes one SDL
+sampler for each combination it meets. SDL has no border colour, so
+"border" reads as "clamp". With `--sharper-textures`, textures with mip levels
+get 16x anisotropic filtering, so the ground stays sharp at shallow angles
+further away than on the Xbox.
+
+## The game's gamma ramp
+
+The Xbox applied a gamma ramp as it sent the picture to the TV: each colour
+channel's brightness (0 to 255) was looked up in a table of 256. The game
+sets the table with SetGammaRamp from 0x000FE4F0, as a straight line:
+brightness x (1.25 x level + 0.25), clamped at 255, where the level comes
+from the course being raced (0x0009E2B9) or from the game's options. A level
+above 0.6 brightens the whole picture. ReTricky ignored the call before, so
+the game looked darker than on the Xbox.
+
+The GPU drawer now shows the picture through the ramp (window.vert.hlsl and
+window.frag.hlsl), when it copies it to the window; until the game sets a
+ramp, the picture is copied as it is. Screenshots saved for testing are
+taken before the ramp. The software drawer (no GPU) does not apply it. The
+log shows each new ramp by what brightness 100 becomes.
+
 ## Wider screens
 
 `--aspect W:H` (for example 16:9, 21:9 or 32:9) makes the picture wider than

@@ -28,6 +28,12 @@ struct TextureImage {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::vector<std::uint32_t> pixels;
+    // The texture's mip levels after the full-size one (pixels), each half
+    // the size of the one before, if the game's texture has them. The GPU
+    // reads them for parts of the scene far away. levels counts them all,
+    // pixels included, and is known before the pixels are decoded.
+    std::uint32_t levels = 1;
+    std::vector<std::vector<std::uint32_t>> smallerLevels;
     // Set while the pixels are still being decoded on another thread (see
     // texture_decoder.h). Call waitUntilDecoded() before reading them.
     std::shared_future<void> decoded;
@@ -50,6 +56,38 @@ struct TextureCoordinates {
 };
 
 constexpr int kTextureStages = 4;
+
+// How a texture stage reads its texture, from the game's Direct3D texture
+// stage states. The numbers are Direct3D's.
+struct TextureSampling {
+    // What lies past the texture's edges.
+    enum Address : std::uint32_t {
+        kWrap = 1,        // The texture repeats.
+        kMirror = 2,      // It repeats, every other copy mirrored.
+        kClamp = 3,       // Its edge pixels carry on.
+        kBorder = 4,      // A border colour (drawn as kClamp).
+        kClampToEdge = 5, // As kClamp.
+    };
+    // How texture pixels are blended for the screen's pixels.
+    enum Filter : std::uint32_t {
+        kNoFilter = 0, // For mip levels: only the full-size picture is read.
+        kPoint = 1,    // The nearest texture pixel.
+        kLinear = 2,   // The four nearest, blended.
+        kAnisotropic = 3,
+        kQuincunx = 4,
+        kGaussian = 5,
+    };
+    std::uint32_t addressU = kWrap;
+    std::uint32_t addressV = kWrap;
+    std::uint32_t addressW = kWrap;
+    std::uint32_t magnifyFilter = kLinear; // Texture pixels larger than the screen's.
+    std::uint32_t minifyFilter = kLinear;  // Texture pixels smaller than the screen's.
+    std::uint32_t mipFilter = kNoFilter;   // Between mip levels.
+    std::uint32_t maxAnisotropy = 1;
+    float mipLevelBias = 0; // Positive reads smaller (blurrier) mip levels.
+
+    bool operator==(const TextureSampling&) const = default;
+};
 
 // One corner of a triangle, in the game's 640 x 480 screen coordinates.
 struct Vertex {
@@ -156,6 +194,7 @@ struct VisibilityTest {
 struct DrawSettings {
     // The textures of stages 0 to 3. Any may be null (white).
     std::shared_ptr<const TextureImage> textures[kTextureStages];
+    TextureSampling sampling[kTextureStages];
 
     // Null: texture 0 times the diffuse colour.
     std::shared_ptr<const PixelShader> pixelShader;
@@ -256,6 +295,20 @@ bool menusCroppedLikeTv();
 // off, ReTricky tells it none of the sun can be seen.
 void setSunGlare(bool shown);
 bool sunGlareShown();
+
+// How smooth textures look. kAsTheGame reads them as the game asks (the
+// Xbox's look); kSharper adds 16x anisotropic filtering to textures that
+// have mip levels, so the ground stays sharp into the distance.
+enum class TextureFiltering { kAsTheGame, kSharper };
+void setTextureFiltering(TextureFiltering filtering);
+TextureFiltering textureFiltering();
+
+// The game's gamma ramp: for each colour channel, the brightness shown for
+// each of the 256 brightnesses drawn (red, then green, then blue), as
+// Direct3D's SetGammaRamp gives it. The game brightens the whole picture this
+// way, more on some courses than others. It applies from the next frame shown.
+using GammaRamp = std::array<std::uint8_t, 3 * 256>;
+void setGammaRamp(const GammaRamp& ramp);
 
 // Switches on logging of the flat draws (menus, HUD, text) of one frame
 // every 20 seconds, used to work out the HUD's layout on wide screens.

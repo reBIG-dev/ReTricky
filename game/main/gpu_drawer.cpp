@@ -219,6 +219,62 @@ SDL_GPUColorComponentFlags colourComponents(std::uint32_t chipMask) {
     return flags;
 }
 
+// ---- Texture sampling in SDL's terms ----
+// TextureSampling holds Direct3D's numbers.
+
+SDL_GPUSamplerAddressMode addressMode(std::uint32_t address) {
+    switch (address) {
+    case TextureSampling::kMirror:
+        return SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT;
+    case TextureSampling::kClamp:
+    case TextureSampling::kBorder: // SDL has no border colour.
+    case TextureSampling::kClampToEdge:
+        return SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    default:
+        return SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+    }
+}
+
+// Every filter but "point" blends the nearest texture pixels; anisotropic
+// filtering is switched on separately.
+SDL_GPUFilter textureFilter(std::uint32_t filter) {
+    return filter == TextureSampling::kNoFilter || filter == TextureSampling::kPoint
+               ? SDL_GPU_FILTER_NEAREST
+               : SDL_GPU_FILTER_LINEAR;
+}
+
+// The most anisotropic filtering asked for when TextureFiltering::kSharper
+// is chosen.
+constexpr float kSharperAnisotropy = 16.0f;
+
+// A level of detail past any texture's last mip level, so all are used.
+constexpr float kAllMipLevels = 1000.0f;
+
+// Everything that makes one sampler differ from another.
+using SamplerKey = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t, SDL_GPUFilter,
+                              SDL_GPUFilter, std::uint32_t, float, float>;
+
+// The sampler settings for a texture stage, as the game set it (and with
+// sharper filtering, if chosen).
+SamplerKey samplerKey(const TextureSampling& sampling) {
+    float anisotropy = 1.0f;
+    if (sampling.minifyFilter == TextureSampling::kAnisotropic) {
+        anisotropy = static_cast<float>(sampling.maxAnisotropy);
+    }
+    if (textureFiltering() == TextureFiltering::kSharper &&
+        sampling.mipFilter != TextureSampling::kNoFilter) {
+        anisotropy = kSharperAnisotropy;
+    }
+    return {sampling.addressU,
+            sampling.addressV,
+            sampling.addressW,
+            textureFilter(sampling.minifyFilter),
+            textureFilter(sampling.magnifyFilter),
+            sampling.mipFilter,
+            sampling.mipLevelBias,
+            anisotropy};
+}
+
 // A pipeline is made for each combination of the render states that are
 // built into pipelines. The others (the alpha test, the stencil reference and
 // the blend colour) are given while drawing, so they are left out of the key.
@@ -420,6 +476,12 @@ class GpuDrawer final : public FrameDrawer {
         }
         SDL_ReleaseGPUSampler(device_, sampler_);
         SDL_ReleaseGPUSampler(device_, pictureSampler_);
+        for (auto& entry : samplers_) {
+            SDL_ReleaseGPUSampler(device_, entry.second);
+        }
+        SDL_ReleaseGPUGraphicsPipeline(device_, windowPipeline_);
+        SDL_ReleaseGPUShader(device_, windowVertexShader_);
+        SDL_ReleaseGPUShader(device_, windowPixelShader_);
         for (auto* pipelines : {&pipelines_, &programPipelines_}) {
             for (auto& entry : *pipelines) {
                 SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
@@ -525,7 +587,7 @@ class GpuDrawer final : public FrameDrawer {
             drawBatches(commands, frame);
         }
         if (window != nullptr && picture_ != nullptr) {
-            copyPictureToWindow(commands, window, windowWidth, windowHeight);
+            copyPictureToWindow(commands, window, windowWidth, windowHeight, frame.gammaRamp.get());
         }
         const Clock::time_point recordEnd = Clock::now();
 
@@ -668,6 +730,13 @@ class GpuDrawer final : public FrameDrawer {
         visibilityShader_ = makeShader(
             SDL_GPU_SHADERSTAGE_FRAGMENT,
             shaderCode(visibility_frag_spv, visibility_frag_dxil, visibility_frag_msl), 0, 0);
+        // Without these, the game's gamma ramp is not applied.
+        windowVertexShader_ =
+            makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
+                       shaderCode(window_vert_spv, window_vert_dxil, window_vert_msl), 0, 0);
+        windowPixelShader_ =
+            makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT,
+                       shaderCode(window_frag_spv, window_frag_dxil, window_frag_msl), 1, 0);
         return vertexShader_ != nullptr && fragmentShader_ != nullptr;
     }
 
@@ -841,8 +910,48 @@ class GpuDrawer final : public FrameDrawer {
         return true;
     }
 
+    // The sampler that reads a game texture the way the game asked, made the
+    // first time it is needed. Falls back to the plain one if it cannot be
+    // made (anisotropic filtering, for example, is not on every GPU).
+    SDL_GPUSampler* samplerFor(const TextureSampling& sampling) {
+        const SamplerKey key = samplerKey(sampling);
+        auto found = samplers_.find(key);
+        if (found != samplers_.end()) {
+            return found->second != nullptr ? found->second : sampler_;
+        }
+        const auto& [addressU, addressV, addressW, minify, magnify, mipFilter, bias, anisotropy] =
+            key;
+        SDL_GPUSamplerCreateInfo info{};
+        info.min_filter = minify;
+        info.mag_filter = magnify;
+        info.mipmap_mode = mipFilter == TextureSampling::kPoint ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST
+                                                                : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+        info.address_mode_u = addressMode(addressU);
+        info.address_mode_v = addressMode(addressV);
+        info.address_mode_w = addressMode(addressW);
+        info.mip_lod_bias = bias;
+        info.min_lod = 0.0f;
+        // Without a mip filter only the full-size picture is read.
+        info.max_lod = mipFilter == TextureSampling::kNoFilter ? 0.0f : kAllMipLevels;
+        info.enable_anisotropy = anisotropy > 1.0f;
+        info.max_anisotropy = anisotropy;
+        SDL_GPUSampler* sampler = SDL_CreateGPUSampler(device_, &info);
+        if (sampler == nullptr && info.enable_anisotropy) {
+            info.enable_anisotropy = false;
+            info.max_anisotropy = 1.0f;
+            sampler = SDL_CreateGPUSampler(device_, &info);
+        }
+        // Kept even if null, so that it is not tried again.
+        samplers_.emplace(key, sampler);
+        if (sampler == nullptr) {
+            logGpuError("Could not make a texture sampler");
+            return sampler_;
+        }
+        return sampler;
+    }
+
     SDL_GPUTexture* makeTexture(Uint32 width, Uint32 height, SDL_GPUTextureUsageFlags usage,
-                                SDL_GPUTextureFormat format = kPictureFormat) {
+                                SDL_GPUTextureFormat format = kPictureFormat, Uint32 levels = 1) {
         SDL_GPUTextureCreateInfo info{};
         info.type = SDL_GPU_TEXTURETYPE_2D;
         info.format = format;
@@ -850,7 +959,7 @@ class GpuDrawer final : public FrameDrawer {
         info.width = width;
         info.height = height;
         info.layer_count_or_depth = 1;
-        info.num_levels = 1;
+        info.num_levels = levels;
         SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
         if (texture == nullptr) {
             logGpuError("Could not make a texture");
@@ -858,9 +967,10 @@ class GpuDrawer final : public FrameDrawer {
         return texture;
     }
 
-    // Copies RGBA pixels into a texture, as part of a copy pass.
+    // Copies RGBA pixels into a texture (or one of its mip levels), as part
+    // of a copy pass.
     void uploadPixels(SDL_GPUCopyPass* copy, SDL_GPUTexture* texture, const void* pixels,
-                      Uint32 width, Uint32 height) {
+                      Uint32 width, Uint32 height, Uint32 level = 0) {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         info.size = width * height * 4;
@@ -878,6 +988,7 @@ class GpuDrawer final : public FrameDrawer {
             source.transfer_buffer = transfer;
             SDL_GPUTextureRegion destination{};
             destination.texture = texture;
+            destination.mip_level = level;
             destination.w = width;
             destination.h = height;
             destination.d = 1;
@@ -896,7 +1007,8 @@ class GpuDrawer final : public FrameDrawer {
         auto found = textures_.find(image.get());
         if (found == textures_.end()) {
             SDL_GPUTexture* texture =
-                makeTexture(image->width, image->height, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+                makeTexture(image->width, image->height, SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                            kPictureFormat, std::max<Uint32>(1, image->levels));
             if (texture == nullptr) {
                 return white_;
             }
@@ -904,6 +1016,18 @@ class GpuDrawer final : public FrameDrawer {
             uploadPixels(copy, texture, image->pixels.data(), image->width, image->height);
             ++statistics_.textureUploads;
             statistics_.textureBytes += std::uint64_t{image->width} * image->height * 4;
+            // Its mip levels, each half the size of the one before.
+            for (std::size_t i = 0; i < image->smallerLevels.size(); ++i) {
+                const auto level = static_cast<Uint32>(i + 1);
+                const Uint32 width = std::max<Uint32>(1, image->width >> level);
+                const Uint32 height = std::max<Uint32>(1, image->height >> level);
+                if (level >= image->levels ||
+                    image->smallerLevels[i].size() != std::size_t{width} * height) {
+                    break;
+                }
+                uploadPixels(copy, texture, image->smallerLevels[i].data(), width, height, level);
+                statistics_.textureBytes += std::uint64_t{width} * height * 4;
+            }
             found = textures_.emplace(image.get(), UploadedTexture{image, texture, 0}).first;
         }
         found->second.lastUsedFrame = frameNumber;
@@ -992,18 +1116,12 @@ class GpuDrawer final : public FrameDrawer {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
             } else if (batch.kind == Batch::Kind::kTriangles) {
-                for (int stage = 0; stage < kTextureStages; ++stage) {
-                    prepared.textures[stage].texture =
-                        textureFor(copy, batch.settings.textures[stage], frameNumber);
-                }
+                prepareTextures(copy, batch.settings, frameNumber, prepared);
                 for (const Vertex& vertex : batch.triangles) {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
             } else if (batch.kind == Batch::Kind::kProgram && batch.program) {
-                for (int stage = 0; stage < kTextureStages; ++stage) {
-                    prepared.textures[stage].texture =
-                        textureFor(copy, batch.settings.textures[stage], frameNumber);
-                }
+                prepareTextures(copy, batch.settings, frameNumber, prepared);
                 prepareProgramDraw(*batch.program, prepared);
                 ++statistics_.programDraws;
             }
@@ -1027,6 +1145,18 @@ class GpuDrawer final : public FrameDrawer {
             indices_.clear();
         }
         SDL_EndGPUCopyPass(copy);
+    }
+
+    // Uploads a draw's textures if they are new, and picks the samplers that
+    // read them the way the game asked.
+    void prepareTextures(SDL_GPUCopyPass* copy, const DrawSettings& settings,
+                         std::uint64_t frameNumber, PreparedBatch& prepared) {
+        for (int stage = 0; stage < kTextureStages; ++stage) {
+            if (settings.textures[stage]) {
+                prepared.textures[stage] = {textureFor(copy, settings.textures[stage], frameNumber),
+                                            samplerFor(settings.sampling[stage])};
+            }
+        }
     }
 
     // Adds bytes to the frame data, at a multiple of 4 bytes (the shader
@@ -1431,28 +1561,100 @@ class GpuDrawer final : public FrameDrawer {
     }
 
     // Shows the game picture in the window at its own shape (4:3 or wider),
-    // with black bars.
+    // with black bars, through the game's gamma ramp if it has set one.
     void copyPictureToWindow(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* window,
-                             Uint32 windowWidth, Uint32 windowHeight) {
+                             Uint32 windowWidth, Uint32 windowHeight, const GammaRamp* gammaRamp) {
         const auto pictureWidthInGamePixels = static_cast<float>(pictureWidth());
         const float scale = std::min(static_cast<float>(windowWidth) / pictureWidthInGamePixels,
                                      static_cast<float>(windowHeight) / kGameHeight);
         const auto width = static_cast<Uint32>(std::lround(pictureWidthInGamePixels * scale));
         const auto height = static_cast<Uint32>(std::lround(kGameHeight * scale));
+        const Uint32 left = (windowWidth - width) / 2;
+        const Uint32 top = (windowHeight - height) / 2;
 
-        SDL_GPUBlitInfo blit{};
-        blit.source.texture = picture_;
-        blit.source.w = static_cast<Uint32>(pictureWidth()) * pictureScale_;
-        blit.source.h = kGameHeight * pictureScale_;
-        blit.destination.texture = window;
-        blit.destination.x = (windowWidth - width) / 2;
-        blit.destination.y = (windowHeight - height) / 2;
-        blit.destination.w = width;
-        blit.destination.h = height;
-        blit.load_op = SDL_GPU_LOADOP_CLEAR; // Black bars.
-        blit.clear_color = SDL_FColor{0, 0, 0, 1};
-        blit.filter = SDL_GPU_FILTER_LINEAR;
-        SDL_BlitGPUTexture(commands, &blit);
+        SDL_GPUGraphicsPipeline* pipeline = gammaRamp != nullptr ? windowPipeline() : nullptr;
+        if (pipeline == nullptr) {
+            SDL_GPUBlitInfo blit{};
+            blit.source.texture = picture_;
+            blit.source.w = static_cast<Uint32>(pictureWidth()) * pictureScale_;
+            blit.source.h = kGameHeight * pictureScale_;
+            blit.destination.texture = window;
+            blit.destination.x = left;
+            blit.destination.y = top;
+            blit.destination.w = width;
+            blit.destination.h = height;
+            blit.load_op = SDL_GPU_LOADOP_CLEAR; // Black bars.
+            blit.clear_color = SDL_FColor{0, 0, 0, 1};
+            blit.filter = SDL_GPU_FILTER_LINEAR;
+            SDL_BlitGPUTexture(commands, &blit);
+            return;
+        }
+
+        SDL_GPUColorTargetInfo colour{};
+        colour.texture = window;
+        colour.load_op = SDL_GPU_LOADOP_CLEAR; // Black bars.
+        colour.clear_color = SDL_FColor{0, 0, 0, 1};
+        colour.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
+        if (pass == nullptr) {
+            logGpuError("Could not show the picture");
+            return;
+        }
+        const SDL_GPUViewport viewport{static_cast<float>(left),
+                                       static_cast<float>(top),
+                                       static_cast<float>(width),
+                                       static_cast<float>(height),
+                                       0.0f,
+                                       1.0f};
+        SDL_SetGPUViewport(pass, &viewport);
+        SDL_BindGPUGraphicsPipeline(pass, pipeline);
+        const SDL_GPUTextureSamplerBinding binding{picture_, pictureSampler_};
+        SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+        // The ramp as window.frag.hlsl reads it: red, green and blue from 0
+        // to 1 for each brightness.
+        constexpr std::size_t kGreen = 256;
+        constexpr std::size_t kBlue = 512;
+        float ramp[256][4];
+        for (std::size_t brightness = 0; brightness < 256; ++brightness) {
+            ramp[brightness][0] = static_cast<float>((*gammaRamp)[brightness]) / 255.0f;
+            ramp[brightness][1] = static_cast<float>((*gammaRamp)[kGreen + brightness]) / 255.0f;
+            ramp[brightness][2] = static_cast<float>((*gammaRamp)[kBlue + brightness]) / 255.0f;
+            ramp[brightness][3] = 1.0f;
+        }
+        SDL_PushGPUFragmentUniformData(commands, 0, ramp, sizeof(ramp));
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(pass);
+    }
+
+    // The pipeline that shows the picture through the gamma ramp, made the
+    // first time it is needed for the window's picture format. Null if it
+    // cannot be made.
+    SDL_GPUGraphicsPipeline* windowPipeline() {
+        const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
+        if (windowPipeline_ != nullptr && format == windowFormat_) {
+            return windowPipeline_;
+        }
+        if (windowVertexShader_ == nullptr || windowPixelShader_ == nullptr ||
+            (windowFormat_ == format && windowPipeline_ == nullptr)) {
+            return nullptr; // Tried already, or no shaders.
+        }
+        SDL_ReleaseGPUGraphicsPipeline(device_, windowPipeline_);
+        windowFormat_ = format;
+        SDL_GPUColorTargetDescription target{};
+        target.format = format;
+        SDL_GPUGraphicsPipelineCreateInfo info{};
+        info.vertex_shader = windowVertexShader_;
+        info.fragment_shader = windowPixelShader_;
+        info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+        info.target_info.color_target_descriptions = &target;
+        info.target_info.num_color_targets = 1;
+        windowPipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
+        if (windowPipeline_ == nullptr) {
+            logGpuError("Could not make the pipeline for the gamma ramp");
+        }
+        return windowPipeline_;
     }
 
     void submitAndSaveScreenshot(SDL_GPUCommandBuffer* commands, const char* fileName) {
@@ -1560,8 +1762,18 @@ class GpuDrawer final : public FrameDrawer {
     std::map<OwnShaderPipelineKey, SDL_GPUGraphicsPipeline*, OwnShaderPipelineKeyLess>
         ownShaderPipelines_;
     int newOwnShaderPipelines_ = 0;            // Made this frame.
-    SDL_GPUSampler* sampler_ = nullptr;        // Game textures: repeat at the edges.
+    SDL_GPUSampler* sampler_ = nullptr;        // Untextured draws: anything will do.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
+    // Game textures, by the way the game reads them (see samplerFor).
+    std::map<SamplerKey, SDL_GPUSampler*> samplers_;
+
+    // Showing the game picture in the window through the game's gamma ramp
+    // (window.vert.hlsl and window.frag.hlsl). Without them the picture is
+    // copied as it is.
+    SDL_GPUShader* windowVertexShader_ = nullptr;
+    SDL_GPUShader* windowPixelShader_ = nullptr;
+    SDL_GPUGraphicsPipeline* windowPipeline_ = nullptr;
+    SDL_GPUTextureFormat windowFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
 
     SDL_GPUTexture* picture_ = nullptr;    // The game picture being drawn.
     SDL_GPUTexture* depth_ = nullptr;      // Its depth buffer.

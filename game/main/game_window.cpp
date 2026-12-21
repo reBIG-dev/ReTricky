@@ -161,6 +161,11 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
     const bool samePixelShader =
         pixelShader == other.pixelShader ||
         (pixelShader && other.pixelShader && *pixelShader == *other.pixelShader);
+    for (int stage = 0; stage < kTextureStages; ++stage) {
+        if (!(sampling[stage] == other.sampling[stage])) {
+            return false;
+        }
+    }
     return samePixelShader && states == other.states && fog == other.fog &&
            visibilityTest == other.visibilityTest;
 }
@@ -191,6 +196,10 @@ bool sunGlare = true;
 bool screenEdge = true; // Hidden.
 bool menusCropped = true;
 bool flatDrawsLogged = false;
+std::atomic<TextureFiltering> chosenTextureFiltering = TextureFiltering::kAsTheGame;
+
+// The game's gamma ramp, handed to each frame (guarded by mutex).
+std::shared_ptr<const GammaRamp> currentGammaRamp;
 
 void setAspectRatio(float widthOverHeight) {
     // An even number, so the margins on both sides are whole pixels.
@@ -237,6 +246,21 @@ void setSunGlare(bool shown) {
 
 bool sunGlareShown() {
     return sunGlare;
+}
+
+void setTextureFiltering(TextureFiltering filtering) {
+    chosenTextureFiltering = filtering;
+}
+
+TextureFiltering textureFiltering() {
+    return chosenTextureFiltering;
+}
+
+void setGammaRamp(const GammaRamp& ramp) {
+    std::lock_guard lock(mutex);
+    if (!currentGammaRamp || *currentGammaRamp != ramp) {
+        currentGammaRamp = std::make_shared<const GammaRamp>(ramp);
+    }
 }
 
 void setLogFlatDraws(bool on) {
@@ -328,6 +352,7 @@ void present() {
     waitForNextFrameTime();
     std::lock_guard lock(mutex);
     finished = std::move(drawing);
+    finished.gammaRamp = currentGammaRamp;
     drawing = {};
     drawing.clearColour = finished.clearColour;
     hasFinishedFrame = true;

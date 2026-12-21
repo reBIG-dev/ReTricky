@@ -35,6 +35,9 @@ struct Batch {
 struct Frame {
     std::uint32_t clearColour = 0xFF000000;
     std::vector<Batch> batches;
+    // The game's gamma ramp, applied as the picture is shown; null leaves
+    // the picture as drawn.
+    std::shared_ptr<const GammaRamp> gammaRamp;
 };
 
 class FrameDrawer {

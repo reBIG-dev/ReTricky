@@ -38,7 +38,7 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
         "Screen shape",
         "The shape of your screen. Wider shapes show more of the mountain at the sides; "
         "the menus stay 4:3 in the middle.",
-        {{"4:3", "4:3"}, {"16:10", "16:10"}, {"16:9", "16:9"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
+        {{"4:3", "4:3"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
         [](const GameSettings& values) { return values.aspect; },
         [](GameSettings& values, const std::string& value) { values.aspect = value; }});
     list.push_back(
@@ -47,8 +47,8 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
                 "How far out the race HUD spreads. 4:3 keeps it in the middle as on the Xbox; "
                 "Whole screen puts it at the screen's edges.",
                 {{"4:3", "4:3"},
-                 {"16:10", "16:10"},
                  {"16:9", "16:9"},
+                 {"16:10", "16:10"},
                  {"21:9", "21:9"},
                  {"32:9", "32:9"},
                  {"full", "Whole screen"}},
@@ -67,6 +67,10 @@ std::vector<LauncherScreens::Setting> LauncherScreens::describeSettings() {
     list.push_back(onOffSetting("display", "Sun glare",
                                 "The bright glare when looking towards the sun.",
                                 &GameSettings::sunGlare));
+    list.push_back(onOffSetting("display", "Sharper textures",
+                                "16x anisotropic filtering: the ground and walls stay sharp into "
+                                "the distance. Off is the Xbox's own filtering.",
+                                &GameSettings::sharperTextures));
     list.push_back(onOffSetting("display", "Screen edge pieces",
                                 "Menu pieces the game parks at the top and bottom edge between "
                                 "screens. A TV hid them; On draws them anyway.",
@@ -97,6 +101,12 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.Bind("status", &status_);
     constructor.Bind("quote", &quote_);
     constructor.Bind("notes", &notes_);
+    constructor.Bind("play_label", &playLabel_);
+    constructor.Bind("disk_working", &diskWorking_);
+    constructor.Bind("disk_percent", &diskPercent_);
+    constructor.Bind("disk_message", &diskMessage_);
+    constructor.Bind("update_text", &updateText_);
+    constructor.Bind("update_button", &updateButton_);
 
     // The screens' clicks. Each gets the values written in the brackets in
     // launcher.rml, such as change(it_index, 1).
@@ -140,6 +150,13 @@ bool LauncherScreens::connect(Rml::Context& context) {
         });
     constructor.BindEventCallback(
         "play", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
+            if (!diskImported_) {
+                // No game yet: go to where the disk is imported.
+                tab_ = "disk";
+                fillRows();
+                showPage("settings");
+                return;
+            }
             const std::string problem = actions_.play();
             setStatus(problem.empty() ? "Starting the game..." : problem);
         });
@@ -160,6 +177,30 @@ void LauncherScreens::setStatus(const std::string& text) {
 void LauncherScreens::showPage(const std::string& page) {
     page_ = page;
     note_.clear();
+    model_.DirtyAllVariables();
+}
+
+void LauncherScreens::showDisk(bool imported, bool working, int percent,
+                               const std::string& message) {
+    const std::string label = imported ? "PLAY GAME" : "INSERT DISK";
+    if (imported == diskImported_ && label == playLabel_ && working == diskWorking_ &&
+        percent == diskPercent_ && message == diskMessage_) {
+        return;
+    }
+    diskImported_ = imported;
+    playLabel_ = label;
+    diskWorking_ = working;
+    diskPercent_ = percent;
+    diskMessage_ = message;
+    model_.DirtyAllVariables();
+}
+
+void LauncherScreens::showUpdate(const std::string& text, const std::string& button) {
+    if (text == updateText_ && button == updateButton_) {
+        return;
+    }
+    updateText_ = text;
+    updateButton_ = button;
     model_.DirtyAllVariables();
 }
 

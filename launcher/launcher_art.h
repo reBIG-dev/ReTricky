@@ -1,9 +1,10 @@
 // The launcher's background: an orange sky with light streaks and big faint
 // snowflakes, drawn by code so nothing from the game is shipped.
 //
-// Pictures in the theme folder (user-data/theme) are used instead where they
-// exist: background.png fills the window, characters.png stands at the
-// bottom right. Both are the player's own files.
+// Pictures of the player's own in the theme folder (user-data/theme) are used
+// instead where they exist: the pictures in theme/backgrounds take turns
+// filling the window, a different one each time the launcher opens, and
+// characters.png stands at the bottom right.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -14,7 +15,10 @@ namespace retricky::launcher {
 
 class LauncherArt {
   public:
-    LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& themeFolder);
+    // background: the picture to fill the window with, or empty to draw the
+    // launcher's own.
+    LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
+                const std::filesystem::path& themeFolder);
     ~LauncherArt();
 
     LauncherArt(const LauncherArt&) = delete;
@@ -32,5 +36,11 @@ class LauncherArt {
     SDL_Texture* background_ = nullptr; // From the theme folder, if there.
     SDL_Texture* characters_ = nullptr; // From the theme folder, if there.
 };
+
+// The next background picture in turn from theme/backgrounds (PNG or BMP, in
+// name order; theme/background.png counts too), or empty if there are none.
+// Which one comes next is kept in the state file.
+std::filesystem::path nextBackground(const std::filesystem::path& themeFolder,
+                                     const std::filesystem::path& stateFile);
 
 } // namespace retricky::launcher

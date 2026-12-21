@@ -13,6 +13,8 @@
 //   --hud-aspect The race HUD's shape, such as 16:9, or "full" for the whole screen
 //                (default: 4:3, in the middle of the screen)
 //   --no-sun-glare    Do not draw the sun's glare
+//   --sharper-textures  Add 16x anisotropic filtering, so the ground stays sharp into the
+//                       distance (default: textures read as the game asks, as on the Xbox)
 //   --show-screen-edge  Also draw the menu pieces the game parks at the top and bottom
 //                       edge between screens (a TV hides them)
 //   --full-menus  Show the menus whole, filling in the border round their panels,
@@ -68,6 +70,7 @@ struct Options {
     float aspectRatio = 4.0f / 3.0f; // Width divided by height.
     float hudAspectRatio = 4.0f / 3.0f;
     bool sunGlare = true;
+    bool sharperTextures = false;
     bool showScreenEdge = false;
     bool fullMenus = false;
     bool logFlatDraws = false;
@@ -101,6 +104,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.fullMenus = true;
         } else if (argument == "--no-sun-glare") {
             options.sunGlare = false;
+        } else if (argument == "--sharper-textures") {
+            options.sharperTextures = true;
         } else if (argument == "--log-flat-draws") {
             options.logFlatDraws = true;
         } else if (argument == "--aspect" && i + 1 < argc &&
@@ -117,7 +122,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
             std::fprintf(stderr, "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
                                  "[--verbose] [--unlock-everything] [--aspect <width:height>] "
                                  "[--hud-aspect <width:height>|full] [--no-sun-glare] "
-                                 "[--show-screen-edge] [--full-menus] [--log-flat-draws]\n");
+                                 "[--sharper-textures] [--show-screen-edge] [--full-menus] "
+                                 "[--log-flat-draws]\n");
             return false;
         }
     }
@@ -162,6 +168,7 @@ void readSettings(Options& options) {
     options.sunGlare = values.sunGlare;
     options.showScreenEdge = values.showScreenEdge;
     options.unlockEverything = values.unlockEverything;
+    options.sharperTextures = values.sharperTextures;
 }
 
 std::vector<char> readFile(const std::filesystem::path& path) {
@@ -250,6 +257,10 @@ int run(const Options& options) {
     game_window::setMenusCroppedLikeTv(!options.fullMenus);
     if (!options.sunGlare) {
         core::logInfo("main", "The sun's glare is off");
+    }
+    if (options.sharperTextures) {
+        game_window::setTextureFiltering(game_window::TextureFiltering::kSharper);
+        core::logInfo("main", "Sharper textures: 16x anisotropic filtering");
     }
     game_window::setLogFlatDraws(options.logFlatDraws);
     if (options.unlockEverything) {

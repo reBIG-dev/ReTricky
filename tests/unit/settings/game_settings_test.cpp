@@ -14,6 +14,7 @@ void theWrittenFileReadsBackTheSame() {
     settings.hudAspect = "full";
     settings.menusLikeTv = false;
     settings.sunGlare = false;
+    settings.sharperTextures = true;
     settings.showScreenEdge = true;
     settings.unlockEverything = true;
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());

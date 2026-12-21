@@ -23,8 +23,24 @@ Direct3D functions the game calls, and renders through SDL3. The graphics chip
 | 0x00174B30 | The device. Offset 0 is the command buffer write pointer, offset 4 its limit |
 | 0x00174B38 | Dirty flags for the deferred states below |
 | 0x001746B0 | Deferred render states, 4 bytes each, indexed by state number |
-| 0x001744B0 | Deferred texture stage states: (stage * 32 + state) * 4 |
+| 0x001744B0 | Deferred texture stage states: (stage * 32 + state) * 4, numbered as below |
 | 0x001776C8, 0x001776CC | Command buffer sizes (default 0x8000 and 0x80000) |
+
+## Texture stage state numbers
+
+The game's version of Direct3D numbers its texture stage states differently
+from later ones: the colour and alpha operations come first.
+
+| Numbers | States |
+|---------|--------|
+| 0 to 9 | COLOROP, COLORARG0, COLORARG1, COLORARG2, ALPHAOP, ALPHAARG0, ALPHAARG1, ALPHAARG2, RESULTARG, TEXTURETRANSFORMFLAGS |
+| 10 to 12 | ADDRESSU, ADDRESSV, ADDRESSW (1 wrap, 2 mirror, 3 clamp, 4 border, 5 clamp to edge) |
+| 13 to 15 | MAGFILTER, MINFILTER, MIPFILTER (0 none, 1 point, 2 linear, 3 anisotropic) |
+| 16 to 18 | MIPMAPLODBIAS (a float), MAXMIPLEVEL, MAXANISOTROPY |
+
+The numbers were worked out from the game's own calls: it sets states 0 to
+7 to "texture times diffuse colour" at start-up, and states 10 and 11
+together to 1 or 3 per material.
 
 ## State the game writes directly
 
@@ -54,7 +70,7 @@ means N bytes of arguments on the stack, removed by the function.
 | 0x00167D80 | 2 | stack 4 | SetRenderState_StencilFail ? |
 | 0x001688D0 | 5 | stack 16 | Present |
 | 0x00168A60 | 8 | stack 24 | Clear |
-| 0x00168E30 | 1 | stack 8 | SetGammaRamp |
+| 0x00168E30 | 1 | stack 8 | SetGammaRamp (flags, ramp: 256 bytes each of red, green and blue) |
 | 0x00169010 | 2 | stack 12 | GetVisibilityTestResult (index, pixel count out, time stamp out) |
 | 0x00169100 | 5 | stack 4 | Reset (takes presentation parameters, then clears) |
 | 0x00169420 | 2 | stack 12 | GetBackBuffer |

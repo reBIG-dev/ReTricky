@@ -23,7 +23,10 @@ class LauncherScreens {
     struct Actions {
         // Starts the game. Returns "" if it started, otherwise why not.
         std::function<std::string()> play;
-        std::function<void()> quit; // Close the launcher.
+        std::function<void()> quit;       // Close the launcher.
+        std::function<void()> chooseDisk; // Ask for a disc image and import it.
+        std::function<void()> update;     // Install the newer release.
+        std::function<void()> restart;    // Open the launcher again, updated.
     };
 
     // settingsPath: the game's settings file, read now and written on every
@@ -39,6 +42,14 @@ class LauncherScreens {
 
     // Shows a screen: "home" or "settings".
     void showPage(const std::string& page);
+
+    // Shows where the disk import is. Without an imported disk the Play
+    // button says INSERT DISK and leads to the Disk tab.
+    void showDisk(bool imported, bool working, int percent, const std::string& message);
+
+    // Shows a line about an update ("" hides it), with a button: "Update now",
+    // "Restart" or "" for none.
+    void showUpdate(const std::string& text, const std::string& button);
 
   private:
     // One choice for a setting: what the file holds, and what is shown.
@@ -83,6 +94,13 @@ class LauncherScreens {
     std::string status_;
     std::string quote_;
     std::vector<std::string> notes_;
+    bool diskImported_ = false;
+    std::string playLabel_;
+    bool diskWorking_ = false;
+    int diskPercent_ = 0;
+    std::string diskMessage_;
+    std::string updateText_;
+    std::string updateButton_;
 };
 
 } // namespace retricky::launcher

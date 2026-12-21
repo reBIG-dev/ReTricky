@@ -36,6 +36,9 @@ retricky_add_unit_test(core_log_test unit/core/log_test.cpp
 retricky_add_unit_test(core_settings_file_test unit/core/settings_file_test.cpp
     LIBRARIES retricky::core)
 
+retricky_add_unit_test(settings_game_settings_test unit/settings/game_settings_test.cpp
+    LIBRARIES retricky::settings)
+
 retricky_add_unit_test(core_guest_memory_test unit/core/guest_memory_test.cpp
     LIBRARIES retricky::core)
 

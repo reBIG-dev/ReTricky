@@ -65,7 +65,8 @@ if(WIN32)
 else()
     target_sources(retricky PRIVATE main/shader_compiler_none.cpp)
 endif()
-target_link_libraries(retricky PRIVATE retricky_game_recomp retricky::kernel SDL3::SDL3-static)
+target_link_libraries(retricky PRIVATE
+    retricky_game_recomp retricky::kernel retricky::settings SDL3::SDL3-static)
 # SYSTEM: the bridge includes the generated header, whose warnings are not ours.
 target_include_directories(retricky SYSTEM PRIVATE "${RETRICKY_RECOMP_DIR}")
 target_include_directories(retricky PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

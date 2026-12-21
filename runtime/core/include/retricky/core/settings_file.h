@@ -13,8 +13,8 @@
 // that are not understood are kept as problems, with their line number, so
 // the caller can log them; the rest of the file is still read.
 //
-// The game reads its settings from such a file (see game/main/game_settings.h),
-// and the launcher will write it.
+// The game's own settings file is read and written through
+// settings/include/retricky/settings/game_settings.h.
 #pragma once
 
 #include <filesystem>

@@ -34,13 +34,12 @@
 #include "retricky/core/crash_handler.h"
 #include "retricky/core/guest_memory.h"
 #include "retricky/core/log.h"
-#include "retricky/core/settings_file.h"
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
+#include "retricky/settings/game_settings.h"
 #include "retricky/xbe/xbe_file.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -76,13 +75,11 @@ struct Options {
 
 // Reads a screen shape written as width:height, such as 16:9.
 bool parseRatio(std::string_view text, float& ratio) {
-    float width = 0;
-    float height = 0;
-    const std::string copy(text);
-    if (std::sscanf(copy.c_str(), "%f:%f", &width, &height) != 2 || width <= 0 || height <= 0) {
+    const std::optional<float> shape = settings::widthOverHeight(text);
+    if (!shape) {
         return false;
     }
-    ratio = width / height;
+    ratio = *shape;
     return true;
 }
 
@@ -127,31 +124,6 @@ bool parseArguments(int argc, char** argv, Options& options) {
     return true;
 }
 
-// The settings file written when there is none, with every option at its
-// default and a note on what it does.
-constexpr const char* kDefaultSettings =
-    R"(# ReTricky's settings. Options given on the command line win over these.
-
-[display]
-# The screen's shape, such as "4:3" (the game's own), "16:9", "21:9" or "32:9".
-aspect = "4:3"
-# The race HUD's shape, such as "4:3" (in the middle of the screen), "16:9",
-# or "full" (out to the edges of the screen).
-hud_aspect = "4:3"
-# "tv": the menus a little larger, with the border round their panels off the
-# screen, as a TV showed them. "full": the menus whole, border filled in.
-menus = "tv"
-# The sun's glare when looking towards the sun.
-sun_glare = true
-# Also draw the menu pieces the game parks at the top and bottom edge
-# between screens (a TV hid them).
-show_screen_edge = false
-
-[game]
-# Every track, rider, outfit and board can be picked (the save is not changed).
-unlock_everything = false
-)";
-
 // Where the user-data folder is, before the rest of the command line is read
 // (the settings file is in it).
 void findUserData(int argc, char** argv, Options& options) {
@@ -167,56 +139,29 @@ std::vector<std::string> settingsMessages;
 
 // Reads the settings file into the options, or writes it if there is none.
 void readSettings(Options& options) {
-    const std::filesystem::path path = options.userData / "game.toml";
-    const std::optional<core::SettingsFile> file = core::SettingsFile::read(path);
-    if (!file) {
-        std::error_code error;
-        std::filesystem::create_directories(options.userData, error);
-        std::ofstream out(path, std::ios::binary);
-        out << kDefaultSettings;
-        settingsMessages.push_back(out ? "Wrote the settings file " + path.string()
-                                       : "Could not write the settings file " + path.string());
+    const std::filesystem::path path = settings::gameSettingsPath(options.userData);
+    const settings::ReadResult result = settings::readGameSettings(path);
+    if (!result.fileFound) {
+        const bool written = settings::writeGameSettings(settings::GameSettings{}, path);
+        settingsMessages.push_back(
+            (written ? "Wrote the settings file " : "Could not write the settings file ") +
+            path.string());
         return;
     }
     settingsMessages.push_back("Read the settings file " + path.string());
+    settingsMessages.insert(settingsMessages.end(), result.messages.begin(), result.messages.end());
 
-    auto readRatio = [&](const char* name, float& value, bool fullAllowed) {
-        const std::optional<std::string> text = file->text(name);
-        if (!text) {
-            return;
-        }
-        if (fullAllowed && *text == "full") {
-            value = 100.0f; // Wider than any screen: the whole width.
-        } else if (!parseRatio(*text, value)) {
-            settingsMessages.push_back(std::string(name) + " should be a shape such as \"16:9\"");
-        }
-    };
-    readRatio("display.aspect", options.aspectRatio, false);
-    readRatio("display.hud_aspect", options.hudAspectRatio, true);
-    if (const std::optional<std::string> menus = file->text("display.menus")) {
-        if (*menus == "tv" || *menus == "full") {
-            options.fullMenus = *menus == "full";
-        } else {
-            settingsMessages.push_back("display.menus should be \"tv\" or \"full\"");
-        }
+    const settings::GameSettings& values = result.settings;
+    parseRatio(values.aspect, options.aspectRatio);
+    if (values.hudAspect == "full") {
+        options.hudAspectRatio = 100.0f; // Wider than any screen: the whole width.
+    } else {
+        parseRatio(values.hudAspect, options.hudAspectRatio);
     }
-    options.sunGlare = file->yesOrNo("display.sun_glare").value_or(options.sunGlare);
-    options.showScreenEdge =
-        file->yesOrNo("display.show_screen_edge").value_or(options.showScreenEdge);
-    options.unlockEverything =
-        file->yesOrNo("game.unlock_everything").value_or(options.unlockEverything);
-
-    const std::vector<std::string> known = {
-        "display.aspect",    "display.hud_aspect",       "display.menus",
-        "display.sun_glare", "display.show_screen_edge", "game.unlock_everything"};
-    for (const std::string& name : file->names()) {
-        if (std::find(known.begin(), known.end(), name) == known.end()) {
-            settingsMessages.push_back("Unknown setting " + name + " (ignored)");
-        }
-    }
-    for (const std::string& problem : file->problems()) {
-        settingsMessages.push_back("In the settings file, " + problem);
-    }
+    options.fullMenus = !values.menusLikeTv;
+    options.sunGlare = values.sunGlare;
+    options.showScreenEdge = values.showScreenEdge;
+    options.unlockEverything = values.unlockEverything;
 }
 
 std::vector<char> readFile(const std::filesystem::path& path) {

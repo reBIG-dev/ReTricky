@@ -1609,7 +1609,8 @@ constexpr FlatExtent kButtonList = {495.0f, 600.0f, 370.0f, 450.0f};
 constexpr float kButtonListRight = 591.0f;
 constexpr float kButtonListLineHeight = 25.0f;
 // The description and stats: text and bars from y = 384, starting at x = 83
-// or more. Wider pictures (200 or more) are the panel itself.
+// or more. Text there always shrinks, even a long line; pictures 200 or more
+// wide are the panel itself and stay as they are.
 constexpr FlatExtent kBottomLeft = {40.0f, 495.0f, 380.0f, 452.0f};
 constexpr float kBottomLeftEdge = 60.0f;
 constexpr float kWidestBottomPiece = 200.0f;
@@ -1620,13 +1621,14 @@ bool inside(const FlatExtent& extent, const FlatExtent& box) {
 }
 
 // Shows the piece smaller if it lies in the bottom panel (see above).
-void shrinkIfInBottomPanel(TwoDPiece& piece) {
+void shrinkIfInBottomPanel(TwoDPiece& piece, bool letters) {
     const FlatExtent& extent = piece.extent;
     if (inside(extent, kButtonList) && extent.bottom - extent.top <= kButtonListLineHeight) {
         piece.shrink = kBottomPanelShrink;
         piece.shrinkX = kButtonListRight;
         piece.shrinkY = kBottomPanelInnerBottom;
-    } else if (inside(extent, kBottomLeft) && extent.right - extent.left < kWidestBottomPiece) {
+    } else if (inside(extent, kBottomLeft) &&
+               (letters || extent.right - extent.left < kWidestBottomPiece)) {
         piece.shrink = kBottomPanelShrink;
         piece.shrinkX = kBottomLeftEdge;
         piece.shrinkY = kBottomPanelInnerBottom;
@@ -1685,7 +1687,7 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
         }
         if (game_window::menusCroppedLikeTv()) {
             piece.zoom = kMenuZoomLikeTv;
-            shrinkIfInBottomPanel(piece);
+            shrinkIfInBottomPanel(piece, letters);
         }
         return;
     }

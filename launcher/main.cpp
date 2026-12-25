@@ -11,6 +11,7 @@
 //                 (for checking the look)
 
 #include "disk_importer.h"
+#include "game_builder.h"
 #include "game_starter.h"
 #include "launcher_art.h"
 #include "launcher_fonts.h"
@@ -19,7 +20,10 @@
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
 #include "site_links.h"
+#include "texture_importer.h"
+#include "top_bar.h"
 #include "updater.h"
+#include "whats_new.h"
 
 #include "retricky/settings/game_settings.h"
 
@@ -37,6 +41,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace retricky;
@@ -48,10 +53,6 @@ namespace {
 // smaller if the screen is small (see windowSize).
 constexpr int kLayoutWidth = 1280;
 constexpr int kLayoutHeight = 720;
-
-// Shown under the logo when the player has no quotes of their own.
-constexpr const char* kTagline =
-    "Everything that makes SSX Tricky great, rebuilt independently for modern PCs.";
 
 std::vector<std::string> readLines(const std::filesystem::path& path) {
     std::vector<std::string> lines;
@@ -70,18 +71,18 @@ std::vector<std::string> readLines(const std::filesystem::path& path) {
 
 // A random line from the player's own quotes file (theme/quotes.txt, one
 // quote per line, such as: "I got the skills to pay the bills!" ~Mac Fraser),
-// or the tagline if there is none.
+// or "" if there is none.
 std::string pickQuote(const std::filesystem::path& themeFolder) {
     const std::vector<std::string> quotes = readLines(themeFolder / "quotes.txt");
     if (quotes.empty()) {
-        return kTagline;
+        return "";
     }
     std::random_device seed;
     std::uniform_int_distribution<std::size_t> pick(0, quotes.size() - 1);
     return quotes[pick(seed)];
 }
 
-// The notes panel: release-notes.txt beside the launcher, written by
+// The Release Notes tab: release-notes.txt beside the launcher, written by
 // build-game.bat from the latest changes.
 std::vector<std::string> readReleaseNotes(const std::filesystem::path& folder) {
     std::vector<std::string> notes = readLines(folder / "release-notes.txt");
@@ -137,43 +138,69 @@ void saveScreenshot(SDL_Renderer* renderer, const std::string& path) {
     SDL_DestroySurface(picture);
 }
 
-// The disc image the player picked in the file window. The window answers on
-// another thread, so the choice waits here until the next frame takes it.
-struct PickedDiskImage {
+// The disc image or folder the player picked in the file window. The window
+// answers on another thread, so the choice waits here until the next frame
+// takes it.
+struct PickedPath {
     std::mutex lock;
     std::optional<std::filesystem::path> path;
+
+    // The choice, once, or nothing if none was made since the last time.
+    std::optional<std::filesystem::path> take() {
+        const std::lock_guard<std::mutex> guard(lock);
+        return std::exchange(path, std::nullopt);
+    }
 };
 
-void SDLCALL diskImagePicked(void* userData, const char* const* files, int) {
+void SDLCALL pathPicked(void* userData, const char* const* files, int) {
     if (files && files[0]) {
-        auto* picked = static_cast<PickedDiskImage*>(userData);
+        auto* picked = static_cast<PickedPath*>(userData);
         const std::lock_guard<std::mutex> guard(picked->lock);
         picked->path = std::filesystem::path(files[0]);
     }
 }
 
-void askForDiskImage(SDL_Window* window, PickedDiskImage& picked) {
+void askForDiskImage(SDL_Window* window, PickedPath& picked) {
     static const SDL_DialogFileFilter kFilters[] = {{"Xbox disc images", "iso;xiso"},
                                                     {"All files", "*"}};
-    SDL_ShowOpenFileDialog(diskImagePicked, &picked, window, kFilters, 2, nullptr, false);
+    SDL_ShowOpenFileDialog(pathPicked, &picked, window, kFilters, 2, nullptr, false);
 }
 
-// Opens the launcher again (after an update) in the background.
-void startLauncherAgain(const std::filesystem::path& folder) {
-#ifdef _WIN32
-    const std::string program = (folder / "retricky-launcher.exe").string();
-#else
-    const std::string program = (folder / "retricky-launcher").string();
-#endif
-    const char* arguments[] = {program.c_str(), nullptr};
-    const SDL_PropertiesID properties = SDL_CreateProperties();
-    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, arguments);
-    SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
-    SDL_Process* process = SDL_CreateProcessWithProperties(properties);
-    SDL_DestroyProperties(properties);
-    if (process) {
-        SDL_DestroyProcess(process);
+void askForTexturePack(SDL_Window* window, PickedPath& picked) {
+    SDL_ShowOpenFolderDialog(pathPicked, &picked, window, nullptr, false);
+}
+
+// How far the game is installed: first the disk's files are copied
+// (DiskImporter), then the game's code is built from them (GameBuilder).
+LauncherScreens::Installation installationState(const DiskImporter& importer,
+                                                const GameBuilder& builder) {
+    LauncherScreens::Installation shown;
+    shown.button = "Import disc image...";
+    shown.copied = importer.diskImported();
+    if (importer.state() == DiskImporter::State::kWorking) {
+        shown.working = true;
+        shown.percent = importer.percent();
+        shown.message = importer.message();
+        if (builder.needed()) {
+            shown.message = "Step 1 of 2. " + shown.message;
+        }
+    } else if (builder.state() == GameBuilder::State::kWorking) {
+        shown.working = true;
+        shown.percent = builder.percent();
+        shown.message = "Step 2 of 2. " + builder.message();
+    } else if (importer.state() == DiskImporter::State::kFailed) {
+        shown.ready = shown.copied && !builder.needed();
+        shown.message = importer.message();
+    } else if (!shown.copied) {
+        shown.message = "No disk imported yet.";
+    } else if (builder.needed()) {
+        shown.message = builder.message();
+        shown.button = "Try again";
+    } else {
+        shown.ready = true;
+        shown.message = "Your disk is imported. Ready to play.";
     }
+    return shown;
 }
 
 // What the update line says, and its button, for the updater's state.
@@ -191,9 +218,21 @@ void showUpdateState(const Updater& updater, LauncherScreens& screens) {
     case Updater::State::kFailed:
         screens.showUpdate(updater.message(), "");
         break;
-    default:
+    case Updater::State::kChecking:
+    case Updater::State::kUpToDate:
+    case Updater::State::kUnknown:
         screens.showUpdate("", "");
         break;
+    }
+}
+
+// Adds style rules to the screens, over the ones in launcher.rcss.
+void addStyle(Rml::ElementDocument& document, const std::string& rules) {
+    const Rml::SharedPtr<Rml::StyleSheetContainer> added =
+        Rml::Factory::InstanceStyleSheetString(rules);
+    if (added && document.GetStyleSheetContainer()) {
+        document.SetStyleSheetContainer(
+            document.GetStyleSheetContainer()->CombineStyleSheetContainer(*added));
     }
 }
 
@@ -236,7 +275,8 @@ int main(int argc, char** argv) {
         SDL_DestroySurface(icon);
     }
 
-    RmlSdlRenderer rmlRenderer(renderer);
+    input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
+    RmlSdlRenderer rmlRenderer(renderer, icons);
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
@@ -254,19 +294,36 @@ int main(int argc, char** argv) {
     bool quit = false;
     GameStarter game(folder);
     DiskImporter importer(folder);
-    PickedDiskImage pickedImage;
+    GameBuilder builder(folder);
+    // The disk is there but the game's code is not, or it is from before an
+    // update of ReTricky: build it without being asked.
+    if (options.screenshot.empty() && importer.diskImported() && builder.needed()) {
+        builder.start();
+    }
+    PickedPath pickedImage;
+    TextureImporter textureImporter(userData);
+    PickedPath pickedTexturePack;
     Updater updater(folder);
     updater.startChecking();
-    LauncherScreens screens(
-        settings::gameSettingsPath(userData), readReleaseNotes(folder), pickQuote(themeFolder),
-        {[&game] { return game.start(); }, [&quit] { quit = true; },
-         [&] { askForDiskImage(window, pickedImage); }, [&updater] { updater.startInstalling(); },
-         [&] {
-             startLauncherAgain(folder);
-             quit = true;
-         },
-         [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
+    LauncherScreens screens(settings::gameSettingsPath(userData), icons, readReleaseNotes(folder),
+                            pickQuote(themeFolder),
+                            {[&game] { return game.start(); }, [&quit] { quit = true; },
+                             [&] {
+                                 if (importer.diskImported() && builder.needed()) {
+                                     builder.start(); // "Try again"
+                                 } else {
+                                     askForDiskImage(window, pickedImage);
+                                 }
+                             },
+                             [&] { askForTexturePack(window, pickedTexturePack); },
+                             [&updater] { updater.startInstalling(); },
+                             [&] {
+                                 updater.openLauncherAgain();
+                                 quit = true;
+                             },
+                             [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
+    screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
     if (!screens.connect(*context)) {
         return fail("Could not set up the launcher's screens.");
     }
@@ -287,10 +344,14 @@ int main(int argc, char** argv) {
     screens.showPage(options.page);
 
     LauncherArt art(renderer, nextBackground(themeFolder, userData / "launcher.toml"), themeFolder);
+    addStyle(*document, matchingStyle(art.mainColour()));
     bool gameWasRunning = false;
     LauncherInput input;
+    TopBar topBar;
     bool scrollToChosen = false;
     DiskImporter::State lastImportState = DiskImporter::State::kIdle;
+    bool wasInstalling = false;
+    bool saidUpToDate = false;
     int framesDrawn = 0;
     while (!quit) {
         // Wake for input, or often enough for hover effects and the game check.
@@ -307,28 +368,35 @@ int main(int argc, char** argv) {
             haveEvent = SDL_PollEvent(&event);
         }
 
-        // A disc image picked in the file window starts importing.
-        {
-            const std::lock_guard<std::mutex> guard(pickedImage.lock);
-            if (pickedImage.path) {
-                importer.start(*pickedImage.path);
-                pickedImage.path.reset();
-            }
+        // A disc image or a texture pack picked in the file window starts
+        // importing.
+        if (const auto image = pickedImage.take()) {
+            importer.start(*image);
         }
+        if (const auto pack = pickedTexturePack.take()) {
+            textureImporter.start(*pack);
+        }
+        screens.showTextureImport(
+            {textureImporter.working(), textureImporter.percent(), textureImporter.message()});
+        // Once its files are there, the game's code is built from them.
         const DiskImporter::State importState = importer.state();
-        std::string diskMessage = importer.message();
-        if (importState == DiskImporter::State::kIdle) {
-            diskMessage = importer.diskImported() ? "Your disk is imported. Ready to play."
-                                                  : "No disk imported yet.";
-        }
-        screens.showDisk(importer.diskImported(), importState == DiskImporter::State::kWorking,
-                         importer.percent(), diskMessage);
-        // Once the import is done, back to the home screen and its Play button.
-        if (importState == DiskImporter::State::kDone && lastImportState != importState) {
-            screens.showPage("home");
+        if (importState == DiskImporter::State::kDone && lastImportState != importState &&
+            builder.needed()) {
+            builder.start();
         }
         lastImportState = importState;
+        const LauncherScreens::Installation installation = installationState(importer, builder);
+        screens.showInstallation(installation);
+        // Once it is installed, back to the home screen and its Play button.
+        if (installation.ready && wasInstalling) {
+            screens.showPage("home");
+        }
+        wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+        if (installation.ready && !saidUpToDate && updater.state() == Updater::State::kUpToDate) {
+            screens.showUpToDate();
+            saidUpToDate = true;
+        }
 
         // Out of the way while the game runs; back when it closes.
         const bool gameRunning = game.running();
@@ -338,6 +406,7 @@ int main(int argc, char** argv) {
             SDL_ShowWindow(window);
             SDL_RaiseWindow(window);
             screens.setStatus("");
+            openControllers(); // Those connected in the meantime.
         }
         gameWasRunning = gameRunning;
         if (gameRunning) {
@@ -346,13 +415,17 @@ int main(int argc, char** argv) {
 
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
         context->SetDimensions({pixelWidth, pixelHeight});
-        // One dp is one pixel of a 720-pixel-high window.
-        context->SetDensityIndependentPixelRatio(static_cast<float>(pixelHeight) /
-                                                 static_cast<float>(kLayoutHeight));
+        // The screens are laid out for 1280 x 720 and scaled to fit the window
+        // both ways, so nothing is cut off or overlaps in a narrow window.
+        context->SetDensityIndependentPixelRatio(
+            std::min(static_cast<float>(pixelWidth) / static_cast<float>(kLayoutWidth),
+                     static_cast<float>(pixelHeight) / static_cast<float>(kLayoutHeight)));
+        screens.updateCapture();
         if (input.update(screens)) {
             scrollToChosen = true;
         }
-        context->Update();
+        screens.update(*context);
+        topBar.fit(*document, *context);
         // Keep the button chosen with keys in view when the rows scroll.
         if (scrollToChosen) {
             if (Rml::Element* chosen = document->QuerySelector(".focused")) {
@@ -368,8 +441,8 @@ int main(int argc, char** argv) {
         context->Render();
         rmlRenderer.endFrame();
 
-        // A few frames first, so pictures and fonts have loaded.
-        if (!options.screenshot.empty() && ++framesDrawn == 3) {
+        // A few frames first, so pictures and fonts have loaded and the top bar fits.
+        if (!options.screenshot.empty() && ++framesDrawn == 8) {
             saveScreenshot(renderer, options.screenshot);
             quit = true;
         }

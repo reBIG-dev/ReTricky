@@ -113,9 +113,9 @@ largest cost. What was done:
   window. The game keeps its own pace of at most 60 frames a second, the
   Xbox's rate, even on faster screens. If the window is still busy with an
   earlier frame, the new frame replaces the one waiting for it, so a slow
-  window shows fewer frames but the game itself keeps its speed. (It used to
-  wait until the window had taken each frame, which slowed the game down
-  whenever the window fell behind.) The window uses the GPU's "mailbox"
+  window shows fewer frames but the game itself keeps its speed. (Waiting
+  until the window has taken each frame would slow the game down whenever the
+  window falls behind.) The window uses the GPU's "mailbox"
   presentation where available: it shows the newest finished frame at each
   screen refresh without tearing, so a frame that takes the GPU slightly
   longer than one refresh does not halve the frame rate as plain vsync does.
@@ -128,8 +128,8 @@ largest cost. What was done:
   waiting for the next frame's time, and how many vertex programs ran on the
   GPU and on the processor. The `window` line has how many frames the window
   showed, its time per frame waiting for the screen and GPU, preparing and
-  recording, and per frame the batches, program draws, triangle corners, data
-  uploaded and texture uploads.
+  recording, how long the graphics card worked on each, and per frame the
+  batches, program draws, triangle corners, data uploaded and texture uploads.
 
 On the Linux VM (no GPU, game code built without optimisation) drawing at the
 title screen went from about 300 to 140 ms a frame. That was still too slow,
@@ -149,9 +149,13 @@ Chosen on 2026-12-17. Each 3D draw is handed to the window as a
   not change;
 - the triangles as vertex numbers (an index list).
 
-gpu_drawer.cpp puts every draw's instructions, constants and vertex data into
-one storage buffer per frame and the triangles into one index buffer, and
-draws each with a set of uniforms saying where its parts are.
+The vertex data and vertex numbers of all of a frame's draws are kept
+together, in one list each (`ProgramDrawData`), which the game's drawing code
+fills directly.
+
+gpu_drawer.cpp puts that vertex data, then every draw's instructions and
+constants, into one storage buffer per frame and the triangles into one index
+buffer, and draws each with a set of uniforms saying where its parts are.
 game/shaders/program.vert.hlsl reads the attributes from the storage buffer
 (any alignment, every number type), then steps through the program one
 instruction at a time, the same way vertex_program.cpp does, and multiplies
@@ -255,6 +259,11 @@ The constant colours are left out of the shader (they stay uniforms), so pixel
 shaders that differ only in them share one. Draws with no pixel shader set get
 one too.
 
+Only draws that use the alpha test get a shader that can throw pixels away
+(`discard`). Such a shader makes the graphics card work out a pixel's colour
+before it knows whether the pixel is hidden; the others let it skip hidden
+pixels first. The ground, for one, has no alpha test.
+
 A draw uses the written shaders once both its vertex shader and its pixel
 shader are ready; until then it uses the general ones. Draws of ready-made
 vertices (2D, videos) use a copy of screen.vert.hlsl compiled the same way, as
@@ -350,6 +359,145 @@ for a texture's pixels when it first uploads it to the GPU. The game no
 longer waits for decoding at all, and the decoding itself is spread over
 several cores.
 
+On 2026-12-22 a busy race (Snowdream with snow, 32:9, everything drawn) ran at
+35 frames a second on the Linux VM, held back by the processor. Then:
+
+- a frame's vertex data and vertex numbers are written straight into one list
+  each, whose memory is used again for later frames, instead of new lists for
+  every draw;
+- textures are found in a hash table, and the draw's caller is looked up on
+  the stack once;
+- points are drawn by the GPU;
+- gpu_drawer.cpp does not set a pipeline or textures that are already set;
+- three small helpers in the translated game code are quicker (HEADER_CHANGES
+  in tools/lifter/lift.py), and so are checking a page of the game's memory
+  and the count of its loops.
+
+The same scene then reached 57 frames a second, close to the limit of 60, and
+the drawing code took 6 ms a frame instead of 11.
+
+## Frames a second
+
+The game moves its world in steps of 1/60 of a second. A timer counts them
+(0x000B26B0), and the main loop (0x000AA1A0) runs one update for each step
+that has passed, then draws. So the game keeps its speed when frames are slow,
+but has no more than 60 different pictures a second to show. The default limit
+is 60 for that reason (`--frame-rate`, 30 to 240 or `unlimited`).
+
+`--no-vsync` shows each frame as soon as it is ready, where the graphics
+driver allows it.
+
+## More than 60 frames a second
+
+With a limit above 60, the window shows pictures in between two of the game's
+frames. The game still draws 60 a second. A thread of its own (BlendingThread in
+game_window.cpp) works out the way from each frame to the next, and the window
+thread shows it while the game works on the one after. So what is seen is about
+one frame (1/60 second) behind, and the time to work it out. With a limit of 60 or
+less nothing is worked out in between and nothing is delayed.
+
+FrameBlender (game/main/frame_blender.cpp) works out what is where:
+
+- Scenery is found in the frame before by the address of its vertices, which
+  stay the same. Only the camera moves: the rows of the matrix in inputs 11 to
+  14 of the vertex programs.
+- Riders are drawn from new addresses every frame, and the people in the crowd
+  all have the same vertices. They are found by their shape, textures and
+  nearest place in the world, the nearest two first. That place comes from the
+  object's matrix with the camera's taken out of it. Their vertices or bone
+  matrices move. Someone in the crowd who was not within 100 units in the frame
+  before has just come into view, and stands still while the camera moves.
+  Without this rule someone new was taken for another person far away, and slid
+  across the course.
+- Nearest does not work for the riders' bodies: at 150 km/h a rider gets 70
+  units further each frame, more than one foot is from the other, and with
+  broken stats more than twice that. So the blender remembers how far each
+  draw moved in the last frame (FrameBlender::Step), and looks for it where it
+  would be by now. A draw that is new is expected to move like the nearest one
+  that is known. With a fixed limit of 100 units, whole riders or parts of
+  them would stand still for a frame at high speed, away from the rest of the
+  body and the shadow.
+- What has never moved is scenery. When a tree goes out of view and another one
+  close to it comes into view, they are two trees and neither moves.
+- An object whose picture changed but which stayed in its place, such as the
+  screen showing a track's preview, is the same object. Without this
+  rule, the screen would move with the camera on its own way at every new
+  picture of the video, a rounding error away from the panels it lies on, and
+  they would show through it in blocks.
+- For two shapes to be the same object, each of their vertices has to move about
+  as far as the whole does (150 units more or less, for a board in a fast spin).
+  Otherwise pieces whose number of vertices happened to be equal were stretched
+  across the picture.
+- The shape a rider keeps the light from (drawn into the stencil buffer for its
+  shadow) has another outline every frame, but each of its vertices is one of
+  the rider's or straight below one. It moves as far as that one does. A vertex
+  that belongs to none moves as far as the others do on average; standing still,
+  it drew a long dark spike.
+- What was not in the frame before stands still while the camera moves. If it
+  takes the place of something that moved, such as the simpler shape of a rider
+  further away, it moves on like that did.
+- Menus and the race HUD (drawn by the game's letter and picture functions)
+  stay as they are in the game's frame.
+- The same two functions also draw things in the world: tracks in the snow,
+  spray, and the streaks behind spinning boards. They are told apart by the
+  last row of the matrix, which is the same everywhere on a flat piece. The
+  view moves past these like past everything else. In a track only the newest
+  end moves, because the rest lies in the snow. A streak follows its board as a
+  whole, because it fades by the place in the strip.
+- A puff of spray is four corners in one place, turned to face the camera.
+  Riders leave dozens of them close together, so a puff is the one that was
+  near and about as large in the frame before.
+- The falling snow is about a hundred blocks, each 350 units wide. They all share
+  a few lists of random numbers, so neither their vertices nor their order tells
+  which is which. A block is the one that was less than half a block away in the
+  frame before. Paired by their order, blocks took each other's places as the view
+  moved on: whole clouds of large flakes flashed up on every course.
+- Smoke, flames and fireworks are bursts of particles, drawn as points like the
+  snow. A burst is the same one if it has the same place, speed and random numbers
+  and is not younger. Smoke and flames never end: every frame the oldest particles
+  go, new ones come in at the end and all others move up, so the list of random
+  numbers starts a little further on. earlierAge in frame_blender.cpp finds how
+  far. A particle's way follows from its age, so only the age moves. If the
+  list had to be exactly the same, smoke and flames would stand still in the
+  pictures in between, and a new burst could take the place of another near it.
+- All clouds of mist on a course share one shape and are told apart by the place
+  and size they are given, neither of which changes. Paired by their order,
+  they took each other's places and sizes for a moment whenever one came into view
+  or left it: a bank of mist flashed up, or was gone, for a single picture.
+- What has no pair moves with the camera and with nothing else. It never takes
+  other numbers from another draw. The puffs' program gets the camera in other
+  inputs than most (kCameraInputs in frame_blender.cpp). Without
+  those, each new puff would be seen from the next frame's camera and jump, which
+  makes the spray look like flickering fog.
+- When the camera jumps to another place, the new view is shown at once. Jumps
+  are told by the camera itself: in 35,000 frames of races and replays it never
+  moved more than 184 units or turned more than 18 degrees in one frame, so more
+  than 400 units or 20 degrees is a jump (kFurthestCameraMove and
+  kFurthestCameraTurn). The place of the scenery on the screen does
+  not tell enough. It misses jumps to a camera that sees the same things in much
+  the same place, or that shares little with the one before, as replays often
+  have. For one picture the view is then half way between the two cameras, or
+  the curved ice is gone: the roof over the start of Aloha Ice Jam flickers.
+  It also takes a camera close to large things for a jump, and so stutters.
+  Megaplex carries riders to another place at once, and the camera catches up in
+  about 15 frames of up to 8,000 units each; those count as jumps too.
+
+PicturePace (picture_pace.h) says how far on the way a picture is, from when
+the frames arrived. With vertical sync the pictures are timed by the screen's
+refresh rate, or by the limit if that is lower.
+
+The drawer uses the textures, triangles and settings of the first picture of a
+frame again for the ones after it (GpuDrawer::prepareMoved), and counts the
+game's visibility tests only in the first.
+
+Compared with real frames: with the first and third of three frames in a row
+drawn half way, the picture differs from the game's own second frame by 1 to 4
+levels of brightness on average in fast races, against 16 to 24 for the third
+frame itself.
+
+The log says every 10 seconds how many draws were found ("Pictures in
+between") and how many frames were shown.
+
 ## Culling
 
 SetRenderState_CullMode (0x167170) takes 0 (draw both sides), 0x900 or
@@ -399,8 +547,8 @@ textures have them. The format word gives their number (bits 16 to 19);
 they follow the full-size picture in memory one after another, each swizzled
 on its own, and compressed levels take at least one 4 x 4 block
 (xbox_texture.h). ReTricky decodes every level and uploads them all to the
-GPU. Before, only the full-size picture was used, so distant snow and
-scenery could sparkle.
+GPU. With only the full-size picture, distant snow and scenery would
+sparkle.
 
 How each texture stage reads its texture comes from Direct3D's texture stage
 states (table at 0x001744B0, see direct3d-replacement.md). The game sets them
@@ -427,31 +575,387 @@ renderer's camera set-up (0x000FFC2F; the far distance comes from the
 camera, renderer +0x814). ReTricky replaces it (replaced_PerspectiveFov)
 and multiplies the far distance by the chosen draw distance: 1 (original),
 2 (far) or 4 (max), from `--draw-distance` or `display.draw_distance`. The
-log names the far distances the game asks for. Whether the game also leaves
-out scenery further away by its own checks is not known yet.
+log names the far distances the game asks for. A change shows from the next
+frame on, also in the middle of a race. The game draws more scenery for it,
+but at most places on a course hills and walls hide all of that: at the start
+of Garibaldi, original and max give the same picture.
 
 The field of view setting (`--field-of-view`, `display.field_of_view`, 75 to
 150 percent) multiplies the angle the game passes in the same function, up
 to about 172 degrees. The game may still leave out things it thinks are
 outside its own, narrower view; the "Camera:" log line shows both angles.
 
+## First person
+
+The game has a view from the rider's eyes ("chase eyes", camera mode 3 in
+its table of camera names at 0x001B8928), used only while a button is
+held: sub_000783D0, a method of each player's race camera called every
+frame, switches to it and back. ReTricky replaces that function
+(replaced_EyesView); with `--first-person` the eyes view is the usual one and
+holding the button shows the view from behind. Replays and shots the game
+directs are left alone.
+
+This is not finished, so the settings do not offer it: `game.camera = "first"` is
+ignored until `kFirstPersonReady` in game_settings.h is set to true.
+
+The eyes view is wide: about 70 degrees from top to bottom (1.228 radians
+in the log's "Camera:" line), 86 degrees across on a 4:3 TV. The game keeps
+the height of its view on wider screens, so at 32:9 it would be 136 degrees
+across and look like a fisheye. While the eyes view shows,
+replaced_PerspectiveFov shows no more across than a 16:9 screen would
+(about 102 degrees) and less from top to bottom instead. The field of view
+setting still widens or narrows it from there.
+
+## The graphics card's memory
+
+ReTricky shares the card's memory with every other program, and an editor or a
+video recorder can fill it. Windows then moves things to the PC's memory, and
+the card reads and writes them there through its connection to the PC. On one
+PC (GTX 1080 Ti, connection at PCIe generation 1 with 8 lanes, 9.3 of 11 GB
+in use) about one full-size picture's worth was moved. The card stayed 99%
+busy but drew a third of its power: it waited. Pictures took 30 to 80 ms, and
+under 8 ms once Windows had moved it back, two minutes later.
+
+So on Windows:
+
+- What is drawn into, and the buffers the card reads, get the highest
+  residency priority: the last things Windows moves. SDL has no setting for
+  it, so cmake/KeepPicturesOnTheCard.cmake adds it to SDL's source as it is
+  unpacked.
+- The game reserves the memory it cannot do without (card_memory.h,
+  GpuDrawer::reserveCardMemory). A warning in the log says when less could be
+  reserved.
+- Every 10 seconds the log says how much of the card's and of the PC's memory
+  the game uses.
+
+### Pictures with many changes of texture
+
+SDL's Direct3D 12 drawer lists the samplers (how a texture is read) of each
+draw that has other textures than the one before. That list has 2048 places
+and each draw takes four, so it is full after 512 changes. Busy races go over:
+measured with the settings at their most, pictures took 1300 to 2370 places.
+A large picture takes that many for each of its strips, which can fill the
+list several times. A draw that is lost is then missing from one strip only,
+as a block of the ground that is exactly as wide as the strip.
+SDL then starts new lists in the middle of the picture, without telling the
+draws that follow where their vertices are in them, so they read the wrong
+data until the next change of pipeline.
+
+A picture has only a few different groups of samplers, so
+cmake/ReuseSamplers.cmake changes SDL to use the places of a group again. The
+list then never fills up. If it did, everything the next draw reads would be
+listed anew. many_textures_test.cpp draws 4096 squares with 4096 changes of
+texture and checks that none is missing. It needs Windows and a real graphics
+card: Windows' software drawer shows all squares without the change too.
+
+## Soft shadows
+
+The game draws shadows with the stencil buffer: the shapes of the shadows
+mark it, then one full-screen layer multiplies the picture by its alpha
+where it is marked (blending GL_ZERO, GL_SRC_ALPHA with the stencil test
+on). With `--soft-shadows` (`display.soft_shadows`) gpu_drawer.cpp draws such
+a layer into a picture of its own instead, the shadow mask: one byte a pixel,
+the factor the layer darkens it by, and 1 where there is no shadow. Then
+(game/shaders/shadow_*.frag.hlsl):
+
+1. the mask is blurred across and then down with a Gaussian curve, 0.75 to 4
+   game pixels wide for `--shadow-softness` 0 to 100, into a picture of the
+   game's own resolution;
+2. the game's picture is multiplied by the result, only where there is shadow.
+
+The picture itself is never copied. At a render scale of 200% on a wide
+screen it is 50 MB, and copying it and drawing it again for every shadow layer
+cost the graphics card more than the shadows did.
+
+The log says "Shadow layer found" the first time one is softened. F10
+switches soft shadows on and off while playing, to compare the two.
+
+## Smooth edges (SMAA)
+
+gpu_drawer.cpp smooths the jagged edges of everything drawn with SMAA
+(third_party/smaa, MIT licence), once a frame after the game's last draw. It
+runs SMAA's three steps as full-screen passes over the picture that is shown
+(game/shaders/smaa_*.hlsl, all built on game/shaders/smaa.hlsli, which fits
+SMAA.hlsl to SDL's texture and uniform slots):
+
+1. edges: finds edges from the brightness of neighbouring pixels;
+2. weights: works out how much of each side of an edge to blend, using
+   SMAA's two lookup pictures (embedded from smaa_area.bin and
+   smaa_search.bin);
+3. blend: mixes each pixel with its neighbours by those weights.
+
+The result is what the window shows. Above a render scale of 100% the steps
+run on the picture after it was shrunk to the window's size, not on all its
+pixels: up to four times less work, for edges that shrinking has already
+smoothed. The log says "Smooth edges (SMAA) are on" when the first frame is
+smoothed. It costs so little that there is no setting for it; only the
+benchmark (docs/game/benchmark.md) turns it off, to measure it. The HUD is drawn into the
+same picture, so its letter edges are smoothed too.
+
+## Snow look
+
+The Xbox's snow looks bumpy and grainy because of a normal map: a texture
+that says which way each spot of the surface leans. The ground (drawn by the
+call that returns to 0x000F93B4) and the models standing on it (0x000F925D)
+use pixel shader 0x002E6E10, which reads:
+
+- texture 0, the picture of the surface. The snow's own is smooth;
+- texture 1, the baked light;
+- texture 2, the normal map, 128 x 128, from the course's `_B.xsh` file. The
+  shader compares it with the direction of the light, which each vertex
+  carries as its colour, and darkens what leans away.
+
+The shader's four stages (register combiners) work like this:
+
+1. picture x baked light;
+2. the result x (1 + the vertex's second colour), which brightens it, often
+   to plain white;
+3. a bluish 60% of that, (0.6, 0.6, 0.7), for places in shadow;
+4. a mix of 2 and 3 by how much the normal map leans towards the light.
+
+The PS2 game does less. Its course files hold the same snow pictures, with
+their tracks and blue tints, and no normal maps. Its light maps store the
+light as a dark layer to blend over the picture, which comes out as
+picture x light: stage 1 and nothing else. So `--snow-look ps2`
+(`display.snow_look = "ps2"`) draws those surfaces with a copy of the pixel
+shader that has only its first stage (drawSnowLikeThePs2 in
+replaced_direct3d.cpp). The snow is smooth, a little darker, and shows its
+own tracks and tints. Rock and wood drawn by the same shader change with it.
+`xbox` is the default.
+
+## Weather
+
+When it snows during a race, the Xbox game draws thick fog and leaves out
+the sky. The function at 0x000FD3E0 sets a course's fog when it loads:
+
+    thickness = weather x the course's own value x 30 x 0.00002 + 0.00001
+
+where weather is 1 if it snows and 0 if not, the course's own value is also
+how many snowflakes there are, and the 30 is a number in the game's
+memory (0x001C0A30) that only this function reads. Above 0.00002 the game
+also skips the sky and fills the background with the fog's colour.
+
+`--weather ps2` (`display.weather = "ps2"`) writes 0 over the 30
+(game_cheats.cpp), so a snowy course gets the fog of a clear one and its sky
+shows, as on the PS2. The snowflakes are drawn separately and still fall.
+When the choice changes during a race, ReTricky calls the function again, so
+the fog follows at once.
+
+Whether it snows is a dice roll. The function that sets up a race (around
+0x000ACE50) rolls for it each time: a chance of 3 in 100 on Garibaldi and of
+2 and 5 in 100 on two other courses, a chance from the course's own data on
+two more, and none on the rest. It never snows in split screen, nor in the
+game modes it numbers 2 and 4. The result is the byte at 0x78 of the race
+object. So `--weather` shows no difference in most races.
+
+`--snowfall always` or `never` (`display.snowfall`) changes the result. The
+game's next step after the roll is to set the snow's wind (0x000DE8B0);
+ReTricky supplies that function itself and changes the byte there. The game
+reads the byte every frame, so a choice made during a race makes it start or
+stop snowing. The log
+says for each course whether it snows and what the game rolled.
+
+The loading screen has a thread of its own, so frames go by while the game
+still sets up the race. "Next event" leads from one race straight to another,
+often at the same address, and nothing may be changed there until the new race
+is ready for it. ReTricky waits until the race object has its falling snow
+(address at 0x80), which the function that sets the fog reads.
+
+## Corners level with the camera
+
+A vertex program divides a corner's place by w, its distance in front of the
+camera, and the shader multiplies by w again to give the graphics card what it
+needs (see "Vertex programs on the GPU"). A piece of ground the rider is on
+reaches behind the camera, so now and then one of its corners is exactly level
+with the camera and its w is exactly 0. In a race that happens every few
+seconds, on any course: the numbers are large, so they are rounded in steps,
+and 0 is one of them.
+
+The program does not divide by 0: like the Xbox's chip, its reciprocal is at
+most 1.884467e19. But multiplying by 0 afterwards would make the corner
+(0, 0, 0, 0). Graphics cards draw that in the exact middle of the screen, so a
+long wedge of one flat colour goes from there to the edge, for a single picture. (Drawers
+without a graphics card leave the whole triangle out instead.) wToMultiplyBy in
+program.vert.hlsl, and in the shaders program_shader.cpp writes, therefore multiplies
+by 1 / 1.884467e19 in that case, which gives the corner's place back exactly.
+corner_beside_camera_test.cpp draws such a piece of ground and compares it with
+one whose corner is a hair's breadth further away.
+
+## Points: falling snow and other particles
+
+The falling snow and the game's other particles (drawn by the function at
+0x001001F0) are point lists: one vertex for each flake. The graphics chip
+draws a point as a square facing the screen, as wide as the vertex program's
+point size output says (at most 64 pixels), with texture 3 across it. PC
+graphics cards have no such points, so each is drawn as two triangles.
+replaced_direct3d.cpp lists their corners (addPointCorners): the vertex number
+times 4, plus 1 for the right side and 2 for the bottom. The vertex shader
+runs the program for the point, then moves its position to that corner
+(pointCorner and movedToCorner in program.vert.hlsl, and in the shaders
+written for each program). When the programs run on the processor, addPoint
+does the same there.
+
+The course's file says for each of its smokes and flames which picture its
+particles have, their colour and how they are blended. Flames add light
+(source alpha, one). Aloha's smoke only darkens what is behind it (zero, one
+minus source alpha), so it is black, although it is also given a light grey
+colour that this way of blending ignores. The PS2 disc has the same numbers for
+it, and its game sets the chip to do the same (ALPHA 0x46).
+
+## Clearing part of the screen
+
+In the shots that introduce a course, the game draws the scene and then paints
+black bars above and below it, by clearing two small viewports. A clear covers
+no more than the viewport, so once something has been drawn, a clear of a
+smaller viewport fills that area with a plain picture (fillViewport in
+replaced_direct3d.cpp) instead of emptying the frame, which lost the scene.
+
+## See-through and shiny outfits
+
+Some outfits and boards (such as the Master outfits) reflect what is around
+them. The game does this with its front buffer, the picture last shown: its
+code near 0x0010077A asks for it with GetBackBuffer(-1), marks it as a
+texture and sets it as texture 0. On ReTricky that is the window's own back
+buffer header (a linear 640 x 480 picture, read in pixels), so
+currentDrawSetup in replaced_direct3d.cpp marks those stages in
+DrawSettings.previousPicture instead of decoding a texture. gpu_drawer.cpp
+keeps a copy of each frame's finished picture while such draws are coming
+(keepPictureForNextFrame) and gives it to them, stretched over the whole
+picture, as the game's screen is. The first frame of a run reads black.
+
+Two kinds of draw read it:
+
+- pixel shaders 0x002E5C00 and 0x002E5AF0 add the picture times a bump
+  texture (minus a half) to the material, which is the reflection;
+- pixel shader 0x002E5D10 draws the picture bent through the material, which
+  makes it see-through.
+
+## Logging the 3D draws
+
+`--log-scene-draws` logs every 3D draw (every draw of a vertex program) of
+one frame every 20 seconds, and of a frame when a new screen shows, like
+`--log-flat-draws`: its vertex and pixel shader, blending, depth writes,
+alpha and stencil tests, fog mode, the texture of each stage (address, size,
+format, mip levels, address and filter modes) and the game code addresses on
+the stack, and its vertex inputs (format, stream and offset of each, and
+each stream's stride). Each pixel shader's 60 setting words are logged the
+first time it is seen. It is for finding which draws make the snow, the falling snow and
+fog, and the baked light, for the PS2-look settings.
+
+## Slow pictures in the log
+
+A picture that takes longer than 20 ms to prepare, record and hand over is
+logged ("Slow picture"), with how long each step took and how much was sent.
+At most five are logged every 10 seconds (GpuDrawer::logIfSlow).
+
 ## Render scale and the window
 
-The game picture is drawn at a whole multiple of 640 x 480 (wider on wide
-screens): the largest that is not taller than the picture is shown in the
-window, times the render scale (`--render-scale`, `display.render_scale`,
-100 to 400 percent), and never wider than 16384 pixels, the largest texture
-Direct3D 12 makes. When the picture is at least twice as tall as it is
-shown, it gets mip levels (SDL_GenerateMipmapsForGPUTexture after each
-frame), each half the one before, and the level nearest the shown size is
-copied to the window. Each step averages 2 x 2 pixels, so fine detail
-becomes smooth edges instead of shimmering.
+The game picture is drawn as tall as it is shown in the window times the
+render scale (`--render-scale`, `display.render_scale`, 75 to 200
+percent), and as many times wider than 640 x 480 (wider on wide screens),
+but never smaller than 640 x 480 and never wider than 16384 pixels, the
+largest texture Direct3D 12 makes. A picture larger than it is shown is then
+shrunk to that size in one step (GpuDrawer::putPartInPlace). At 200% each new
+pixel is the average of 2 x 2, so fine detail becomes smooth edges instead of
+shimmering.
+
+### What is sent to the graphics card
+
+The vertices, triangles and constants of a picture in a race are about 4 MB. On
+the test computer (GTX 1080 Ti) the card's time for a picture grew by about
+0.7 ms with each MB sent, whatever the render scale, so sending all of it took
+over half of that time. A slow connection between the
+computer and the card makes this worse; that one ran at PCIe 1.0 speed with 8
+lanes.
+
+Most of it is the same in every picture. The course does not change at all,
+and of a rider's vertices only some attributes do, such as the positions. So
+vertex_store.cpp decides what is sent. An object that is the same in two
+pictures in a row, or is drawn in eight in a row, is copied into a part of the
+buffers that stays on the card, and its draws read it there from then on. If
+it differs later, only the attributes that differ are sent. The programs'
+constants are sent for every picture.
+
+- What is on the card is compared byte for byte with what the game draws, so a
+  picture never shows old vertices.
+- An object that differs from what is kept, but has stopped changing, is
+  copied anew.
+- The place of an object that was not drawn for 240 pictures is used for
+  others. Without room, an object is sent for every picture.
+- What is kept is never forgotten all at once to make room, as up to 6 MB would then go to the
+  card again within one picture.
+
+In saved pictures of a race, 4.3 MB became about 0.6 MB, and the drawn picture
+stayed exactly the same.
+
+New textures go to the card through one buffer of 8 MB that is used again in
+each picture (GpuDrawer::uploadRows). Its rows are laid out as Direct3D 12
+wants them. Without this, SDL makes two buffers for each mip level of a texture.
+
+### Large pictures
+
+The benchmark on one PC (GTX 1080 Ti, 3840 x 1080, 9.5 of the card's 11 GB in
+use by all programs) measured the same paused race at each render scale:
+
+| Render scale | Picture | Frames a second |
+|--------------|---------|-----------------|
+| 100% | 3839 x 1080 | 373 |
+| 125% | 4798 x 1350 | 374 |
+| 150% | 5758 x 1620 | 6 |
+| 175% | 6717 x 1890 | 4 |
+| 200% | 7677 x 2160 | 4 |
+
+The card was 100% busy but used a third less power, as if it was waiting for
+memory, and its time grew with the number of pixels drawn into, not with what
+was drawn. Why is not known: Windows did not say that the picture was outside
+the card's memory.
+
+So nothing much larger than what ran well there is drawn into any more. A
+picture of more than 6.5 million pixels is drawn as upright strips of at most
+about that many. The game's draws are recorded once for each strip, into the
+same texture, with the viewport moved left by where the strip starts. After
+each strip, its texture is shrunk into its place in the picture that is shown.
+The strips overlap by 12 of the game's pixels, because soft shadows blur across
+that far. A visibility test counts only the columns a strip fills, so the sum
+is that of the whole picture. Draws that read the front buffer read the
+picture at the size it was shown.
+
+In case another PC's limit is lower, large_picture_check.h watches how long the
+card takes. When it needs more than 30 ms for a picture, strips of half the
+size are tried, and kept if that is more than twice as fast. The log says so,
+and names the number of parts. It goes by the middle one of nine pictures: a
+single long stop, such as while a race loads, says nothing about the card. An
+average would be misled by such a stop, and twice as many strips mean that every
+draw is recorded twice as often.
+
+The percentage is for each side, so 200% already draws four times the pixels.
+More is not offered, as it is too much for a wide screen: at 300% one course fell
+to 8 frames a second at 3840 x 1080 on a GeForce GTX 1080 Ti. A settings file that
+asks for more than 200 gets 200.
 
 The window is a normal one unless `--borderless` or `display.window =
 "borderless"` is given: then it covers the whole screen without a border at
 the desktop's own resolution (SDL full screen without a display mode, so
 the screen never switches modes). Alt+Enter switches between the two while
 the game runs.
+
+## Steady frame rate
+
+The work of the graphics card grows with the number of pixels, so a render
+scale that suits one course can be too much for another. With
+`display.steady_frame_rate` (on by default; `--no-steady-frame-rate`) the
+render scale goes down by itself when that happens (steady_frame_rate.h).
+
+gpu_timer.cpp measures how long the card works on each picture. About twice a
+second the pictures shown are judged. If they took more than 6% longer than
+the frame rate limit (or the screen, if it is slower) allows, and the card was
+busy for 90% of that time, the scale goes down by up to 30%, but not below
+75%. If the processor is what is late, fewer pixels would not help, and the
+scale stays. It goes up again by a quarter after a pause of a second or more,
+when something has loaded, or when for four seconds the card would have needed
+less than 60% of the time for the larger picture. If it then has to go down
+again, the next wait is four times as long, so it does not keep going up and
+down. The log names each change and gives the card's working time per picture.
 
 ## The game's gamma ramp
 
@@ -487,13 +991,28 @@ ReTricky replaces SetDisplayMode (replaced_functions.cpp) and sets that
 number to 640 / pictureWidth, whatever mode the game asks for (it asks for
 the normal one), and keeps the view's height.
 
+While the game shows the course before a race, black bars close in above and
+below the picture until 3/4 of its height is left. For every step the game
+calls another method (SetDisplaySettings, 0x00103D40) with the bars' height,
+the picture's height and the two numbers above, all counting down from 1 to
+0.75. The picture shrinks to fit between the bars and the smaller pixel width
+squashes it: on the Xbox by a quarter, and on a wide screen more, as it
+replaces ReTricky's own number. ReTricky replaces this method too. It keeps
+its own pixel width, and narrows the camera's view (from top to bottom) as
+much as the picture, so everything stays the same size and the bars cover the
+picture. `display.cinematic_bars = false` (`--no-cinematic-bars`) leaves the
+bars out.
+
 The drawers then stretch the squeezed 3D scene back out from the middle of
 the screen by game_window::sceneStretch() (pictureWidth / 640). A vertex
 belongs to the 3D scene if its w is not 1: menus, the HUD and full-screen
 pictures are drawn with w = 1 (orthographic matrices, or screen-space
-vertices with 1/w = 1) and keep their shape, 4:3 in the middle. The same rule
+vertices with 1/w = 1) and keep their shape, 4:3 in the middle. A corner of
+the scene can have a w of exactly 1 by chance, but only so close to the camera
+that its depth is below 0, which tells it apart. The same rule
 is in program.vert.hlsl, the shaders program_shader.cpp writes, and
-screen.vert.hlsl. Visibility tests (the sun's glare) are part of the 3D scene:
+screen.vert.hlsl. Visibility tests (for the glare of the sun, flares and
+lamps) are part of the 3D scene:
 their box is stretched the same way and the pixels counted are divided by the
 stretch, so the game gets counts in its own pixels.
 
@@ -517,7 +1036,9 @@ letter (0x00100C10), a picture (0x001009D0; menu panels are several), the
 glare's rays (0x00100B60), the sun test square (0x001000E0) and the
 full-screen layer (0x00104330). So the stack tells the kind of piece, and
 whether the race's 2D layer (0x000DDF30, return address 0x000DE1FA) or a
-menu queued it, but not which HUD element it is.
+menu queued it, but not which HUD element it is. The trick tutorial's menus and
+HUD come from another call in that function (return address 0x000DE218) and are
+treated as a race's.
 
 Each piece (a line of text, or a picture) is drawn by one call of the
 letter or picture function, which loops over a list of parts: the letter
@@ -525,24 +1046,39 @@ function keeps the piece in edi and the current part in esi, the picture
 function the current part in edi; each entry holds the next at +4. So at the
 first part ReTricky walks the list, runs the program for all the piece's
 vertices and decides once for the whole piece (replaced_direct3d.cpp,
-placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces that
-lie wholly in the left third of the 640 pixels to the left, and those wholly
-in the right third to the right, by up to the side margin
-(game_window::hudMove); text across the middle, such as trick names, stays.
-Along the top (pieces ending above y = 120) pieces that touched or
-overlapped in the last frame go together, judged by where they reach as a
-whole: the boost bar is a row of pictures with its number over them, and
-reaches further into the middle the more it fills (x = 323 to 461, or from
-about 280), so it goes right as a whole with the score beside it.
+placeTwoDPart). `--hud-aspect W:H` (or `full`) moves the race's pieces to
+the sides by up to the side margin (game_window::hudMove): those in the left
+third of the 640 pixels to the left, those in the right third to the right.
+Text across the middle, such as trick names, stays. Which pieces belong
+together is only known once all of a frame's pieces are, so they are moved when
+the frame is finished (placeRaceHud, with the rules in game/main/race_hud.h):
+
+- A box at the top, such as the one with the points of a trick or the time at
+  a checkpoint, is three pictures side by side, drawn in any order. They and
+  the letters inside move together. The box flies from the middle to the score
+  at the right, so it moves out bit by bit on the way (from x = 330 to 540).
+- Other pieces along the top go by where their middle is.
+- The trick tutorial shows a controller at the top left. The buttons it lights
+  up move with it, though some lie past the left third.
+- The speed and the time grow for a moment when they change, and "mph" then
+  reaches out of the left third. A piece that starts further left than x = 120
+  goes to the left even so.
+
+A picture that covers the whole screen, such as the white flash when a rider is
+put back on the course, reaches all four edges of the screen.
 While the race shows a menu (pause, or the tips before a race), the game
 draws the HUD first and then the menu, starting with its panel: pictures
 at least 200 pixels wide in the race's layer (the pause menu's dark band
-runs from x = 9 to 633). So once a panel has been drawn in a frame,
-everything after it belongs to the menu and stays in the middle, whole
-(the "Pause" tab included), while the HUD drawn before it keeps its wide
-places (the rider markers on the left bar included). The panel's pictures
-at its left and right edges carry on to the sides of the screen, as the
-menus' panels do (below).
+runs from x = 9 to 633). The box with a trick's points can be wider than that
+with five digits or more, but stays away from the sides of the screen. So once
+a panel has been drawn in a frame, everything after it belongs to the menu and
+stays in the middle, whole (the "Pause" tab included), while the HUD drawn
+before it keeps its wide places (the rider markers on the left bar included).
+The panel's pictures at its left and right edges carry on to the sides of the
+screen, as the menus' panels do (below). The dark panel has two narrower
+pictures as well (x = 151 to 491), above and below the band, between the curves
+of the yellow lines. The game draws the three in any order. The narrow ones
+never carry on, or a dark strip would show outside the lines.
 
 Between screens the game slides its menu panels to just past the part of
 the picture a TV shows, so their edges peek in at the top and bottom of a
@@ -557,8 +1093,39 @@ each part of a panel picture that lies at an edge of the panel, the area
 between it and the screen's edge is drawn too, showing the picture's column
 (or row) 6 game pixels in from its edge (24 in the race's menus, past the
 rounded ends of their bars), so the panel's bars carry on in their own
-colours (drawToScreenEdges in replaced_direct3d.cpp). While a panel slides in or out it reaches the sides
-only.
+colours (drawToScreenEdges in replaced_direct3d.cpp).
+
+A photo cannot be carried on that way: it would show as coloured streaks. Two
+menus have one at the left edge of their panel, told from the panels' pictures by
+its texture, which it shows whole (keepPhotosWhole in replaced_direct3d.cpp). In
+the rider profile, a photo 163 wide is torn along its right edge, where a plain
+panel starts. On wide screens the panel is drawn to the left of the photo too,
+and the pieces of the torn edge (12 wide) once more on the photo's left edge, as
+in a mirror. The bar behind the rider's rank ends with the photo. In the trick
+book, the rider's portrait fades out over the 14 pixels at its left edge, where
+it is cut off, and the pattern of hexagons behind it (six pictures side by side)
+is repeated to the sides of the screen. Without room beside the panel, as on a
+4:3 screen, all of this stays as the game draws it.
+
+The course screen, shown while a race or the trick tutorial loads (return
+address 0x00135BAD), gets the same care (widenCourseScreen). Its two rows of
+hexagons are repeated to the sides. Its black frame ends at the right with
+slanted corners, meant for the edge of a 4:3 screen; on wide screens they are
+left out and the frame carries on level, as at the left. The loading screen after
+starting ("Basic controls") is one picture, with a rider whose arm is cut off at
+the right. It fades out there over 40 pixels, into its own background as it is at
+its left edge. The bottom panel's shrinking (below) does not apply to these
+screens: it made a piece of the frame disappear and most of the row of riders
+smaller than the rest.
+
+While the menus change from one screen to the next, the top and bottom panels
+slide out and in with everything on them. How far they are out is read from the
+panels' own pictures (MenuSlide in replaced_direct3d.cpp), and each piece on
+them is treated as it is with the panel in its place: it is carried on to the
+edges, shown larger or smaller, and left out just as it is at rest. If these
+rules went by where a piece is at that moment, parts would change size or
+disappear on the way. As a PC shows the whole picture, the panels slide 22
+game pixels further out than the game moves them.
 
 A TV did not show the border, so by default the menus (outside races) are
 shown 480 / 436 times larger, from the middle of the screen, through the
@@ -576,6 +1143,10 @@ carry on only from their yellow line inwards (from 58% of the way down the
 top bar, to 52% of the way down the bottom one), leaving out the dark
 see-through strip outside the line.
 
+The title screen is left as `--full-menus` shows it: its menu lies on the
+title picture, which is part of the 3D scene and not shown larger, so a larger
+menu would slip off its place there (onTitleScreen in replaced_direct3d.cpp).
+
 Shown larger like a TV, what the bottom panel of the menus holds crowds
 the line across it (y = 392), which it already reached into: the list of
 buttons at the right (select, previous, options: text from x = 506, button
@@ -583,8 +1154,9 @@ pictures ending at 591, from y = 378) and, at the left, the description of
 what is picked or a rider's stats (from y = 384). These pieces are shown at
 75% (shrinkIfInBottomPanel in replaced_direct3d.cpp): the button list
 (lines within x 495 to 600, y 370 to 450, at most 25 high) from the point
-(591, 456), the rest (within x 40 to 495, y 380 to 452, under 200 wide, so
-not the panel itself) from (60, 456), so they sit under the line and stay
+(591, 456), the rest (within x 40 to 495, y 380 to 452, under 250 wide, so
+the stat bars, up to 204 wide, but not the panel itself, whose pictures are
+290 wide) from (60, 456), so they sit under the line and stay
 lined up with each other. `--full-menus` leaves them as the game drew them. Plain (untextured)
 pictures may sit up to 8 pixels off the panel's edge and still reach out:
 the yellow course screen shown while a race loads is drawn from plain
@@ -599,26 +1171,79 @@ buffer) that is 0, and every vertex was read as the first, so on Windows
 they drew nothing. The vertex buffer is now bound again for each such batch
 at its first vertex (gpu_drawer.cpp, drawReadyMadeVertices).
 
-## The sun's glare
+## The glare of the sun, flares and lamps
 
-The game's only visibility tests are for the sun: it draws a small quad
-where the sun is, counts the pixels that pass the depth test, and makes the
-glare brighter the more it saw. `--no-sun-glare` switches the glare off by
-answering every test with 0 pixels (visibilityTestResult in
-replaced_direct3d.cpp), as if the sun were behind a mountain.
+The sun, every flare and every lamp have a glare. For each the game draws a
+small quad where it is (0x000E08C0 for the sun, 0x000E1670 for the others),
+counts the pixels that pass the depth test, and makes the glare brighter the
+more it saw.
+
+`--sun-glare off` (`display.sun_glare`) takes away only the sun's: it writes 0
+to the first number of the course's glare settings (race object + 0x2C), which
+says that the course's sun has none, as on a night course. Answering the tests
+with 0 pixels, or making the strength below 0, put out the flares and lamps
+too, and flares were then only black smoke.
+
+The PS2 version has the same glare: the same class (cLensFXObjNode), the same
+shapes, and layers with the same strengths, which each course sets. One number
+differs. Both versions multiply the strengths by a value in the glare's object
+that is 2.0 on the Xbox (offset 0x50D8, set at 0x000E2438) and 1.0 on the PS2
+(offset 0x2FD8, set at 0x001CBD98). So `--sun-glare ps2` writes 1.0 there,
+which halves the glare of flares and lamps too, as on the PS2
+(game_cheats.cpp). This comes from reading both programs; it has not been
+compared with a PS2 side by side.
 
 Both the test square and the glare's rays are flat draws (w = 1), placed
 where the game worked out the sun to be on its own 640 x 480 screen. On wide
-screens they would stay put while the 3D scene is stretched, so the glare
-shone from the wrong place and the test counted the wrong pixels (the glare
-flickered at 32:9). Draws made by the two game functions that draw them
-(0x001000E0 for the test, 0x00100B60 for the rays, told apart by the return
-address on the stack) are stretched like the 3D scene, by widening the
-viewport constants their programs use. The test's box and pixel count stay
-in the game's own pixels, as before. The same is done for the game's
-full-screen layer (a 640 x 480 quad drawn from 0x00104610), which it uses
-for fades and for the white-out when looking into the sun: stretched, it
-covers the whole wide screen instead of a 4:3 box in the middle.
+screens the 3D scene is stretched, so they must be too: otherwise the glare
+shines from the wrong place, in a 4:3 box in the middle, and the test counts
+the pixels somewhere else than where the sun is. They are told apart by the
+return address on the stack (0x001000E0 draws the test, 0x00100B60 the rays).
+
+Their programs write the position just as it is in the vertices, so the
+viewport constants change nothing. ReTricky moves the corners themselves, in
+its copy of the vertices (stretchGlare in replaced_direct3d.cpp). The test's box
+and pixel count stay in the game's own pixels.
+
+The game's full-screen layer (a 640 x 480 quad drawn from 0x00104610), which it
+uses for fades and for the white-out when looking into the sun, does use the
+viewport constants. Those are widened (stretchFullScreenLayer), so it covers the
+whole wide screen.
+
+How much of a light is in view is known a few frames late; see "Visibility
+tests" in direct3d-replacement.md.
+
+## Around the title picture
+
+The title picture is not a flat picture: it is on a pair of 3D doors in front
+of the lounge, seen from slightly above, which slide apart when the game
+starts. That is why its sides lean. A 4:3 screen never showed past the doors,
+so on wide screens there is only black beside and above them.
+
+game/main/title_filler.cpp paints artwork for that space (`display.title_filler`,
+`--no-title-filler`; never at 4:3). It is worked out while the game runs, once,
+on several threads, so ReTricky ships no picture. The large SSX letters and
+the colours next to the picture are read from the player's own title picture.
+The painting takes a few seconds, so it starts with the game: the picture is
+read straight from data/models/ssxfe.big (game/main/game_archive.cpp) instead of
+waiting for the game to draw it. If it is not found there, the artwork is painted
+once the title screen shows, and fades in.
+
+A wide field of view makes the doors smaller, so more is painted around them, by
+the screen's shape and `display.field_of_view` (`Layout` in title_filler.cpp). The
+paintings grow with the space and stay near the edges of the screen.
+
+Each door is two panels of two triangles, known by the hash of their textures.
+When one is drawn, its program is also run on the processor for its corners,
+and since everything on a door is in proportion before the division by w, the
+artwork's corners beside the door are worked out from those. So it belongs to
+the doors: it leans as they do and slides away with them. It is drawn right
+after the game's full-screen shadow layer, over everything solid, with its
+depth written so that the lounge's smoke stays behind it.
+
+A picture file can replace all of this, the title picture included
+(game/main/title_picture.cpp). It is drawn over the doors in the same way, at 4:3 too.
+See docs/graphics/title-screen-picture.md.
 
 ## Drawing on the GPU
 
@@ -672,6 +1297,14 @@ The title screen's lounge, for example, uses four stages: a bump map (texture
 2) dotted with a light direction carried in the diffuse colour, mixed with the
 base texture (texture 0) times a light map (texture 1).
 
+A stage that a pixel shader reads with no texture set reads 0 (black), as
+Direct3D on PCs does (assumed to match the Xbox chip); without a pixel shader a missing texture is white,
+so the draw shows its vertex colour. The shiny outfits' pixel shader
+(0x002E5C00) reads texture 0, which is not set for materials that reflect
+nothing: it adds texture 0 times a bump texture (minus a half) to the colour,
+so reading white there took brightness off them. When texture 0 is set, it
+is the game's front buffer (see "See-through and shiny outfits").
+
 ## Render states
 
 Most render states reach ReTricky through `SetRenderState_Simple`
@@ -698,6 +1331,12 @@ each combination it meets. The game's shadows use the stencil: they mark the
 stencil, then darken the picture where it is marked with a full-screen quad
 (blend factors zero and source alpha). Without blending this quad showed as a
 yellow layer over everything.
+
+The game leaves blending switched on for nearly every draw, with factors that
+do nothing: one and zero for solid things, zero and one for the shapes that
+only mark the stencil. Blending makes the graphics card read the picture back,
+so the drawer switches it off for those (leaveOutNeedlessBlending in
+gpu_drawer.cpp), and the shapes that only mark the stencil write no colour.
 
 Culling and fog are handled (see Culling and Fog). Not handled yet: the
 states the game writes straight into the deferred render state table

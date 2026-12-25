@@ -1,5 +1,6 @@
-// The launcher's screens and what they show: the home screen with its menu,
-// and the settings screen, whose rows change the game's settings file.
+// The launcher's screens and what they show: the bar along the top, the home
+// screen with its Play button, and the settings screen, whose rows change the
+// game's settings file.
 //
 // The layout and look are in ui/launcher.rml and ui/launcher.rcss; this class
 // fills in their data ("page", "rows", "note" and so on) and answers their
@@ -7,12 +8,18 @@
 #pragma once
 
 #include "site_links.h"
+#include "whats_new.h"
 
+#include "retricky/input/binding_capture.h"
+#include "retricky/input/button_icons.h"
+#include "retricky/settings/controls.h"
 #include "retricky/settings/game_settings.h"
+#include "retricky/settings/setting_list.h"
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/DataModelHandle.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -25,37 +32,77 @@ class LauncherScreens {
     struct Actions {
         // Starts the game. Returns "" if it started, otherwise why not.
         std::function<std::string()> play;
-        std::function<void()> quit;       // Close the launcher.
-        std::function<void()> chooseDisk; // Ask for a disc image and import it.
-        std::function<void()> update;     // Install the newer release.
-        std::function<void()> restart;    // Open the launcher again, updated.
+        std::function<void()> quit;              // Close the launcher.
+        std::function<void()> chooseDisk;        // The button of the disk part of the Misc tab.
+        std::function<void()> chooseTexturePack; // The same of the textures part.
+        std::function<void()> update;            // Install the newer release.
+        std::function<void()> restart;           // Open the launcher again, updated.
         // Opens a web address in the player's browser.
         std::function<void(const std::string&)> openAddress;
     };
 
     // What a key or controller button asks for (see launcher_input.h).
-    enum class Move { kUp, kDown, kLeft, kRight, kAccept, kBack, kPreviousTab, kNextTab };
+    enum class Move { kUp, kDown, kLeft, kRight, kAccept, kBack, kClear, kPreviousTab, kNextTab };
 
     // settingsPath: the game's settings file, read now and written by Save.
-    // releaseNotes: lines for the home screen's notes panel.
-    LauncherScreens(std::filesystem::path settingsPath, std::vector<std::string> releaseNotes,
-                    std::string quote, Actions actions);
+    // icons: the pictures of the buttons on the Controls tab.
+    // releaseNotes: lines for the Release Notes tab.
+    // quote: shown above Play, or "".
+    LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
+                    std::vector<std::string> releaseNotes, std::string quote, Actions actions);
 
-    // The site buttons on the home screen. Call before connect.
+    // The site buttons in the top bar. Call before connect.
     void setSiteLinks(std::vector<SiteLink> links);
+
+    // The What's New box on the home screen. Call before connect.
+    void setWhatsNew(WhatsNew news);
 
     // Makes the data the screens show. Call before loading launcher.rml.
     bool connect(Rml::Context& context);
 
-    // Shows a line at the bottom of the screen ("" hides it).
+    // Brings the screens up to date with their data. Use this instead of the
+    // context's own Update.
+    void update(Rml::Context& context);
+
+    // Shows a notice at the bottom right until it is replaced ("" hides it).
     void setStatus(const std::string& text);
+
+    // Shows a notice that something went well. It goes away by itself.
+    void showDone(const std::string& text);
+
+    // Shows for a while that the game is up to date. Only for when GitHub was
+    // really asked.
+    void showUpToDate();
 
     // Shows a screen: "home" or "settings".
     void showPage(const std::string& page);
 
-    // Shows where the disk import is. Without an imported disk the Play
-    // button says INSERT DISK and leads to the disk part of the Game tab.
-    void showDisk(bool imported, bool working, int percent, const std::string& message);
+    // How far the game is installed, for the disk part of the Misc tab.
+    struct Installation {
+        bool ready = false;   // The game can be played.
+        bool copied = false;  // The disk's files are there.
+        bool working = false; // Being installed now, this far:
+        int percent = 0;
+        std::string message;
+        std::string button; // What the button there says.
+
+        bool operator==(const Installation&) const = default;
+    };
+
+    // Shows how far the game is installed. Until it is, the Play button says
+    // Insert Disk, Installing or Install (after a problem) and
+    // leads to the disk part of the Misc tab.
+    void showInstallation(const Installation& installation);
+
+    // How far the HD textures are imported, for the textures part of the Graphics tab.
+    struct TextureImport {
+        bool working = false; // Being imported now, this far:
+        int percent = 0;
+        std::string message;
+
+        bool operator==(const TextureImport&) const = default;
+    };
+    void showTextureImport(const TextureImport& textures);
 
     // Shows a line about an update ("" hides it), with a button: "Update now",
     // "Restart" or "" for none.
@@ -65,26 +112,23 @@ class LauncherScreens {
     // chosen; after that each one moves or presses.
     void press(Move move);
 
+    // While a new key or button is waited for on the Controls tab, looks at
+    // the player's events first. Returns true if the event was for that.
+    bool captureEvent(const SDL_Event& event);
+
+    // Whether a new key or button is waited for.
+    bool capturing() const {
+        return capture_.waiting();
+    }
+
+    // Counts down the seconds of that wait. Call every frame.
+    void updateCapture();
+
     // The mouse moved: the chosen-button mark goes until the next key.
     void mouseMoved();
 
   private:
-    // One choice for a setting: what the file holds, and what is shown.
-    struct Choice {
-        std::string value;
-        std::string label;
-    };
-    // One setting, as shown on a row of the settings screen.
-    struct Setting {
-        std::string tab;  // "display" or "game"
-        std::string name; // Shown on the row.
-        std::string note; // Shown below the rows when pointed at.
-        std::vector<Choice> choices;
-        std::function<std::string(const settings::GameSettings&)> read;
-        std::function<void(settings::GameSettings&, const std::string&)> write;
-        bool slider = false;       // Shown as a slider instead of arrows.
-        bool experimental = false; // Marked "(Experimental)" after the name.
-    };
+    using Setting = settings::Setting;
     // What a row shows.
     struct Row {
         std::string name;
@@ -93,16 +137,40 @@ class LauncherScreens {
         int position = 0; // For sliders: the chosen value's place in the list,
         int last = 0;     // from 0 to last.
         bool experimental = false;
+        bool greyedOut = false; // Cannot be changed now.
+        std::string heading;    // Shown above the row, or "".
+        std::string icon;       // A picture beside the value (see RmlSdlRenderer), or "".
+        bool isButton = false;  // The value is a button's text.
     };
     // One line of the Controls tab.
-    struct Control {
-        std::string action;
-        std::string keyboard;
-        std::string controller;
+    struct ControlRow {
+        std::string name;
+        std::string icon; // Its picture (see RmlSdlRenderer), or "".
+        std::string key;  // The texts shown for what is pressed.
+        std::string button;
     };
+    // One message at the bottom right.
+    struct Notice {
+        std::string text;
+        std::string icon;
+    };
+    void fillNotices();
+    void hideOldNotices();
 
-    static std::vector<Setting> describeSettings();
-    static std::vector<Control> describeControls();
+    // The bindings a cell of the Controls tab belongs to. Cells are named like
+    // the buttons in focus_: "key3" and "pad3" are on row 3.
+    settings::Bindings& bindingsOf(const std::string& cell);
+    static bool isCell(const std::string& name);
+    settings::Control controlOf(const std::string& cell) const;
+    void fillControls();
+    // A control's picture on the chosen controller, for RmlSdlRenderer; "" if there is none.
+    std::string iconOf(settings::Control control);
+    void startCapture(const std::string& cell);
+    void bind(const std::string& cell, const std::string& inputName);
+    void showWaiting(const std::string& cell);
+    void useDefaults();
+    void changeProfile(int step);
+
     // The settings on the chosen tab, in order.
     std::vector<const Setting*> settingsOnTab() const;
     void fillRows();
@@ -112,7 +180,10 @@ class LauncherScreens {
 
     void change(int rowIndex, int step);
     void choose(int rowIndex, int choiceIndex);
+    // The next choice, or what the row's button does.
+    void pressRow(int rowIndex);
     void play();
+    void openFullNotes();
     void pointAt(int rowIndex);
 
     // Moving round the screen with keys: the buttons on the current screen,
@@ -124,6 +195,7 @@ class LauncherScreens {
     std::filesystem::path settingsPath_;
     settings::GameSettings values_; // As shown; written to the file by Save.
     settings::GameSettings saved_;  // As in the file.
+    input::ButtonIcons& icons_;
     std::vector<Setting> settings_;
     Actions actions_;
     Rml::DataModelHandle model_;
@@ -132,22 +204,32 @@ class LauncherScreens {
     std::string page_ = "home";
     std::string tab_ = "display";
     std::vector<Row> rows_;
-    std::vector<Control> controls_;
+    std::vector<ControlRow> controls_;
+    std::string profile_; // The controller profile's name.
+    input::BindingCapture capture_;
+    std::string waitingCell_; // The cell a key or button is waited for, or "".
+    int secondsLeft_ = 0;     // Of that wait.
     std::string note_;
     std::string status_;
+    // When the notices go away, by SDL_GetTicks; 0 for a status that stays and
+    // for an "up to date" that is not shown.
+    std::uint64_t statusUntil_ = 0;
+    std::uint64_t upToDateUntil_ = 0;
+    std::vector<Notice> notices_;
     std::string quote_;
     std::vector<std::string> notes_;
-    bool diskImported_ = false;
+    Installation installation_;
+    TextureImport textureImport_;
     std::string playLabel_;
-    bool diskWorking_ = false;
-    int diskPercent_ = 0;
-    std::string diskMessage_;
     std::string updateText_;
     std::string updateButton_;
     std::vector<SiteLink> siteLinks_;
+    WhatsNew whatsNew_;
     bool unsaved_ = false;
-    // The button chosen with keys or a controller, such as "play", "row2" or
-    // "save"; "" while the mouse is used.
+    bool updating_ = false;  // Inside update().
+    bool tabChanged_ = true; // Since the last update().
+    // The button chosen with keys or a controller, such as "play", "row2",
+    // "key3" or "save"; "" while the mouse is used.
     std::string focus_;
 };
 

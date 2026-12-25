@@ -10,6 +10,8 @@
 // 2 to 4.
 #pragma once
 
+#include "retricky/settings/controls.h"
+
 #include <SDL3/SDL_events.h>
 
 #include <array>
@@ -58,6 +60,16 @@ struct Pad {
 // Starts listening for gamepads. Call once, after SDL_Init.
 void start();
 
+// Which key and which controller button is which of the Xbox controller's.
+// Every gamepad uses the same ones. Call before the window opens; after that,
+// only the window thread may.
+void setBindings(const retricky::settings::Bindings& keyboard,
+                 const retricky::settings::Bindings& controller);
+
+// Which of a gamepad's face buttons does what in the menus. While riding, and for the
+// keyboard, they stay as they are bound. Call it where setBindings may be called.
+void setMenuButtons(const retricky::settings::MenuButtons& buttons);
+
 // Notes gamepads being plugged in and removed.
 void handleEvent(const SDL_Event& event);
 
@@ -65,10 +77,27 @@ void handleEvent(const SDL_Event& event);
 // the game asked for. Call once per window frame.
 void update();
 
+// Whether the game gets the controllers and the keyboard; while it does not,
+// nothing is pressed for it. When it gets them back, it first waits until
+// everything has been let go of.
+void setGameListens(bool listens);
+
+// From now on port 1 is this instead of what the player presses (for the
+// benchmark), and the other ports are empty.
+void playWith(const Pad& pad);
+
 // ---- Called by the game's threads ----
 
 // A copy of one port's current state. port is 0 to kPorts - 1.
 Pad readPad(std::uint32_t port);
+
+// Those of setMenuButtons.
+retricky::settings::MenuButtons menuButtons();
+
+// Whether the player is in a menu rather than riding (see setMenuButtons). At first,
+// yes. A button that is held when it gets another meaning counts as let go of until
+// it is pressed anew: closing the pause menu does nothing in the race.
+void setInMenu(bool inMenu);
 
 // Increases each time a port's state changes, for the game's packet numbers.
 std::uint32_t changeCount(std::uint32_t port);

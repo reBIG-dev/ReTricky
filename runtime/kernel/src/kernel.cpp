@@ -157,7 +157,9 @@ void callKernelFunction(std::uint32_t ordinal) {
                                        ". ReTricky does not implement it yet.");
     }
 
-    core::logDebug("kernel", std::string(function->name) + describeArguments(call));
+    if (core::isLogged(core::LogLevel::Debug)) { // The game calls the kernel very often.
+        core::logDebug("kernel", std::string(function->name) + describeArguments(call));
+    }
     std::uint64_t result = 0;
     thread_report::enteringKernelFunction(*function);
     try {

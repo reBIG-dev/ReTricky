@@ -1,0 +1,506 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_Picture
+{
+    float4 pictureMetrics;
+};
+
+constant float4 _145 = {};
+constant float2 _146 = {};
+constant float4 _147 = {};
+constant float3 _148 = {};
+constant float2 _149 = {};
+
+struct main0_out
+{
+    float4 out_var_SV_Target0 [[color(0)]];
+};
+
+struct main0_in
+{
+    float2 in_var_TEXCOORD0 [[user(locn0)]];
+    float2 in_var_TEXCOORD1 [[user(locn1)]];
+    float4 in_var_TEXCOORD2 [[user(locn2)]];
+    float4 in_var_TEXCOORD3 [[user(locn3)]];
+    float4 in_var_TEXCOORD4 [[user(locn4)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], constant type_Picture& Picture [[buffer(0)]], texture2d<float> edges [[texture(0)]], texture2d<float> area [[texture(1)]], texture2d<float> search [[texture(2)]], sampler edgesSampler [[sampler(0)]], sampler areaSampler [[sampler(1)]], sampler searchSampler [[sampler(2)]])
+{
+    main0_out out = {};
+    float4 _162 = edges.sample(edgesSampler, in.in_var_TEXCOORD0, level(0.0));
+    float2 _163 = _162.xy;
+    float4 _549;
+    float2 _550;
+    if (_162.y > 0.0)
+    {
+        float2 _209;
+        float4 _210;
+        if (_162.x > 0.0)
+        {
+            float3 _180 = float3(Picture.pictureMetrics.xy, 1.0);
+            float2 _182;
+            float4 _185;
+            _182 = _146;
+            _185 = float4(in.in_var_TEXCOORD0, -1.0, 1.0);
+            float _189;
+            for (;;)
+            {
+                _189 = _185.z;
+                bool _195;
+                if (_189 < 7.0)
+                {
+                    _195 = _185.w > 0.89999997615814208984375;
+                }
+                else
+                {
+                    _195 = false;
+                }
+                if (_195)
+                {
+                    float3 _26 = fma(_180, float3(-1.0, 1.0, 1.0), _185.xyz);
+                    float4 _197 = float4(_26.x, _26.y, _26.z, _185.w);
+                    float2 _183 = edges.sample(edgesSampler, _26.xy, level(0.0)).xy;
+                    _197.w = dot(_183, float2(0.5));
+                    _182 = _183;
+                    _185 = _197;
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            float4 _202 = float4(_185.z, _145.y, _185.w, _145.w);
+            _202.x = _189 + float(_182.y > 0.89999997615814208984375);
+            _209 = _182;
+            _210 = _202;
+        }
+        else
+        {
+            _209 = _146;
+            _210 = float4(float2(0.0).x, _145.y, float2(0.0).y, _145.w);
+        }
+        float4 _213 = float4(in.in_var_TEXCOORD0, -1.0, 1.0);
+        float3 _218 = float3(Picture.pictureMetrics.xy, 1.0);
+        float2 _220;
+        float4 _223;
+        _220 = _209;
+        _223 = _213;
+        float _227;
+        for (;;)
+        {
+            _227 = _223.z;
+            bool _233;
+            if (_227 < 7.0)
+            {
+                _233 = _223.w > 0.89999997615814208984375;
+            }
+            else
+            {
+                _233 = false;
+            }
+            if (_233)
+            {
+                float3 _27 = fma(_218, float3(1.0, -1.0, 1.0), _223.xyz);
+                float4 _235 = float4(_27.x, _27.y, _27.z, _223.w);
+                float2 _221 = edges.sample(edgesSampler, _27.xy, level(0.0)).xy;
+                _235.w = dot(_221, float2(0.5));
+                _220 = _221;
+                _223 = _235;
+                continue;
+            }
+            else
+            {
+                break;
+            }
+        }
+        float2 _288;
+        if ((_210.x + _227) > 2.0)
+        {
+            float4 _22 = fma(float4(0.25 - _210.x, _210.x, _227, (-0.25) - _227), Picture.pictureMetrics.xyxy, in.in_var_TEXCOORD0.xyxy);
+            float4 _253 = edges.sample(edgesSampler, _22.xy, level(0.0), int2(-1, 0));
+            float4 _256 = edges.sample(edgesSampler, _22.zw, level(0.0), int2(1, 0));
+            float4 _257 = float4(_253.x, _253.y, _256.x, _256.y);
+            float2 _258 = _257.xz;
+            float2 _262 = _258 * abs((_258 * 5.0) - float2(3.75));
+            float4 _264 = rint(float4(_262.x, _257.y, _262.y, _257.w));
+            float2 _23 = fma(float2(2.0), _264.yw, _264.xz);
+            float2 _268 = step(float2(0.89999997615814208984375), float4(_210.x, _223.z, _210.z, _223.w).zw);
+            bool2 _269 = (isordered(_268, float2(0.0)) && _268 != float2(0.0));
+            float2 _274;
+            if (_269.x)
+            {
+                float2 _273 = _23;
+                _273.x = 0.0;
+                _274 = _273;
+            }
+            else
+            {
+                _274 = _23;
+            }
+            float2 _279;
+            if (_269.y)
+            {
+                float2 _278 = _274;
+                _278.y = 0.0;
+                _279 = _278;
+            }
+            else
+            {
+                _279 = _274;
+            }
+            float2 _29 = fma(float2(0.0062500000931322574615478515625, 0.001785714295692741870880126953125), fma(float2(20.0), _279, float4(_210.x, _223.z, _210.z, _223.w).xy), float2(0.00312500004656612873077392578125, 0.0008928571478463709354400634765625));
+            _288 = area.sample(areaSampler, float2(_29.x + 0.5, _29.y), level(0.0)).xy;
+        }
+        else
+        {
+            _288 = float2(0.0);
+        }
+        _213.x = in.in_var_TEXCOORD0.x + (0.25 * Picture.pictureMetrics.x);
+        float2 _295;
+        float4 _298;
+        _295 = _220;
+        _298 = _213;
+        for (;;)
+        {
+            bool _308;
+            if (_298.z < 7.0)
+            {
+                _308 = _298.w > 0.89999997615814208984375;
+            }
+            else
+            {
+                _308 = false;
+            }
+            if (_308)
+            {
+                float3 _30 = fma(_218, float3(-1.0, -1.0, 1.0), _298.xyz);
+                float4 _310 = float4(_30.x, _30.y, _30.z, _298.w);
+                float4 _313 = edges.sample(edgesSampler, _30.xy, level(0.0));
+                float2 _314 = _313.xy;
+                float _315 = _313.x;
+                _314.x = _315 * abs((5.0 * _315) - 3.75);
+                float2 _296 = rint(_314);
+                _310.w = dot(_296, float2(0.5));
+                _295 = _296;
+                _298 = _310;
+                continue;
+            }
+            else
+            {
+                break;
+            }
+        }
+        float4 _364;
+        if (edges.sample(edgesSampler, in.in_var_TEXCOORD0, level(0.0), int2(1, 0)).x > 0.0)
+        {
+            float2 _330;
+            float4 _333;
+            _330 = _295;
+            _333 = _213;
+            float _337;
+            for (;;)
+            {
+                _337 = _333.z;
+                bool _343;
+                if (_337 < 7.0)
+                {
+                    _343 = _333.w > 0.89999997615814208984375;
+                }
+                else
+                {
+                    _343 = false;
+                }
+                if (_343)
+                {
+                    float3 _31 = fma(_218, float3(1.0), _333.xyz);
+                    float4 _345 = float4(_31.x, _31.y, _31.z, _333.w);
+                    float4 _348 = edges.sample(edgesSampler, _31.xy, level(0.0));
+                    float2 _349 = _348.xy;
+                    float _350 = _348.x;
+                    _349.x = _350 * abs((5.0 * _350) - 3.75);
+                    float2 _331 = rint(_349);
+                    _345.w = dot(_331, float2(0.5));
+                    _330 = _331;
+                    _333 = _345;
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            float4 _357 = float4(_298.z, _333.z, _298.w, _333.w);
+            _357.y = _337 + float(_330.y > 0.89999997615814208984375);
+            _364 = _357;
+        }
+        else
+        {
+            _364 = float4(_298.z, float2(0.0).x, _298.w, float2(0.0).y);
+        }
+        float2 _412;
+        if ((_364.x + _364.y) > 2.0)
+        {
+            float _371 = -_364.x;
+            float4 _24 = fma(float4(_371, _371, _364.yy), Picture.pictureMetrics.xyxy, in.in_var_TEXCOORD0.xyxy);
+            float2 _375 = _24.xy;
+            float4 _379;
+            _379.x = edges.sample(edgesSampler, _375, level(0.0), int2(-1, 0)).y;
+            _379.y = edges.sample(edgesSampler, _375, level(0.0), int2(0, -1)).x;
+            float4 _386 = edges.sample(edgesSampler, _24.zw, level(0.0), int2(1, 0));
+            float4 _387 = float4(_379.x, _379.y, _386.y, _386.x);
+            float2 _25 = fma(float2(2.0), _387.xz, _387.yw);
+            float2 _391 = step(float2(0.89999997615814208984375), _364.zw);
+            bool2 _392 = (isordered(_391, float2(0.0)) && _391 != float2(0.0));
+            float2 _397;
+            if (_392.x)
+            {
+                float2 _396 = _25;
+                _396.x = 0.0;
+                _397 = _396;
+            }
+            else
+            {
+                _397 = _25;
+            }
+            float2 _402;
+            if (_392.y)
+            {
+                float2 _401 = _397;
+                _401.y = 0.0;
+                _402 = _401;
+            }
+            else
+            {
+                _402 = _397;
+            }
+            float2 _33 = fma(float2(0.0062500000931322574615478515625, 0.001785714295692741870880126953125), fma(float2(20.0), _402, _364.xy), float2(0.00312500004656612873077392578125, 0.0008928571478463709354400634765625));
+            _412 = _288 + area.sample(areaSampler, float2(_33.x + 0.5, _33.y), level(0.0)).yx;
+        }
+        else
+        {
+            _412 = _288;
+        }
+        float4 _547;
+        float2 _548;
+        if (_412.x == (-_412.y))
+        {
+            float2 _425;
+            float2 _428;
+            _425 = float2(0.0, 1.0);
+            _428 = in.in_var_TEXCOORD2.xy;
+            float _431;
+            for (;;)
+            {
+                _431 = _428.x;
+                bool _437;
+                if (_431 > in.in_var_TEXCOORD4.x)
+                {
+                    _437 = _425.y > 0.828100025653839111328125;
+                }
+                else
+                {
+                    _437 = false;
+                }
+                bool _442;
+                if (_437)
+                {
+                    _442 = _425.x == 0.0;
+                }
+                else
+                {
+                    _442 = false;
+                }
+                if (_442)
+                {
+                    _425 = edges.sample(edgesSampler, _428, level(0.0)).xy;
+                    _428 = fma(float2(-2.0, -0.0), Picture.pictureMetrics.xy, _428);
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            float _36 = fma(Picture.pictureMetrics.x, fma(-2.007874011993408203125, search.sample(searchSampler, fma(float2(0.5, -2.0), _425, float2(0.0078125, 2.03125)), level(0.0)).x, 3.25), _431);
+            float3 _449;
+            _449.x = _36;
+            _449.y = in.in_var_TEXCOORD3.y;
+            float2 _461;
+            float2 _464;
+            _461 = float2(0.0, 1.0);
+            _464 = in.in_var_TEXCOORD2.zw;
+            float _467;
+            for (;;)
+            {
+                _467 = _464.x;
+                bool _473;
+                if (_467 < in.in_var_TEXCOORD4.y)
+                {
+                    _473 = _461.y > 0.828100025653839111328125;
+                }
+                else
+                {
+                    _473 = false;
+                }
+                bool _478;
+                if (_473)
+                {
+                    _478 = _461.x == 0.0;
+                }
+                else
+                {
+                    _478 = false;
+                }
+                if (_478)
+                {
+                    _461 = edges.sample(edgesSampler, _464, level(0.0)).xy;
+                    _464 = fma(float2(2.0, 0.0), Picture.pictureMetrics.xy, _464);
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            float _40 = fma(-Picture.pictureMetrics.x, fma(-2.007874011993408203125, search.sample(searchSampler, fma(float2(0.5, -2.0), _461, float2(0.5234375, 2.03125)), level(0.0)).x, 3.25), _467);
+            float3 _486 = float3(_36, in.in_var_TEXCOORD3.y, _40);
+            float2 _492 = abs(rint(fma(Picture.pictureMetrics.zz, float2(_36, _40), -in.in_var_TEXCOORD1.xx)));
+            float2 _43 = fma(float2(0.0062500000931322574615478515625, 0.001785714295692741870880126953125), fma(float2(16.0), rint(float2(edges.sample(edgesSampler, _449.xy, level(0.0)).x, edges.sample(edgesSampler, _486.zy, level(0.0), int2(1, 0)).x) * 4.0), sqrt(_492)), float2(0.00312500004656612873077392578125, 0.0008928571478463709354400634765625));
+            _43.y = fma(0.14285714924335479736328125, 0.0, _43.y);
+            _486.y = in.in_var_TEXCOORD0.y;
+            float2 _510 = step(_492, _492.yx);
+            float2 _516 = (_510 * 0.75) / float2(_510.x + _510.y);
+            float _517 = _516.x;
+            float _524 = _516.y;
+            float _535 = 1.0 - (_517 * edges.sample(edgesSampler, _486.xy, level(0.0), int2(0, -2)).x);
+            float2 _536 = float2((1.0 - (_517 * edges.sample(edgesSampler, _486.xy, level(0.0), int2(0, 1)).x)) - (_524 * edges.sample(edgesSampler, _486.zy, level(0.0), int2(1)).x), _535);
+            _536.y = _535 - (_524 * edges.sample(edgesSampler, _486.zy, level(0.0), int2(1, -2)).x);
+            float2 _544 = area.sample(areaSampler, _43, level(0.0)).xy * fast::clamp(_536, float2(0.0), float2(1.0));
+            _547 = float4(_544.x, _544.y, float4(0.0).z, float4(0.0).w);
+            _548 = _163;
+        }
+        else
+        {
+            float2 _546;
+            _546.x = 0.0;
+            _547 = float4(_412.x, _412.y, float4(0.0).z, float4(0.0).w);
+            _548 = _546;
+        }
+        _549 = _547;
+        _550 = _548;
+    }
+    else
+    {
+        _549 = float4(0.0);
+        _550 = _163;
+    }
+    float4 _689;
+    if (_550.x > 0.0)
+    {
+        float2 _559;
+        float2 _562;
+        _559 = float2(1.0, 0.0);
+        _562 = in.in_var_TEXCOORD3.xy;
+        float _565;
+        for (;;)
+        {
+            _565 = _562.y;
+            bool _571;
+            if (_565 > in.in_var_TEXCOORD4.z)
+            {
+                _571 = _559.x > 0.828100025653839111328125;
+            }
+            else
+            {
+                _571 = false;
+            }
+            bool _576;
+            if (_571)
+            {
+                _576 = _559.y == 0.0;
+            }
+            else
+            {
+                _576 = false;
+            }
+            if (_576)
+            {
+                _559 = edges.sample(edgesSampler, _562, level(0.0)).xy;
+                _562 = fma(float2(-0.0, -2.0), Picture.pictureMetrics.xy, _562);
+                continue;
+            }
+            else
+            {
+                break;
+            }
+        }
+        float _47 = fma(Picture.pictureMetrics.y, fma(-2.007874011993408203125, search.sample(searchSampler, fma(float2(0.5, -2.0), _559.yx, float2(0.0078125, 2.03125)), level(0.0)).x, 3.25), _565);
+        float3 _589;
+        _589.y = _47;
+        _589.x = in.in_var_TEXCOORD2.x;
+        float2 _601;
+        float2 _604;
+        _601 = float2(1.0, 0.0);
+        _604 = in.in_var_TEXCOORD3.zw;
+        float _607;
+        for (;;)
+        {
+            _607 = _604.y;
+            bool _613;
+            if (_607 < in.in_var_TEXCOORD4.w)
+            {
+                _613 = _601.x > 0.828100025653839111328125;
+            }
+            else
+            {
+                _613 = false;
+            }
+            bool _618;
+            if (_613)
+            {
+                _618 = _601.y == 0.0;
+            }
+            else
+            {
+                _618 = false;
+            }
+            if (_618)
+            {
+                _601 = edges.sample(edgesSampler, _604, level(0.0)).xy;
+                _604 = fma(float2(0.0, 2.0), Picture.pictureMetrics.xy, _604);
+                continue;
+            }
+            else
+            {
+                break;
+            }
+        }
+        float _51 = fma(-Picture.pictureMetrics.y, fma(-2.007874011993408203125, search.sample(searchSampler, fma(float2(0.5, -2.0), _601.yx, float2(0.5234375, 2.03125)), level(0.0)).x, 3.25), _607);
+        float3 _628 = float3(in.in_var_TEXCOORD2.x, _47, _51);
+        float2 _635 = abs(rint(fma(Picture.pictureMetrics.ww, float2(_47, _51), -in.in_var_TEXCOORD1.yy)));
+        float2 _54 = fma(float2(0.0062500000931322574615478515625, 0.001785714295692741870880126953125), fma(float2(16.0), rint(float2(edges.sample(edgesSampler, _589.xy, level(0.0)).y, edges.sample(edgesSampler, _628.xz, level(0.0), int2(0, 1)).y) * 4.0), sqrt(_635)), float2(0.00312500004656612873077392578125, 0.0008928571478463709354400634765625));
+        _54.y = fma(0.14285714924335479736328125, 0.0, _54.y);
+        _628.x = in.in_var_TEXCOORD0.x;
+        float2 _653 = step(_635, _635.yx);
+        float2 _659 = (_653 * 0.75) / float2(_653.x + _653.y);
+        float _660 = _659.x;
+        float _667 = _659.y;
+        float _678 = 1.0 - (_660 * edges.sample(edgesSampler, _628.xy, level(0.0), int2(-2, 0)).y);
+        float2 _679 = float2((1.0 - (_660 * edges.sample(edgesSampler, _628.xy, level(0.0), int2(1, 0)).y)) - (_667 * edges.sample(edgesSampler, _628.xz, level(0.0), int2(1)).y), _678);
+        _679.y = _678 - (_667 * edges.sample(edgesSampler, _628.xz, level(0.0), int2(-2, 1)).y);
+        float2 _687 = area.sample(areaSampler, _54, level(0.0)).xy * fast::clamp(_679, float2(0.0), float2(1.0));
+        _689 = float4(_549.x, _549.y, _687.x, _687.y);
+    }
+    else
+    {
+        _689 = _549;
+    }
+    out.out_var_SV_Target0 = _689;
+    return out;
+}
+

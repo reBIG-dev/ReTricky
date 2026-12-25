@@ -7,6 +7,8 @@
 // characters.png stands at the bottom right.
 #pragma once
 
+#include "bar_colours.h"
+
 #include <SDL3/SDL.h>
 
 #include <filesystem>
@@ -27,12 +29,18 @@ class LauncherArt {
     // Draws the background over the whole window (width x height pixels).
     void draw(float width, float height);
 
+    // The colour the background mostly has.
+    MainColour mainColour() const {
+        return mainColour_;
+    }
+
   private:
     void drawSky(float width, float height);
     void drawStreaks(float width, float height);
     void drawSnowflake(float x, float y, float size, float alpha);
 
     SDL_Renderer* renderer_;
+    MainColour mainColour_ = {28, 1};   // Of the launcher's own orange background.
     SDL_Texture* background_ = nullptr; // From the theme folder, if there.
     SDL_Texture* characters_ = nullptr; // From the theme folder, if there.
 };

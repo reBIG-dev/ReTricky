@@ -1,0 +1,207 @@
+#include "live_settings.h"
+
+#include "always_tricky.h"
+#include "controller_pictures.h"
+#include "game_input.h"
+#include "game_window.h"
+#include "intro_videos.h"
+#include "rider_stats.h"
+
+#include <optional>
+
+using retricky::settings::GameSettings;
+
+bool parseRatio(std::string_view text, float& ratio) {
+    const std::optional<float> shape = retricky::settings::widthOverHeight(text);
+    if (!shape) {
+        return false;
+    }
+    ratio = *shape;
+    return true;
+}
+
+bool parseHudRatio(std::string_view text, float& ratio) {
+    if (text == "full") {
+        ratio = 100.0f; // Wider than any screen: the whole width.
+        return true;
+    }
+    return parseRatio(text, ratio);
+}
+
+bool parseDrawDistance(std::string_view text, float& multiple) {
+    if (text == "original") {
+        multiple = 1.0f;
+    } else if (text == "far") {
+        multiple = 2.0f;
+    } else if (text == "max") {
+        multiple = 4.0f;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool parseConsole(std::string_view text, bool& likePs2) {
+    if (text != "xbox" && text != "ps2") {
+        return false;
+    }
+    likePs2 = text == "ps2";
+    return true;
+}
+
+bool parseSnowfall(std::string_view text, game_cheats::Snowfall& snowfall) {
+    if (text == "chance") {
+        snowfall = game_cheats::Snowfall::kByChance;
+    } else if (text == "always") {
+        snowfall = game_cheats::Snowfall::kAlways;
+    } else if (text == "never") {
+        snowfall = game_cheats::Snowfall::kNever;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool parseSunGlare(std::string_view text, game_cheats::SunGlare& glare) {
+    if (text == "xbox") {
+        glare = game_cheats::SunGlare::kXbox;
+    } else if (text == "ps2") {
+        glare = game_cheats::SunGlare::kPs2;
+    } else if (text == "off") {
+        glare = game_cheats::SunGlare::kOff;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+namespace {
+
+// The settings that say how the picture is made and shown.
+void applyPictureChanges(const GameSettings& before, const GameSettings& now) {
+    if (now.windowMode != before.windowMode) {
+        game_window::setBorderlessFullScreen(now.windowMode == "borderless");
+    }
+    if (now.renderScale != before.renderScale) {
+        game_window::setRenderScale(now.renderScale);
+    }
+    if (now.frameRate != before.frameRate) {
+        game_window::setFrameRateLimit(now.frameRate == retricky::settings::kUnlimitedFrameRate
+                                           ? game_window::kNoFrameRateLimit
+                                           : now.frameRate);
+    }
+    if (now.steadyFrameRate != before.steadyFrameRate) {
+        game_window::setSteadyFrameRate(now.steadyFrameRate);
+    }
+    if (now.verticalSync != before.verticalSync) {
+        game_window::setVerticalSync(now.verticalSync);
+    }
+    if (now.sharperTextures != before.sharperTextures) {
+        game_window::setTextureFiltering(now.sharperTextures
+                                             ? game_window::TextureFiltering::kSharper
+                                             : game_window::TextureFiltering::kAsTheGame);
+    }
+    if (now.hdHud != before.hdHud) {
+        game_window::setHdHud(now.hdHud);
+    }
+    if (now.hdTextures != before.hdTextures) {
+        game_window::setHdTextures(now.hdTextures);
+    }
+    if (now.softShadows != before.softShadows || now.shadowSoftness != before.shadowSoftness) {
+        game_window::setSoftShadows(now.softShadows, now.shadowSoftness);
+    }
+}
+
+// The settings that say what the camera, the menus and the race HUD show.
+void applyViewChanges(const GameSettings& before, const GameSettings& now) {
+    if (now.aspect != before.aspect) {
+        float shape = 0.0f;
+        if (parseRatio(now.aspect, shape)) {
+            game_window::setAspectRatio(shape);
+        }
+    }
+    if (now.hudAspect != before.hudAspect) {
+        float shape = 0.0f;
+        if (parseHudRatio(now.hudAspect, shape)) {
+            game_window::setHudAspectRatio(shape);
+        }
+    }
+    if (now.hudSize != before.hudSize) {
+        game_window::setHudSize(static_cast<float>(now.hudSize) / 100.0f);
+    }
+    if (now.fieldOfView != before.fieldOfView) {
+        game_window::setFieldOfView(static_cast<float>(now.fieldOfView) / 100.0f);
+    }
+    if (now.drawDistance != before.drawDistance) {
+        float multiple = 1.0f;
+        if (parseDrawDistance(now.drawDistance, multiple)) {
+            game_window::setDrawDistance(multiple);
+        }
+    }
+    if (now.menusLikeTv != before.menusLikeTv) {
+        game_window::setMenusCroppedLikeTv(now.menusLikeTv);
+    }
+    if (now.showScreenEdge != before.showScreenEdge) {
+        game_window::setScreenEdgeHidden(!now.showScreenEdge);
+    }
+    if (now.cinematicBars != before.cinematicBars) {
+        game_window::setCinematicBars(now.cinematicBars);
+    }
+    if (now.camera != before.camera) {
+        game_window::setFirstPerson(retricky::settings::usesFirstPerson(now));
+    }
+}
+
+// The settings that say how the game's world looks and what it allows.
+void applyWorldChanges(const GameSettings& before, const GameSettings& now) {
+    if (now.sunGlare != before.sunGlare) {
+        game_cheats::SunGlare glare = game_cheats::SunGlare::kXbox;
+        if (parseSunGlare(now.sunGlare, glare)) {
+            game_cheats::setSunGlare(glare);
+        }
+    }
+    if (now.titleFiller != before.titleFiller) {
+        game_window::setTitleFiller(now.titleFiller);
+    }
+    if (now.snowLook != before.snowLook) {
+        game_window::setSmoothSnow(now.snowLook == "ps2");
+    }
+    if (now.weather != before.weather) {
+        game_cheats::setClearWeather(now.weather == "ps2");
+    }
+    if (now.snowfall != before.snowfall) {
+        game_cheats::Snowfall snowfall = game_cheats::Snowfall::kByChance;
+        if (parseSnowfall(now.snowfall, snowfall)) {
+            game_cheats::setSnowfall(snowfall);
+        }
+    }
+    if (now.unlockEverything != before.unlockEverything) {
+        game_cheats::setUnlockEverything(now.unlockEverything);
+    }
+    if (retricky::settings::usesFullStats(now) != retricky::settings::usesFullStats(before)) {
+        rider_stats::setFullStats(retricky::settings::usesFullStats(now));
+    }
+    if (retricky::settings::brokenStatsInUse(now) != retricky::settings::brokenStatsInUse(before)) {
+        rider_stats::setBrokenStats(retricky::settings::brokenStatsInUse(now));
+    }
+    if (now.alwaysTricky != before.alwaysTricky) {
+        always_tricky::setOn(now.alwaysTricky);
+    }
+}
+
+} // namespace
+
+void applyChanges(const GameSettings& before, const GameSettings& now) {
+    applyPictureChanges(before, now);
+    applyViewChanges(before, now);
+    applyWorldChanges(before, now);
+    intro_videos::setSkipped(now.skipIntroVideos);
+    if (now.keyboard != before.keyboard || now.controller() != before.controller()) {
+        game_input::setBindings(now.keyboard, now.controller());
+    }
+    if (now.controllerProfile != before.controllerProfile) {
+        controller_pictures::setProfile(now.controllerProfile);
+    }
+    game_input::setMenuButtons(
+        retricky::settings::menuButtons(now.controllerProfile, now.swapMenuBack));
+}

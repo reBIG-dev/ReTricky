@@ -1,4 +1,4 @@
-<!-- The launcher's two screens: home, and the game's settings. Which one shows
+<!-- The launcher's screens: the bar along the top, home, and the game's settings. Which one shows
      is chosen by "page" in the launcher's data (launcher/launcher_screens.cpp). -->
 <rml>
 <head>
@@ -7,107 +7,192 @@
 </head>
 <body data-model="launcher">
 
-    <img id="logo" src="retricky-logo.png"/>
-    <p class="quote">{{quote}}</p>
-
-    <!-- Home. Buttons chosen with keys or a controller get the class
-         "focused" (see "focus" in launcher_screens.cpp). -->
-    <div id="home-card" class="card" data-if="page == 'home'">
-        <div id="notes">
-            <h2>Release Notes</h2>
-            <p data-for="line : notes">{{line}}</p>
+    <!-- The bar along the top of every screen: the tabs, the logo and the
+         buttons for ReTricky's sites (launcher/links.txt). Its text shrinks
+         if the font is too wide for it (launcher/top_bar.cpp). Buttons chosen
+         with keys or a controller get the class "focused" (see "focus" in
+         launcher_screens.cpp). -->
+    <div id="top-bar">
+        <div id="nav">
+            <p class="nav-tab" data-class-chosen="page == 'home'" data-class-focused="focus == 'home'"
+               data-event-click="show('home')"><img src="icons/home.png"/><span>HOME</span></p>
+            <!-- Not made yet: these two do nothing. -->
+            <p class="nav-tab off"><img src="icons/community.png"/><span>COMMUNITY</span></p>
+            <p class="nav-tab off"><img src="icons/mods.png"/><span>MODS</span></p>
+            <p class="nav-tab" data-class-chosen="page == 'settings'"
+               data-class-focused="focus == 'settings'"
+               data-event-click="show('settings')"><img src="icons/settings.png"/><span>SETTINGS</span></p>
         </div>
-        <div id="menu">
-            <p class="button main" data-class-focused="focus == 'play'"
+        <img id="logo" src="retricky-logo.png"/>
+        <div id="links">
+            <p class="link" data-for="link : links" data-class-focused="focus == 'link' + it_index"
+               data-event-click="open_link(it_index)"><img data-if="link.icon != ''"
+               data-attr-src="link.icon" data-class-logo="link.logo_only"/><span
+               data-if="!link.logo_only">{{link.name}}</span></p>
+        </div>
+    </div>
+
+    <!-- Home: the background picture, and Play. -->
+    <div id="home" data-if="page == 'home'">
+        <!-- What's New, from launcher/whats-new.txt. The outer box is its frame. -->
+        <div id="news" data-if="news_title != ''" data-class-above-quote="quote != ''">
+            <div id="news-inside">
+                <h2>{{news_title}}</h2>
+                <p id="news-date" data-if="news_date != ''">{{news_date}}</p>
+                <div id="news-points">
+                    <div class="news-section" data-for="section : news_sections"
+                         data-class-focused="focus == 'news' + it_index">
+                        <p class="news-heading" data-if="section.heading != ''">{{section.heading}}</p>
+                        <div class="news-point" data-for="point : section.points">
+                            <p class="bullet">•</p>
+                            <p>{{point}}</p>
+                        </div>
+                    </div>
+                    <div id="news-end"></div>
+                </div>
+                <!-- The last part has nothing below it to fade out. -->
+                <div id="news-fade" data-if="focus != 'news' + (news_sections.size - 1)"></div>
+                <p id="news-more" data-class-focused="focus == 'full-notes'"
+                   data-event-click="open_notes">{{news_address != '' ? 'Full release notes on GitHub' : 'Full release notes'}}</p>
+            </div>
+        </div>
+        <p id="quote" data-if="quote != ''">{{quote}}</p>
+        <div id="home-buttons">
+            <p id="play" class="button main" data-class-focused="focus == 'play'"
                data-event-click="play">{{play_label}}</p>
-            <p class="button" data-class-focused="focus == 'settings'"
-               data-event-click="show('settings')">Settings</p>
-            <p class="button" data-class-focused="focus == 'quit'"
+            <p id="quit" class="button" data-class-focused="focus == 'quit'"
                data-event-click="quit">Quit</p>
         </div>
     </div>
 
-    <!-- Buttons for ReTricky's sites, from launcher/links.txt. -->
-    <div id="links" data-if="page == 'home'">
-        <p class="button link" data-for="link : links"
-           data-class-focused="focus == 'link' + it_index"
-           data-event-click="open_link(it_index)">{{link.name}}</p>
-    </div>
-
     <!-- Settings -->
     <div id="settings-card" class="card" data-if="page == 'settings'">
-        <h1>Settings</h1>
         <div id="tabs" data-class-focused="focus == 'tabs'">
             <p class="tab" data-class-chosen="tab == 'display'"
-               data-event-click="choose_tab('display')">Display</p><p class="tab"
-               data-class-chosen="tab == 'game'" data-event-click="choose_tab('game')">Game</p><p
-               class="tab" data-class-chosen="tab == 'controls'"
+               data-event-click="choose_tab('display')">Display</p>
+            <p class="tab" data-class-chosen="tab == 'graphics'"
+               data-event-click="choose_tab('graphics')">Graphics</p>
+            <p class="tab" data-class-chosen="tab == 'gameplay'"
+               data-event-click="choose_tab('gameplay')">Gameplay</p>
+            <p class="tab" data-class-chosen="tab == 'controls'"
                data-event-click="choose_tab('controls')">Controls</p>
+            <p class="tab" data-class-chosen="tab == 'misc'"
+               data-event-click="choose_tab('misc')">Misc</p>
+            <p class="tab" data-class-chosen="tab == 'notes'"
+               data-event-click="choose_tab('notes')">Release Notes</p>
         </div>
         <div id="rows">
-            <div class="row" data-for="row : rows" data-class-focused="focus == 'row' + it_index"
-                 data-event-mouseover="point_at(it_index)">
-                <p class="row-name">{{row.name}}<span class="row-tag" data-if="row.experimental"> (Experimental)</span></p>
-                <p class="row-choice" data-if="!row.slider">
-                    <span class="arrow" data-event-click="change(it_index, -1)">‹</span>
-                    <span class="row-value" data-event-click="change(it_index, 1)">{{row.value}}</span>
-                    <span class="arrow" data-event-click="change(it_index, 1)">›</span>
-                </p>
-                <p class="row-slider" data-if="row.slider">
-                    <input type="range" min="0" step="1" data-attr-max="row.last"
-                           data-attr-value="row.position" data-event-change="slide(it_index)"/>
-                    <span class="slider-value">{{row.value}}</span>
-                </p>
+            <div data-for="row : rows">
+                <h3 data-if="row.heading != ''">{{row.heading}}</h3>
+                <div class="row" data-class-focused="focus == 'row' + it_index"
+                     data-class-greyed-out="row.greyed_out" data-event-mouseover="point_at(it_index)">
+                    <p class="row-name" data-class-experimental="row.experimental">{{row.name}}<span
+                       class="row-tag" data-if="row.experimental">Experimental</span></p>
+                    <p class="row-button" data-if="row.is_button"
+                       data-event-click="press_row(it_index)">{{row.value}}</p>
+                    <p class="row-choice" data-if="!row.slider &amp;&amp; !row.is_button">
+                        <span class="arrow" data-event-click="change(it_index, -1)">‹</span>
+                        <span class="row-value" data-event-click="change(it_index, 1)">{{row.value}}<img
+                              class="value-icon" data-if="row.icon != ''" data-attr-src="row.icon"/></span>
+                        <span class="arrow" data-event-click="change(it_index, 1)">›</span>
+                    </p>
+                    <p class="row-slider" data-if="row.slider">
+                        <input type="range" min="0" step="1" data-attr-max="row.last"
+                               data-attrif-disabled="row.greyed_out"
+                               data-attr-value="row.position" data-event-change="slide(it_index)"/>
+                        <span class="slider-value">{{row.value}}</span>
+                    </p>
+                </div>
             </div>
-            <!-- On the Game tab: import the game from the player's own disc image. -->
-            <div id="disk" data-if="tab == 'game'">
-                <h3>Disk</h3>
-                <p id="disk-message">{{disk_message}}</p>
+            <!-- On the Graphics tab: import the HD textures from the player's copy of the pack. -->
+            <div id="textures" data-if="tab == 'graphics' &amp;&amp; game_ready">
+                <h3>Texture Pack</h3>
+                <p class="import-message">{{textures_message}}</p>
+                <div class="progress" data-if="textures_working">
+                    <div class="progress-fill" data-style-width="textures_percent + '%'"></div>
+                </div>
+                <p class="progress-text" data-if="textures_working">{{textures_percent}}%</p>
+                <p class="button" data-if="!textures_working" data-class-focused="focus == 'textures'"
+                   data-event-click="choose_textures">Import HD Textures from "Bl4ckH4nd"...</p>
+                <p class="button" data-class-focused="focus == 'texture-site'"
+                   data-event-click="open_texture_site">Get the pack from Bl4ckH4nd</p>
+                <p class="hint">Download the PS2 HD texture pack by Bl4ckH4nd, unpack it, then choose
+                    its folder here. The courses, riders, crowd, rider photos and Trick Book are
+                    covered. That takes a few minutes, once, and 800 MB. After it, ReTricky no longer
+                    needs the pack's own folder.</p>
+            </div>
+            <!-- On the Misc tab: import the game from the player's own disc image. -->
+            <div id="disk" data-if="tab == 'misc'">
+                <h3>{{game_ready ? 'Disk' : 'Install the game'}}</h3>
+                <p class="import-message">{{disk_message}}</p>
                 <div class="progress" data-if="disk_working">
                     <div class="progress-fill" data-style-width="disk_percent + '%'"></div>
                 </div>
                 <p class="progress-text" data-if="disk_working">{{disk_percent}}%</p>
                 <p class="button" data-if="!disk_working" data-class-focused="focus == 'disk'"
-                   data-event-click="choose_disk">Import disc image...</p>
+                   data-event-click="choose_disk">{{disk_button}}</p>
                 <p class="hint">Make the image from your own SSX Tricky disc (Xbox, USA). It is
-                    checked, then its files are copied into the game-data folder. Nothing is
-                    uploaded.</p>
+                    checked, its files are copied into the game-data folder, and the game is built
+                    from them on this PC. That takes a few minutes, once. Nothing is uploaded.</p>
             </div>
-            <!-- The Controls tab: the keys and controller buttons the game uses. -->
+            <!-- The Controls tab: the key and controller button for each of the
+                 Xbox controller's. A cell is named "key" or "pad" and its row's
+                 number; a click on it waits for a new key or button. -->
             <div id="controls" data-if="tab == 'controls'">
                 <div class="control heading">
-                    <span class="control-action">Xbox</span><span
-                        class="control-key">Keyboard</span><span
-                        class="control-pad">Controller</span>
+                    <!-- Whose buttons are shown. -->
+                    <p id="profile" data-class-focused="focus == 'profile'">
+                        <span class="arrow" data-event-click="change_profile(-1)">‹</span>
+                        <span id="profile-name" data-event-click="change_profile(1)">{{profile}}</span>
+                        <span class="arrow" data-event-click="change_profile(1)">›</span>
+                    </p>
+                    <p class="control-pad">Controller</p>
+                    <p class="control-key">Keyboard</p>
                 </div>
                 <div class="control" data-for="control : controls">
-                    <span class="control-action">{{control.action}}</span><span
-                        class="control-key">{{control.keyboard}}</span><span
-                        class="control-pad">{{control.controller}}</span>
+                    <p class="control-icon"><img data-if="control.icon != ''" data-attr-src="control.icon"/></p>
+                    <p class="control-name">{{control.name}}</p>
+                    <p class="control-pad cell" data-class-focused="focus == 'pad' + it_index"
+                       data-class-waiting="waiting == 'pad' + it_index"
+                       data-event-click="rebind('pad' + it_index)">{{waiting == 'pad' + it_index ? 'Press a button ' + seconds_left : control.button}}<span
+                       class="clear" data-if="control.button != '-' &amp;&amp; waiting != 'pad' + it_index"
+                       data-event-click="unbind('pad' + it_index)">×</span></p>
+                    <p class="control-key cell" data-class-focused="focus == 'key' + it_index"
+                       data-class-waiting="waiting == 'key' + it_index"
+                       data-event-click="rebind('key' + it_index)">{{waiting == 'key' + it_index ? 'Press a key ' + seconds_left : control.key}}<span
+                       class="clear" data-if="control.key != '-' &amp;&amp; waiting != 'key' + it_index"
+                       data-event-click="unbind('key' + it_index)">×</span></p>
                 </div>
-                <p class="hint">Any controller SDL knows works, laid out like an Xbox pad.
-                    Changing the keys comes later.</p>
+                <p class="hint">The arrows at the top choose whose buttons are shown.
+                    Click a key or button, then press the new one. If something else
+                    used it, the two swap. × leaves it empty. Always the same: F1 settings menu,
+                    F2 screenshot, F10 soft shadows.</p>
+            </div>
+            <!-- The Release Notes tab: the latest changes. -->
+            <div id="notes" data-if="tab == 'notes'">
+                <p data-for="line : notes" data-class-focused="focus == 'note' + it_index">{{line}}</p>
             </div>
         </div>
         <p id="note" data-if="note != '' || unsaved">{{note != '' ? note : 'Changes not saved yet.'}}</p>
         <div id="settings-buttons">
-            <p class="button" data-class-focused="focus == 'back'"
-               data-event-click="show('home')">Back</p>
-            <p class="button" data-class-focused="focus == 'defaults'"
+            <p class="button" data-if="tab != 'notes'" data-class-focused="focus == 'defaults'"
                data-event-click="reset">Defaults</p>
             <p class="button" data-class-unsaved="unsaved" data-class-focused="focus == 'save'"
                data-event-click="save">Save</p>
             <p class="button main" data-class-focused="focus == 'play'"
-               data-event-click="play">{{play_label == 'PLAY GAME' ? 'PLAY' : play_label}}</p>
+               data-event-click="play">{{play_label}}</p>
         </div>
     </div>
 
-    <p id="status" data-if="status != ''">{{status}}</p>
-
-    <!-- An update from GitHub, top right under the quote. -->
-    <div id="update" data-if="update_text != ''">
-        <p id="update-text">{{update_text}}</p>
-        <p class="button main" data-if="update_button != ''" data-event-click="update">{{update_button}}</p>
+    <!-- Bottom right: what just happened, and an update from GitHub. -->
+    <div id="corner">
+        <div id="update" data-if="update_text != ''">
+            <p id="update-text">{{update_text}}</p>
+            <p class="button main" data-if="update_button != ''" data-event-click="update">{{update_button}}</p>
+        </div>
+        <div id="notices" data-if="notices.size > 0">
+            <p class="notice" data-for="notice : notices"><img data-attr-src="notice.icon"/><span>{{notice.text}}</span></p>
+        </div>
     </div>
 </body>
 </rml>

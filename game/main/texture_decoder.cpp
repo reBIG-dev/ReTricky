@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <exception>
 #include <mutex>
 #include <thread>
 
@@ -24,33 +25,47 @@ class Workers {
     }
 
     std::shared_future<void> add(std::function<void()> job) {
-        std::packaged_task<void()> task(std::move(job));
-        std::shared_future<void> done = task.get_future().share();
+        Job added{std::move(job), {}};
+        std::shared_future<void> done = added.done.get_future().share();
         {
             std::lock_guard lock(mutex_);
-            jobs_.push_back(std::move(task));
+            jobs_.push_back(std::move(added));
         }
         jobAdded_.notify_one();
         return done;
     }
 
   private:
+    // The work and its "done" signal are kept apart on purpose. A
+    // std::packaged_task keeps its work for as long as anyone holds the
+    // signal, and here the work holds the image that holds the signal, so no
+    // image would ever be freed.
+    struct Job {
+        std::function<void()> work;
+        std::promise<void> done;
+    };
+
     void work() {
         for (;;) {
-            std::packaged_task<void()> task;
+            Job job;
             {
                 std::unique_lock lock(mutex_);
                 jobAdded_.wait(lock, [this] { return !jobs_.empty(); });
-                task = std::move(jobs_.front());
+                job = std::move(jobs_.front());
                 jobs_.pop_front();
             }
-            task();
+            try {
+                job.work();
+                job.done.set_value();
+            } catch (...) {
+                job.done.set_exception(std::current_exception());
+            }
         }
     }
 
     std::mutex mutex_;
     std::condition_variable jobAdded_;
-    std::deque<std::packaged_task<void()>> jobs_;
+    std::deque<Job> jobs_;
 };
 
 } // namespace

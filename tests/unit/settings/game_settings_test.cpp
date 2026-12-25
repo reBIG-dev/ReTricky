@@ -11,20 +11,53 @@ using retricky::settings::ReadResult;
 void theWrittenFileReadsBackTheSame() {
     GameSettings settings;
     settings.windowMode = "borderless";
-    settings.renderScale = 400;
+    settings.renderScale = 200;
+    settings.frameRate = 144;
+    settings.steadyFrameRate = false;
+    settings.verticalSync = false;
     settings.fieldOfView = 120;
     settings.hudSize = 80;
     settings.aspect = "32:9";
     settings.hudAspect = "full";
     settings.menusLikeTv = false;
-    settings.sunGlare = false;
+    settings.sunGlare = "ps2";
+    settings.titleFiller = false;
+    settings.swapMenuBack = true;
+    settings.showFrameRate = true;
+    settings.skipIntroVideos = true;
+    settings.cinematicBars = false;
     settings.sharperTextures = true;
     settings.drawDistance = "max";
     settings.showScreenEdge = true;
+    settings.softShadows = true;
+    settings.shadowSoftness = 75;
+    settings.snowLook = "ps2";
+    settings.weather = "ps2";
+    settings.snowfall = "always";
+    settings.lightmapSmoothing = true;
+    settings.hdHud = false;
+    settings.hdTextures = false;
     settings.unlockEverything = true;
+    settings.fullStats = true;
+    settings.brokenStats = 150;
+    settings.alwaysTricky = true;
+    settings.camera = "first";
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
     CHECK(result.messages.empty());
     CHECK(result.settings == settings);
+}
+
+// It was once only on or off.
+void brokenStatsFromAnOlderFile() {
+    const auto read = [](const std::string& value) {
+        return retricky::settings::gameSettingsFromText("[game]\nbroken_stats = " + value + "\n");
+    };
+    CHECK_EQUAL(read("true").settings.brokenStats, 50);
+    CHECK(read("true").messages.empty());
+    CHECK_EQUAL(read("false").settings.brokenStats, 0);
+    CHECK(read("false").messages.empty());
+    CHECK_EQUAL(read("30").settings.brokenStats, 0);
+    CHECK(!read("30").messages.empty());
 }
 
 void theDefaultFileHasNoMistakes() {
@@ -38,6 +71,8 @@ void mistakesKeepTheDefaults() {
         retricky::settings::gameSettingsFromText("[display]\n"
                                                  "window = \"big\"\n"
                                                  "render_scale = 500\n"
+                                                 "frame_rate = 20\n"
+                                                 "vsync = maybe\n"
                                                  "field_of_view = 99.5\n"
                                                  "hud_size = \"large\"\n"
                                                  "aspect = \"wide\"\n"
@@ -45,10 +80,39 @@ void mistakesKeepTheDefaults() {
                                                  "menus = \"big\"\n"
                                                  "sun_glare = flase\n"
                                                  "draw_distance = \"far away\"\n"
+                                                 "shadow_softness = 101\n"
+                                                 "snow_look = \"soft\"\n"
+                                                 "snowfall = \"often\"\n"
+                                                 "[game]\n"
+                                                 "camera = \"side\"\n"
                                                  "[extra]\n"
                                                  "thing = 1\n");
     CHECK(result.settings == GameSettings{});
-    CHECK_EQUAL(result.messages.size(), std::size_t{10});
+    CHECK_EQUAL(result.messages.size(), std::size_t{16});
+}
+
+void aFrameRateOf0IsNoLimit() {
+    const ReadResult result =
+        retricky::settings::gameSettingsFromText("[display]\nframe_rate = 0\n");
+    CHECK(result.messages.empty());
+    CHECK_EQUAL(result.settings.frameRate, retricky::settings::kUnlimitedFrameRate);
+}
+
+void anOldLargeRenderScaleBecomesTheMostAllowed() {
+    const ReadResult result =
+        retricky::settings::gameSettingsFromText("[display]\nrender_scale = 400\n");
+    CHECK(result.messages.empty());
+    CHECK_EQUAL(result.settings.renderScale, retricky::settings::kHighestRenderScale);
+}
+
+void settingsFromBeforeAreStillRead() {
+    const ReadResult off = retricky::settings::gameSettingsFromText(
+        "[display]\nsun_glare = false\nsmooth_edges = false\n");
+    CHECK(off.messages.empty());
+    CHECK_EQUAL(off.settings.sunGlare, std::string("off"));
+    const ReadResult on = retricky::settings::gameSettingsFromText("[display]\nsun_glare = true\n");
+    CHECK(on.messages.empty());
+    CHECK_EQUAL(on.settings.sunGlare, std::string("xbox"));
 }
 
 void shapesAreRead() {
@@ -78,11 +142,28 @@ void writesAndReadsAFile() {
     std::filesystem::remove_all(folder);
 }
 
+void foldersArePartOfTheGamesOwn() {
+    using retricky::settings::Folder;
+    using retricky::settings::folderPath;
+    const std::filesystem::path game = "ReTricky";
+    const std::filesystem::path userData = game / "user-data";
+    CHECK(folderPath(Folder::kScreenshots, userData) == userData / "screenshots");
+    // The game keeps its saves here: its drive U:.
+    CHECK(folderPath(Folder::kSavedGames, userData) ==
+          userData / "harddisk" / "partition1" / "UDATA" / "45410004");
+    CHECK(folderPath(Folder::kLogs, userData) == game / "logs");
+}
+
 int main() {
     RUN_TEST(theWrittenFileReadsBackTheSame);
+    RUN_TEST(brokenStatsFromAnOlderFile);
     RUN_TEST(theDefaultFileHasNoMistakes);
     RUN_TEST(mistakesKeepTheDefaults);
+    RUN_TEST(aFrameRateOf0IsNoLimit);
+    RUN_TEST(anOldLargeRenderScaleBecomesTheMostAllowed);
+    RUN_TEST(settingsFromBeforeAreStillRead);
     RUN_TEST(shapesAreRead);
     RUN_TEST(writesAndReadsAFile);
+    RUN_TEST(foldersArePartOfTheGamesOwn);
     return simple_test::finish();
 }

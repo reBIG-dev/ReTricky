@@ -114,3 +114,18 @@ ReTricky's mod core reads, through its own code, the package formats from the ow
 ## D-011 FreeType for the launcher's text — Approved (2026-12-21)
 
 RmlUi draws text through FreeType. FreeType is offered under two licences; ReTricky uses the FreeType Licence (FTL), a BSD-style licence that asks for a credit in the documentation and works with GPL-3.0-or-later. Like SDL3, it is downloaded and built with the launcher, never kept in the repository. No font is shipped: the launcher uses fonts that come with the computer, or ones the player puts in their theme folder.
+
+---
+
+## D-012 The compiler and Python that come with a release — Approved (2026-12-24)
+
+D-003 said a C compiler comes with the launcher, but not which one. The translator is written in Python, so a release needs that as well.
+
+| | Clang from llvm-mingw 20261215 | Zig cc |
+|---|---|---|
+| Part of the zip | about 53 MB, only the files that are used | about 100 MB |
+| Licence | Apache-2.0 with LLVM exception; the Windows headers and libraries of mingw-w64 are public domain and similar | MIT, and the same for the parts it includes |
+
+Chosen: Clang from llvm-mingw, with Python 3.14.11 (PSF licence) from Python's own NuGet package and the Capstone 5.0.9 package D-001 already uses. All are official downloads, pinned by SHA-256 in `tools/release/pack_release.py`. The whole zip is about 70 MB.
+
+The translated code is built as a library of its own, so the `retricky.exe` in a release never changes on the player's PC and holds nothing from the disc. See docs/building/releases.md.

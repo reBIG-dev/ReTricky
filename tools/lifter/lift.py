@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -75,9 +76,23 @@ REPLACED_FUNCTIONS = {
     # The renderer's display mode (normal, letterboxed or 16:9 TV). ReTricky
     # sets the picture's real shape so the 3D scene fills wide screens.
     "0x000F9EA0": "replaced_SetDisplayMode",
+    # Sets the same numbers one by one, for the black bars that close in while
+    # the game shows the course before a race.
+    "0x00103D40": "replaced_SetDisplaySettings",
     # D3DXMatrixPerspectiveFovLH: the camera's view. ReTricky can move its far
     # end out, for a longer draw distance.
     "0x0017770D": "replaced_PerspectiveFov",
+    # The race camera's view from the rider's eyes, while a button is held.
+    # ReTricky can make it the usual view (first person).
+    "0x000783D0": "replaced_EyesView",
+    # The falling snow's wind, set right after the game rolls for snow. ReTricky
+    # can make it snow every time or never there.
+    "0x000DE8B0": "replaced_SetSnowfallWind",
+    # Riders' stats, for the Full stats and Broken stats cheats
+    # (game/main/rider_stats.cpp): the averages the game works out right before
+    # it sets up a rider for a race, and the numbers on the stats bars.
+    "0x00072880": "replaced_AverageStats",
+    "0x0006AC70": "replaced_StatsForBars",
     # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
     # ReTricky replaces the functions that do so and draws through the host.
     # See docs/graphics/direct3d-replacement.md.
@@ -130,6 +145,114 @@ REPLACED_FUNCTIONS = {
     "0x00179375": "replaced_SoundBuffer_Method179375",
 }
 
+# Faster versions of three small helpers in the header the lifter writes, as
+# (original text, replacement). The game's 3D maths uses them for every vertex
+# it works out itself (riders and shadows), and the originals took a fifth of
+# the game's own time in a race. They give the same results:
+#   - 16-byte loads and stores as one piece instead of four, which the
+#     processor could not pass straight from a store to the next load;
+#   - the shuffle as the one instruction it is. The lifter always writes its
+#     last argument as a plain number, which that instruction needs.
+# Changing this list also redoes the translate step.
+HEADER_NAME = "recomp_types.h"
+HEADER_CHANGES = [
+    ("""\
+    r.u[0] = MEM32(addr);      r.u[1] = MEM32(addr + 4);
+    r.u[2] = MEM32(addr + 8);  r.u[3] = MEM32(addr + 12);
+""", """\
+    memcpy(&r, (const void *)XBOX_PTR(addr), sizeof(r));
+"""),
+    ("""\
+    MEM32(addr)      = v.u[0]; MEM32(addr + 4)  = v.u[1];
+    MEM32(addr + 8)  = v.u[2]; MEM32(addr + 12) = v.u[3];
+""", """\
+    memcpy((void *)XBOX_PTR(addr), &v, sizeof(v));
+"""),
+    # Processors without the instruction keep the original function.
+    ("""\
+static inline RecompXmm XMM_SHUFFLE(RecompXmm a, RecompXmm b, uint32_t imm) {
+    RecompXmm r;
+""", """\
+#if defined(_M_X64) || defined(__x86_64__)
+#define XMM_SHUFFLE(a, b, imm) \\
+    RECOMP_XM_FROM128(_mm_shuffle_ps(RECOMP_XM_A(a), RECOMP_XM_B(b), (imm)))
+#else
+#define XMM_SHUFFLE recomp_xmm_shuffle_scalar
+#endif
+static inline RecompXmm recomp_xmm_shuffle_scalar(RecompXmm a, RecompXmm b, uint32_t imm) {
+    RecompXmm r;
+"""),
+]
+
+# Game functions that keep the CPU from start to end: the checks that
+# --back-edge-yield puts in their loops are taken out again. For functions that
+# go wrong if another game thread runs halfway through. That could happen on the
+# Xbox too, but hardly ever did, because its threads are not switched at loops.
+# By address in the USA default.xbe; changing this list also redoes the
+# translate step.
+UNINTERRUPTED_FUNCTIONS = {
+    # Marks the file as waiting to be loaded before it has copied the file's
+    # name. If the thread that loads files ran between the two, it opened a file
+    # without a name, and the game crashed on the missing file.
+    "0x001297D0": "adds a file to the list of files to load",
+}
+# Where the game reads a rider's detailed stats while it works out how the rider
+# rides: by function, in the USA default.xbe, and by stat (the byte's place after
+# the start of what the game keeps for a rider in a race). These reads call
+# retricky_rider_stat in game/main/rider_stats.cpp, which can answer with more
+# than the byte holds. Only the stats behind the bars are here. For each read
+# there is the highest percentage it may answer with: past that, the formula
+# would turn against the rider. Changing this list also redoes the translate step.
+NO_LIMIT = 400
+RIDER_STAT_READS = {
+    "0x0001F5B0": {"0x1A": [NO_LIMIT]},
+    "0x0001FAB0": {"0x1A": [NO_LIMIT]},
+    # The second: how much of a spin is kept. From 345 percent on it would only
+    # get faster and faster.
+    "0x00020080": {"0x1A": [NO_LIMIT, 200]},
+    "0x00026EF0": {"0xE": [NO_LIMIT]},
+    # 0xE: drag on the snow, below zero from 234 percent on. 0x11: speed lost by
+    # carving, which grows with the stat.
+    "0x00027230": {"0xE": [230], "0x11": [100], "0x19": [NO_LIMIT]},
+    "0x000274B0": {"0x13": [NO_LIMIT]},
+    "0x00031910": {"0x12": [NO_LIMIT]},
+    "0x000329E0": {"0x1D": [NO_LIMIT]},
+    "0x00038530": {"0x12": [NO_LIMIT]},
+    "0x00039E60": {"0x1A": [NO_LIMIT]},
+    "0x0003A000": {"0x14": [NO_LIMIT, NO_LIMIT]},
+    # How much a crooked landing counts, below zero from 197 percent on.
+    "0x0003C360": {"0x16": [195]},
+    "0x00047550": {"0x14": [NO_LIMIT, NO_LIMIT]},
+}
+RIDER_STAT_FUNCTION = "uint32_t retricky_rider_stat(uint32_t address, uint32_t most);"
+# The two ways the lifter writes such a read (not from the stack, which has other
+# numbers at the same places). The second only fills the lowest
+# byte of a register, which the game has cleared just before.
+RIDER_STAT_READ = (r"(?:ZX8\(MEM8\((?P<full>e[a-d]x \+ {place})\)\)"
+                   r"|SET_LO8\((?P<register>e\w\w), MEM8\((?P<low>e[a-d]x \+ {place})\)\);)")
+# The game's own helper for the same sum, which only the riders' code uses. It
+# takes the stat as an argument and reads one byte of it; now it reads it all.
+STAT_SHARE_FUNCTION = "0x0001ED20"
+STAT_SHARE_READ = ("ZX8(MEM8(esp + 0xC))", "MEM32(esp + 0xC)")
+
+# Where the game reads the speeds it holds every rider to: by function, the text
+# the lifter writes and what takes its place. retricky_rider_speed in
+# game/main/rider_stats.cpp raises them for a player with broken stats. Changing
+# this list also redoes the translate step.
+RIDER_SPEEDS = {
+    # The speed a rider pushes towards, by kind of snow.
+    "0x00026EF0": ("MEMF(esi + 0x2C)", "retricky_rider_speed(ecx + 0xC, MEMF(esi + 0x2C))"),
+    # The highest speed, 100 to 120 km/h, depending on the boost bar.
+    "0x00036990": ("loc_00036EA7: ;\n",
+                   "loc_00036EA7: ;\n"
+                   "    MEMF(esp + 0x14) = retricky_rider_speed(esi, MEMF(esp + 0x14));\n"),
+    # The highest speed in the air, 120 km/h.
+    "0x0003BF10": ("MEMF(0x188944)", "retricky_rider_speed(ecx, MEMF(0x188944))"),
+}
+RIDER_SPEED_FUNCTION = "float retricky_rider_speed(uint32_t rider, float speed);"
+
+LOOP_CHECK = re.compile(r"RECOMP_BACK_EDGE\(0x[0-9A-F]+u\); ")
+
 # Function starts the lifter's detector misses, by address in the USA
 # default.xbe. The game only reaches these through function pointers, so
 # nothing calls them directly. Changing this list redoes the disasm, classify
@@ -175,6 +298,14 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def header_changes_hash() -> str:
+    return hashlib.sha256(json.dumps(HEADER_CHANGES).encode("utf-8")).hexdigest()
+
+
+def rider_speeds_hash() -> str:
+    return hashlib.sha256(json.dumps(RIDER_SPEEDS).encode("utf-8")).hexdigest()
+
+
 def run(command: list, working_directory: Path, log_path: Path) -> None:
     """Runs a command, writing its output to a log file. Raises LiftError if it fails."""
     with log_path.open("w", encoding="utf-8") as log:
@@ -214,12 +345,20 @@ class Lift:
         scripts = "Scripts" if platform.system() == "Windows" else "bin"
         return str(self.venv_dir / scripts / "python")
 
+    def starting(self, step: str) -> None:
+        """Called before each step. build_game_code.py shows its progress here."""
+
     def lifter_module(self, module: str, *arguments) -> list:
         return [self.python(), "-m", f"tools.{module}", *[str(a) for a in arguments]]
 
     # ----- steps -----
 
     def fetch(self) -> None:
+        self.fetch_lifter()
+        self.set_up_python()
+
+    def fetch_lifter(self) -> None:
+        """Downloads the lifter if it is not there yet, and checks that it is the pinned one."""
         if not (self.lifter_dir / "tools").is_dir():
             if shutil.which("git") is None:
                 raise LiftError("git is needed to download the lifter. Install git, or pass "
@@ -236,6 +375,8 @@ class Lift:
                             f"(tools/ hash {actual}). Delete that folder and run again to "
                             "download the right version.")
 
+    def set_up_python(self) -> None:
+        """Makes a private Python environment with the disassembler the lifter needs."""
         if not Path(self.python()).exists():
             run([sys.executable, "-m", "venv", str(self.venv_dir)],
                 self.work, self.logs_dir / "venv.log")
@@ -292,7 +433,84 @@ class Lift:
                                "--manual-functions", self.write_replaced_functions(),
                                *TRANSLATE_OPTIONS),
             self.lifter_dir, self.logs_dir / "translate.log")
+        self.change_header()
+        self.remove_loop_checks()
+        self.redirect_rider_stat_reads()
+        self.redirect_rider_speeds()
         self.write_summary()
+
+    def change_header(self) -> None:
+        """Makes HEADER_CHANGES in the header the lifter wrote."""
+        path = self.output / HEADER_NAME
+        text = path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+        for original, replacement in HEADER_CHANGES:
+            if text.count(original) != 1:
+                raise LiftError(f"{path} does not have the text HEADER_CHANGES replaces:\n"
+                                f"{original}")
+            text = text.replace(original, replacement)
+        path.write_bytes(text.encode("utf-8"))
+
+    def remove_loop_checks(self) -> None:
+        """Takes the loop checks out of the UNINTERRUPTED_FUNCTIONS."""
+        def without_checks(address: str, function: str) -> str:
+            function, removed = LOOP_CHECK.subn("", function)
+            if removed == 0:
+                raise LiftError(f"The function at {address} has no loop checks")
+            return function
+
+        self.change_functions(UNINTERRUPTED_FUNCTIONS, without_checks)
+
+    def redirect_rider_stat_reads(self) -> None:
+        """Makes the RIDER_STAT_READS call ReTricky, which can answer with more."""
+        def with_calls(address: str, function: str) -> str:
+            if address == STAT_SHARE_FUNCTION:
+                if function.count(STAT_SHARE_READ[0]) != 1:
+                    raise LiftError(f"The function at {address} does not read a stat")
+                return function.replace(*STAT_SHARE_READ)
+            for place, limits in RIDER_STAT_READS[address].items():
+                most = iter(limits)
+
+                def call(read) -> str:
+                    argument = f"{read['full'] or read['low']}, {next(most, None)}"
+                    if read["register"]:
+                        return f"{read['register']} = retricky_rider_stat({argument});"
+                    return f"retricky_rider_stat({argument})"
+
+                function, found = re.subn(RIDER_STAT_READ.format(place=place), call, function)
+                if found != len(limits):
+                    raise LiftError(f"The function at {address} reads the stat at {place} "
+                                    f"{found} times, not {len(limits)}")
+            return f"\n{RIDER_STAT_FUNCTION}{function}"
+
+        self.change_functions([*RIDER_STAT_READS, STAT_SHARE_FUNCTION], with_calls)
+
+    def redirect_rider_speeds(self) -> None:
+        """Makes the RIDER_SPEEDS go through ReTricky, which can raise them."""
+        def with_calls(address: str, function: str) -> str:
+            original, replacement = RIDER_SPEEDS[address]
+            if function.count(original) != 1:
+                raise LiftError(f"The function at {address} does not have {original} once")
+            return f"\n{RIDER_SPEED_FUNCTION}{function.replace(original, replacement)}"
+
+        self.change_functions(RIDER_SPEEDS, with_calls)
+
+    def change_functions(self, addresses, change) -> None:
+        """Replaces each of these functions in the C files by what change(address,
+        text of the function) returns."""
+        missing = {f"\nvoid sub_{int(address, 16):08X}(void)\n{{": address
+                   for address in addresses}
+        for path in sorted(self.output.glob("*.c")):
+            text = path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+            found = [start for start in missing if start in text]
+            for start in found:
+                begin = text.index(start)
+                end = text.index("\n}\n", begin)
+                text = text[:begin] + change(missing.pop(start), text[begin:end]) + text[end:]
+            if found:
+                path.write_bytes(text.encode("utf-8"))
+        if missing:
+            raise LiftError(f"Functions to change not found in {self.output}: "
+                            f"{', '.join(sorted(missing.values()))}")
 
     def write_replaced_functions(self) -> Path:
         """Writes REPLACED_FUNCTIONS as the JSON file the lifter reads."""
@@ -313,6 +531,10 @@ class Lift:
             "translate_options": TRANSLATE_OPTIONS,
             "replaced_functions": REPLACED_FUNCTIONS,
             "extra_function_starts": EXTRA_FUNCTION_STARTS,
+            "header_changes": header_changes_hash(),
+            "uninterrupted_functions": UNINTERRUPTED_FUNCTIONS,
+            "rider_stat_reads": RIDER_STAT_READS,
+            "rider_speeds": rider_speeds_hash(),
             "capstone": CAPSTONE_VERSION,
             "python": platform.python_version(),
             "xbe_sha256": file_hash(self.xbe),
@@ -324,14 +546,19 @@ class Lift:
     # ----- driver -----
 
     def translate_is_current(self) -> bool:
-        """True if the C files were written with today's TRANSLATE_OPTIONS and
-        REPLACED_FUNCTIONS."""
+        """True if the C files were written with today's TRANSLATE_OPTIONS,
+        REPLACED_FUNCTIONS, HEADER_CHANGES, UNINTERRUPTED_FUNCTIONS,
+        RIDER_STAT_READS and RIDER_SPEEDS."""
         summary = self.output / "lift.json"
         if not summary.exists():
             return False
         recorded = json.loads(summary.read_text(encoding="utf-8"))
         return (recorded.get("translate_options", []) == TRANSLATE_OPTIONS
-                and recorded.get("replaced_functions", {}) == REPLACED_FUNCTIONS)
+                and recorded.get("replaced_functions", {}) == REPLACED_FUNCTIONS
+                and recorded.get("header_changes") == header_changes_hash()
+                and recorded.get("uninterrupted_functions", {}) == UNINTERRUPTED_FUNCTIONS
+                and recorded.get("rider_stat_reads", {}) == RIDER_STAT_READS
+                and recorded.get("rider_speeds") == rider_speeds_hash())
 
     def run_all(self, force: bool) -> None:
         for folder in (self.work, self.analysis_dir, self.logs_dir):
@@ -354,6 +581,7 @@ class Lift:
             if step in self.steps_done():
                 print(f"  {step:10} already done")
                 continue
+            self.starting(step)
             print(f"  {step:10} ...", end="", flush=True)
             started = time.monotonic()
             getattr(self, step)()

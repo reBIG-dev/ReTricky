@@ -19,20 +19,40 @@
 //   view further out when a longer draw distance is chosen, and widens or
 //   narrows the view when another field of view is chosen.
 //
+// First person
+//   The game has a view from the rider's eyes, used while a button is held
+//   (sub_000783D0, called every frame for each player). ReTricky's version
+//   can make it the usual view: then holding the button shows the view from
+//   behind instead.
+//
+// Falling snow
+//   ReTricky can make it snow every time or never instead of by the game's
+//   small chance. It steps in at the function that sets the snow's wind, which
+//   the game calls right after rolling for snow (see game_cheats.h).
+//
 // Display mode
 //   The game can draw for a normal TV, letterboxed, or for a 16:9 TV, where it
 //   squeezes a wider view into its 640 pixels for the TV to stretch back out.
 //   ReTricky uses the same squeeze for any wide screen and stretches the 3D
 //   scene back out itself (see game_window::sceneStretch).
+//
+// Cinematic bars
+//   While the game shows the course before a race, black bars close in above
+//   and below the picture. The game shrinks the picture to fit between them,
+//   which squashes it. ReTricky lets the bars cover the picture instead, or
+//   leaves them out.
 
 #include "game_call.h"
+#include "game_cheats.h"
 #include "game_input.h"
 #include "game_window.h"
+#include "screen_shape.h"
 
 #include "retricky/core/log.h"
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -82,7 +102,102 @@ std::uint32_t pluggedInPorts(std::uint32_t deviceType) {
 // XGetDeviceChanges. Only used by the game thread that holds the CPU.
 std::uint32_t reportedGamepads = 0;
 
+// Whether the view from the rider's eyes is showing, as last seen by
+// replaced_EyesView, and when. The game asks about the view every frame of a
+// race, so a value older than kEyesViewForgottenAfter is out of date (the
+// race is over).
+bool eyesViewShowing = false;
+std::chrono::steady_clock::time_point eyesViewSeenAt{};
+constexpr std::chrono::milliseconds kEyesViewForgottenAfter{250};
+
+bool showingEyesView() {
+    return eyesViewShowing &&
+           std::chrono::steady_clock::now() - eyesViewSeenAt < kEyesViewForgottenAfter;
+}
+
+// The game's view from the rider's eyes is wide (about 70 degrees from top
+// to bottom). On a 4:3 TV that is 86 degrees across, but the game keeps the
+// height of its view on wider screens, so at 32:9 it would be 136 degrees
+// across and look like a fisheye. So in that view, no more is shown across
+// than on a 16:9 screen (about 102 degrees); wider screens show less from
+// top to bottom instead. Other views are left as the game asks.
+float viewForTheScreen(float fieldOfView, float aspect) {
+    if (!showingEyesView()) {
+        return fieldOfView;
+    }
+    constexpr float kWidestAcrossShape = 16.0f / 9.0f;
+    const float widestAcross = std::tan(fieldOfView / 2) * kWidestAcrossShape;
+    const float across = std::tan(fieldOfView / 2) * aspect;
+    if (across <= widestAcross) {
+        return fieldOfView;
+    }
+    return 2 * std::atan(widestAcross / aspect);
+}
+
+// How much of the screen's height is between the cinematic bars; 1 without
+// bars. Only used by the game thread that holds the CPU.
+float heightBetweenBars = 1.0f;
+
+// See screen_shape.h. The same.
+bool cinematicBars = false;
+
+// The game's renderer, once it has set its display mode. The same.
+std::uint32_t gameRenderer = 0;
+
+// The part of a view that is still seen between the cinematic bars. A smaller
+// view in a picture that is as much smaller keeps everything the same size, so
+// the bars seem to cover the picture.
+float viewBetweenBars(float fieldOfView) {
+    return 2 * std::atan(std::tan(fieldOfView / 2) * heightBetweenBars);
+}
+
+// What the game's renderer keeps about the display, from kDisplaySettings on.
+struct DisplaySettings {
+    std::uint32_t mode = 0;  // See replaced_SetDisplayMode.
+    float barHeight = 0.0f;  // The black bar at the top, as a part of the screen's height.
+    float height = 1.0f;     // The picture between the bars, likewise.
+    float pixelWidth = 1.0f; // How wide a pixel is compared with a 4:3 TV's.
+    float viewHeight = 1.0f; // 1 keeps the view's height (see sub_000FE770).
+};
+constexpr std::uint32_t kDisplaySettings = 0x530;
+
+void storeDisplaySettings(std::uint32_t renderer, const DisplaySettings& settings) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t address = renderer + kDisplaySettings;
+    memory.write32(address, settings.mode);
+    memory.write32(address + 4, std::bit_cast<std::uint32_t>(settings.barHeight));
+    memory.write32(address + 8, std::bit_cast<std::uint32_t>(settings.height));
+    memory.write32(address + 12, std::bit_cast<std::uint32_t>(settings.pixelWidth));
+    memory.write32(address + 16, std::bit_cast<std::uint32_t>(settings.viewHeight));
+    heightBetweenBars = settings.height;
+    gameRenderer = renderer;
+}
+
+// On a wide screen the pixels are as many times narrower as the picture is
+// wider than the game's own.
+float pixelWidthOnThisScreen() {
+    return 1.0f / game_window::sceneStretch();
+}
+
 } // namespace
+
+bool hasCinematicBars() {
+    return cinematicBars;
+}
+
+void keepScreenShape() {
+    if (gameRenderer == 0) {
+        return;
+    }
+    auto& memory = GameCall::memory();
+    constexpr std::uint32_t kPixelWidth = kDisplaySettings + 12;
+    constexpr std::uint32_t kTvMode = 2; // Has a pixel width of its own.
+    const auto pixelWidth = std::bit_cast<std::uint32_t>(pixelWidthOnThisScreen());
+    if (memory.read32(gameRenderer + kDisplaySettings) != kTvMode &&
+        memory.read32(gameRenderer + kPixelWidth) != pixelWidth) {
+        memory.write32(gameRenderer + kPixelWidth, pixelWidth);
+    }
+}
 
 extern "C" {
 
@@ -227,23 +342,105 @@ void replaced_XInputSetState(void) {
 // and the culling follows it. The game asks for mode 0 here.
 void replaced_SetDisplayMode(void) {
     GameCall call;
-    auto& memory = GameCall::memory();
     const std::uint32_t renderer = call.ecx();
-    const std::uint32_t mode = call.argument(0);
-    auto writeFloat = [&](std::uint32_t offset, float value) {
-        memory.write32(renderer + offset, std::bit_cast<std::uint32_t>(value));
-    };
-    memory.write32(renderer + 0x530, mode);
-    if (mode <= 2) {
-        const bool letterboxed = mode == 1;
-        writeFloat(0x534, letterboxed ? 0.125f : 0.0f);
-        writeFloat(0x538, letterboxed ? 0.75f : 1.0f);
-        // On a wide screen the pixels are as many times narrower as the
-        // picture is wider than the game's own.
-        const float pixelWidth = mode == 2 ? 0.75f : 1.0f / game_window::sceneStretch();
-        writeFloat(0x53C, pixelWidth);
-        writeFloat(0x540, 1.0f); // Keeps the view's height (see sub_000FE770).
+    DisplaySettings settings;
+    settings.mode = call.argument(0);
+    cinematicBars = settings.mode == 1;
+    if (settings.mode <= 2) {
+        if (settings.mode == 1 && game_window::cinematicBarsShown()) {
+            settings.barHeight = 0.125f;
+            settings.height = 0.75f;
+        }
+        settings.pixelWidth = settings.mode == 2 ? 0.75f : pixelWidthOnThisScreen();
+        storeDisplaySettings(renderer, settings);
+    } else {
+        GameCall::memory().write32(renderer + kDisplaySettings, settings.mode);
     }
+    call.finish(1);
+}
+
+// The renderer's SetDisplaySettings(settings), a method (ecx: the renderer):
+// sets the numbers SetDisplayMode sets, each as the game likes. The game calls
+// it for every step of the cinematic bars. As they close it also lowers the
+// pixel width and the view's height from 1 to 0.75, which squashes the
+// picture and undoes the shape of a wide screen, so ReTricky keeps its own
+// (see viewBetweenBars).
+void replaced_SetDisplaySettings(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    const std::uint32_t asked = call.argument(0);
+    DisplaySettings settings;
+    settings.mode = memory.read32(asked);
+    settings.pixelWidth = pixelWidthOnThisScreen();
+    cinematicBars = std::bit_cast<float>(memory.read32(asked + 4)) > 0;
+    if (game_window::cinematicBarsShown()) {
+        settings.barHeight = std::bit_cast<float>(memory.read32(asked + 4));
+        settings.height = std::bit_cast<float>(memory.read32(asked + 8));
+    }
+    storeDisplaySettings(call.ecx(), settings);
+    call.finish(1);
+}
+
+// sub_000783D0(bool held), a method of a player's race camera: while held,
+// the camera uses its view from the rider's eyes (mode 3), remembering the
+// mode it had; when let go, it goes back to that mode. With first person
+// chosen, holding swaps the other way. Nothing changes during replays.
+void replaced_EyesView(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    const std::uint32_t camera = call.ecx();
+    const bool held = (call.argument(0) & 0xFF) != 0;
+    const bool eyes = held != game_window::firstPerson();
+
+    // While either byte is set the game leaves the view alone (replays and
+    // shots the game directs, as far as is known).
+    constexpr std::uint32_t kLeftAlone = 0x3C;
+    constexpr std::uint32_t kAllLeftAlone = 0x001E26C6;
+    constexpr std::uint32_t kMode = 0x428;
+    constexpr std::uint32_t kModeBefore = 0x20;
+    constexpr std::uint32_t kMoving = 0x28;  // Cleared when the view changes.
+    constexpr std::uint32_t kChanged = 0x14; // Two bytes: the view changed.
+    constexpr std::uint32_t kEyesMode = 3;
+    auto markChanged = [&] {
+        memory.write8(camera + kChanged, 1);
+        memory.write8(camera + kChanged + 1, 1);
+    };
+    if (memory.read8(camera + kLeftAlone) == 0 && memory.read8(kAllLeftAlone) == 0) {
+        const std::uint32_t mode = memory.read32(camera + kMode);
+        if (eyes && mode != kEyesMode) {
+            memory.write32(camera + kMoving, 0);
+            memory.write32(camera + kModeBefore, mode);
+            markChanged();
+            memory.write32(camera + kMode, kEyesMode);
+        } else if (!eyes && mode == kEyesMode) {
+            const std::uint32_t before = memory.read32(camera + kModeBefore);
+            memory.write32(camera + kMode, before);
+            if (before != mode) {
+                markChanged();
+            }
+        }
+    }
+    eyesViewShowing = memory.read32(camera + kMode) == kEyesMode;
+    eyesViewSeenAt = std::chrono::steady_clock::now();
+    call.finish(1);
+}
+
+// sub_000DE8B0(wind), a method of the falling snow: keeps the wind, four
+// numbers. The game calls it once for each course, while it sets up the race
+// and just after it rolled for snow; esi then holds the race object.
+void replaced_SetSnowfallWind(void) {
+    GameCall call;
+    auto& memory = GameCall::memory();
+    constexpr std::uint32_t kWind = 0x4A0;
+    const std::uint32_t snowfall = call.ecx();
+    const std::uint32_t wind = call.argument(0);
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        memory.write32(snowfall + kWind + 4 * i, memory.read32(wind + 4 * i));
+    }
+
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    game_cheats::applySnowfall(registers.esi);
     call.finish(1);
 }
 
@@ -267,7 +464,9 @@ void replaced_PerspectiveFov(void) {
     const float farDistance = gameFarDistance * game_window::drawDistance();
     // Wider or narrower than the game's own view, short of a half turn.
     constexpr float kWidestView = 3.0f; // About 172 degrees.
-    const float fieldOfView = std::min(gameFieldOfView * game_window::fieldOfView(), kWidestView);
+    const float wholeView = std::min(
+        viewForTheScreen(gameFieldOfView, aspect) * game_window::fieldOfView(), kWidestView);
+    const float fieldOfView = viewBetweenBars(wholeView);
 
     // Logs the first few different far distances, to see what the game uses.
     static float lastLogged = 0.0f;

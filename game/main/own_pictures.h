@@ -1,0 +1,40 @@
+// Pictures and letters of the player's own in the game's menus and race HUD.
+//
+// A PNG file in user-data/pictures with the name of one of the game's pictures
+// (see game_pictures.h), such as rider-profiles/mac-1.png, is shown in its place.
+// It can be much larger, and so sharp on a large screen. Where there is no
+// file, the game's own picture is shown. See docs/graphics/own-pictures.md.
+#pragma once
+
+#include "game_window.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+
+namespace own_pictures {
+
+// Where the game's files and the player's pictures are. Call before the game
+// starts.
+void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& pictures);
+
+// The player's picture for one of the game's, known by the hash of its
+// contents, or null if there is none or it is still being read. Reads files on
+// a thread of its own and looks for changes about once a second, so a file that
+// is saved again shows a moment later. Call for each menu and HUD draw, always
+// from the thread that draws.
+std::shared_ptr<const game_window::TextureImage> replacementFor(std::uint64_t contentHash);
+
+// Reads a picture file and adds its smaller mip levels. smallestWidth is where
+// those stop: the width of the game's own picture. Nothing if it cannot be
+// used; the log says why.
+std::optional<game_window::TextureImage> read(const std::filesystem::path& file,
+                                              std::uint32_t smallestWidth);
+
+// Saves the game's own pictures in the folder "originals" beside the player's,
+// under the names theirs need. Files already there are left alone. Returns
+// whether all could be saved.
+bool saveOriginals(const std::filesystem::path& gameData, const std::filesystem::path& pictures);
+
+} // namespace own_pictures

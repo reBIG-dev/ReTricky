@@ -12,6 +12,7 @@
 *.ico binary
 *.ttf binary
 *.otf binary
+*.bin binary
 
 # Compiled shaders: kept byte for byte, MSL included.
 game/shaders/compiled/* binary

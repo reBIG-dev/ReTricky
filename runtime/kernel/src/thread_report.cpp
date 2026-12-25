@@ -134,7 +134,10 @@ std::string_view currentKernelFunction() {
 void inLoop(std::uint32_t address) {
     if (t_activity != nullptr) {
         t_activity->lastLoop.store(address, std::memory_order_relaxed);
-        t_activity->loopsSeen.fetch_add(1, std::memory_order_relaxed);
+        // Only this thread changes the count, so a plain add will do, which is
+        // much quicker than one that keeps other threads out.
+        t_activity->loopsSeen.store(t_activity->loopsSeen.load(std::memory_order_relaxed) + 1,
+                                    std::memory_order_relaxed);
     }
 }
 

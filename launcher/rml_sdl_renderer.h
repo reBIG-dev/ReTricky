@@ -5,6 +5,8 @@
 // no transforms, clip masks, layers, filters or gradients.
 #pragma once
 
+#include "retricky/input/button_icons.h"
+
 #include <RmlUi/Core/RenderInterface.h>
 
 #include <SDL3/SDL.h>
@@ -15,7 +17,9 @@ namespace retricky::launcher {
 
 class RmlSdlRenderer : public Rml::RenderInterface {
   public:
-    explicit RmlSdlRenderer(SDL_Renderer* renderer);
+    // icons: shown for pictures named "icon:<profile>/<name>", such as
+    // "icon:ps2/left_trigger".
+    RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons);
 
     // Called before and after RmlUi draws a frame.
     void beginFrame();
@@ -42,9 +46,12 @@ class RmlSdlRenderer : public Rml::RenderInterface {
         std::vector<int> indices;
     };
 
+    // A copy of the picture a source names; null, with a message, if there is none.
+    SDL_Surface* loadPicture(const Rml::String& source);
     SDL_Texture* textureFromPixels(const Rml::byte* pixels, Rml::Vector2i size);
 
     SDL_Renderer* renderer_;
+    input::ButtonIcons& icons_;
     // RmlUi's colours have their alpha already multiplied in.
     SDL_BlendMode premultipliedBlend_;
     std::vector<SDL_Vertex> moved_; // Vertices of the draw being made, moved into place.

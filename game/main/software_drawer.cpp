@@ -66,7 +66,7 @@ class SoftwareDrawer final : public FrameDrawer {
         }
         if (screenshotFile != nullptr) {
             if (SDL_Surface* picture = SDL_RenderReadPixels(renderer_, nullptr)) {
-                SDL_SaveBMP(picture, screenshotFile);
+                SDL_SavePNG(picture, screenshotFile);
                 SDL_DestroySurface(picture);
             }
         }
@@ -87,6 +87,12 @@ class SoftwareDrawer final : public FrameDrawer {
 
     SDL_Texture* uploadTexture(const std::shared_ptr<const TextureImage>& image,
                                std::uint64_t frameNumber) {
+        if (!image->compressed.empty()) {
+            return nullptr; // Left over from the GPU drawer: only that can show it.
+        }
+        if (image->meanwhile && !image->isDecoded()) {
+            return uploadTexture(image->meanwhile, frameNumber);
+        }
         auto found = uploadedTextures_.find(image.get());
         if (found == uploadedTextures_.end()) {
             SDL_Texture* texture =

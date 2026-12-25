@@ -12,6 +12,9 @@
 // Talking to GitHub and unpacking use the curl and tar programs that come
 // with Windows 10 and later, macOS and Linux (unzip on Linux), so no network
 // library is built in.
+//
+// All of this is only in builds made with RETRICKY_SELF_UPDATE (published
+// releases). Other builds use updater_none.cpp, which never finds an update.
 #pragma once
 
 #include <atomic>
@@ -26,7 +29,8 @@ class Updater {
   public:
     enum class State {
         kChecking,   // Asking GitHub.
-        kUpToDate,   // Nothing newer, or GitHub could not be reached.
+        kUpToDate,   // GitHub answered: there is nothing newer.
+        kUnknown,    // Not asked, no answer, or no release to compare with.
         kAvailable,  // A newer release can be installed.
         kInstalling, // Downloading and putting the files in place.
         kInstalled,  // Done: the launcher should restart.
@@ -45,6 +49,10 @@ class Updater {
 
     // Downloads and installs the newer release (when state() is kAvailable).
     void startInstalling();
+
+    // Opens the launcher again after an update (when state() is kInstalled).
+    // The caller then closes this one.
+    void openLauncherAgain();
 
     State state() const {
         return state_;

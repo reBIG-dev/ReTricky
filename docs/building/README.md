@@ -43,6 +43,7 @@ configure command.
 |---|---|---|
 | `RETRICKY_BUILD_TESTS` | `ON` | Build the unit tests |
 | `RETRICKY_WARNINGS_AS_ERRORS` | `OFF` | Fail the build on any compiler warning. CI turns this on |
+| `RETRICKY_BUILD_RELEASE_GAME` | `OFF` | Build the game without any code from the disc, for a release (see releases.md) |
 
 ## Before you push
 

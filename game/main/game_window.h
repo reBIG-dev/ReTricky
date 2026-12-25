@@ -12,12 +12,17 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <future>
 #include <memory>
 #include <vector>
+
+namespace retricky::settings {
+struct GameSettings;
+}
 
 namespace game_window {
 
@@ -34,9 +39,22 @@ struct TextureImage {
     // pixels included, and is known before the pixels are decoded.
     std::uint32_t levels = 1;
     std::vector<std::vector<std::uint32_t>> smallerLevels;
+    bool redrawn = false; // Not the game's own, but at a higher resolution.
+    // An HD texture (see hd_textures.h) has this in place of pixels and
+    // smallerLevels: BC7 blocks of all its levels, one after another, which
+    // the graphics card reads as they are.
+    std::vector<std::uint8_t> compressed;
     // Set while the pixels are still being decoded on another thread (see
     // texture_decoder.h). Call waitUntilDecoded() before reading them.
     std::shared_future<void> decoded;
+    // What to show until this picture is decoded and on the graphics card, for
+    // those that take long. Without it, the window waits.
+    std::shared_ptr<const TextureImage> meanwhile;
+
+    bool isDecoded() const {
+        return !decoded.valid() ||
+               decoded.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    }
 
     void waitUntilDecoded() const {
         if (decoded.valid()) {
@@ -196,6 +214,12 @@ struct DrawSettings {
     std::shared_ptr<const TextureImage> textures[kTextureStages];
     TextureSampling sampling[kTextureStages];
 
+    // Stages the game set to the picture last shown (its front buffer), as
+    // shiny outfits do for their reflections. The window gives them its copy
+    // of the last frame's picture (see gpu_drawer.cpp); their textures stay
+    // null.
+    bool previousPicture[kTextureStages] = {};
+
     // Null: texture 0 times the diffuse colour.
     std::shared_ptr<const PixelShader> pixelShader;
 
@@ -214,10 +238,10 @@ struct DrawSettings {
 struct ProgramDraw {
     // Where one of the program's inputs (v0 to v15) comes from.
     struct Attribute {
-        std::uint32_t offset = 0;     // In vertexData, for vertex number 0.
+        std::uint32_t offset = 0;     // In the frame's vertex data, for vertex number 0.
         std::uint32_t stride = 0;     // Bytes from one vertex to the next.
         std::uint32_t type = 0;       // Number type, as Direct3D numbers them.
-        std::uint32_t components = 0; // 0: not in vertexData; use value instead.
+        std::uint32_t components = 0; // 0: not in the vertex data; use value instead.
         std::array<float, 4> value = {0, 0, 0, 1};
     };
 
@@ -230,11 +254,38 @@ struct ProgramDraw {
 
     std::array<Attribute, 16> attributes;
 
-    // A copy of the game's vertex data that the draw uses.
-    std::vector<std::byte> vertexData;
+    // For finding the same object in two frames (see frame_blender.h). object
+    // is made from where the game keeps the vertices. The draw's own copy of
+    // them is vertexBytes long and starts at firstVertexByte in the frame's
+    // vertex data.
+    std::uint64_t object = 0;
+    std::uint32_t firstVertexByte = 0;
+    std::uint32_t vertexBytes = 0;
+    std::uint32_t lowestVertex = 0; // The first vertex number copied.
+    std::uint32_t vertexCount = 0;
 
-    // The triangles: three vertex numbers each.
-    std::vector<std::uint32_t> indices;
+    // The draw is part of a menu or the race HUD: it stays where it is in
+    // the pictures between two of the game's frames.
+    bool still = false;
+
+    // The draw is a track in the snow, spray, or the streak behind a spinning
+    // board. The game makes them anew each frame, longer or shorter than
+    // before.
+    bool trail = false;
+
+    // The triangles' vertex numbers, three each, in the frame's indices.
+    std::uint32_t firstIndex = 0;
+    std::uint32_t indexCount = 0;
+
+    // The draw is a list of points: the falling snow and other particles.
+    // Each is drawn as a square (see addPointCorners), and the numbers are
+    // then those of the squares' corners: 4 x the vertex number, plus 1 for
+    // the right side and 2 for the bottom.
+    bool points = false;
+
+    // The draw is a cloud of mist. All clouds on a course share one shape: they
+    // are told apart by the place and size they are given.
+    bool mist = false;
 
     // Texture coordinate scale per stage, for textures whose coordinates are
     // in texels rather than 0 to 1.
@@ -246,6 +297,19 @@ struct ProgramDraw {
 // game need not compile them again. Call before anything is drawn; without
 // it nothing is saved.
 void setShaderCacheFolder(const std::filesystem::path& folder);
+
+// Sets the settings file the menu in the game (F1) reads and saves, and the
+// folder for screenshots (F2). gameData: the files from the disc, where the menu
+// finds pictures of the buttons. Call before anything is drawn.
+void setSettingsMenuFiles(const std::filesystem::path& settingsFile,
+                          const std::filesystem::path& screenshotFolder,
+                          const std::filesystem::path& gameData);
+
+// Has the game play and measure itself instead of being played, write a report
+// and close (see benchmark.h). playersSettings: the settings the game starts
+// with. Call before anything is drawn.
+void runBenchmark(const retricky::settings::GameSettings& playersSettings,
+                  const std::filesystem::path& reportFile);
 
 // Sets the shape of the picture, width divided by height: 4/3 (the game's
 // own) or wider, for wide screens. The 3D scene is drawn across the whole
@@ -290,16 +354,55 @@ bool screenEdgeHidden();
 void setMenusCroppedLikeTv(bool cropped);
 bool menusCroppedLikeTv();
 
-// Whether the sun's glare is drawn (it is unless switched off). The game
-// makes the glare brighter the more of the sun it can see; with the glare
-// off, ReTricky tells it none of the sun can be seen.
-void setSunGlare(bool shown);
-bool sunGlareShown();
+// Whether the title screen shows the player's own picture, if there is one, and
+// artwork in the black around the game's on wide screens (it does unless
+// switched off; see title_filler.h).
+void setTitleFiller(bool shown);
+bool titleFillerShown();
+
+// Whether the game's black bars close in above and below the picture during
+// the look at the course before a race (they do unless switched off; see
+// replaced_SetDisplaySettings).
+void setCinematicBars(bool shown);
+bool cinematicBarsShown();
 
 // How far the game's camera sees, as a multiple of the game's own distance:
 // 1 as on the Xbox, more to see further (see replaced_PerspectiveFov).
 void setDrawDistance(float multiple);
 float drawDistance();
+
+// Whether races are seen from the rider's eyes (first person) instead of
+// from behind (third person, the game's own; see replaced_EyesView).
+void setFirstPerson(bool firstPerson);
+bool firstPerson();
+
+// Whether the edges of everything drawn are smoothed with SMAA (see
+// gpu_drawer.cpp). They are, but the benchmark turns it off to compare.
+void setSmoothEdges(bool smooth);
+bool smoothEdges();
+
+// Whether the snow is smooth as on the PS2 (snow_look = "ps2"), or bumpy as
+// on the Xbox (the default; see "Snow look" in docs/graphics/3d-drawing.md).
+void setSmoothSnow(bool smooth);
+bool smoothSnow();
+
+// Shows the player's own pictures and letters in the menus and the race HUD,
+// where there are any (see own_pictures.h).
+void setHdHud(bool on);
+bool hdHud();
+
+// Shows the HD textures the player has imported (see hd_textures.h). hdTextures()
+// is false as well while the drawer cannot show them, which it says with
+// setHdTexturesSupported().
+void setHdTextures(bool on);
+bool hdTextures();
+void setHdTexturesSupported(bool supported);
+
+// Whether the edges of shadows are softened, and by how much: 0 to 100
+// (see the soft shadow steps in gpu_drawer.cpp).
+void setSoftShadows(bool soft, int softness);
+bool softShadows();
+int shadowSoftness();
 
 // How wide the game's camera sees, as a multiple of the game's own field of
 // view: 1 as on the Xbox (see replaced_PerspectiveFov).
@@ -311,10 +414,29 @@ void setHudSize(float multiple);
 float hudSize();
 
 // How many pixels the game is drawn with, in percent of the window's own:
-// 100 draws at the window's size, 400 draws four times as wide and four
-// times as tall and shrinks the picture to the window, which smooths edges.
+// 100 draws at the window's size, 200 draws twice as wide and twice
+// as tall and shrinks the picture to the window, which smooths edges.
 void setRenderScale(int percent);
 int renderScale();
+
+// The most frames shown a second; kNoFrameRateLimit for as many as the PC
+// can. The game itself draws at most 60, as it moves its world 60 times a
+// second. Above that, the window shows pictures in between (see
+// frame_blender.h).
+constexpr int kNoFrameRateLimit = 0;
+void setFrameRateLimit(int framesASecond);
+int frameRateLimit();
+
+// Whether the render scale is lowered when the graphics card cannot keep up
+// (see steady_frame_rate.h). Not unless asked.
+void setSteadyFrameRate(bool steady);
+bool steadyFrameRateOn();
+
+// Whether each frame is shown whole, from one refresh of the screen to the
+// next (vertical sync, the default). Without it, a frame is shown the moment
+// it is ready, even halfway down a refresh, which can show as a tear.
+void setVerticalSync(bool on);
+bool verticalSyncOn();
 
 // Whether the window covers the whole screen without a border (it is a
 // normal window unless asked). Alt+Enter switches between the two.
@@ -339,13 +461,35 @@ void setGammaRamp(const GammaRamp& ramp);
 void setLogFlatDraws(bool on);
 bool logFlatDraws();
 
+// Switches on logging of every 3D draw of one frame every 20 seconds (its
+// shaders, textures and blending), used to find which draws make the snow,
+// the weather and the baked light.
+void setLogSceneDraws(bool on);
+bool logSceneDraws();
+
 // True if the window draws with the GPU and can take ProgramDraws. If not
 // (no GPU, or the environment variable RETRICKY_CPU_VERTEX_PROGRAMS is set),
 // the programs are run on the processor and drawn with drawTriangles.
 bool gpuRunsVertexPrograms();
 
+// The vertex data and vertex numbers of all the ProgramDraws of a frame. One
+// of each for the whole frame, whose memory is used again for later frames:
+// setting memory aside for every draw took longer than drawing.
+struct ProgramDrawData {
+    std::vector<std::byte> vertexData;
+    std::vector<std::uint32_t> indices;
+};
+
+// Those of the frame being drawn, for the game's drawing code to add to
+// before it calls drawProgram. Only one game thread draws at a time.
+ProgramDrawData& programDrawData();
+
+// The draws added with drawProgram to the frame being drawn, to change them
+// before it is handed over.
+std::vector<ProgramDraw>& programDraws();
+
 // Adds a draw whose vertices the GPU works out to the frame being drawn.
-void drawProgram(const DrawSettings& settings, std::shared_ptr<const ProgramDraw> draw);
+void drawProgram(const DrawSettings& settings, const ProgramDraw& draw);
 
 // The number of the game's pixels the GPU counted for a visibility test
 // (VisibilityTest::number), or -1 if it has not finished counting yet. The

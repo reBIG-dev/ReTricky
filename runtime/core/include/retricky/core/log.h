@@ -49,6 +49,10 @@ std::filesystem::path logFilePath();
 // Messages below this level are dropped. The default is Info.
 void setMinimumLogLevel(LogLevel level);
 
+// Whether messages of this level are kept. Lets code that runs very often
+// skip the work of putting together a message nobody will see.
+bool isLogged(LogLevel level);
+
 // The last lines written, oldest first (at most 200).
 std::vector<std::string> recentLogLines();
 

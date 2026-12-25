@@ -1,15 +1,20 @@
 # The launcher
 
-`retricky-launcher` is the window you start ReTricky from. Its home screen has
-the release notes and a menu (Play Game, Settings, Quit). Its settings screen
-changes the game's settings; Save writes them to the settings file,
-`user-data/game.toml` (see docs/game/settings.md), and Play saves them too
+`retricky-launcher` is the window you start ReTricky from. A dark bar along the
+top is always there: the tabs (Home, Community, Mods, Settings) on the left, the
+ReTricky logo in the middle and the site buttons on the right. Community and Mods
+are greyed out and do nothing yet. The home screen shows the background picture
+with the What's New box, Start Game and Quit on the left. The settings screen changes the game's
+settings; Save writes them to the settings file,
+`user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too
 before starting the game. The launcher hides until the game closes.
 
-The settings screen has three tabs: Display (display mode, render scale,
-field of view, screen and HUD shape, HUD size and the rest), Game (unlock
-everything, and the disk import) and Controls (the keys and controller
-buttons the game uses). Number settings are sliders.
+The settings screen has the tabs of the game's own settings menu, Display, Graphics,
+Gameplay, Controls and Misc (docs/game/settings-menu.md says what is on each), and Release
+Notes (the latest changes). The HD textures are imported on Graphics and the disk on Misc.
+Number settings are sliders. Defaults on the
+Controls tab puts back the controls only; on the other tabs it puts back
+everything else.
 
 ## Keys and controllers
 
@@ -19,16 +24,63 @@ The launcher works without a mouse:
 |----------|------------|------|
 | Arrow keys | D-pad or left stick | Move between buttons and rows; left and right change a setting |
 | Enter, Space | A, Start | Press the chosen button |
-| Escape, Backspace | B | Back to the home screen |
+| Escape, Backspace | B, Y | Back to the home screen |
+| Delete | X | On the Controls tab: leave the chosen control without a key or button |
 | Page Up / Page Down, Tab | Left / right shoulder | Previous / next settings tab |
+
+The top bar is the first line on every screen: go up to it, then left and right.
 
 The first key or button only shows which button is chosen (with an amber
 frame). Moving the mouse hides the frame again. This is in
 `launcher/launcher_input.cpp`.
 
-The look: a dark see-through card on the left holding each screen, over a
-background picture, with white text and an amber Play button. Titles and buttons use Bullet
-SmallCaps; all other text uses Eurostile Extended Bold. The window opens 16:9, at most two thirds of the
+## Changing the controls
+
+The Controls tab lists everything on the controller with the controller button
+and the key for it. Click one, then press the new key or button within
+five seconds; all four shoulder buttons, the sticks and extra paddles count.
+If another control already used it, the two swap. The × leaves a control
+without one. While a key is waited for, B on the controller cancels; while a
+button is waited for, Escape does; a click somewhere else ends both. Without a
+controller the launcher says so, and `logs/launcher.log` names those it found.
+F1, F2 and F10 cannot be used, as they always open the settings menu, take a
+screenshot and switch soft shadows. The game's own settings menu has the same tab
+(docs/game/settings-menu.md), and docs/game/settings.md says how the controls
+are saved.
+
+At the top of the first column, two arrows choose the controller profile: Xbox,
+Xbox Alt, Xbox 360, PS2, GC, GC Alt or Switch. Each profile has a section of its
+own for the buttons, which keeps the player's changes.
+
+They all start with the same buttons and play the same, like the PS2 version: both
+bumpers and both triggers grab, one button boosts, and Select goes back to the course
+(docs/game/grabs.md). Only the names and the pictures differ. The buttons go by their
+place, whatever letter is on them.
+
+The names beside the pictures are those on the chosen controller: Cross, Circle,
+Square and Triangle for the PS2 (`shownControls` in `settings/src/controls.cpp`). The
+others are the same for all: Left Bumper, Right Bumper, Left Trigger, Right Trigger,
+Start and Select. The rows are in the order A, B, X, Y for every controller, so on a
+GameCube or Switch controller the row "X" has what is at the place of that
+controller's X. A GameCube controller has no left bumper and no Select, but those rows
+can be given another button or a key.
+
+The profile also decides which controller is shown: beside the controls, and in
+the game itself (docs/graphics/controller-pictures.md). The pictures come from
+the profile's folder in `icons` beside the launcher (`assets/icons` in the
+repository, whose README lists the folders and file names), then from `icons\xbox`, and then from the player's
+own copy of the game, which has the Xbox controller's
+(`input/src/button_icons.cpp`). So a profile without pictures of its own shows
+the Xbox's.
+
+The look: the dark top bar and, for the settings, a dark see-through panel on the
+left, over a background picture, with white text and an amber Start Game button. Buttons
+use Bullet SmallCaps; all other text, the top bar's too, uses Eurostile Extended
+Bold. That font is wide, so the top bar's text shrinks when it would reach the
+logo (`launcher/top_bar.cpp`). The bar, its chosen tab and its site buttons take
+their colour from the background picture on show, also from pictures added later
+(`launcher/bar_colours.cpp`): the most common strong colour in its left half, dark
+for the bar and bright for the tab. The window opens 16:9, at most two thirds of the
 screen's height, and can be resized. The screens are laid out in `launcher/ui/launcher.rml` and
 styled in `launcher/ui/launcher.rcss`, so they can be changed without touching
 the code.
@@ -40,39 +92,68 @@ The launcher expects the dist folder's layout, as `build-game.bat` makes it:
 ```
 retricky-launcher.exe   the launcher
 retricky.exe            the game
-launcher\               the launcher's screens, the ReTricky logo and links.txt
+launcher\               the launcher's screens and icons, the ReTricky logo, links.txt and whats-new.txt
 game-data\              the files from your disc
 user-data\              saves, game.toml, and the theme folder
-release-notes.txt       shown in the Release Notes panel (latest changes)
+release-notes.txt       shown on the Release Notes tab (latest changes)
 licences\               licences of the libraries the launcher is built with
+installer\              releases only: what builds the game's code from the disc
+game-code.dll           releases only: that code, once it is built
 ```
 
 ## Importing the disk
 
-Without game-data (the files from the disc), the Play button says INSERT
-DISK and leads to the Game tab of the settings. There, "Import disc image..."
+Without game-data (the files from the disc), the Start Game button says Insert
+Disk and leads to the Misc tab of the settings. There, "Import disc image..."
 asks for the image of the player's own disc (.iso or .xiso). It is checked
 to be the supported disc (SSX Tricky, Xbox, USA, by the SHA-256 of its
 default.xbe), then its files are copied into `game-data.importing` with a
 progress bar, and that folder is renamed to `game-data` once every file is in.
-The home screen then shows PLAY GAME again. This is the same check and copy as
-`rtinstall extract` (tools/iso). For now the game program itself still comes
-from the build; building it from the imported disk is the next step of the
-installer.
+This is the same check and copy as `rtinstall extract` (tools/iso).
+
+In a release the launcher then builds the game's own code from the copied files
+(`launcher/game_builder.cpp`; docs/building/releases.md says how and why).
+Meanwhile the button says Installing and the Misc tab shows how far it is.
+If something goes wrong, the tab says what, with a "Try again" button, and the
+details are in `logs\install.log`. Closing the launcher stops it; the next time
+the launcher opens, it carries on by itself. It also starts by itself when an
+update needs the code built again. A developer build has no `installer` folder
+and skips this, as its code is in `retricky.exe`.
+
+Once the game is installed the home screen shows Start Game, and the Misc tab
+its settings.
+
+## Importing HD textures
+
+Under **Texture Pack**, the Graphics tab imports the HD texture pack by Bl4ckH4nd from
+the folder the player unpacked it to, into `user-data\textures\bl4ckh4nd`, in the
+background with a progress bar. A stopped import leaves an earlier one as it was.
+A second button opens the maker's page: the pack does not come with ReTricky. See
+docs/graphics/hd-textures.md.
 
 ## Updates
 
+Only builds made with `-DRETRICKY_SELF_UPDATE=ON` can update themselves, and
+it is off unless asked for, build-game.bat included. While there are no
+published releases there is nothing to update to, and an unsigned program that
+downloads, replaces and restarts programs looks like malware to antivirus
+programs. Without it, `launcher/updater_none.cpp` is built in instead, which
+never finds an update. The rest of this section is about builds that have it.
+
 When the launcher opens it asks GitHub for ReTricky's latest release
 (`launcher/updater.cpp`). If it is newer than the launcher's own version and
-has a zip for this system, a box at the top right offers it: "Update now"
+has a zip for this system, a box at the bottom right offers it: "Update now"
 downloads the zip, checks its SHA-256 against the one GitHub lists for it,
 unpacks it and puts its files over the launcher's (files in use are renamed to
 `*.old` and removed the next time the launcher opens); "Restart" then opens
-the new launcher. game-data and user-data are never touched. Without a
-network, or with no release, nothing shows.
+the new launcher. game-data and user-data are never touched. If GitHub answers
+and there is nothing newer, "Game is up to date." shows at the bottom right.
+Without a network, with no release, or in a build that cannot update itself,
+nothing shows, as nothing was checked.
 
 To publish a release the launcher can install:
 
+- Build it with `-DRETRICKY_SELF_UPDATE=ON`.
 - Tag it with the version, such as `v0.2.0` (the version in the top
   CMakeLists.txt must match, so the new launcher knows it is up to date).
 - Attach a zip per system, its name holding `windows`, `linux` or `macos`,
@@ -81,19 +162,53 @@ To publish a release the launcher can install:
 - GitHub can only be asked about releases of a public repository; while the
   repository is private the launcher simply finds none.
 
+## Notices
+
+What just happened shows in a dark strip at the bottom right. Good news, such as
+"Settings saved.", has a green tick and goes away after eight seconds. Anything
+else stays until something replaces it.
+
+## What's New
+
+The box on the home screen comes from `launcher\whats-new.txt` (its source is
+`launcher/ui/whats-new.txt`): a title, a line under it such as a date, and
+points written for players, sorted under headings. Its frame and headings take
+their colours from the background, as the top bar does. The file says how. Change it for each release. "Full
+release notes" opens the Release Notes tab, or a web page if the file has a `Notes`
+line. Without the file or a title, the box is left out.
+
 ## Site buttons
 
-The buttons at the bottom right of the home screen (TrickyHUB, Slopesmith,
-Discord) come from `launcher\links.txt`, one site per line:
+The buttons at the top right (TrickyHub, OpenSlope, Discord, GitHub) come from
+`launcher\links.txt`, one site per line:
 
 ```
-Discord = https://discord.gg/TQJJsWuSwu
+Join Discord = https://discord.gg/TQJJsWuSwu | discord.png
 ```
+
+With `| logo only` after the picture, the button shows just that, for a logo
+that has the name in it; if the picture is missing, the name shows instead.
 
 A click opens the address in the player's web browser. Only `https://`
-addresses are used, and a line starting with `#` is hidden. The GitHub line is
-hidden while the repository is private. The file can be edited without a new
-build; its source is `launcher/ui/links.txt`.
+addresses are used, and a line starting with `#` is hidden. While the repository
+is private, only its members can open the GitHub page. The file can be edited
+without a new build; its source is `launcher/ui/links.txt`.
+
+## Icons
+
+The icons are plain PNG pictures in `launcher/ui/icons` (`launcher\icons` in the
+dist folder). The site buttons have the logos of their sites; the others were drawn
+for ReTricky. To change one, put another picture there under the same name, with a
+see-through background, square (a word logo can be wide) and about 40 pixels high,
+as larger ones get rough edges when they are shown this small, and run `build-game.bat`. A
+picture changed only in the dist folder shows at once, but the next build
+replaces it.
+
+| File | Where |
+|------|-------|
+| `trickyhub.png`, `openslope.png`, `discord.png`, `github.png` | The site buttons, in their own colours |
+| `home.png`, `community.png`, `mods.png`, `settings.png` | The tabs. Draw them in white: the launcher colours them |
+| `done.png`, `note.png` | The notices |
 
 ## The player's own art and quotes
 
@@ -106,7 +221,7 @@ like the mockups with files of their own in `user-data\theme`:
 | `backgrounds\*.png` | Fill the window instead of the drawn background, taking turns: a different one each time the launcher opens (`user-data\launcher.toml` remembers which is next) |
 | `background.png` | Joins the turns too |
 | `characters.png` | Stands at the bottom right, three quarters of the window high |
-| `quotes.txt` | One quote per line; one is picked at random each start, such as `"I got the skills to pay the bills!" ~Mac Fraser` |
+| `quotes.txt` | One quote per line; one is picked at random each start and shown above Start Game, such as `"I got the skills to pay the bills!" ~Mac Fraser` |
 | `display.ttf` (or `.otf`) | The font for titles and buttons, instead of Bullet SmallCaps |
 | `body.ttf` (or `.otf`) | The font for all other text, instead of Eurostile Extended Bold |
 
@@ -119,7 +234,8 @@ fonts stand in: Arial on Windows and macOS, Liberation Sans or DejaVu Sans on
 Linux.
 
 The launcher's icon is the ReTricky snowflake, `assets/branding/retricky-icon.ico`
-(the program in Explorer, through `launcher/retricky-launcher.rc`) and
+(the program in Explorer, through `launcher/retricky-launcher.rc`, which also
+holds the name and version shown in the file's Properties) and
 `retricky-icon.png` (the window, copied to the launcher folder).
 
 ## How it is built
@@ -128,12 +244,22 @@ The launcher's icon is the ReTricky snowflake, `assets/branding/retricky-icon.ic
   (`--page settings` opens on the settings screen, `--screenshot <file.bmp>`
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
-  clicks do. Each setting is described once there: its name, its note and
-  its choices.
+  clicks do.
+- `settings/src/setting_list.cpp`: each setting's name, note and choices. The
+  settings menu in the game (docs/game/settings-menu.md) shows the same list.
 - `launcher/game_starter.cpp`: starts the game and notices when it closes.
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
-- `launcher/updater.cpp`: finds, downloads and installs updates.
+- `launcher/texture_importer.cpp`: imports the HD texture pack.
+- `launcher/game_builder.cpp`: builds the game's code from it, in a release.
+- `launcher/updater.cpp`: finds, downloads and installs updates;
+  `launcher/updater_none.cpp` stands in for it in builds without updates.
 - `launcher/launcher_input.cpp`: keys and controllers.
+- `launcher/top_bar.cpp`: makes the top bar's text fit beside the logo.
+- `launcher/site_links.cpp`: reads `links.txt`.
+- `input/`: names of keys and controller buttons, and waiting for the player
+  to press one; shared with the game. The texts shown for them come from
+  `inputLabel` in `input/src/input_names.cpp`, and the button pictures from
+  `input/src/button_icons.cpp`; neither touches what is saved.
 - `launcher/launcher_art.cpp`, `launcher/launcher_fonts.cpp`: the background
   and the fonts.
 - `launcher/rml_sdl_renderer.cpp`, `launcher/rml_sdl_system.cpp`: connect
@@ -146,6 +272,5 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: changing the keys and buttons on the Controls tab, an Audio
-tab, building the game from the imported disk, mods (from TrickyHUB) and
-Discord.
+Still to come: an Audio tab, the Community and Mods tabs (mods from TrickyHUB)
+and Discord.

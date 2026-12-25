@@ -24,6 +24,14 @@
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/lifted_code_hooks.h"
 
+/* See race_menus.h, which is C++. */
+void retricky_pause_menu_drawn(uint32_t menu);
+int retricky_pause_menu_left(uint32_t menu);
+/* See intro_videos.h, the same. */
+void retricky_before_first_screen(void);
+/* See rider_stats.h, the same. */
+void retricky_rider_put_at_start(void);
+
 #include <setjmp.h>
 #include <stdio.h>
 
@@ -69,11 +77,57 @@ recomp_func_t recomp_lookup_kernel(uint32_t xbox_va) {
     return (recomp_func_t)retricky_lookup_kernel_function(xbox_va);
 }
 
-/* Hand-written replacements for translated functions will be looked up here
- * (game/patches). There are none yet. */
+/* The game's functions that draw the pause menu and look at what is pressed in it,
+ * both methods: ecx is the menu. */
+#define DRAW_PAUSE_MENU 0x000D1760u
+#define PRESS_IN_PAUSE_MENU 0x000D1C90u
+
+static void draw_pause_menu(void) {
+    uint32_t menu = g_ecx;
+    recomp_lookup(DRAW_PAUSE_MENU)();
+    retricky_pause_menu_drawn(menu);
+}
+
+static void press_in_pause_menu(void) {
+    if (retricky_pause_menu_left(g_ecx)) {
+        g_esp += 4; /* The return address. */
+    } else {
+        recomp_lookup(PRESS_IN_PAUSE_MENU)();
+    }
+}
+
+/* The game's function that shows its first screen or video. */
+#define SHOW_FIRST_SCREEN 0x0007C970u
+
+static void show_first_screen(void) {
+    retricky_before_first_screen();
+    recomp_lookup(SHOW_FIRST_SCREEN)();
+}
+
+/* The game's method of a rider that puts it at the start, before a race and after
+ * "Restart". */
+#define PUT_RIDER_AT_START 0x00034E80u
+
+static void put_rider_at_start(void) {
+    retricky_rider_put_at_start();
+    recomp_lookup(PUT_RIDER_AT_START)();
+}
+
+/* Functions to run instead of a translated one, when the game calls it through a
+ * pointer. */
 recomp_func_t recomp_lookup_manual(uint32_t xbox_va) {
-    (void)xbox_va;
-    return NULL;
+    switch (xbox_va) {
+    case DRAW_PAUSE_MENU:
+        return draw_pause_menu;
+    case PRESS_IN_PAUSE_MENU:
+        return press_in_pause_menu;
+    case SHOW_FIRST_SCREEN:
+        return show_first_screen;
+    case PUT_RIDER_AT_START:
+        return put_rider_at_start;
+    default:
+        return NULL;
+    }
 }
 
 void recomp_icall_fail_log(uint32_t va) {

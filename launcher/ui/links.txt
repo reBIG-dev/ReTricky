@@ -1,9 +1,11 @@
-# The buttons along the bottom of the launcher's home screen, left to right.
-# One site per line: Name = https://address
+# The buttons at the top right of the launcher, left to right.
+# One site per line: Name = https://address | icon.png
+# The icon is a picture in the icons folder beside this file; it can be left out.
+# With "| logo only" after the icon, the button shows just the picture, not the name.
 # Put # in front of a line to hide its button.
 
-TrickyHUB = https://trickyhub.rebig-info.workers.dev/
-Slopesmith = https://app.slopesmith.net/
-Discord = https://discord.gg/TQJJsWuSwu
-# Hidden while the repository is private (others would see a "not found" page).
-# GitHub = https://github.com/reBIG-dev/ReTricky
+TrickyHub = https://trickyhub.rebig-info.workers.dev/ | trickyhub.png
+OpenSlope = https://github.com/swax/OpenSlope | openslope.png
+Join Discord = https://discord.gg/TQJJsWuSwu | discord.png
+# While the repository is private, only its members can open this page.
+GitHub Source = https://github.com/reBIG-dev/ReTricky | github.png

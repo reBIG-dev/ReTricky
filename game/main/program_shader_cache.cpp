@@ -142,21 +142,25 @@ SDL_GPUShader* ProgramShaderCache::vertexShaderFor(
 }
 
 SDL_GPUShader*
-ProgramShaderCache::pixelShaderFor(const std::shared_ptr<const PixelShader>& pixelShader) {
+ProgramShaderCache::pixelShaderFor(const std::shared_ptr<const PixelShader>& pixelShader,
+                                   bool alphaTest) {
+    const std::uint32_t testWord = alphaTest ? 1 : 0;
     if (!pixelShader) {
-        if (noPixelShaderEntry_ == nullptr) {
-            noPixelShaderEntry_ = findOrQueue({kPixelShader});
+        Entry*& entry = noPixelShaderEntries_[testWord];
+        if (entry == nullptr) {
+            entry = findOrQueue({kPixelShader, testWord});
         }
-        return noPixelShaderEntry_->shader;
+        return entry->shader;
     }
-    const KnownKey knownKey{pixelShader.get(), {}};
+    KnownKey knownKey{pixelShader.get(), {}};
+    knownKey.second[0] = testWord;
     auto known = known_.find(knownKey);
     if (known != known_.end()) {
         return known->second.entry->shader;
     }
     // The constant colours are left out of the key: they reach the shader as
     // uniforms.
-    std::vector<std::uint32_t> key{kPixelShader};
+    std::vector<std::uint32_t> key{kPixelShader, testWord};
     for (std::size_t word = 0; word < pixelShader->definition.size(); ++word) {
         key.push_back(combiner_shader::isConstantWord(word) ? 0 : pixelShader->definition[word]);
     }
@@ -285,10 +289,12 @@ void ProgramShaderCache::compile(const std::vector<std::uint32_t>& key, Entry& e
         source = vertex_program::hlslShaderFor(instructions, formats);
         size = instructions.size() / 4;
     } else if (key[0] == kPixelShader) {
-        source = combiner_shader::hlslShaderFor(words);
+        const bool alphaTest = words[0] != 0;
+        const std::span<const std::uint32_t> definition = words.subspan(1);
+        source = combiner_shader::hlslShaderFor(definition, alphaTest);
         stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-        if (words.size() >= combiner_shader::kDefinitionWords) {
-            size = std::min<std::size_t>(words[53] & 0xFF, 8); // The stage count.
+        if (definition.size() >= combiner_shader::kDefinitionWords) {
+            size = std::min<std::size_t>(definition[53] & 0xFF, 8); // The stage count.
         }
     } else {
         source.assign(reinterpret_cast<const char*>(screen_vert_hlsl), sizeof(screen_vert_hlsl));

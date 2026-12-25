@@ -96,7 +96,14 @@ bool passes(uint test, float alpha, float reference)
 }
 )";
 
-constexpr const char* kEnd = R"(
+constexpr const char* kEndWithoutAlphaTest = R"(
+float4 main(Input input) : SV_Target0
+{
+    return combine(input);
+}
+)";
+
+constexpr const char* kEndWithAlphaTest = R"(
 float4 main(Input input) : SV_Target0
 {
     float4 colour = combine(input);
@@ -328,7 +335,8 @@ bool isConstantWord(std::size_t word) {
            word == kFinalConstant1;
 }
 
-std::string hlslShaderFor(std::span<const std::uint32_t> definition) {
+std::string hlslShaderFor(std::span<const std::uint32_t> definition, bool alphaTest) {
+    const char* const end = alphaTest ? kEndWithAlphaTest : kEndWithoutAlphaTest;
     std::string text = kStart;
     text += "\nfloat4 combine(Input input)\n{\n";
     if (definition.size() < kDefinitionWords) {
@@ -336,7 +344,7 @@ std::string hlslShaderFor(std::span<const std::uint32_t> definition) {
         // diffuse colour.
         text += "    float4 t0 = " + textureExpression(1, 0) + ";\n";
         text += "    return input.diffuse * t0;\n}\n";
-        return text + kEnd;
+        return text + end;
     }
 
     // The registers' starting values.
@@ -363,7 +371,7 @@ std::string hlslShaderFor(std::span<const std::uint32_t> definition) {
         text += stageStatements(definition, stage);
     }
     text += "\n" + finalStatements(definition) + "}\n";
-    return text + kEnd;
+    return text + end;
 }
 
 } // namespace combiner_shader

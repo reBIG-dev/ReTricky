@@ -29,6 +29,9 @@ bool isConstantWord(std::size_t word);
 // (texture 0 times the diffuse colour). It takes the same textures and
 // uniforms as screen.frag.hlsl and gives the same results. Its entry point is
 // main.
-std::string hlslShaderFor(std::span<const std::uint32_t> definition);
+// alphaTest: whether the draws use the alpha test. A shader that can throw
+// pixels away keeps the graphics card from skipping hidden ones early, so
+// draws without the test get one that cannot.
+std::string hlslShaderFor(std::span<const std::uint32_t> definition, bool alphaTest);
 
 } // namespace combiner_shader

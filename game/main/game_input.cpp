@@ -1,19 +1,28 @@
 #include "game_input.h"
 
 #include "retricky/core/log.h"
+#include "retricky/input/input_names.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace game_input {
+
+namespace input = retricky::input;
+namespace settings = retricky::settings;
+using settings::Control;
 
 namespace {
 
 constexpr std::int16_t kStickFull = 32767;
+constexpr int kHalfway = kStickFull / 2;
 constexpr std::uint8_t kFullyPressed = 255;
 
 // How long a rumble request lasts if the game never changes it.
@@ -33,6 +42,13 @@ std::array<RumbleRequest, kPorts> rumble;
 // Owned by the window thread: the gamepad driving each port, if any.
 std::array<SDL_Gamepad*, kPorts> gamepads{};
 
+// See setGameListens. Only used by the window thread.
+bool gameListens = true;
+bool waitForRelease = false;
+
+// See playWith. The same.
+std::optional<Pad> playedPad;
+
 bool samePad(const Pad& a, const Pad& b) {
     return a.pluggedIn == b.pluggedIn && a.buttons == b.buttons &&
            a.analogButtons == b.analogButtons && a.leftStickX == b.leftStickX &&
@@ -40,101 +56,162 @@ bool samePad(const Pad& a, const Pad& b) {
            a.rightStickY == b.rightStickY;
 }
 
-std::uint8_t pressure(bool pressed) {
-    return pressed ? kFullyPressed : 0;
+// The player's bindings, looked up once: the key and the controller input for
+// each control, if it has one. Set before the window opens, then only used by
+// the window thread.
+std::array<std::optional<SDL_Scancode>, settings::kControlCount> boundKeys;
+std::array<std::optional<input::PadInput>, settings::kControlCount> boundInputs;
+
+// How far each control is pressed, from 0 to kStickFull.
+using Presses = std::array<int, settings::kControlCount>;
+
+bool movesStick(Control control) {
+    switch (control) {
+    case Control::kLeftStickUp:
+    case Control::kLeftStickDown:
+    case Control::kLeftStickLeft:
+    case Control::kLeftStickRight:
+    case Control::kRightStickUp:
+    case Control::kRightStickDown:
+    case Control::kRightStickLeft:
+    case Control::kRightStickRight:
+        return true;
+    default:
+        return false;
+    }
 }
 
-// SDL's sticks have down as positive; the Xbox's have up as positive.
-std::int16_t flipped(Sint16 value) {
-    return static_cast<std::int16_t>(-std::max<int>(value, -kStickFull));
+int pressOf(SDL_Gamepad* gamepad, const input::PadInput& bound, Control control) {
+    if (bound.isButton()) {
+        return SDL_GetGamepadButton(gamepad, bound.button) ? kStickFull : 0;
+    }
+    const int pushed = SDL_GetGamepadAxis(gamepad, bound.axis) * bound.direction;
+    if (bound.isStick() && !movesStick(control)) {
+        // A stick may rest a little off its middle, so as a button it is
+        // either pressed or not.
+        return pushed > kHalfway ? kStickFull : 0;
+    }
+    return std::clamp<int>(pushed, 0, kStickFull);
 }
 
-// SDL's triggers go from 0 to 32767; the Xbox's from 0 to 255.
-std::uint8_t triggerPressure(Sint16 value) {
-    return static_cast<std::uint8_t>(std::max<int>(value, 0) * kFullyPressed / kStickFull);
-}
+// See setMenuButtons and setInMenu.
+settings::MenuButtons buttonsInMenus; // Behind the mutex.
+std::atomic<bool> inMenu = true;
 
-// Reads one gamepad, laid out like an Xbox controller: the face buttons by
-// position, white on the left shoulder and black on the right shoulder.
-Pad readGamepad(SDL_Gamepad* gamepad) {
-    Pad pad;
-    pad.pluggedIn = true;
-    const auto held = [gamepad](SDL_GamepadButton button) {
-        return SDL_GetGamepadButton(gamepad, button);
+constexpr std::array kFaceButtons = {Control::kA, Control::kB, Control::kX, Control::kY};
+
+// What a gamepad's face buttons do, and those that must be let go of first because
+// that changed while they were held. Only used by the window thread.
+struct FaceButtons {
+    settings::MenuButtons meaning;
+    std::array<bool, kFaceButtons.size()> ignored{};
+};
+std::array<FaceButtons, kPorts> faceButtons;
+
+// Gives the game the buttons it listens for in place of those the player presses.
+void applyMenuButtons(FaceButtons& face, Presses& presses) {
+    const auto pressOn = [](Presses& all, Control control) -> int& {
+        return all[static_cast<std::size_t>(control)];
     };
-    const auto set = [&pad](bool pressed, std::uint16_t button) {
-        if (pressed) {
-            pad.buttons |= button;
+    const settings::MenuButtons before =
+        std::exchange(face.meaning, inMenu ? menuButtons() : settings::MenuButtons{});
+    for (const Control listenedFor : kFaceButtons) {
+        const Control button = face.meaning.insteadOf(listenedFor);
+        if (before.insteadOf(listenedFor) != button) {
+            face.ignored[static_cast<std::size_t>(std::ranges::find(kFaceButtons, button) -
+                                                  kFaceButtons.begin())] = true;
         }
-    };
-    set(held(SDL_GAMEPAD_BUTTON_DPAD_UP), kDpadUp);
-    set(held(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kDpadDown);
-    set(held(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kDpadLeft);
-    set(held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kDpadRight);
-    set(held(SDL_GAMEPAD_BUTTON_START), kStart);
-    set(held(SDL_GAMEPAD_BUTTON_BACK), kBack);
-    set(held(SDL_GAMEPAD_BUTTON_LEFT_STICK), kLeftStickClick);
-    set(held(SDL_GAMEPAD_BUTTON_RIGHT_STICK), kRightStickClick);
-
-    pad.analogButtons[kA] = pressure(held(SDL_GAMEPAD_BUTTON_SOUTH));
-    pad.analogButtons[kB] = pressure(held(SDL_GAMEPAD_BUTTON_EAST));
-    pad.analogButtons[kX] = pressure(held(SDL_GAMEPAD_BUTTON_WEST));
-    pad.analogButtons[kY] = pressure(held(SDL_GAMEPAD_BUTTON_NORTH));
-    pad.analogButtons[kWhite] = pressure(held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
-    pad.analogButtons[kBlack] = pressure(held(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
-    pad.analogButtons[kLeftTrigger] =
-        triggerPressure(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-    pad.analogButtons[kRightTrigger] =
-        triggerPressure(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-
-    pad.leftStickX = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-    pad.leftStickY = flipped(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY));
-    pad.rightStickX = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
-    pad.rightStickY = flipped(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY));
-    return pad;
+    }
+    for (std::size_t i = 0; i < kFaceButtons.size(); ++i) {
+        int& press = pressOn(presses, kFaceButtons[i]);
+        face.ignored[i] = face.ignored[i] && press > kHalfway;
+        if (face.ignored[i]) {
+            press = 0;
+        }
+    }
+    Presses pressed = presses;
+    for (const Control listenedFor : kFaceButtons) {
+        pressOn(presses, listenedFor) = pressOn(pressed, face.meaning.insteadOf(listenedFor));
+    }
 }
 
-// Adds the keyboard to port 1. Keys go by position on the keyboard, so they
-// are in the same place on any layout:
-//   arrow keys       left stick        Enter        Start
-//   Space            A                 Escape       B
-//   E                X                 R            Y
-//   Q                white             F            black
-//   Left Shift       left trigger      Left Ctrl    right trigger
-//   Tab              Back
-void addKeyboard(Pad& pad) {
+void addGamepad(SDL_Gamepad* gamepad, Presses& presses) {
+    for (std::size_t i = 0; i < presses.size(); ++i) {
+        if (boundInputs[i]) {
+            const int press = pressOf(gamepad, *boundInputs[i], static_cast<Control>(i));
+            presses[i] = std::max(presses[i], press);
+        }
+    }
+}
+
+// Keys go by position on the keyboard, so they are in the same place on any
+// layout.
+void addKeyboard(Presses& presses) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
     if (keys == nullptr) {
         return;
     }
-    const auto press = [&pad](bool pressed, AnalogButton button) {
-        if (pressed) {
-            pad.analogButtons[button] = kFullyPressed;
+    for (std::size_t i = 0; i < presses.size(); ++i) {
+        if (boundKeys[i] && keys[*boundKeys[i]]) {
+            presses[i] = kStickFull;
         }
-    };
-    press(keys[SDL_SCANCODE_SPACE], kA);
-    press(keys[SDL_SCANCODE_ESCAPE], kB);
-    press(keys[SDL_SCANCODE_E], kX);
-    press(keys[SDL_SCANCODE_R], kY);
-    press(keys[SDL_SCANCODE_Q], kWhite);
-    press(keys[SDL_SCANCODE_F], kBlack);
-    press(keys[SDL_SCANCODE_LSHIFT], kLeftTrigger);
-    press(keys[SDL_SCANCODE_LCTRL], kRightTrigger);
-    if (keys[SDL_SCANCODE_RETURN]) {
-        pad.buttons |= kStart;
     }
-    if (keys[SDL_SCANCODE_TAB]) {
-        pad.buttons |= kBack;
+}
+
+// The controls as the Xbox's controller reports them.
+Pad padFrom(const Presses& presses) {
+    const auto pressed = [&presses](Control control) {
+        return presses[static_cast<std::size_t>(control)];
+    };
+    const auto stick = [&pressed](Control towards, Control away) {
+        return static_cast<std::int16_t>(pressed(towards) - pressed(away));
+    };
+    Pad pad;
+    pad.pluggedIn = true;
+
+    constexpr std::array<std::pair<Control, std::uint16_t>, 8> kButtons = {{
+        {Control::kDpadUp, kDpadUp},
+        {Control::kDpadDown, kDpadDown},
+        {Control::kDpadLeft, kDpadLeft},
+        {Control::kDpadRight, kDpadRight},
+        {Control::kStart, kStart},
+        {Control::kBack, kBack},
+        {Control::kLeftStickClick, kLeftStickClick},
+        {Control::kRightStickClick, kRightStickClick},
+    }};
+    for (const auto& [control, button] : kButtons) {
+        if (pressed(control) > kHalfway) {
+            pad.buttons |= button;
+        }
     }
 
-    const int across = (keys[SDL_SCANCODE_RIGHT] ? 1 : 0) - (keys[SDL_SCANCODE_LEFT] ? 1 : 0);
-    const int upwards = (keys[SDL_SCANCODE_UP] ? 1 : 0) - (keys[SDL_SCANCODE_DOWN] ? 1 : 0);
-    if (across != 0) {
-        pad.leftStickX = static_cast<std::int16_t>(across * kStickFull);
+    constexpr std::array<std::pair<Control, AnalogButton>, 8> kAnalogButtons = {{
+        {Control::kA, kA},
+        {Control::kB, kB},
+        {Control::kX, kX},
+        {Control::kY, kY},
+        {Control::kWhite, kWhite},
+        {Control::kBlack, kBlack},
+        {Control::kLeftTrigger, kLeftTrigger},
+        {Control::kRightTrigger, kRightTrigger},
+    }};
+    for (const auto& [control, button] : kAnalogButtons) {
+        pad.analogButtons[button] =
+            static_cast<std::uint8_t>(pressed(control) * kFullyPressed / kStickFull);
     }
-    if (upwards != 0) {
-        pad.leftStickY = static_cast<std::int16_t>(upwards * kStickFull);
-    }
+
+    pad.leftStickX = stick(Control::kLeftStickRight, Control::kLeftStickLeft);
+    pad.leftStickY = stick(Control::kLeftStickUp, Control::kLeftStickDown);
+    pad.rightStickX = stick(Control::kRightStickRight, Control::kRightStickLeft);
+    pad.rightStickY = stick(Control::kRightStickUp, Control::kRightStickDown);
+    return pad;
+}
+
+// Whether a button is held. A stick may rest a little off its middle, so
+// sticks do not count.
+bool anythingPressed(const Pad& pad) {
+    return pad.buttons != 0 || std::any_of(pad.analogButtons.begin(), pad.analogButtons.end(),
+                                           [](std::uint8_t pressure) { return pressure != 0; });
 }
 
 void plugIn(SDL_JoystickID id) {
@@ -180,6 +257,50 @@ void start() {
     // Gamepads already plugged in arrive as "added" events too.
 }
 
+void setBindings(const settings::Bindings& keyboard, const settings::Bindings& controller) {
+    for (const settings::ControlDescription& control : settings::describeControls()) {
+        const std::string& key = keyboard[control.control];
+        const std::string& button = controller[control.control];
+        const auto place = static_cast<std::size_t>(control.control);
+        boundKeys[place] = input::keyFromName(key);
+        boundInputs[place] = input::padInputFromName(button);
+        if (!key.empty() && !boundKeys[place]) {
+            retricky::core::logWarning("controllers", std::string(control.label) +
+                                                          ": there is no key \"" + key + "\"");
+        }
+        if (!button.empty() && !boundInputs[place]) {
+            retricky::core::logWarning("controllers", std::string(control.label) +
+                                                          ": there is no controller button \"" +
+                                                          button + "\"");
+        }
+    }
+}
+
+void setMenuButtons(const settings::MenuButtons& buttons) {
+    std::lock_guard lock(mutex);
+    buttonsInMenus = buttons;
+}
+
+settings::MenuButtons menuButtons() {
+    std::lock_guard lock(mutex);
+    return buttonsInMenus;
+}
+
+void setInMenu(bool isInMenu) {
+    inMenu = isInMenu;
+}
+
+void setGameListens(bool listens) {
+    if (!listens) {
+        waitForRelease = true;
+    }
+    gameListens = listens;
+}
+
+void playWith(const Pad& pad) {
+    playedPad = pad;
+}
+
 void handleEvent(const SDL_Event& event) {
     if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
         plugIn(event.gdevice.which);
@@ -191,12 +312,35 @@ void handleEvent(const SDL_Event& event) {
 void update() {
     std::array<Pad, kPorts> now{};
     for (std::uint32_t port = 0; port < kPorts; ++port) {
+        const bool hasKeyboard = port == 0;
+        if (gamepads[port] == nullptr && !hasKeyboard) {
+            continue;
+        }
+        Presses presses{};
         if (gamepads[port] != nullptr) {
-            now[port] = readGamepad(gamepads[port]);
+            addGamepad(gamepads[port], presses);
+            applyMenuButtons(faceButtons[port], presses);
+        }
+        if (hasKeyboard) {
+            addKeyboard(presses);
+        }
+        now[port] = padFrom(presses);
+    }
+    if (waitForRelease && gameListens) {
+        waitForRelease = std::any_of(now.begin(), now.end(), anythingPressed);
+    }
+    if (!gameListens || waitForRelease) {
+        for (Pad& pad : now) {
+            const bool pluggedIn = pad.pluggedIn;
+            pad = Pad{};
+            pad.pluggedIn = pluggedIn;
         }
     }
-    now[0].pluggedIn = true;
-    addKeyboard(now[0]);
+
+    if (playedPad) {
+        now = {};
+        now[0] = *playedPad;
+    }
 
     std::array<RumbleRequest, kPorts> wanted;
     {

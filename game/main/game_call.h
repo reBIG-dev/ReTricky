@@ -24,6 +24,11 @@ class GameCall {
         return memory().read32(registers_.esp + 4 + 4 * index);
     }
 
+    // Where the game carries on afterwards, which tells who called.
+    std::uint32_t returnAddress() const {
+        return memory().read32(registers_.esp);
+    }
+
     // The first two arguments of a fastcall function.
     std::uint32_t ecx() const {
         return registers_.ecx;

@@ -22,6 +22,9 @@ FetchContent_Declare(SDL3
     URL "https://github.com/libsdl-org/SDL/releases/download/release-${RETRICKY_SDL3_VERSION}/SDL3-${RETRICKY_SDL3_VERSION}.tar.gz"
     URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
     DOWNLOAD_EXTRACT_TIMESTAMP ON
+    # Two changes of ReTricky's own. Not run for a folder you unpacked yourself.
+    PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/KeepPicturesOnTheCard.cmake"
+        COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/ReuseSamplers.cmake"
     SYSTEM)
 # SDL prints a long list of its settings while configuring; keep it quiet.
 # Warnings and errors still show.

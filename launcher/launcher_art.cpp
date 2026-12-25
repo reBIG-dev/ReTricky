@@ -16,7 +16,9 @@ namespace retricky::launcher {
 
 namespace {
 
-SDL_Texture* loadPicture(SDL_Renderer* renderer, const std::filesystem::path& path) {
+// If mainColour is given, it becomes the picture's.
+SDL_Texture* loadPicture(SDL_Renderer* renderer, const std::filesystem::path& path,
+                         MainColour* mainColour = nullptr) {
     if (path.empty() || !std::filesystem::exists(path)) {
         return nullptr;
     }
@@ -25,6 +27,9 @@ SDL_Texture* loadPicture(SDL_Renderer* renderer, const std::filesystem::path& pa
         return nullptr;
     }
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
+    if (texture && mainColour) {
+        *mainColour = mainColourOf(surface);
+    }
     SDL_DestroySurface(surface);
     if (texture) {
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
@@ -41,7 +46,7 @@ SDL_FColor colour(int red, int green, int blue, float alpha = 1.0f) {
 
 LauncherArt::LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
                          const std::filesystem::path& themeFolder)
-    : renderer_(renderer), background_(loadPicture(renderer, background)),
+    : renderer_(renderer), background_(loadPicture(renderer, background, &mainColour_)),
       characters_(loadPicture(renderer, themeFolder / "characters.png")) {}
 
 LauncherArt::~LauncherArt() {

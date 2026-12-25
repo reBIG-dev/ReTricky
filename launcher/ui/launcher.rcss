@@ -1,9 +1,9 @@
-/* The launcher's look: dark glass cards over the background picture, white
-   text and an amber accent. Sizes are in dp: one dp is one pixel of a
+/* The launcher's look: a dark bar along the top and dark glass panels over
+   the background picture, white text and an amber accent. Sizes are in dp: one dp is one pixel of a
    1280 x 720 window, so the screens grow and shrink with the window. */
 
 /* RmlUi has no built-in styles: say how each element is laid out. */
-body, div, h1, h2, h3, p {
+body, div, h2, h3, p {
     display: block;
 }
 
@@ -17,59 +17,158 @@ body {
 
 /* Headings and buttons in the display font (Bullet SmallCaps, see
    launcher_fonts.h); everything else in the body font. */
-h1, h2, .button {
+h2, .button {
     font-family: "ReTricky Display";
     font-style: italic;
     font-weight: bold;
 }
 
-/* The card on the left that holds each screen. */
+/* The bar along the top. Its colours here, and those of its tabs and site
+   buttons, are stand-ins: bar_colours.cpp takes them from the background
+   picture. Everything in its two groups is sized in em, so
+   that top_bar.cpp can shrink a group by its font size alone. */
+#top-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 52dp;
+    decorator: horizontal-gradient(#3b2b2a #1f2a40);
+    border-bottom: 1dp #00000080;
+}
+#nav, #links {
+    position: absolute;
+    top: 0;
+    height: 52dp;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+}
+#nav {
+    left: 16dp;
+    font-size: 14dp;
+}
+#links {
+    right: 16dp;
+    font-size: 12dp;
+}
+#logo {
+    position: absolute;
+    left: 50%;
+    top: 9dp;
+    width: 257dp;
+    height: 34dp;
+    margin-left: -128dp;
+}
+
+.nav-tab {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 52dp;
+    line-height: 48dp;
+    padding: 0 0.95em;
+    border: 2dp #00000000;
+    color: #d8d3d6;
+    cursor: pointer;
+}
+.nav-tab img {
+    width: 1.3em;
+    height: 1.3em;
+    margin-right: 0.5em;
+    vertical-align: middle;
+    image-color: #d8d3d6;
+}
+.nav-tab:hover {
+    color: #ffffff;
+}
+.nav-tab.chosen {
+    color: #ffb52e;
+    decorator: vertical-gradient(#ffb52e08 #ffb52e48);
+}
+.nav-tab.chosen img {
+    image-color: #ffb52e;
+}
+/* Tabs that are not made yet. */
+.nav-tab.off, .nav-tab.off:hover {
+    color: #d8d3d6;
+    opacity: 0.4;
+    cursor: arrow;
+}
+
+.link {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 28dp;
+    line-height: 24dp;
+    margin-left: 0.5em;
+    padding: 0 0.55em;
+    border: 2dp #ffffff24;
+    border-radius: 7dp;
+    background-color: #0b1220a0;
+    cursor: pointer;
+}
+.link img {
+    width: 1.3em;
+    height: 1.3em;
+    margin-right: 0.4em;
+    vertical-align: middle;
+}
+/* A site's own word logo, in place of its name. */
+.link img.logo {
+    width: auto;
+    height: 1.5em;
+    margin-right: 0;
+}
+.link:hover {
+    background-color: #2b3a58;
+    border-color: #ffb52e;
+}
+
+/* A dark glass panel. */
 .card {
     position: absolute;
     left: 32dp;
-    top: 32dp;
-    bottom: 32dp;
-    background-color: #0b1220b0;
+    top: 76dp;
+    bottom: 24dp;
+    background-color: #17141cdc;
     border: 1dp #ffffff24;
-    border-radius: 22dp;
-    padding: 28dp 28dp;
-}
-#home-card {
-    width: 300dp;
+    border-radius: 16dp;
+    padding: 20dp 28dp;
 }
 #settings-card {
     width: 560dp;
 }
 
-/* The ReTricky logo and the quote under it, top right. */
-#logo {
+/* Bottom right: the notices, in one dark strip, under an update offer. */
+#corner {
     position: absolute;
-    top: 48dp;
-    right: 48dp;
-    width: 424dp;
-    height: 56dp;
-}
-.quote {
-    position: absolute;
-    top: 116dp;
-    right: 48dp;
-    width: 720dp;
+    right: 32dp;
+    bottom: 24dp;
+    width: 560dp;
     text-align: right;
-    font-size: 16dp;
-    font-effect: shadow(0dp 2dp #00000099);
 }
-
-/* A message in a small dark box, bottom right. */
-/* Above the site buttons. */
-#status {
-    position: absolute;
-    bottom: 84dp;
-    right: 48dp;
-    max-width: 620dp;
-    padding: 10dp 18dp;
-    background-color: #0b1220d0;
-    border-radius: 12dp;
-    color: #ffd27a;
+#notices {
+    display: inline-block;
+    padding: 7dp 14dp;
+    background-color: #1c222ee8;
+    border: 1dp #ffffff1c;
+    border-radius: 9dp;
+    font-size: 14dp;
+    line-height: 20dp;
+}
+.notice {
+    display: inline-block;
+    margin-left: 14dp;
+    text-align: left;
+}
+.notice:first-child {
+    margin-left: 0;
+}
+.notice img {
+    width: 16dp;
+    height: 16dp;
+    margin-right: 7dp;
+    vertical-align: middle;
 }
 
 /* Buttons: a strong amber one for Play, quiet ones for the rest. */
@@ -99,71 +198,170 @@ h1, h2, .button {
     background-color: #ffc85c;
 }
 
-/* Home screen. */
-h2 {
-    font-size: 20dp;
-    margin-bottom: 14dp;
+/* Home screen: What's New above the buttons, as wide as both together. Its
+   frame fades from yellow at the top to orange at the bottom, or between two
+   shades of the background picture's colour (bar_colours.cpp). */
+#news {
+    position: absolute;
+    left: 40dp;
+    top: 84dp;
+    bottom: 136dp;
+    width: 526dp;
+    decorator: vertical-gradient(#ffc61a #f26a10);
 }
-/* Boxes placed with left and top get an explicit width: when the notes
-   need a scroll bar, RmlUi otherwise shrinks the box to its narrowest
-   word. They match the width inside the card (300dp). */
-#notes {
+#news.above-quote {
+    bottom: 184dp;
+}
+#news-inside {
+    position: absolute;
+    left: 5dp;
+    right: 5dp;
+    top: 5dp;
+    bottom: 5dp;
+    background-color: #1b171f;
+}
+#news h2 {
     position: absolute;
     left: 28dp;
-    top: 28dp;
-    width: 300dp;
-    bottom: 230dp;
+    top: 24dp;
+    width: 460dp;
+    height: 36dp;
+    line-height: 36dp;
+    font-size: 28dp;
+    white-space: nowrap;
+    overflow: hidden;
+}
+#news-date {
+    position: absolute;
+    left: 28dp;
+    top: 62dp;
+    width: 460dp;
+    font-size: 14dp;
+    color: #ffb52e;
+}
+#news-points {
+    position: absolute;
+    left: 18dp;
+    top: 94dp;
+    bottom: 70dp;
+    width: 484dp;
     overflow: hidden auto;
 }
-#notes scrollbarvertical, #rows scrollbarvertical {
+/* Lets the text fade out at the bottom of the list instead of cutting a line. */
+#news-fade {
+    position: absolute;
+    left: 18dp;
+    bottom: 70dp;
+    width: 464dp;
+    height: 30dp;
+    decorator: vertical-gradient(#1b171f00 #1b171f);
+    pointer-events: none;
+}
+/* Room for the last line to scroll clear of that. */
+#news-end {
+    height: 26dp;
+}
+.news-section {
+    width: 454dp;
+    box-sizing: border-box;
+    padding: 6dp 8dp 4dp 8dp;
+    border: 2dp #00000000;
+}
+.news-heading {
+    padding-bottom: 6dp;
+    font-size: 17dp;
+    color: #ffb52e;
+}
+.news-point {
+    position: relative;
+    padding: 0 0 8dp 20dp;
+    font-size: 14dp;
+    line-height: 20dp;
+}
+.bullet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 16dp;
+    font-size: 20dp;
+    color: #ffb52e;
+}
+#news-more {
+    position: absolute;
+    left: 16dp;
+    bottom: 14dp;
+    width: 484dp;
+    box-sizing: border-box;
+    height: 44dp;
+    line-height: 40dp;
+    padding: 0 10dp;
+    border: 2dp #00000000;
+    font-size: 15dp;
+    background-color: #ffffff0f;
+    cursor: pointer;
+}
+#news-more:hover {
+    background-color: #ffffff24;
+}
+/* Start Game and Quit, at the bottom left. */
+#quote {
+    position: absolute;
+    left: 40dp;
+    bottom: 128dp;
+    width: 520dp;
+    font-size: 17dp;
+    font-effect: shadow(0dp 2dp #000000b0);
+}
+#home-buttons {
+    position: absolute;
+    left: 40dp;
+    bottom: 40dp;
+    width: 560dp;
+}
+/* Both the same size. */
+#home-buttons .button {
+    display: inline-block;
+    width: 256dp;
+    height: 72dp;
+    line-height: 68dp;
+    margin: 0 14dp 0 0;
+    padding: 0;
+    border: 2dp #ffffff30;
+    border-radius: 14dp;
+    font-size: 32dp;
+}
+#play.button {
+    border-color: #ffd27a;
+    decorator: vertical-gradient(#ffc64f #ff9d1c);
+}
+#play.button:hover {
+    decorator: vertical-gradient(#ffd878 #ffb038);
+}
+#quit.button {
+    background-color: #17141cc0;
+}
+#quit.button:hover {
+    background-color: #3b3340e0;
+}
+
+#rows scrollbarvertical, #news-points scrollbarvertical {
     width: 6dp;
     margin-left: 6dp;
 }
-#notes scrollbarvertical sliderbar, #rows scrollbarvertical sliderbar {
+#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
 }
+/* The Release Notes tab. */
 #notes p {
-    font-size: 14dp;
-    color: #c9d3e6;
-    padding: 6dp 0 6dp 12dp;
-    border-left: 2dp #ffb52e;
-    margin-bottom: 8dp;
-}
-#menu {
-    position: absolute;
-    left: 28dp;
-    width: 300dp;
-    bottom: 28dp;
+    font-size: 15dp;
+    color: #d8d3d6;
+    padding: 8dp 12dp;
+    border: 2dp #00000000;
+    border-left-color: #ffb52e;
+    margin: 0 12dp 8dp 0;
 }
 
-/* The site buttons, bottom right of the home screen. */
-#links {
-    position: absolute;
-    right: 32dp;
-    bottom: 32dp;
-    width: 900dp;
-    text-align: right;
-}
-.button.link {
-    display: inline-block;
-    width: auto;
-    margin-left: 10dp;
-    padding: 9dp 18dp;
-    border-radius: 18dp;
-    font-size: 14dp;
-    background-color: #0b1220c8;
-    border: 1dp #ffffff30;
-}
-.button.link:hover {
-    background-color: #1a2740e0;
-    border-color: #ffb52e;
-}
-
-h1 {
-    font-size: 40dp;
-    margin-bottom: 14dp;
-}
 h3 {
     font-size: 19dp;
     font-weight: bold;
@@ -171,16 +369,16 @@ h3 {
     margin: 10dp 0 8dp 0;
 }
 #tabs {
-    display: block;
+    display: flex;
     background-color: #00000040;
     border-radius: 12dp;
     padding: 4dp;
-    margin-bottom: 18dp;
 }
 .tab {
-    display: inline-block;
-    width: 33.33%;
-    padding: 8dp 0;
+    flex: 1 1 auto;
+    white-space: nowrap;
+    font-size: 13.5dp;
+    padding: 9dp 3dp;
     border-radius: 9dp;
     text-align: center;
     font-weight: bold;
@@ -199,11 +397,15 @@ h3 {
     position: absolute;
     left: 28dp;
     width: 560dp;
-    top: 156dp;
-    bottom: 150dp;
+    top: 82dp;
+    bottom: 146dp;
     overflow: hidden auto;
 }
+/* Each row: the name on the left, its arrows or slider pinned to the right.
+   Both are placed exactly, so a long name or a wide font can never push the
+   control down onto the next row; a name too long for its space is cut off. */
 .row {
+    position: relative;
     height: 44dp;
     line-height: 44dp;
     padding: 0 8dp 0 16dp;
@@ -217,17 +419,37 @@ h3 {
     background-color: #ffffff1c;
 }
 .row-name {
-    float: left;
+    position: absolute;
+    left: 16dp;
+    right: 262dp;
+    top: 0;
+    height: 44dp;
+    overflow: hidden;
+    white-space: nowrap;
     font-weight: bold;
 }
-/* "(Experimental)" after a row's name: smaller, in amber. */
+/* "(Experimental)" on its own small line under a row's name, in amber. */
+.row-name.experimental {
+    top: 6dp;
+    line-height: 20dp;
+}
 .row-tag {
+    display: block;
     font-size: 12dp;
+    line-height: 14dp;
     color: #ffb52e;
 }
+/* A setting that does nothing with the others as they are now. */
+.row.greyed-out {
+    opacity: 0.4;
+}
+.row.greyed-out input.range, .row.greyed-out input.range sliderbar {
+    cursor: arrow;
+}
 .row-choice {
-    float: right;
-    margin-top: 4dp;
+    position: absolute;
+    right: 8dp;
+    top: 4dp;
     height: 32dp;
     line-height: 32dp;
     border-radius: 9dp;
@@ -239,10 +461,40 @@ h3 {
     text-align: center;
     cursor: pointer;
 }
+/* A row that opens something instead of changing it. */
+.row-button {
+    position: absolute;
+    right: 8dp;
+    top: 4dp;
+    width: 118dp;
+    height: 32dp;
+    line-height: 32dp;
+    border-radius: 9dp;
+    text-align: center;
+    background-color: #ffb52e;
+    color: #1d1300;
+    font-weight: bold;
+    cursor: pointer;
+}
+.row-button:hover {
+    background-color: #ffc85c;
+}
+/* The button a setting is about, beside its value. Button pictures are 5 wide by
+   4 high, as in the list of controls. */
+.value-icon {
+    width: 30dp;
+    height: 24dp;
+    margin-left: 10dp;
+    vertical-align: middle;
+}
 /* A slider: a track with a round handle, and the value beside it. */
 .row-slider {
-    float: right;
+    position: absolute;
+    right: 8dp;
+    top: 0;
     width: 250dp;
+    height: 44dp;
+    white-space: nowrap;
 }
 input.range {
     display: inline-block;
@@ -275,35 +527,117 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     text-align: right;
 }
 
-/* The Controls tab: a table of keys and controller buttons. */
+/* The Controls tab: a table of cells, each a key or controller button to
+   change. Placed exactly, like the rows of the other tabs. */
 .control {
-    height: 30dp;
+    position: relative;
+    height: 34dp;
     line-height: 30dp;
     margin-right: 12dp;
-    border-bottom: 1dp #ffffff14;
 }
 .control.heading {
     color: #ffb52e;
     font-weight: bold;
 }
-.control-action, .control-key, .control-pad {
-    display: inline-block;
+.control.heading .control-key, .control.heading .control-pad {
+    text-align: center;
 }
-.control-action {
-    width: 160dp;
+.control-name, .control-key, .control-pad {
+    position: absolute;
+    top: 0;
+    height: 30dp;
+    white-space: nowrap;
+    overflow: hidden;
+}
+/* The button's picture, on a lighter spot as many buttons are black. */
+.control-icon {
+    position: absolute;
+    left: 0;
+    top: 1dp;
+    width: 34dp;
+    height: 28dp;
+    line-height: 28dp;
+    border-radius: 9dp;
+    text-align: center;
+    background-color: #ffffff48;
+}
+.control-icon img {
+    height: 24dp;
+    width: 30dp;
+    vertical-align: middle;
+}
+/* The controller whose buttons are shown, between two arrows. */
+#profile {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 180dp;
+    box-sizing: border-box;
+    height: 30dp;
+    line-height: 26dp;
+    border: 2dp #00000000;
+    border-radius: 9dp;
+    background-color: #00000059;
+    white-space: nowrap;
+}
+#profile-name {
+    display: inline-block;
+    width: 112dp;
+    text-align: center;
+    color: #ffffff;
+    cursor: pointer;
+}
+.control-name {
+    left: 42dp;
+    width: 146dp;
+    font-weight: bold;
+}
+.control-pad {
+    left: 192dp;
+    width: 190dp;
 }
 .control-key {
-    width: 170dp;
+    left: 388dp;
+    width: 156dp;
+}
+.cell {
+    box-sizing: border-box;
+    padding: 0 26dp 0 10dp;
+    line-height: 26dp;
+    border-radius: 9dp;
+    border: 2dp #00000000;
+    background-color: #00000059;
+    cursor: pointer;
+}
+.cell:hover {
+    background-color: #ffffff24;
+}
+.cell.waiting {
+    border-color: #ffb52e;
+    color: #ffb52e;
+}
+.clear {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 24dp;
+    height: 26dp;
+    text-align: center;
+    color: #ffffff66;
+}
+.clear:hover {
+    color: #ffb52e;
 }
 
 /* The button chosen with keys or a controller. */
-.focused, .button.focused, .row.focused {
+.focused, .button.focused, .row.focused, .cell.focused, #profile.focused, .nav-tab.focused,
+.link.focused, #quit.button.focused, #news-more.focused, .news-section.focused, #notes p.focused {
     border: 2dp #ffb52e;
 }
 .row.focused {
     background-color: #ffffff24;
 }
-.button.main.focused {
+.button.main.focused, #play.button.focused {
     border-color: #ffffff;
 }
 #tabs.focused .tab.chosen {
@@ -328,26 +662,55 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     position: absolute;
     left: 28dp;
     width: 560dp;
-    bottom: 92dp;
-    font-size: 15dp;
+    bottom: 82dp;
+    height: 54dp;
+    line-height: 18dp;
+    overflow: hidden auto;
+    font-size: 13.5dp;
     color: #c9d3e6;
 }
 #settings-buttons {
     position: absolute;
     left: 28dp;
     width: 560dp;
-    bottom: 28dp;
+    bottom: 20dp;
+    display: flex;
+    justify-content: flex-end;
 }
+/* Three buttons across the card: Defaults, Save and a wider Play. Without
+   Defaults (Release Notes) the others keep their places. */
 #settings-buttons .button {
     display: inline-block;
-    font-size: 16dp;
-    white-space: nowrap;
-    width: 112dp;
+    flex: 0 0 auto;
+    width: 146dp;
+    height: 54dp;
+    padding: 12dp 4dp;
+    line-height: 30dp;
     margin-right: 12dp;
+    font-size: 24dp;
+    white-space: nowrap;
+    background-color: #ffffff1a;
+    border: 2dp #ffffff33;
+    border-radius: 14dp;
+}
+#settings-buttons .button:hover {
+    background-color: #ffffff30;
 }
 #settings-buttons .button.main {
-    width: 188dp;
+    width: 244dp;
     margin-right: 0;
+    color: #1d1300;
+    background-color: #ffb52e;
+    border-color: #ffd27a;
+}
+#settings-buttons .button.main:hover {
+    background-color: #ffc85c;
+}
+#settings-buttons .button.focused {
+    border-color: #ffb52e;
+}
+#settings-buttons .button.main.focused {
+    border-color: #ffffff;
 }
 /* Save stands out while there are changes to save. */
 #settings-buttons .button.unsaved {
@@ -355,8 +718,11 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     border-color: #ffb52e;
 }
 
-/* The disk part of the Game tab. */
-#disk-message {
+/* The textures part of the Graphics tab and the disk part of the Misc tab. */
+#disk {
+    margin-top: 28dp;
+}
+.import-message {
     font-weight: bold;
     margin-bottom: 16dp;
 }
@@ -380,16 +746,13 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     color: #c9d3e6;
 }
 
-/* An update offer, top right. */
+/* An update offer, above the notices. */
 #update {
-    position: absolute;
-    top: 160dp;
-    right: 48dp;
-    width: 320dp;
+    margin: 0 0 12dp 240dp;
     padding: 14dp 18dp;
-    background-color: #0b1220d0;
-    border-radius: 14dp;
-    text-align: right;
+    background-color: #1c222ee8;
+    border: 1dp #ffffff1c;
+    border-radius: 12dp;
 }
 #update-text {
     font-weight: bold;

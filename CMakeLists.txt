@@ -21,16 +21,27 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(RETRICKY_BUILD_TESTS "Build the unit tests" ON)
 option(RETRICKY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(RETRICKY_BUILD_GAME "Build the game from translated code (needs tools/lifter/lift.py to have run)" OFF)
+option(RETRICKY_BUILD_RELEASE_GAME "Build the game without any code from the disc, for releases (see game/CMakeLists.txt)" OFF)
 option(RETRICKY_BUILD_LAUNCHER "Build the launcher (downloads SDL3, RmlUi and FreeType)" OFF)
+option(RETRICKY_SELF_UPDATE "Let the launcher download and install new releases (for published releases only)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 
 add_subdirectory(runtime)
 add_subdirectory(settings)
+add_subdirectory(textures)
 add_subdirectory(tools)
 
-if(RETRICKY_BUILD_GAME)
+if(RETRICKY_BUILD_GAME AND RETRICKY_BUILD_RELEASE_GAME)
+    message(FATAL_ERROR "Choose RETRICKY_BUILD_GAME or RETRICKY_BUILD_RELEASE_GAME, not both")
+endif()
+
+if(RETRICKY_BUILD_GAME OR RETRICKY_BUILD_RELEASE_GAME OR RETRICKY_BUILD_LAUNCHER)
+    add_subdirectory(input)
+endif()
+
+if(RETRICKY_BUILD_GAME OR RETRICKY_BUILD_RELEASE_GAME)
     add_subdirectory(game)
 endif()
 

@@ -3,14 +3,16 @@
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 namespace retricky::launcher {
 
-RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer)
-    : renderer_(renderer),
+RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons)
+    : renderer_(renderer), icons_(icons),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -58,14 +60,36 @@ void RmlSdlRenderer::ReleaseGeometry(Rml::CompiledGeometryHandle handle) {
     delete reinterpret_cast<Geometry*>(handle);
 }
 
-Rml::TextureHandle RmlSdlRenderer::LoadTexture(Rml::Vector2i& size, const Rml::String& source) {
+// The icon in the middle of a picture that is 5 wide by 4 high, the shape of its
+// place beside a control, so that wide ones like L1 fit in there too.
+static SDL_Surface* inIconShape(SDL_Surface* icon) {
+    const int fifths = std::max((icon->w + 4) / 5, (icon->h + 3) / 4);
+    SDL_Surface* picture = SDL_CreateSurface(5 * fifths, 4 * fifths, SDL_PIXELFORMAT_RGBA32);
+    if (picture != nullptr) {
+        const SDL_Rect place{(picture->w - icon->w) / 2, (picture->h - icon->h) / 2, icon->w,
+                             icon->h};
+        SDL_SetSurfaceBlendMode(icon, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
+        SDL_BlitSurface(icon, nullptr, picture, &place);
+    }
+    return picture;
+}
+
+SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
+    constexpr std::string_view kIcon = "icon:";
+    const std::size_t slash = source.find('/');
+    if (source.rfind(kIcon, 0) == 0 && slash != Rml::String::npos) {
+        SDL_Surface* icon = icons_.picture(source.substr(kIcon.size(), slash - kIcon.size()),
+                                           source.substr(slash + 1));
+        return icon != nullptr ? inIconShape(icon) : nullptr;
+    }
+
     // Read through RmlUi's file interface, so paths work the same as for the
     // screens' own files.
     Rml::FileInterface* files = Rml::GetFileInterface();
     const Rml::FileHandle file = files->Open(source);
     if (!file) {
         Rml::Log::Message(Rml::Log::LT_WARNING, "Could not open the picture %s", source.c_str());
-        return {};
+        return nullptr;
     }
     const std::size_t length = files->Length(file);
     std::vector<Rml::byte> bytes(length);
@@ -77,6 +101,13 @@ Rml::TextureHandle RmlSdlRenderer::LoadTexture(Rml::Vector2i& size, const Rml::S
     if (!loaded) {
         Rml::Log::Message(Rml::Log::LT_WARNING, "Could not read the picture %s: %s", source.c_str(),
                           SDL_GetError());
+    }
+    return loaded;
+}
+
+Rml::TextureHandle RmlSdlRenderer::LoadTexture(Rml::Vector2i& size, const Rml::String& source) {
+    SDL_Surface* loaded = loadPicture(source);
+    if (!loaded) {
         return {};
     }
     SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);

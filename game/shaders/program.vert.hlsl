@@ -25,7 +25,7 @@ cbuffer Draw : register(b0, space1)
     uint programStart;     // Byte address of the first instruction.
     uint instructionCount;
     uint constantsStart;   // Byte address of the draw's 192 constants.
-    uint unused;
+    uint drawsPoints;      // 1 if the draw is a list of points (see pointCorner).
     float4 screen;         // The picture's width and height in game pixels, the
                            // margin left of the game's 640 x 480 (see pictureWidth),
                            // and how much to stretch the 3D scene (see sceneStretch).
@@ -340,17 +340,56 @@ void runProgram()
 
 // On wide screens the game squeezes its 3D scene into its 640 pixels (see
 // sceneStretch in game_window.h); this stretches it back out from the middle.
-// Menus and the HUD are drawn with w = 1 and keep their shape.
-float stretchedX(float x, float w)
+// Menus and the HUD are drawn with w = 1 and keep their shape. A corner of the
+// scene can have w = 1 too, but only so close to the camera that its depth is
+// below 0.
+float stretchedX(float x, float z, float w)
 {
-    if (w == 1.0) {
+    if (w == 1.0 && z >= 0.0) {
         return x;
     }
     return (x - 320.0) * screen.w + 320.0;
 }
 
-Output main(uint vertexNumber : SV_VertexID)
+// The distance to divide by, w, is exactly 0 for a corner level with the camera.
+// The program divides by it all the same: its reciprocal is at most kLargest.
+// Multiplying back by 0 would lose where the corner is, and graphics cards then
+// draw it in the middle of the screen: a long wedge for a single picture.
+// Multiplying by the smallest w that the reciprocal can stand for gives the
+// corner's place exactly.
+static const float kLargest = 1.884467e19; // As in runIlu, above.
+
+float wToMultiplyBy(float w)
 {
+    if (abs(w) >= 1.0 / kLargest) {
+        return w;
+    }
+    // The sign bit, as 0 and -0 are equal but have different reciprocals.
+    return (asuint(w) >> 31) != 0u ? -1.0 / kLargest : 1.0 / kLargest;
+}
+
+// A list of points (the falling snow and other particles) draws each point as
+// a square facing the screen, as wide as the program says, with texture 3
+// across it. The vertex number then names a corner of a square: 4 x the
+// point's own number, plus 1 for the right side and 2 for the bottom.
+static const float kWidestPoint = 64.0; // The most the Xbox's chip draws.
+
+float2 pointCorner(uint vertexNumber)
+{
+    return float2(vertexNumber & 1u, (vertexNumber >> 1u) & 1u);
+}
+
+// Moves a point's position to one of its corners. The scene is stretched
+// sideways on wide screens; points stay square.
+float2 movedToCorner(float2 position, float2 corner, float size)
+{
+    float shown = clamp(size, 0.0, kWidestPoint);
+    return position + (corner - 0.5) * float2(shown / screen.w, shown);
+}
+
+Output main(uint cornerNumber : SV_VertexID)
+{
+    uint vertexNumber = drawsPoints != 0u ? cornerNumber >> 2u : cornerNumber;
     for (uint i = 0u; i < 16u; ++i) {
         inputs[i] = readAttribute(i, vertexNumber);
     }
@@ -375,8 +414,13 @@ Output main(uint vertexNumber : SV_VertexID)
     // position it needs, so it can clip triangles that reach behind the camera
     // and keep textures and colours in perspective.
     float4 position = outputs[0];
-    float w = position.w;
-    float2 clip = float2((stretchedX(position.x, w) + screen.z) / screen.x * 2.0 - 1.0,
+    if (drawsPoints != 0u) {
+        float2 corner = pointCorner(cornerNumber);
+        position.xy = movedToCorner(position.xy, corner, outputs[6].x);
+        outputs[12] = float4(corner, 0, 1); // Texture 3.
+    }
+    float w = wToMultiplyBy(position.w);
+    float2 clip = float2((stretchedX(position.x, position.z, w) + screen.z) / screen.x * 2.0 - 1.0,
                          1.0 - position.y / screen.y * 2.0);
 
     Output output;

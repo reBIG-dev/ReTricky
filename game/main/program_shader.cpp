@@ -39,7 +39,7 @@ cbuffer Draw : register(b0, RETRICKY_DRAW_SPACE)
     uint programStart;
     uint instructionCount;
     uint constantsStart;
-    uint unused;
+    uint drawsPoints;
     float4 screen;
     float4 textureScaleU;
     float4 textureScaleV;
@@ -187,10 +187,12 @@ float4 readConstant(int index)
     return asfloat(frameData.Load4(constantsStart + uint(index) * 16u));
 }
 
+static const float kLargest = 1.884467e19;
+
 float4 reciprocalClamped(float x)
 {
     float reciprocal = 1.0 / x;
-    float size = clamp(abs(reciprocal), 5.42101e-20, 1.884467e19);
+    float size = clamp(abs(reciprocal), 5.42101e-20, kLargest);
     return ((asuint(reciprocal) >> 31) != 0u ? -size : size).xxxx;
 }
 
@@ -226,21 +228,49 @@ struct Registers
 
 constexpr const char* kEnd = R"(
 // The 3D scene is stretched across wide screens; see program.vert.hlsl.
-float stretchedX(float x, float w)
+float stretchedX(float x, float z, float w)
 {
-    if (w == 1.0) {
+    if (w == 1.0 && z >= 0.0) {
         return x;
     }
     return (x - 320.0) * screen.w + 320.0;
 }
 
-#ifndef RETRICKY_NO_ENTRY_POINT
-Output main(uint vertexNumber : SV_VertexID)
+// Keeps a corner level with the camera in its place; see program.vert.hlsl.
+float wToMultiplyBy(float w)
 {
-    Registers registers = runProgram(vertexNumber);
+    if (abs(w) >= 1.0 / kLargest) {
+        return w;
+    }
+    return (asuint(w) >> 31) != 0u ? -1.0 / kLargest : 1.0 / kLargest;
+}
+
+// Points are drawn as squares; see program.vert.hlsl.
+static const float kWidestPoint = 64.0;
+
+float2 pointCorner(uint vertexNumber)
+{
+    return float2(vertexNumber & 1u, (vertexNumber >> 1u) & 1u);
+}
+
+float2 movedToCorner(float2 position, float2 corner, float size)
+{
+    float shown = clamp(size, 0.0, kWidestPoint);
+    return position + (corner - 0.5) * float2(shown / screen.w, shown);
+}
+
+#ifndef RETRICKY_NO_ENTRY_POINT
+Output main(uint cornerNumber : SV_VertexID)
+{
+    Registers registers = runProgram(drawsPoints != 0u ? cornerNumber >> 2u : cornerNumber);
     float4 position = registers.outputs[0];
-    float w = position.w;
-    float2 clip = float2((stretchedX(position.x, w) + screen.z) / screen.x * 2.0 - 1.0,
+    if (drawsPoints != 0u) {
+        float2 corner = pointCorner(cornerNumber);
+        position.xy = movedToCorner(position.xy, corner, registers.outputs[6].x);
+        registers.outputs[12] = float4(corner, 0, 1); // Texture 3.
+    }
+    float w = wToMultiplyBy(position.w);
+    float2 clip = float2((stretchedX(position.x, position.z, w) + screen.z) / screen.x * 2.0 - 1.0,
                          1.0 - position.y / screen.y * 2.0);
 
     Output output;
@@ -469,12 +499,12 @@ std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
                     ", vertexNumber);\n";
         }
     }
-    // The temporaries start at zero. The zero comes from a uniform that is
-    // always 0 rather than from the number itself: otherwise the compiler
+    // The temporaries start at zero. The zero is worked out from a uniform
+    // rather than from the number itself: otherwise the compiler
     // works out sums on registers the program never wrote while compiling,
     // and its shortcuts there can turn -0 into 0 and flip the sign of an
     // infinity, where the processor and program.vert.hlsl would not.
-    text += "    float4 zero = asfloat(unused.xxxx); // unused is always 0.\n";
+    text += "    float4 zero = asfloat((drawsPoints >> 1u).xxxx); // drawsPoints is 0 or 1.\n";
     for (int temporary = 0; temporary < kTemporaryCount; ++temporary) {
         text += "    float4 r" + std::to_string(temporary) + " = zero;\n";
     }

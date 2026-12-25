@@ -189,6 +189,23 @@ void Updater::startInstalling() {
     worker_ = std::thread(&Updater::install, this);
 }
 
+void Updater::openLauncherAgain() {
+#ifdef _WIN32
+    const std::string program = (folder_ / "retricky-launcher.exe").string();
+#else
+    const std::string program = (folder_ / "retricky-launcher").string();
+#endif
+    const char* arguments[] = {program.c_str(), nullptr};
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, arguments);
+    SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+    SDL_Process* process = SDL_CreateProcessWithProperties(properties);
+    SDL_DestroyProperties(properties);
+    if (process) {
+        SDL_DestroyProcess(process);
+    }
+}
+
 std::string Updater::newVersion() const {
     const std::lock_guard<std::mutex> guard(lock_);
     return newVersion_;
@@ -208,20 +225,24 @@ void Updater::fail(const std::string& why) {
 }
 
 void Updater::check() {
-    // No answer (offline, or no release published yet) simply means no update.
+    // No answer means offline, or no release published yet.
     const std::optional<std::string> answer =
         runProgram({"curl", "--silent", "--fail", "--location", "--max-time", "20", "--header",
                     "Accept: application/vnd.github+json", "--header",
                     "User-Agent: ReTricky-launcher", kLatestReleaseAddress});
     if (!answer || answer->empty()) {
-        state_ = State::kUpToDate;
+        state_ = State::kUnknown;
         return;
     }
 
     std::size_t position = 0;
     const std::optional<std::string> tag = nextValue(*answer, "tag_name", position);
     const std::optional<core::Version> latest = tag ? parseVersion(*tag) : std::nullopt;
-    if (!latest || !isNewer(*latest, core::version())) {
+    if (!latest) {
+        state_ = State::kUnknown;
+        return;
+    }
+    if (!isNewer(*latest, core::version())) {
         state_ = State::kUpToDate;
         return;
     }
@@ -251,7 +272,7 @@ void Updater::check() {
             return;
         }
     }
-    state_ = State::kUpToDate;
+    state_ = State::kUnknown; // Newer, but with no download for this system.
 }
 
 void Updater::install() {

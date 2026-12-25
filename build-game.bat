@@ -75,10 +75,21 @@ if errorlevel 1 (
 )
 if exist build\windows-msvc-release\launcher\retricky-launcher.pdb copy /y build\windows-msvc-release\launcher\retricky-launcher.pdb dist\ >nul
 robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL /NJH /NJS /NP >nul
+rem The pictures of controllers and their buttons. Some can come from your own
+rem game discs, so do not share the dist folder (see assets\icons\README.md).
+robocopy assets\icons dist\icons /E /NFL /NDL /NJH /NJS /NP >nul
+rem ReTricky's own title picture, once there is one (docs\graphics\title-screen-picture.md).
+if not exist dist\title mkdir dist\title
+if exist assets\title\title-screen.png (
+    copy /y assets\title\title-screen.png dist\title\ >nul
+) else (
+    if exist dist\title\title-screen.png del dist\title\title-screen.png
+)
 if not exist dist\licences mkdir dist\licences
 copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\RmlUi.txt >nul
 copy /y build\windows-msvc-release\_deps\freetype-src\docs\FTL.TXT dist\licences\FreeType.txt >nul
 copy /y build\windows-msvc-release\_deps\sdl3-src\LICENSE.txt dist\licences\SDL3.txt >nul
+copy /y third_party\smaa\LICENSE.txt dist\licences\SMAA.txt >nul
 rem The launcher shows the latest changes in its Release Notes panel.
 git log -15 --format=%%s > dist\release-notes.txt 2>nul
 > dist\start-retricky.bat echo @echo off
@@ -93,18 +104,36 @@ git log -15 --format=%%s > dist\release-notes.txt 2>nul
 >> dist\start-retricky-16x9.bat echo cd /d "%%~dp0"
 >> dist\start-retricky-16x9.bat echo retricky.exe --game-data game-data --unlock-everything --aspect 16:9
 >> dist\start-retricky-16x9.bat echo if errorlevel 1 pause
+> dist\benchmark.bat echo @echo off
+>> dist\benchmark.bat echo cd /d "%%~dp0"
+>> dist\benchmark.bat echo echo The benchmark plays the game by itself for about five minutes, then opens
+>> dist\benchmark.bat echo echo its report. Leave the mouse, keyboard and controller alone until then.
+>> dist\benchmark.bat echo if exist benchmark-report.txt del benchmark-report.txt
+>> dist\benchmark.bat echo retricky.exe --game-data game-data --benchmark
+>> dist\benchmark.bat echo if errorlevel 1 pause
+>> dist\benchmark.bat echo if exist benchmark-report.txt start "" benchmark-report.txt
+> dist\save-original-pictures.bat echo @echo off
+>> dist\save-original-pictures.bat echo cd /d "%%~dp0"
+>> dist\save-original-pictures.bat echo echo Saving the pictures and letters of the game's menus and race HUD...
+>> dist\save-original-pictures.bat echo retricky.exe --game-data game-data --save-pictures
+>> dist\save-original-pictures.bat echo if errorlevel 1 pause
+>> dist\save-original-pictures.bat echo if exist user-data\pictures start "" user-data\pictures
 > dist\README.txt echo ReTricky
 >> dist\README.txt echo.
 >> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
 >> dist\README.txt echo game-data comes from your own disc: never share this folder.
 >> dist\README.txt echo Start ReTricky with retricky-launcher.exe: change the settings there and press
->> dist\README.txt echo Play Game. The settings are kept in user-data\game.toml.
+>> dist\README.txt echo Start Game. The settings are kept in user-data\game.toml.
 >> dist\README.txt echo start-retricky.bat starts the game without the launcher. Saves go into
 >> dist\README.txt echo user-data, logs into logs.
 >> dist\README.txt echo For testing, start-retricky-unlocked.bat starts it with every track, rider, outfit
 >> dist\README.txt echo and board unlocked. Your save is not changed.
 >> dist\README.txt echo start-retricky-16x9.bat does the same on a 16:9 screen. For another shape,
 >> dist\README.txt echo copy it and change 16:9 (21:9 and 32:9 work too).
+>> dist\README.txt echo benchmark.bat plays by itself for about five minutes and writes how fast each
+>> dist\README.txt echo setting is on this PC to benchmark-report.txt.
+>> dist\README.txt echo save-original-pictures.bat saves the pictures and letters of the menus and the
+>> dist\README.txt echo race HUD in user-data\pictures\originals, to draw your own from.
 >> dist\README.txt echo If Windows says VCRUNTIME140.dll is missing, install the Microsoft Visual C++
 >> dist\README.txt echo Redistributable (x64) from Microsoft.
 

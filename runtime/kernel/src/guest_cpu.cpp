@@ -92,6 +92,15 @@ void release() {
 }
 
 void yieldIfTimeSliceOver() {
+    // While another thread waits, this is called at every loop of the game's
+    // code, and asking for the time and the lock each time would slow the game
+    // down. Loops are short, so only one call in 16 looks. Only the thread
+    // that has the CPU gets here, so the count needs no lock.
+    constexpr std::uint32_t kLoopsPerLook = 16;
+    static std::uint32_t loops = 0;
+    if (++loops % kLoopsPerLook != 0) {
+        return;
+    }
     {
         std::lock_guard lock(g_mutex);
         const bool othersWaiting = g_nextTicket != g_nowServing + 1;

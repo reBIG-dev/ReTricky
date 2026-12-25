@@ -2,6 +2,7 @@
 
 #include "retricky/core/crash_handler.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -21,7 +22,7 @@ struct LogState {
     std::timed_mutex mutex;
     std::ofstream file;
     std::filesystem::path filePath;
-    LogLevel minimumLevel = LogLevel::Info;
+    std::atomic<LogLevel> minimumLevel = LogLevel::Info;
     std::deque<std::string> recentLines;
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 };
@@ -60,10 +61,10 @@ std::string timestamp(std::chrono::steady_clock::time_point start) {
 
 void logMessage(LogLevel level, std::string_view area, std::string_view message) {
     LogState& log = state();
-    std::lock_guard lock(log.mutex);
     if (level < log.minimumLevel) {
         return;
     }
+    std::lock_guard lock(log.mutex);
 
     std::string line = timestamp(log.start);
     line += " [";
@@ -117,9 +118,11 @@ std::filesystem::path logFilePath() {
 }
 
 void setMinimumLogLevel(LogLevel level) {
-    LogState& log = state();
-    std::lock_guard lock(log.mutex);
-    log.minimumLevel = level;
+    state().minimumLevel = level;
+}
+
+bool isLogged(LogLevel level) {
+    return level >= state().minimumLevel;
 }
 
 std::vector<std::string> recentLogLines() {

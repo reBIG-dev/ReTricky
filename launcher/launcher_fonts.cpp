@@ -1,6 +1,7 @@
 #include "launcher_fonts.h"
 
 #include <RmlUi/Core/Core.h>
+#include <RmlUi/Core/Log.h>
 
 #include <SDL3/SDL.h>
 
@@ -87,37 +88,62 @@ std::optional<std::string> namesIfReadable(const std::filesystem::path& path) {
 
 bool isFontFile(const std::filesystem::path& path) {
     const std::string type = squashed(path.extension().string());
-    return type == ".ttf" || type == ".otf";
+    return type == ".ttf" || type == ".otf" || type == ".ttc";
+}
+
+// What a font should be called. Each part lists the ways font makers write
+// it; "Eurostile Extended Bold" is also sold as "Eurostile LT Std Bold Ex2".
+using FontName = std::vector<std::vector<std::string>>;
+
+// How many parts of the name the text has, or -1 if it lacks the first part
+// (the font's own name, such as "eurostile").
+int partsFound(const std::string& text, const FontName& name) {
+    int found = 0;
+    for (const std::vector<std::string>& ways : name) {
+        const bool has = std::any_of(ways.begin(), ways.end(), [&text](const std::string& way) {
+            return text.find(way) != std::string::npos;
+        });
+        if (has) {
+            ++found;
+        } else if (found == 0) {
+            return -1;
+        }
+    }
+    return found;
 }
 
 // Finds a font: the theme folder's file (display.ttf and so on) if it is
 // there, otherwise an installed font whose file name or family and style
-// names hold all the words (such as "eurostile", "extended", "bold").
+// names have every part of the name. A near miss (such as "Eurostar Black
+// Extended") is not used: the stand-in font looks better than the wrong one.
+// Only files whose name holds the font's own name (such as "eurostile") are
+// opened.
 std::filesystem::path findFont(const std::filesystem::path& themeFolder,
-                               const std::string& themeName,
-                               const std::vector<std::string>& words) {
+                               const std::string& themeName, const FontName& name) {
     for (const char* type : {".ttf", ".otf"}) {
         const std::filesystem::path path = themeFolder / (themeName + type);
         if (std::filesystem::exists(path) && namesIfReadable(path)) {
             return path;
         }
     }
-    auto hasAllWords = [&words](const std::string& text) {
-        return std::all_of(words.begin(), words.end(), [&text](const std::string& word) {
-            return text.find(word) != std::string::npos;
-        });
-    };
+    const std::string& start = name.front().front();
     for (const std::filesystem::path& folder : fontFolders()) {
         std::error_code problem;
         for (const auto& entry : std::filesystem::directory_iterator(folder, problem)) {
             const std::filesystem::path& path = entry.path();
             const std::string fileName = squashed(path.stem().string());
-            // Only files named after the font's first word are opened.
-            if (!isFontFile(path) || fileName.find(words.front()) == std::string::npos) {
+            if (!isFontFile(path) || fileName.find(start) == std::string::npos) {
                 continue;
             }
             const std::optional<std::string> names = namesIfReadable(path);
-            if (names && (hasAllWords(fileName) || hasAllWords(*names))) {
+            if (!names) {
+                continue;
+            }
+            const int found = std::max(partsFound(fileName, name), partsFound(*names, name));
+            Rml::Log::Message(Rml::Log::LT_INFO, "Font %s (%s) has %d of %d parts of the name.",
+                              path.string().c_str(), names->c_str(), std::max(found, 0),
+                              static_cast<int>(name.size()));
+            if (found == static_cast<int>(name.size())) {
                 return path;
             }
         }
@@ -154,12 +180,14 @@ bool loadAsFamily(const std::filesystem::path& path, const std::string& family) 
 } // namespace
 
 std::string loadFonts(const std::filesystem::path& themeFolder) {
-    std::filesystem::path display = findFont(themeFolder, "display", {"bullet", "smallcaps"});
+    std::filesystem::path display = findFont(themeFolder, "display", {{"bullet"}, {"smallcaps"}});
     if (display.empty()) {
         display = findStandIn({"arialbi.ttf", "Arial Bold Italic.ttf",
                                "LiberationSans-BoldItalic.ttf", "DejaVuSans-BoldOblique.ttf"});
     }
-    std::filesystem::path body = findFont(themeFolder, "body", {"eurostile", "extended", "bold"});
+    std::filesystem::path body =
+        findFont(themeFolder, "body",
+                 {{"eurostile"}, {"extended", "ex2", "boldex", "bdex"}, {"bold", "bd"}});
     if (body.empty()) {
         body = findStandIn(
             {"arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf"});

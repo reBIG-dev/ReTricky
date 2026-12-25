@@ -30,7 +30,25 @@
       "displayName": "Windows, MSVC, optimised (for playing)",
       "description": "Optimised build with debug information. build-game.bat uses this one.",
       "inherits": "windows-msvc",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "/Zi /O2 /Ob2 /DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "/Zi /O2 /Ob2 /DNDEBUG",
+        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO": "/debug /INCREMENTAL:NO /OPT:REF"
+      }
+    },
+    {
+      "name": "windows-release",
+      "displayName": "Windows, MSVC, for a release",
+      "description": "The programs of a release, without any code from the disc. pack-release.bat uses this one. The C++ library is built in, so players need not install it.",
+      "inherits": "windows-msvc-release",
+      "cacheVariables": {
+        "RETRICKY_BUILD_TESTS": "OFF",
+        "RETRICKY_BUILD_RELEASE_GAME": "ON",
+        "RETRICKY_BUILD_LAUNCHER": "ON",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded",
+        "CMAKE_POLICY_DEFAULT_CMP0091": "NEW"
+      }
     },
     {
       "name": "windows-clang",
@@ -64,6 +82,7 @@
   "buildPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc" },
     { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" },
+    { "name": "windows-release", "configurePreset": "windows-release" },
     { "name": "windows-clang", "configurePreset": "windows-clang" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang", "configurePreset": "linux-clang" },

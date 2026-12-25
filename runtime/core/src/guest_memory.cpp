@@ -53,7 +53,7 @@ std::uint64_t roundUp(std::uint64_t value, std::uint64_t step) {
 
 } // namespace
 
-GuestMemory::GuestMemory() : committedPages_(kPageCount, false) {
+GuestMemory::GuestMemory() : committedPages_(kPageCount, 0) {
 #if defined(_WIN32)
     void* block = VirtualAlloc(nullptr, kAddressSpaceSize, MEM_RESERVE, PAGE_NOACCESS);
     if (block == nullptr) {
@@ -102,7 +102,7 @@ void GuestMemory::commit(std::uint32_t address, std::uint32_t size) {
                                " bytes at guest address " + hex32(address));
     }
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
-        committedPages_[pages.firstPage + page] = true;
+        committedPages_[pages.firstPage + page] = 1;
     }
 }
 
@@ -112,7 +112,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
     }
     const PageRange pages = pagesOf(address, size);
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
-        committedPages_[pages.firstPage + page] = false;
+        committedPages_[pages.firstPage + page] = 0;
     }
 #if defined(_WIN32)
     VirtualFree(base_ + pages.firstPage * kPageSize, pages.pageCount * kPageSize, MEM_DECOMMIT);
@@ -126,7 +126,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
         const std::uint64_t hostEnd = hostFirst + guestPagesPerHostPage;
         bool hostPageStillUsed = false;
         for (std::uint64_t other = hostFirst; other < hostEnd; ++other) {
-            hostPageStillUsed = hostPageStillUsed || committedPages_[other];
+            hostPageStillUsed = hostPageStillUsed || committedPages_[other] != 0;
         }
         const std::uint64_t rangeEnd = std::min(hostEnd, pages.firstPage + pages.pageCount);
         if (hostPageStillUsed) {
@@ -141,31 +141,22 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
 #endif
 }
 
-bool GuestMemory::isCommitted(std::uint32_t address) const {
-    return committedPages_[address / kPageSize];
-}
-
-bool GuestMemory::isRangeCommitted(std::uint32_t address, std::uint32_t size) const {
-    if (size == 0) {
-        return true;
-    }
+bool GuestMemory::arePagesCommitted(std::uint32_t address, std::uint32_t size) const {
     if (std::uint64_t(address) + size > kAddressSpaceSize) {
         return false;
     }
     const PageRange pages = pagesOf(address, size);
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
-        if (!committedPages_[pages.firstPage + page]) {
+        if (committedPages_[pages.firstPage + page] == 0) {
             return false;
         }
     }
     return true;
 }
 
-void GuestMemory::requireCommitted(std::uint32_t address, std::uint32_t size) const {
-    if (!isRangeCommitted(address, size)) {
-        throw GuestMemoryError("Guest memory at " + hex32(address) + " (" + std::to_string(size) +
-                               " bytes) is not committed");
-    }
+void GuestMemory::throwNotCommitted(std::uint32_t address, std::uint32_t size) {
+    throw GuestMemoryError("Guest memory at " + hex32(address) + " (" + std::to_string(size) +
+                           " bytes) is not committed");
 }
 
 std::uint8_t GuestMemory::read8(std::uint32_t address) const {
@@ -179,13 +170,6 @@ std::uint16_t GuestMemory::read16(std::uint32_t address) const {
     requireCommitted(address, 2);
     const auto* b = reinterpret_cast<const unsigned char*>(base_ + address);
     return static_cast<std::uint16_t>(b[0] | (b[1] << 8));
-}
-
-std::uint32_t GuestMemory::read32(std::uint32_t address) const {
-    requireCommitted(address, 4);
-    const auto* b = reinterpret_cast<const unsigned char*>(base_ + address);
-    return std::uint32_t(b[0]) | (std::uint32_t(b[1]) << 8) | (std::uint32_t(b[2]) << 16) |
-           (std::uint32_t(b[3]) << 24);
 }
 
 void GuestMemory::write8(std::uint32_t address, std::uint8_t value) {

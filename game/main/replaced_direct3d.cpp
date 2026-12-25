@@ -14,10 +14,26 @@
 // Functions that only do bookkeeping in memory (creating buffers and shaders,
 // setting deferred states) still run as translated from the game.
 
+#include "always_tricky.h"
+#include "button_prompts.h"
+#include "cheat_title.h"
+#include "content_hash.h"
+#include "controller_pictures.h"
+#include "controller_sheets.h"
 #include "game_call.h"
 #include "game_cheats.h"
+#include "game_input.h"
 #include "game_window.h"
+#include "hd_textures.h"
+#include "light_visibility.h"
+#include "own_pictures.h"
+#include "race_hud.h"
+#include "race_menus.h"
+#include "rider_stats.h"
+#include "screen_shape.h"
+#include "shoulder_grabs.h"
 #include "texture_decoder.h"
+#include "title_filler.h"
 #include "vertex_program.h"
 #include "xbox_texture.h"
 
@@ -34,11 +50,14 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <thread>
 #include <tuple>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -75,7 +94,7 @@ bool backBufferWritten = false; // Locked by the game since the last Present.
 
 // Logs the first call of each function that does nothing yet.
 void noteNotDrawnYet(const char* name) {
-    static std::set<std::string> seen;
+    static std::set<const char*> seen;
     if (seen.insert(name).second) {
         retricky::core::logInfo("direct3d", std::string(name) + " called (not drawn yet)");
     }
@@ -175,6 +194,9 @@ std::string hex(std::uint32_t value) {
     return text;
 }
 
+// Whether the game has drawn anything since the last Present or full Clear.
+bool drawnThisFrame = false;
+
 // Counts frames, so each texture's contents are checked at most once a frame.
 std::uint64_t presentCount = 0;
 
@@ -182,6 +204,9 @@ std::uint64_t presentCount = 0;
 // shaders and texture format), to work out how to draw them.
 void describeDraw(const char* name, std::uint32_t primitive, std::uint32_t startVertex,
                   std::uint32_t vertexCount, std::uint32_t indices) {
+    if (!retricky::core::isLogged(retricky::core::LogLevel::Debug)) {
+        return;
+    }
     auto& memory = GameCall::memory();
     const std::uint32_t textureFormat =
         state.textures[0] != 0 && memory.isRangeCommitted(state.textures[0], 20)
@@ -235,6 +260,7 @@ constexpr std::uint32_t kFloatOne = 0x3F800000;
 
 // Xbox primitive types.
 enum Primitive : std::uint32_t {
+    kPointList = 1,
     kTriangleList = 5,
     kTriangleStrip = 6,
     kTriangleFan = 7,
@@ -247,10 +273,14 @@ enum Primitive : std::uint32_t {
 struct TimeSpent {
     std::chrono::steady_clock::duration drawing{};  // Draw calls, textures included.
     std::chrono::steady_clock::duration textures{}; // Checking and decoding textures.
-    std::chrono::steady_clock::duration waiting{};  // Waiting for the next frame's time.
-    std::uint64_t gpuProgramDraws = 0;              // Vertex programs run on the GPU.
-    std::uint64_t processorProgramDraws = 0;        // Vertex programs run here.
-    std::uint64_t processorVertices = 0;            // Vertices those shaded.
+    // Reading the draw's settings (textures included) and handing a draw's
+    // copy to the GPU, both included in drawing.
+    std::chrono::steady_clock::duration settingUp{};
+    std::chrono::steady_clock::duration handingOver{};
+    std::chrono::steady_clock::duration waiting{}; // Waiting for the next frame's time.
+    std::uint64_t gpuProgramDraws = 0;             // Vertex programs run on the GPU.
+    std::uint64_t processorProgramDraws = 0;       // Vertex programs run here.
+    std::uint64_t processorVertices = 0;           // Vertices those shaded.
     // The longest time between two frames, from the end of one Present to
     // the start of the next: the game's own work plus drawing. Shows
     // stutters that the average hides (see endFrameTiming).
@@ -281,26 +311,38 @@ struct CachedTexture {
     std::uint64_t checkedAt = 0;
     std::uint64_t fullyCheckedAt = 0;
     std::shared_ptr<const game_window::TextureImage> image;
+    // The HD texture shown in its place, if there is one, as it was in the
+    // frame hdCheckedAt. hd_textures.h keeps it.
+    std::weak_ptr<const game_window::TextureImage> hdImage;
+    std::uint64_t hdCheckedAt = 0;
+    // For the pictures of the controller: which, and for which choice of
+    // controller they were made (see controller_pictures.h).
+    std::optional<controller_pictures::Sheet> sheet;
+    std::uint32_t controllerChoice = 0;
 };
-std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>, CachedTexture> textureCache;
+
+// What tells textures apart: where the picture is in memory, its format and
+// its size, as the texture's header gives them.
+struct TextureKey {
+    std::uint32_t data = 0;
+    std::uint32_t format = 0;
+    std::uint32_t size = 0;
+
+    bool operator==(const TextureKey&) const = default;
+};
+struct TextureKeyHash {
+    std::size_t operator()(const TextureKey& key) const {
+        constexpr std::uint64_t kMixer = 0x9E3779B97F4A7C15ull;
+        std::uint64_t hash = (std::uint64_t{key.data} << 32 | key.format) * kMixer;
+        hash = (hash ^ (hash >> 32) ^ key.size) * kMixer;
+        return static_cast<std::size_t>(hash ^ (hash >> 32));
+    }
+};
+std::unordered_map<TextureKey, CachedTexture, TextureKeyHash> textureCache;
 
 // Textures decoded so far, and how many of them had mip levels, for the log.
 std::uint64_t texturesDecoded = 0;
 std::uint64_t texturesWithMipLevels = 0;
-
-std::uint64_t hashBytes(std::span<const std::uint8_t> bytes) {
-    std::uint64_t hash = 0xCBF29CE484222325ull; // FNV-1a, 8 bytes at a time.
-    std::size_t position = 0;
-    for (; position + 8 <= bytes.size(); position += 8) {
-        std::uint64_t word;
-        std::memcpy(&word, bytes.data() + position, sizeof(word));
-        hash = (hash ^ word) * 0x100000001B3ull;
-    }
-    for (; position < bytes.size(); ++position) {
-        hash = (hash ^ bytes[position]) * 0x100000001B3ull;
-    }
-    return hash;
-}
 
 // A quick check for a changed texture: hashes 256 small pieces spread
 // evenly over it, instead of every byte.
@@ -308,7 +350,7 @@ std::uint64_t hashSamples(std::span<const std::uint8_t> bytes) {
     constexpr std::size_t kSamples = 256;
     constexpr std::size_t kSampleSize = 8;
     if (bytes.size() <= kSamples * kSampleSize * 2) {
-        return hashBytes(bytes);
+        return hashOfContents(bytes);
     }
     std::uint64_t hash = 0xCBF29CE484222325ull;
     const std::size_t gap = (bytes.size() - kSampleSize) / (kSamples - 1);
@@ -387,9 +429,14 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     // one sees a change, or once every kFullCheckFrames frames.
     const std::uint64_t samples = hashSamples(content);
     const bool fullCheckDue = presentCount >= cached.fullyCheckedAt + kFullCheckFrames;
-    if (!cached.image || samples != cached.samplesHash || fullCheckDue) {
-        const std::uint64_t hash = hashBytes(content);
-        if (!cached.image || hash != cached.contentHash) {
+    const std::uint32_t controllerChoice = controller_pictures::choice();
+    const bool otherController = cached.sheet && cached.controllerChoice != controllerChoice;
+    if (!cached.image || samples != cached.samplesHash || fullCheckDue || otherController) {
+        const std::uint64_t hash = hashOfContents(content);
+        if (!cached.image || hash != cached.contentHash || otherController) {
+            cached.sheet = controller_pictures::sheetWithHash(hash);
+            cached.controllerChoice = controllerChoice;
+            const bool redraw = cached.sheet && controller_pictures::isRedrawn(*cached.sheet);
             // Decoded on another thread (see texture_decoder.h), from a copy,
             // as the game may change its texture before then. The window
             // waits for the pixels when it first uploads the image.
@@ -409,7 +456,11 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
                 }
                 reportSlowDecode(description, std::chrono::steady_clock::now() - decodeStart);
             });
-            cached.image = std::move(image);
+            if (redraw) {
+                cached.image = controller_sheets::redrawn(*cached.sheet, image);
+            } else {
+                cached.image = std::move(image);
+            }
             cached.description = found;
             cached.contentHash = hash;
         }
@@ -418,6 +469,24 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
     }
     cached.checkedAt = presentCount;
     return cached.image;
+}
+
+// What is known about a texture already drawn with (see textureImage), or null.
+CachedTexture* cachedTexture(std::uint32_t texture) {
+    auto& memory = GameCall::memory();
+    if (texture == 0 || !memory.isRangeCommitted(texture, 20)) {
+        return nullptr;
+    }
+    const std::uint32_t data = memory.read32(texture + 4) | 0x80000000u;
+    const auto found =
+        textureCache.find({data, memory.read32(texture + 12), memory.read32(texture + 16)});
+    return found != textureCache.end() ? &found->second : nullptr;
+}
+
+// The hash of all of its contents, or 0.
+std::uint64_t textureContentHash(std::uint32_t texture) {
+    const CachedTexture* cached = cachedTexture(texture);
+    return cached != nullptr ? cached->contentHash : 0;
 }
 
 float readFloat(std::uint32_t address) {
@@ -497,6 +566,7 @@ std::shared_ptr<const game_window::PixelShader> currentPixelShader() {
 // What a draw is drawn with: the textures of all four stages, the pixel
 // shader and the depth test. Linear textures are addressed in texels rather
 // than 0 to 1, so their texture coordinates are scaled by uScale and vScale.
+// Swizzled and compressed (DXT) textures are addressed 0 to 1 as usual.
 struct DrawSetup {
     game_window::DrawSettings settings;
     float uScale[kTextureStages] = {1, 1, 1, 1};
@@ -653,17 +723,51 @@ game_window::TextureSampling textureSampling(std::uint32_t stage) {
     return sampling;
 }
 
+// The HD texture for the game's (see hd_textures.h), or null if there is none.
+std::shared_ptr<const game_window::TextureImage> hdTexture(std::uint32_t texture) {
+    CachedTexture* cached = cachedTexture(texture);
+    if (cached == nullptr || cached->sheet) {
+        return nullptr;
+    }
+    if (cached->hdCheckedAt != presentCount) {
+        cached->hdCheckedAt = presentCount;
+        cached->hdImage = hd_textures::replacementFor(cached->contentHash);
+    }
+    return cached->hdImage.lock();
+}
+
 DrawSetup currentDrawSetup() {
+    const bool hdTextures = game_window::hdTextures();
     DrawSetup setup;
     for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+        if (state.textures[stage] != 0 && state.textures[stage] == backBuffer) {
+            // The game asked for its front buffer (GetBackBuffer -1), the
+            // picture last shown, as a texture: a linear 640 x 480 one, read
+            // in pixels. The window supplies its own copy of that picture.
+            setup.settings.previousPicture[stage] = true;
+            setup.uScale[stage] = 1.0f / static_cast<float>(kScreenWidth);
+            setup.vScale[stage] = 1.0f / static_cast<float>(kScreenHeight);
+            setup.settings.sampling[stage] = textureSampling(stage);
+            continue;
+        }
         xbox_texture::Description description;
         setup.settings.textures[stage] = textureImage(state.textures[stage], description);
-        if (setup.settings.textures[stage] && !description.swizzled) {
+        if (setup.settings.textures[stage] && !description.swizzled && !description.compressed) {
             setup.uScale[stage] = 1.0f / static_cast<float>(description.width);
             setup.vScale[stage] = 1.0f / static_cast<float>(description.height);
         }
         if (setup.settings.textures[stage]) {
             setup.settings.sampling[stage] = textureSampling(stage);
+            if (hdTextures) {
+                if (auto hd = hdTexture(state.textures[stage])) {
+                    setup.settings.textures[stage] = std::move(hd);
+                    // The game's own may have no smaller levels. Shown smaller
+                    // than it is, an HD texture would flicker without them.
+                    std::uint32_t& mipFilter = setup.settings.sampling[stage].mipFilter;
+                    mipFilter =
+                        std::max<std::uint32_t>(mipFilter, game_window::TextureSampling::kLinear);
+                }
+            }
         }
     }
     setup.settings.pixelShader = currentPixelShader();
@@ -672,16 +776,25 @@ DrawSetup currentDrawSetup() {
     return setup;
 }
 
-// Turns the vertex numbers of one draw into a list of triangles, three
-// numbers each, in order (which the caller keeps, so its memory is reused).
-void triangleOrder(std::uint32_t primitive, std::uint32_t count,
-                   std::vector<std::uint32_t>& order) {
-    order.clear();
-    order.reserve(3 * static_cast<std::size_t>(count));
-    auto add = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c) {
-        order.push_back(a);
-        order.push_back(b);
-        order.push_back(c);
+// Lists one draw's triangles in numbers, three vertex numbers each. vertexAt
+// gives the vertex number for a position in the draw. Triangles with no area
+// (two corners the same vertex), which strips use to join pieces, are left
+// out. The caller keeps numbers from draw to draw, so its memory is reused.
+template <typename VertexNumber>
+void listTriangles(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt,
+                   std::vector<std::uint32_t>& numbers) {
+    // Room for the most there can be, cut to what was written at the end:
+    // growing the list number by number is slow with this many.
+    numbers.resize(3 * static_cast<std::size_t>(count));
+    std::uint32_t* next = numbers.data();
+    auto add = [&](std::uint32_t first, std::uint32_t second, std::uint32_t third) {
+        const std::uint32_t a = vertexAt(first);
+        const std::uint32_t b = vertexAt(second);
+        const std::uint32_t c = vertexAt(third);
+        next[0] = a;
+        next[1] = b;
+        next[2] = c;
+        next += a != b && b != c && a != c ? 3 : 0;
     };
     switch (primitive) {
     case kTriangleList:
@@ -719,6 +832,7 @@ void triangleOrder(std::uint32_t primitive, std::uint32_t count,
     default:
         break;
     }
+    numbers.resize(static_cast<std::size_t>(next - numbers.data()));
 }
 
 // ---- Logging flat draws, to work out the HUD's layout ----
@@ -756,7 +870,7 @@ bool looksLikeNewScreen(int drawCalls, int drawCallsBefore) {
 
 // Called at each Present: ends the logged frame, and picks the next one.
 void startOrEndFlatDrawLog() {
-    if (!game_window::logFlatDraws()) {
+    if (!game_window::logFlatDraws() && !game_window::logSceneDraws()) {
         return;
     }
     if (flatDrawLog.thisFrame) {
@@ -812,7 +926,7 @@ std::string codeAddressesOnStack() {
 
 // Logs one flat draw of the logged frame, given its corners on the screen.
 void logFlatDraw(const char* kind, const std::vector<game_window::Vertex>& corners) {
-    if (!flatDrawLog.thisFrame || corners.empty() ||
+    if (!flatDrawLog.thisFrame || !game_window::logFlatDraws() || corners.empty() ||
         flatDrawLog.drawsLogged >= kMostFlatDrawsLoggedPerFrame) {
         return;
     }
@@ -837,6 +951,85 @@ void logFlatDraw(const char* kind, const std::vector<game_window::Vertex>& corne
     retricky::core::logInfo("direct3d", line + codeAddressesOnStack());
 }
 
+// ---- Logging 3D draws, to find the snow, the weather and the baked light ----
+//
+// With --log-scene-draws, every draw of a vertex program in the logged frame
+// (see startOrEndFlatDrawLog) is logged: its shaders, the textures of each
+// stage and how they are sampled, and how it is blended. Each pixel shader's
+// settings are logged once, the first time it is seen.
+
+constexpr int kMostSceneDrawsLoggedPerFrame = 3000;
+int sceneDrawsLogged = 0;
+std::uint64_t sceneDrawsFrame = 0;
+std::set<std::uint32_t> pixelShadersLogged;
+
+// One texture stage of a draw for the log, such as
+// " t1 803A1000 256x256 format 12 levels 9 wrap/wrap linear/linear/linear",
+// or nothing for a stage with no texture.
+std::string textureStageForLog(std::uint32_t stage, const DrawSetup& setup) {
+    const std::uint32_t texture = state.textures[stage];
+    if (texture == 0 || !setup.settings.textures[stage]) {
+        return "";
+    }
+    xbox_texture::Description description;
+    textureImage(texture, description);
+    const game_window::TextureSampling& sampling = setup.settings.sampling[stage];
+    char text[160];
+    std::snprintf(text, sizeof(text),
+                  " t%u %08X %ux%u format %u%s levels %u address %u/%u filter %u/%u/%u "
+                  "bias %.2f",
+                  stage, texture, description.width, description.height, description.colourFormat,
+                  description.swizzled ? " swizzled" : "", description.levels, sampling.addressU,
+                  sampling.addressV, sampling.magnifyFilter, sampling.minifyFilter,
+                  sampling.mipFilter, static_cast<double>(sampling.mipLevelBias));
+    return text;
+}
+
+// Logs the 60 words of a pixel shader's settings, once per pixel shader.
+void logPixelShaderOnce(const game_window::PixelShader& shader) {
+    if (!pixelShadersLogged.insert(state.pixelShader).second) {
+        return;
+    }
+    std::string words;
+    for (std::uint32_t word : shader.definition) {
+        words += " " + hex(word);
+    }
+    retricky::core::logInfo("direct3d", "Pixel shader " + hex(state.pixelShader) + ":" + words);
+}
+
+void logSceneDraw(const DrawSetup& setup, std::size_t corners, const std::string& inputs) {
+    if (!flatDrawLog.thisFrame || !game_window::logSceneDraws()) {
+        return;
+    }
+    if (sceneDrawsFrame != presentCount) {
+        sceneDrawsFrame = presentCount;
+        sceneDrawsLogged = 0;
+    }
+    if (sceneDrawsLogged >= kMostSceneDrawsLoggedPerFrame) {
+        return;
+    }
+    ++sceneDrawsLogged;
+    if (setup.settings.pixelShader) {
+        logPixelShaderOnce(*setup.settings.pixelShader);
+    }
+    const game_window::RenderStates& states = setup.settings.states;
+    char line[200];
+    std::snprintf(line, sizeof(line),
+                  "Scene draw %d: %zu corners, vertex shader %08X, pixel shader %08X, blend %s "
+                  "%X/%X, depth write %s, alpha test %s %X, stencil %s, fog %u",
+                  sceneDrawsLogged, corners, state.vertexShader, state.pixelShader,
+                  states.blend ? "on" : "off", states.blendSource, states.blendDestination,
+                  states.depthWrite ? "on" : "off", states.alphaTest ? "on" : "off",
+                  states.alphaReference, states.stencilTest ? "on" : "off",
+                  setup.settings.fog.mode);
+    std::string text = line;
+    for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+        text += textureStageForLog(stage, setup);
+    }
+    retricky::core::logInfo("direct3d",
+                            text + ", inputs" + inputs + ", from" + codeAddressesOnStack());
+}
+
 // Draws vertices from stream 0 if they are screen-space vertices, and
 // returns whether it did. Used for draws with a fixed vertex format (an even
 // vertex shader handle). vertexAt maps a position in the draw to a vertex
@@ -856,11 +1049,12 @@ bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumb
 
     DrawSetup setup = currentDrawSetup();
     setup.settings.fog = {}; // Screen-space vertices carry no fog distance.
-    static std::vector<std::uint32_t> order;
-    triangleOrder(primitive, count, order);
+    static std::vector<std::uint32_t> numbers;
+    listTriangles(primitive, count, vertexAt, numbers);
     std::vector<game_window::Vertex> triangles;
-    for (std::uint32_t index : order) {
-        const std::uint32_t address = base + vertexAt(index) * stride;
+    triangles.reserve(numbers.size());
+    for (std::uint32_t number : numbers) {
+        const std::uint32_t address = base + number * stride;
         if (!memory.isRangeCommitted(address, stride)) {
             return true;
         }
@@ -1019,6 +1213,9 @@ struct ShadedVertex {
     // A vertex behind the camera (w not above 0) cannot be drawn yet: that
     // needs clipping.
     bool inFront = false;
+    // How wide a point drawn at this vertex is, in game pixels (point lists
+    // only).
+    float pointSize = 0;
 };
 
 // What an output register holds if the program does not write it.
@@ -1049,6 +1246,7 @@ ShadedVertex finishVertex(const vertex_program::Outputs& outputs, const DrawSetu
         vertex.texture[stage] = {coordinates.x * setup.uScale[stage],
                                  coordinates.y * setup.vScale[stage], coordinates.z, coordinates.w};
     }
+    shaded.pointSize = outputs[vertex_program::kPointSize].x;
     shaded.inFront = position.w > 0.0f && std::isfinite(position.x) && std::isfinite(position.y);
     return shaded;
 }
@@ -1085,7 +1283,7 @@ ShadedVertex finishGroupVertex(const vertex_program::GroupOutputs& outputs, std:
     vertex_program::Outputs vertexOutputs;
     for (std::size_t output :
          {std::size_t{vertex_program::kPosition}, std::size_t{vertex_program::kDiffuse},
-          std::size_t{vertex_program::kSpecular}}) {
+          std::size_t{vertex_program::kSpecular}, std::size_t{vertex_program::kPointSize}}) {
         vertexOutputs[output] = getLane(outputs[output], lane);
     }
     for (std::size_t stage = 0; stage < kTextureStages; ++stage) {
@@ -1095,20 +1293,52 @@ ShadedVertex finishGroupVertex(const vertex_program::GroupOutputs& outputs, std:
     return finishVertex(vertexOutputs, setup);
 }
 
+// ---- Points ----
+//
+// The game draws its falling snow and other particles as lists of points. The
+// graphics chip draws each point as a square facing the screen, as wide as the
+// vertex program says, with texture 3 across it. PC graphics cards have no
+// such points, so ReTricky draws two triangles for each one.
+
+// Adds the square for one point to triangles.
+void addPoint(const ShadedVertex& point, std::vector<game_window::Vertex>& triangles) {
+    constexpr float kWidestPoint = 64.0f;  // The most the graphics chip draws.
+    constexpr std::size_t kPointStage = 3; // The only stage that gets a point's coordinates.
+    if (!point.inFront || !(point.pointSize > 0.0f)) {
+        return;
+    }
+    const float halfHeight = std::min(point.pointSize, kWidestPoint) / 2;
+    // The scene is stretched sideways on wide screens; points stay square.
+    const float halfWidth = halfHeight / game_window::sceneStretch();
+    auto corner = [&](float u, float v) {
+        game_window::Vertex vertex = point.vertex;
+        vertex.x += (2 * u - 1) * halfWidth;
+        vertex.y += (2 * v - 1) * halfHeight;
+        vertex.texture[kPointStage] = {u, v, 0, 1};
+        return vertex;
+    };
+    const game_window::Vertex topLeft = corner(0, 0);
+    const game_window::Vertex topRight = corner(1, 0);
+    const game_window::Vertex bottomRight = corner(1, 1);
+    const game_window::Vertex bottomLeft = corner(0, 1);
+    triangles.insert(triangles.end(),
+                     {topLeft, topRight, bottomRight, topLeft, bottomRight, bottomLeft});
+}
+
 // ---- Visibility tests ----
 //
-// The game draws a small quad where the sun is, between BeginVisibilityTest
-// and EndVisibilityTest, then asks with GetVisibilityTestResult how many of
-// its pixels were drawn, to fade the sun's glare. On the Xbox the graphics
-// chip counted them.
+// The game draws a small quad where the sun, a flare or a lamp is, between
+// BeginVisibilityTest and EndVisibilityTest, then asks with
+// GetVisibilityTestResult how many of its pixels were drawn, to fade its
+// glare. On the Xbox the graphics chip counted them.
 //
 // ReTricky gives each test a serial number and marks the quad's draws with
 // it (game_window::VisibilityTest). The window then counts the pixels of
 // those draws that pass the depth test, so that the sun hides behind what is
-// drawn in front of it, and hands the count back a frame or two later
-// (game_window::visibilityTestPixels). Until a count is back, and where the
-// GPU can't count (the software drawer, or a draw whose program runs on the
-// processor), the result is the quad's area on the screen, worked out here.
+// drawn in front of it, and hands the count back some frames later
+// (game_window::visibilityTestPixels). Until then the light counts as much in
+// view as it was before (light_visibility.h). Where the GPU can't count, the
+// result is the quad's area on the screen, worked out here.
 
 struct VisibilityTest {
     bool open = false;        // Between BeginVisibilityTest and EndVisibilityTest.
@@ -1120,14 +1350,11 @@ struct VisibilityTest {
 VisibilityTest visibilityTest;
 std::uint32_t lastVisibilityTestSerial = 0;
 
-// A finished test, kept under the number the game gave it.
-struct FinishedVisibilityTest {
-    std::uint32_t serial = 0;
-    std::uint32_t pixelsOnScreen = 0; // Without checking the depth.
-};
-// The last few tests of each of the game's numbers, newest last.
-constexpr std::size_t kTestsKeptPerNumber = 4;
-std::map<std::uint32_t, std::vector<FinishedVisibilityTest>> visibilityResults;
+LightVisibility lightVisibility;
+
+// Where the GPU can't count: the area of the newest test under each of the
+// game's numbers.
+std::map<std::uint32_t, std::uint32_t> visibilityTestAreas;
 
 struct ScreenPoint {
     float x;
@@ -1208,6 +1435,29 @@ struct ProgramInputs {
     const std::vector<std::uint32_t>& streamStart;
 };
 
+// A draw's vertex inputs for the scene draw log, such as " v0 32 s0+0 v9 22
+// s0+12": for each input read from a stream, its format (number type in the
+// low digit, component count in the high one), stream and offset, and then
+// each stream's stride.
+std::string inputsForLog(const ProgramInputs& draw) {
+    std::string text;
+    char part[48];
+    for (std::uint32_t i = 0; i < draw.attributes.size(); ++i) {
+        const Attribute& attribute = draw.attributes[i];
+        if (attribute.components == 0) {
+            continue;
+        }
+        std::snprintf(part, sizeof(part), " v%u %X%X s%u+%u", i, attribute.components,
+                      attribute.type, attribute.stream, attribute.offset);
+        text += part;
+    }
+    for (std::size_t i = 0; i < draw.streams.size(); ++i) {
+        std::snprintf(part, sizeof(part), " stride%zu %u", i, draw.streams[i].stride);
+        text += part;
+    }
+    return text;
+}
+
 // Runs a program on the processor for one vertex, by its number.
 ShadedVertex shadeVertexNumber(const vertex_program::Program& program, const ProgramInputs& draw,
                                std::uint32_t number, vertex_program::Constants& constants,
@@ -1230,7 +1480,7 @@ ShadedVertex shadeVertexNumber(const vertex_program::Program& program, const Pro
 // processor and logs the draw if it is flat: every vertex with w = 1.
 void logProgramDrawIfFlat(const vertex_program::Program& program, const ProgramInputs& draw,
                           const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
-    if (!flatDrawLog.thisFrame) {
+    if (!flatDrawLog.thisFrame || !game_window::logFlatDraws()) {
         return;
     }
     vertex_program::Constants constants = state.constants;
@@ -1244,6 +1494,20 @@ void logProgramDrawIfFlat(const vertex_program::Program& program, const ProgramI
         corners.push_back(shaded.vertex);
     }
     logFlatDraw("vertex program", corners);
+}
+
+// The colours the program gives a draw's first corner (diffuse and
+// specular, as AARRGGBB), for the scene log: the pixel shaders read them
+// as V0 and V1.
+std::string firstCornerColoursForLog(const vertex_program::Program& program,
+                                     const ProgramInputs& draw, std::uint32_t number,
+                                     const DrawSetup& setup) {
+    vertex_program::Constants constants = state.constants;
+    const ShadedVertex shaded = shadeVertexNumber(program, draw, number, constants, setup);
+    char text[64];
+    std::snprintf(text, sizeof(text), ", first corner diffuse %08X specular %08X",
+                  shaded.vertex.colour, shaded.vertex.specular);
+    return text;
 }
 
 // Runs a draw's program on the processor (visibility test quads are only a
@@ -1289,97 +1553,135 @@ struct GpuDraw {
     const std::vector<Stream>& streams;
     const std::vector<std::uint32_t>& streamStart;
     const DrawSetup& setup;
+    bool points;
+    bool letterOrPicture; // Drawn by the game's 2D drawing code.
+    bool mist;
 };
+
+// The 2D drawing code also draws things in the world: the tracks in the snow,
+// the spray and the streaks behind spinning boards. Their distance from the
+// camera (the last row of the matrix in inputs 11 to 14 of the program)
+// depends on where they are; that of the menus and the HUD does not.
+bool isInTheWorld(const game_window::ProgramDraw& draw) {
+    constexpr std::size_t kDistanceRow = 14;
+    const game_window::ProgramDraw::Attribute& row = draw.attributes[kDistanceRow];
+    return row.components == 0 &&
+           (row.value[0] != 0.0f || row.value[1] != 0.0f || row.value[2] != 0.0f);
+}
+
+// Adds the corners of the two triangles that draw each point as a square, as
+// program.vert.hlsl numbers them: 4 x the point's vertex number, plus 1 for
+// the right side and 2 for the bottom.
+void addPointCorners(const std::vector<std::uint32_t>& points,
+                     std::vector<std::uint32_t>& corners) {
+    corners.reserve(corners.size() + 6 * points.size());
+    for (const std::uint32_t point : points) {
+        const std::uint32_t topLeft = 4 * point;
+        const std::uint32_t topRight = topLeft + 1;
+        const std::uint32_t bottomLeft = topLeft + 2;
+        const std::uint32_t bottomRight = topLeft + 3;
+        corners.insert(corners.end(),
+                       {topLeft, topRight, bottomRight, topLeft, bottomRight, bottomLeft});
+    }
+}
+
+// See ProgramDraw::object. The same vertices drawn with the same program are
+// the same object.
+std::uint64_t objectNumber(const GpuDraw& gpu, std::size_t corners, std::uint32_t lowest) {
+    std::uint64_t number = reinterpret_cast<std::uintptr_t>(gpu.instructions.get());
+    auto add = [&number](std::uint64_t value) {
+        number = (number ^ value) * 0x100000001B3u; // As in the FNV hash.
+        number ^= number >> 32;
+    };
+    for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
+        add(gpu.streamStart[i] + lowest * gpu.streams[i].stride);
+    }
+    add(corners);
+    return number;
+}
 
 // Hands a draw to the GPU: a copy of the vertex data it uses, the triangles'
 // vertex numbers and everything the program reads. numbers holds three
-// vertex numbers per triangle, all from lowest to highest, already checked to
-// be in memory.
+// vertex numbers per triangle, or one per point, all from lowest to highest.
 void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, std::uint32_t lowest,
                std::uint32_t highest) {
     auto& memory = GameCall::memory();
-    auto draw = std::make_shared<game_window::ProgramDraw>();
-    draw->instructions = gpu.instructions;
-    draw->constants = sharedConstants();
+    game_window::ProgramDrawData& data = game_window::programDrawData();
+    game_window::ProgramDraw draw;
+    draw.instructions = gpu.instructions;
+    draw.constants = sharedConstants();
+    draw.points = gpu.points;
+    draw.object = objectNumber(gpu, numbers.size(), lowest);
+    draw.firstVertexByte = static_cast<std::uint32_t>(data.vertexData.size());
+    draw.lowestVertex = lowest;
+    draw.vertexCount = highest - lowest + 1;
     for (std::size_t stage = 0; stage < kTextureStages; ++stage) {
-        draw->textureScaleU[stage] = gpu.setup.uScale[stage];
-        draw->textureScaleV[stage] = gpu.setup.vScale[stage];
+        draw.textureScaleU[stage] = gpu.setup.uScale[stage];
+        draw.textureScaleV[stage] = gpu.setup.vScale[stage];
     }
 
-    // Copy each stream's vertices from lowest to highest. The copy starts at
-    // a multiple of 4 bytes, as the GPU reads whole 4-byte words. Worked out
-    // for every stream first, so the copy's memory is set aside only once.
-    static std::vector<std::uint32_t> streamCopyStart;
-    static std::vector<std::uint32_t> streamCopyBytes;
-    static std::vector<std::uint32_t> streamCopyOffset;
-    streamCopyStart.assign(gpu.streams.size(), 0);
-    streamCopyBytes.assign(gpu.streams.size(), 0);
-    streamCopyOffset.assign(gpu.streams.size(), 0);
-    std::size_t totalBytes = 0;
-    for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
-        std::uint32_t attributesEnd = 0; // How far into a vertex the attributes reach.
-        for (const Attribute& attribute : gpu.attributes) {
-            if (attribute.components != 0 && attribute.stream == i) {
-                attributesEnd = std::max(attributesEnd, attribute.offset + 16);
-            }
+    // How far into its vertices each stream is read. No attribute is larger
+    // than 16 bytes.
+    std::array<std::uint32_t, kMaxStreams> readUpTo = {};
+    for (const Attribute& attribute : gpu.attributes) {
+        if (attribute.components != 0 && attribute.stream < kMaxStreams) {
+            readUpTo[attribute.stream] =
+                std::max(readUpTo[attribute.stream], attribute.offset + 16);
         }
-        if (attributesEnd == 0) {
+    }
+
+    // Copy each stream's vertices from lowest to highest into the frame's
+    // vertex data. The copy starts at a multiple of 4 bytes, as the GPU reads
+    // whole 4-byte words. vertexZero is where vertex number 0 would be: it
+    // may lie before the copy, even below 0 (the numbers wrap round), which
+    // saves renumbering every triangle.
+    std::array<std::uint32_t, kMaxStreams> vertexZero = {};
+    const std::size_t streamCount = std::min<std::size_t>(gpu.streams.size(), kMaxStreams);
+    for (std::size_t i = 0; i < streamCount; ++i) {
+        if (readUpTo[i] == 0) {
             continue;
         }
-        const std::uint32_t first = gpu.streamStart[i] + lowest * gpu.streams[i].stride;
+        const std::uint32_t stride = gpu.streams[i].stride;
+        const std::uint32_t first = gpu.streamStart[i] + lowest * stride;
         const std::uint32_t copyStart = first & ~3u;
-        const std::uint32_t bytes =
-            (first - copyStart) + (highest - lowest) * gpu.streams[i].stride + attributesEnd;
+        const std::uint32_t bytes = (first - copyStart) + (highest - lowest) * stride + readUpTo[i];
         const std::uint32_t paddedBytes = (bytes + 3u) / 4u * 4u + 4u;
         if (!memory.isRangeCommitted(copyStart, paddedBytes)) {
             return;
         }
-        streamCopyStart[i] = copyStart;
-        streamCopyBytes[i] = paddedBytes;
-        streamCopyOffset[i] = static_cast<std::uint32_t>(totalBytes);
-        totalBytes += paddedBytes;
+        const auto copiedTo = static_cast<std::uint32_t>(data.vertexData.size());
+        const std::byte* source = memory.hostPointer(copyStart);
+        data.vertexData.insert(data.vertexData.end(), source, source + paddedBytes);
+        vertexZero[i] = copiedTo + (first - copyStart) - lowest * stride;
     }
-    draw->vertexData.resize(totalBytes);
-    for (std::size_t i = 0; i < gpu.streams.size(); ++i) {
-        if (streamCopyBytes[i] != 0) { // 0 for streams no attribute reads.
-            std::memcpy(draw->vertexData.data() + streamCopyOffset[i],
-                        memory.hostPointer(streamCopyStart[i]), streamCopyBytes[i]);
-        }
-    }
+
+    draw.vertexBytes = static_cast<std::uint32_t>(data.vertexData.size()) - draw.firstVertexByte;
 
     for (std::size_t a = 0; a < vertex_program::kInputCount; ++a) {
         const Attribute& attribute = gpu.attributes[a];
-        game_window::ProgramDraw::Attribute& out = draw->attributes[a];
+        game_window::ProgramDraw::Attribute& out = draw.attributes[a];
         const vertex_program::Vector& value = state.attributeValues[a];
         out.value = {value.x, value.y, value.z, value.w};
-        if (attribute.components == 0) {
+        if (attribute.components == 0 || attribute.stream >= streamCount) {
             continue;
         }
-        const std::size_t stream = attribute.stream;
-        const std::uint32_t first = gpu.streamStart[stream] + lowest * gpu.streams[stream].stride;
-        out.offset =
-            streamCopyOffset[stream] + (first - streamCopyStart[stream]) + attribute.offset;
-        out.stride = gpu.streams[stream].stride;
+        out.offset = vertexZero[attribute.stream] + attribute.offset;
+        out.stride = gpu.streams[attribute.stream].stride;
         out.type = attribute.type;
         out.components = attribute.components;
     }
+    draw.trail = gpu.letterOrPicture && isInTheWorld(draw);
+    draw.still = gpu.letterOrPicture && !draw.trail;
+    draw.mist = gpu.mist;
 
-    // The triangles, numbered from the first vertex copied. Triangles with no
-    // area (strips use them to join pieces) are left out.
-    draw->indices.reserve(numbers.size());
-    for (std::size_t corner = 0; corner + 2 < numbers.size(); corner += 3) {
-        const std::uint32_t a = numbers[corner];
-        const std::uint32_t b = numbers[corner + 1];
-        const std::uint32_t c = numbers[corner + 2];
-        if (a != b && b != c && a != c) {
-            draw->indices.push_back(a - lowest);
-            draw->indices.push_back(b - lowest);
-            draw->indices.push_back(c - lowest);
-        }
+    draw.firstIndex = static_cast<std::uint32_t>(data.indices.size());
+    if (gpu.points) {
+        addPointCorners(numbers, data.indices);
+    } else {
+        data.indices.insert(data.indices.end(), numbers.begin(), numbers.end());
     }
-    if (!draw->indices.empty()) {
-        game_window::drawProgram(gpu.setup.settings, std::move(draw));
-    }
+    draw.indexCount = static_cast<std::uint32_t>(data.indices.size()) - draw.firstIndex;
+    game_window::drawProgram(gpu.setup.settings, draw);
 }
 
 // Calls work(begin, end) over the items 0 to count - 1, split between the
@@ -1410,9 +1712,9 @@ template <typename Work> void runInParallel(std::size_t count, Work& work) {
 // ---- Flat draws that belong to the whole screen ----
 //
 // Some flat draws (w = 1) are not menus or HUD but part of the view:
-// - the sun's glare, and the small square the game tests to see how much of
-//   the sun is in view, drawn where the game worked out the sun to be on its
-//   own 640 x 480 screen;
+// - the glare of the sun, flares and lamps, and the small square the game
+//   tests to see how much of one is in view, drawn where the game worked out
+//   the light to be on its own 640 x 480 screen;
 // - the full-screen layer the game fades and flashes with (the white-out
 //   when looking into the sun, and fades between screens).
 // On wide screens the 3D scene is stretched out from the middle (see
@@ -1426,11 +1728,13 @@ struct GameCode {
     std::uint32_t start;
     std::uint32_t end;
 };
-constexpr GameCode kSunTest = {0x001000E0, 0x001001E4};  // The visibility test square.
-constexpr GameCode kSunGlare = {0x00100B60, 0x00100C09}; // The rays of the glare.
+constexpr GameCode kLightTest = {0x001000E0, 0x001001E4}; // The visibility test square.
+constexpr GameCode kGlare = {0x00100B60, 0x00100C09};     // The glare's rays and spots.
 // One call, at the end of the function (0x00104330) that builds a
 // 640 x 480 quad.
 constexpr GameCode kFullScreenLayer = {0x00104615, 0x00104616};
+// The call that draws a cloud of mist.
+constexpr GameCode kMist = {0x000DF4F4, 0x000DF4F5};
 
 // The game's stack pointer, at the call to the replaced draw function.
 std::uint32_t gameStack() {
@@ -1439,29 +1743,106 @@ std::uint32_t gameStack() {
     return registers.esp;
 }
 
+// Where the game called the draw function from: the return address of the
+// draw call being carried out (see drawVertices).
+std::uint32_t drawnFrom = 0;
+
 // True if the draw function was called from one of the given pieces of code.
 bool calledFrom(std::initializer_list<GameCode> code) {
-    const std::uint32_t returnAddress = GameCall::memory().read32(gameStack());
     for (const GameCode& part : code) {
-        if (returnAddress >= part.start && returnAddress < part.end) {
+        if (drawnFrom >= part.start && drawnFrom < part.end) {
             return true;
         }
     }
     return false;
 }
 
-bool drawnForTheWholeScreen() {
-    return calledFrom({kSunTest, kSunGlare, kFullScreenLayer});
+// The calls that draw the ground and the models standing on it.
+constexpr GameCode kGround = {0x000F93B4, 0x000F93B5};
+constexpr GameCode kSceneryModels = {0x000F925D, 0x000F925E};
+
+// The settings of a pixel shader (its D3DPIXELSHADERDEF) that the PS2's snow
+// look changes.
+constexpr std::size_t kFirstColourOutput = 45;
+constexpr std::size_t kStageCount = 53;
+constexpr std::size_t kTextureModes = 54;
+
+// The snow's pixel shader without its last three stages, which leaves the
+// ground's picture times its baked light. That is all the PS2 does.
+std::shared_ptr<const game_window::PixelShader>
+likeThePs2(const std::shared_ptr<const game_window::PixelShader>& original) {
+    using Shader = std::shared_ptr<const game_window::PixelShader>;
+    struct Changed {
+        Shader original; // Held, so that its address stays its own.
+        Shader changed;
+    };
+    static std::unordered_map<const game_window::PixelShader*, Changed> known;
+    if (!known.contains(original.get())) {
+        // Forgets those that nothing else uses any more.
+        std::erase_if(known,
+                      [](const auto& shader) { return shader.second.original.use_count() == 1; });
+    }
+    Changed& entry = known[original.get()];
+    if (!entry.changed) {
+        auto changed = std::make_shared<game_window::PixelShader>(*original);
+        constexpr std::uint32_t kStageCountBits = 0xFF;
+        constexpr std::uint32_t kNormalMapMode = 0x1F << 10; // Five bits a texture.
+        changed->definition[kStageCount] =
+            (changed->definition[kStageCount] & ~kStageCountBits) | 1;
+        changed->definition[kTextureModes] &= ~kNormalMapMode;
+        entry = {original, std::move(changed)};
+    }
+    return entry.changed;
 }
 
-// Changes the viewport constants so that the draw's flat positions come out
-// stretched from the middle of the screen, as the 3D scene is.
-void stretchLikeTheScene() {
-    const float stretch = game_window::sceneStretch();
+// Gives the snow the PS2's look (snow_look = "ps2"): no bumps, and not
+// brightened. See "Snow look" in docs/graphics/3d-drawing.md.
+void drawSnowLikeThePs2(game_window::DrawSettings& settings) {
+    // What the first stage of the snow's shader does with its results. Other
+    // shaders used for the ground are left alone.
+    constexpr std::uint32_t kSnowFirstOutput = 0x000820D8;
+    constexpr std::size_t kNormalMap = 2;
+    if (!settings.pixelShader ||
+        settings.pixelShader->definition[kFirstColourOutput] != kSnowFirstOutput) {
+        return;
+    }
+    settings.pixelShader = likeThePs2(settings.pixelShader);
+    settings.textures[kNormalMap] = nullptr;
+}
+
+// Where a place across the game's screen is once stretched from the middle,
+// as the 3D scene is.
+float stretchedLikeTheScene(float x) {
     const float middle = 320.0f; // The middle of the game's 640 pixels.
-    state.constants[kViewportScale].x *= stretch;
-    state.constants[kViewportOffset].x =
-        (state.constants[kViewportOffset].x - middle) * stretch + middle;
+    return (x - middle) * game_window::sceneStretch() + middle;
+}
+
+// Changes the viewport constants so that the full-screen layer comes out
+// stretched.
+void stretchFullScreenLayer() {
+    state.constants[kViewportScale].x *= game_window::sceneStretch();
+    state.constants[kViewportOffset].x = stretchedLikeTheScene(state.constants[kViewportOffset].x);
+}
+
+// Stretches a part of a light's glare, or the square that tests whether the
+// light is in view. Their vertex programs do not use the viewport constants:
+// they take the first attribute as the place on the screen. So this changes
+// the copy of the vertices that goes to the GPU.
+void stretchGlare(const game_window::ProgramDraw& draw) {
+    std::vector<std::byte>& vertices = game_window::programDrawData().vertexData;
+    const game_window::ProgramDraw::Attribute& place = draw.attributes[0];
+    if (place.components == 0) {
+        return;
+    }
+    for (std::uint32_t i = 0; i < draw.vertexCount; ++i) {
+        // Where vertex number 0 would be may lie below 0; the sum wraps round
+        // to the right place (see drawOnGpu).
+        const std::uint32_t start = place.offset + (draw.lowestVertex + i) * place.stride;
+        float x = 0;
+        std::memcpy(&x, vertices.data() + start, sizeof(x));
+        x = stretchedLikeTheScene(x);
+        std::memcpy(vertices.data() + start, &x, sizeof(x));
+    }
 }
 
 // ---- Menus and the race HUD ----
@@ -1476,6 +1857,21 @@ void stretchLikeTheScene() {
 constexpr GameCode kLetter = {0x00100C10, 0x00100E9B};  // Draws a line of text.
 constexpr GameCode kPicture = {0x001009D0, 0x00100AC0}; // Draws a picture.
 
+// Shows the player's own picture, if there is one, in place of the game's
+// letters or picture (see own_pictures.h).
+void useOwnPicture(game_window::DrawSettings& settings) {
+    const std::shared_ptr<const game_window::TextureImage> own =
+        own_pictures::replacementFor(textureContentHash(state.textures[0]));
+    if (!settings.textures[0] || !own) {
+        return;
+    }
+    settings.textures[0] = own;
+    // On most screens a pixel lies between two of the picture's mip levels:
+    // lean towards the larger one.
+    settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
+    settings.sampling[0].mipLevelBias = -0.6f;
+}
+
 // Where a flat draw is on the game's 640 x 480 screen.
 struct FlatExtent {
     float left = std::numeric_limits<float>::max();
@@ -1484,25 +1880,47 @@ struct FlatExtent {
     float bottom = std::numeric_limits<float>::lowest();
 };
 
+// What is done, on wide screens, with a photo at the left edge of a menu or a
+// picture that belongs to it (see keepPhotosWhole).
+enum class BesidePhoto {
+    kNothing,
+    kProfilePhoto,  // The panel to its right is shown to its left as well.
+    kTornEdge,      // Part of the photo's right edge: shown on its left edge as well.
+    kPortrait,      // Fades out at its left edge.
+    kPattern,       // Not a photo, but a pattern: repeated to the side of the screen.
+    kWholePicture,  // Fades out at its right edge, into the look of its left edge.
+    kDvdBackground, // Goes on to both sides, as in a mirror (see drawDvdBackground).
+    kDvdRider,      // Fades out at its right edge.
+};
+
 // One piece, and what is done with it.
 struct TwoDPiece {
     std::vector<std::uint32_t> parts; // The list entries, in the game's memory.
+    bool letters = false;             // A line of text, not a picture.
     bool flat = false;
     FlatExtent extent;
+    // Where the small letters of a text are, such as e and n, from top to bottom.
+    float smallLettersTop = 0;
+    float smallLettersBottom = 0;
     bool hidden = false;
-    float move = 0; // Game pixels to the right (negative: to the left).
-    float zoom = 1; // How much larger it is shown, from the middle of the screen.
+    float moveX = 0; // Game pixels to the right (negative: to the left).
+    float moveY = 0; // The same, down (negative: up).
+    float zoom = 1;  // How much larger it is shown, from the middle of the screen.
     // How much smaller (or, above 1, larger) it is shown, from the point
     // (shrinkX, shrinkY).
     float shrink = 1;
     float shrinkX = 0;
     float shrinkY = 0;
     bool inRace = false;
+    std::optional<std::size_t> hudPiece;    // Its number in raceHud, if it is part of the HUD.
+    std::optional<std::size_t> promptPiece; // Its number in buttonPrompts, if it can be in one.
     // A menu panel's edges, carried on to the edges of the screen.
     bool reachLeft = false;
     bool reachRight = false;
     bool reachTop = false;
     bool reachBottom = false;
+    FlatExtent onTexture; // The part of its texture it shows, 0 to 1.
+    BesidePhoto besidePhoto = BesidePhoto::kNothing;
 };
 TwoDPiece currentPiece;
 
@@ -1524,7 +1942,10 @@ void findWherePieceIs(TwoDPiece& piece, bool letters, const vertex_program::Prog
     auto& memory = GameCall::memory();
     vertex_program::Constants constants = state.constants;
     piece.flat = true;
+    std::vector<float> tops; // Of the parts.
+    std::vector<float> bottoms;
     for (std::uint32_t part : piece.parts) {
+        FlatExtent ofPart;
         std::uint32_t first = 0;
         std::uint32_t count = kLetterVertexCount;
         if (letters) {
@@ -1546,9 +1967,29 @@ void findWherePieceIs(TwoDPiece& piece, bool letters, const vertex_program::Prog
             }
             piece.extent.left = std::min(piece.extent.left, shaded.vertex.x);
             piece.extent.right = std::max(piece.extent.right, shaded.vertex.x);
-            piece.extent.top = std::min(piece.extent.top, shaded.vertex.y);
-            piece.extent.bottom = std::max(piece.extent.bottom, shaded.vertex.y);
+            ofPart.top = std::min(ofPart.top, shaded.vertex.y);
+            ofPart.bottom = std::max(ofPart.bottom, shaded.vertex.y);
+            const game_window::TextureCoordinates& onTexture = shaded.vertex.texture[0];
+            piece.onTexture.left = std::min(piece.onTexture.left, onTexture.u);
+            piece.onTexture.right = std::max(piece.onTexture.right, onTexture.u);
+            piece.onTexture.top = std::min(piece.onTexture.top, onTexture.v);
+            piece.onTexture.bottom = std::max(piece.onTexture.bottom, onTexture.v);
         }
+        piece.extent.top = std::min(piece.extent.top, ofPart.top);
+        piece.extent.bottom = std::max(piece.extent.bottom, ofPart.bottom);
+        tops.push_back(ofPart.top);
+        bottoms.push_back(ofPart.bottom);
+    }
+    if (letters && !tops.empty()) {
+        // Each letter is as high as it looks, and most are small ones that stand on
+        // the line. So the one in the middle, by height, has their place.
+        const auto inTheMiddle = [](std::vector<float>& places) {
+            const auto middle = places.begin() + static_cast<std::ptrdiff_t>(places.size() / 2);
+            std::ranges::nth_element(places, middle);
+            return *middle;
+        };
+        piece.smallLettersTop = inTheMiddle(tops);
+        piece.smallLettersBottom = inTheMiddle(bottoms);
     }
 }
 
@@ -1569,10 +2010,11 @@ bool inScreenEdge(const FlatExtent& extent) {
 
 // The race HUD on wide screens. The race's pieces are told apart from the
 // menus' by the function that draws the race's 2D layer (0x000DDF30),
-// further up the stack. With --hud-aspect wider than 4:3, pieces lying wholly
-// in the left third of the screen move left, those wholly in the right third
-// move right, and the rest stay, which spreads the HUD out to the shape
-// chosen.
+// further up the stack. It calls the 2D drawing code in two places: one for a
+// race, the other for the trick tutorial, which has menus and a HUD of the same
+// kind. With --hud-aspect wider than 4:3, its pieces move to the sides (see
+// race_hud.h). That is done at the end of the frame, once all of them are known
+// (see placeRaceHud).
 //
 // The race's menus (pause, or the tips before a race) are drawn after the
 // HUD, starting with a wide panel. So once a panel has been drawn in a frame,
@@ -1580,11 +2022,29 @@ bool inScreenEdge(const FlatExtent& extent) {
 // while the HUD drawn before it keeps its wide places. The panel's pictures
 // at its left and right edges carry on to the sides of the screen (see
 // drawToScreenEdges).
+//
+// The flash when a rider is put back on the course is a picture over the whole
+// screen. It reaches all four edges, and is neither a menu nor the HUD.
 
-// The return address into 0x000DDF30 from its call to the 2D drawing code.
+// The return addresses into 0x000DDF30 from its calls to the 2D drawing code.
 constexpr std::uint32_t kRaceTwoDLayer = 0x000DE1FA;
+constexpr std::uint32_t kTutorialTwoDLayer = 0x000DE218;
+// The return address of the call that draws the course screen, the yellow one
+// shown while a race or the trick tutorial loads.
+constexpr std::uint32_t kCourseScreen = 0x00135BAD;
 // A picture this wide (in game pixels) in the race's 2D layer is a menu panel.
 constexpr float kMenuPanelWidth = 200.0f;
+// The middle of the box with a trick's score can be as wide, if the score has
+// five digits or more. It lies above this line, does not come this close to
+// the sides of the screen, as the menus' panels do, and has a texture, unlike
+// the plain bar at the top of the tips before a race.
+constexpr float kLowestScoreBox = 135.0f;
+constexpr float kNoScoreBoxNearSides = 20.0f;
+// The menus' panels start this close to the sides of the screen (at x = 9).
+constexpr float kRaceMenuEdge = 30.0f;
+// A picture at least this large lies over the whole screen.
+constexpr float kWholeScreenWidth = 560.0f;
+constexpr float kWholeScreenHeight = 400.0f;
 
 struct RaceMenu {
     bool started = false; // A panel has been drawn in this frame.
@@ -1592,45 +2052,222 @@ struct RaceMenu {
 };
 RaceMenu raceMenu;
 
-// The HUD pieces along the top of the screen, this frame and the last. The
-// boost bar is drawn as a row of pictures (its ends and middle) with its
-// number over them; how far it reaches into the middle changes as it fills.
-struct TopOfHud {
-    std::vector<FlatExtent> lastFrame;
-    std::vector<FlatExtent> thisFrame;
-};
-TopOfHud topOfHud;
-
-// Called at each Present.
-void startRaceMenuFrame() {
-    raceMenu = {};
-    topOfHud.lastFrame.swap(topOfHud.thisFrame);
-    topOfHud.thisFrame.clear();
+// Whether this frame has a menu over the race. A panel of one reaches both sides of
+// the screen, or nearly.
+bool raceMenuIsShown() {
+    return raceMenu.started && raceMenu.panel.left <= kRaceMenuEdge &&
+           raceMenu.panel.right >= 640.0f - kRaceMenuEdge;
 }
 
-// The piece together with the pieces next to or over it along the top of the
-// HUD in the last frame, and those next to them, and so on: the whole boost
-// bar, say, for one of its parts.
-FlatExtent joinedAlongTheTop(const FlatExtent& extent) {
-    constexpr float kTouching = 2.0f; // Game pixels.
-    FlatExtent joined = extent;
-    bool grew = true;
-    while (grew) {
-        grew = false;
-        for (const FlatExtent& other : topOfHud.lastFrame) {
-            const bool touches =
-                other.left <= joined.right + kTouching && other.right >= joined.left - kTouching;
-            if (touches && (other.left < joined.left || other.right > joined.right)) {
-                joined.left = std::min(joined.left, other.left);
-                joined.right = std::max(joined.right, other.right);
-                grew = true;
+// The HUD of the frame being drawn: its pieces, and the draws they are made of.
+struct RaceHud {
+    struct Draw {
+        std::size_t programDraw; // Its number in game_window::programDraws().
+        std::size_t piece;
+    };
+    std::vector<race_hud::Piece> pieces;
+    std::vector<Draw> draws;
+    std::optional<race_hud::Piece> controller; // The trick tutorial's, if it is shown.
+};
+RaceHud raceHud;
+
+// Called at each Present, before the frame is handed over. Moves the pieces
+// of the HUD to the sides of the screen, through the viewport constants they
+// are placed with.
+void placeRaceHud() {
+    // A smaller HUD is drawn shrunk to the middle of the screen (see
+    // decideForRacePiece); at the sides, it belongs at their edges.
+    constexpr float kMiddle = 320.0f; // Of the game's 640 pixels.
+    const float furthest =
+        std::max(game_window::hudMove(), 0.0f) + kMiddle * (1.0f - game_window::hudSize());
+    if (furthest != 0.0f) {
+        const std::vector<float> sides = race_hud::sidesFor(raceHud.pieces);
+        // Most draws share their constants, and so do the moved ones.
+        using Constants = std::shared_ptr<const std::array<float, 192 * 4>>;
+        std::map<std::pair<Constants, float>, Constants> movedConstants;
+        for (const RaceHud::Draw& draw : raceHud.draws) {
+            const float side = sides[draw.piece];
+            if (side == 0.0f) {
+                continue;
+            }
+            Constants& constants = game_window::programDraws()[draw.programDraw].constants;
+            Constants& moved = movedConstants[{constants, side}];
+            if (!moved) {
+                auto changed = std::make_shared<std::array<float, 192 * 4>>(*constants);
+                (*changed)[kViewportOffset * 4] += side * furthest;
+                moved = std::move(changed);
+            }
+            constants = moved;
+        }
+    }
+    raceHud = {};
+}
+
+// The pieces that can be part of a button prompt (see button_prompts.h) in the
+// frame being drawn, and the draws they are made of.
+struct ButtonPrompts {
+    // One of the buttons A, B, X and Y, on its sheet.
+    struct FaceButton {
+        std::size_t piece;
+        retricky::settings::Control control;
+        controller_pictures::Sheet sheet;
+        std::shared_ptr<const game_window::TextureImage> shown;
+        bool isOwnSheet;
+        FlatExtent onTexture;
+        FlatExtent onScreen;
+    };
+    struct Draw {
+        std::size_t programDraw; // Its number in game_window::programDraws().
+        std::size_t piece;
+        float middleX; // Of the viewport it is drawn in.
+        float middleY;
+    };
+    std::vector<button_prompts::Piece> pieces;
+    std::vector<Draw> draws;
+    std::vector<FaceButton> faceButtons;
+};
+ButtonPrompts buttonPrompts;
+
+controller_pictures::Area areaOf(const FlatExtent& extent) {
+    return {extent.left, extent.top, extent.right, extent.bottom};
+}
+
+// Sets how a piece shows a button, and where on the screen it is seen.
+void showButton(button_prompts::Piece& piece, const controller_pictures::Button& button,
+                const FlatExtent& onTexture, const FlatExtent& onScreen) {
+    using Kind = button_prompts::Piece::Kind;
+    using ButtonKind = controller_pictures::Button::Kind;
+    piece.kind = !button.redrawn || button.kind == ButtonKind::kOther ? Kind::kOther
+                 : button.kind == ButtonKind::kFace                   ? Kind::kButton
+                                                                      : Kind::kShoulder;
+    // From places on the sheet to places on the screen.
+    const float scaleX = (onScreen.right - onScreen.left) / (onTexture.right - onTexture.left);
+    const float scaleY = (onScreen.bottom - onScreen.top) / (onTexture.bottom - onTexture.top);
+    const controller_pictures::Area& seen = button.seen;
+    piece.left = onScreen.left + (seen.left - onTexture.left) * scaleX;
+    piece.right = onScreen.left + (seen.right - onTexture.left) * scaleX;
+    piece.top = onScreen.top + (seen.top - onTexture.top) * scaleY;
+    piece.bottom = onScreen.top + (seen.bottom - onTexture.top) * scaleY;
+}
+
+// Notes a piece if it is text or the picture of a button.
+void noteForButtonPrompts(TwoDPiece& piece, const DrawSetup& setup) {
+    const FlatExtent& extent = piece.extent;
+    button_prompts::Piece noted = {button_prompts::Piece::Kind::kLetters, extent.left, extent.right,
+                                   piece.smallLettersTop, piece.smallLettersBottom};
+    const std::size_t number = buttonPrompts.pieces.size();
+    if (!piece.letters) {
+        const std::uint64_t hash = textureContentHash(state.textures[0]);
+        const std::optional<controller_pictures::Sheet> sheet =
+            controller_pictures::sheetWithHash(hash);
+        if (!sheet) {
+            return;
+        }
+        const FlatExtent& onTexture = piece.onTexture;
+        const auto& shown = setup.settings.textures[0];
+        const bool ownSheet = shown != nullptr && shown == own_pictures::replacementFor(hash);
+        const std::optional<controller_pictures::Button> button =
+            controller_pictures::buttonAt(*sheet, areaOf(onTexture), shown, ownSheet);
+        if (!button) {
+            return;
+        }
+        showButton(noted, *button, onTexture, extent);
+        if (button->face) {
+            buttonPrompts.faceButtons.push_back(
+                {number, *button->face, *sheet, shown, ownSheet, onTexture, extent});
+        }
+    }
+    noted.inRace = piece.inRace;
+    piece.promptPiece = number;
+    buttonPrompts.pieces.push_back(noted);
+}
+
+// Has a draw of the 2D drawing code show another part of its texture. This changes
+// the copy of the vertices that goes to the GPU.
+void moveOnTexture(const game_window::ProgramDraw& draw, const controller_pictures::Point& move) {
+    constexpr std::size_t kOnTexture = 2; // The attribute: two numbers, from 0 to 1.
+    std::vector<std::byte>& vertices = game_window::programDrawData().vertexData;
+    const game_window::ProgramDraw::Attribute& place = draw.attributes[kOnTexture];
+    if (place.components != 2) {
+        return;
+    }
+    for (std::uint32_t i = 0; i < draw.vertexCount; ++i) {
+        // It wraps round to the right place (see stretchGlare).
+        const std::uint32_t start = place.offset + (draw.lowestVertex + i) * place.stride;
+        std::array<float, 2> onTexture{};
+        std::memcpy(onTexture.data(), vertices.data() + start, sizeof(onTexture));
+        onTexture[0] += move.x;
+        onTexture[1] += move.y;
+        std::memcpy(vertices.data() + start, onTexture.data(), sizeof(onTexture));
+    }
+}
+
+// Called at each Present, before the prompts are arranged. The game shows the buttons
+// it listens for in the menus. Shows those the player presses instead (see
+// game_input::setMenuButtons).
+void showMenuButtons(bool inMenu) {
+    const retricky::settings::MenuButtons menuButtons = game_input::menuButtons();
+    const std::vector<std::size_t> ofMenus = button_prompts::buttonsOfMenus(buttonPrompts.pieces);
+    for (const ButtonPrompts::FaceButton& face : buttonPrompts.faceButtons) {
+        button_prompts::Piece& piece = buttonPrompts.pieces[face.piece];
+        const retricky::settings::Control pressed = menuButtons.insteadOf(face.control);
+        if (pressed == face.control || (piece.inRace && !inMenu) ||
+            std::ranges::find(ofMenus, face.piece) == ofMenus.end()) {
+            continue;
+        }
+        const controller_pictures::Point move =
+            controller_pictures::fromTo(face.sheet, face.control, pressed);
+        FlatExtent onTexture = face.onTexture;
+        onTexture.left += move.x;
+        onTexture.right += move.x;
+        onTexture.top += move.y;
+        onTexture.bottom += move.y;
+        const std::optional<controller_pictures::Button> button = controller_pictures::buttonAt(
+            face.sheet, areaOf(onTexture), face.shown, face.isOwnSheet);
+        if (!button) {
+            continue;
+        }
+        showButton(piece, *button, onTexture, face.onScreen);
+        for (const ButtonPrompts::Draw& draw : buttonPrompts.draws) {
+            if (draw.piece == face.piece) {
+                moveOnTexture(game_window::programDraws()[draw.programDraw], move);
             }
         }
     }
-    return joined;
 }
 
-bool drawnForTheRace() {
+// Called at each Present, before the frame is handed over. Spaces the button
+// prompts by the shapes of their buttons, through the viewport constants they are
+// placed with.
+void arrangeButtonPrompts() {
+    const std::vector<button_prompts::Change> changes =
+        button_prompts::arrange(buttonPrompts.pieces);
+    for (const ButtonPrompts::Draw& draw : buttonPrompts.draws) {
+        const button_prompts::Change& change = changes[draw.piece];
+        if (change.zoom == 1.0f && change.moveX == 0.0f && change.moveY == 0.0f) {
+            continue;
+        }
+        auto& constants = game_window::programDraws()[draw.programDraw].constants;
+        auto changed = std::make_shared<std::array<float, 192 * 4>>(*constants);
+        float* scale = &(*changed)[kViewportScale * 4];
+        float* offset = &(*changed)[kViewportOffset * 4];
+        // How much larger the menus or the HUD are shown already. The piece's
+        // middle stays where it is shown, but for the move.
+        const float shownZoom = scale[0] / draw.middleX;
+        const button_prompts::Piece& piece = buttonPrompts.pieces[draw.piece];
+        const float fromMiddleX = (piece.left + piece.right) / 2 - draw.middleX;
+        const float fromMiddleY = (piece.top + piece.bottom) / 2 - draw.middleY;
+        offset[0] += shownZoom * (fromMiddleX * (1.0f - change.zoom) + change.moveX);
+        offset[1] += shownZoom * (fromMiddleY * (1.0f - change.zoom) + change.moveY);
+        scale[0] *= change.zoom;
+        scale[1] *= change.zoom;
+        constants = std::move(changed);
+    }
+    buttonPrompts = {};
+}
+
+// True if one of these return addresses is on the stack.
+bool drawnThrough(std::initializer_list<std::uint32_t> returnAddresses) {
     constexpr std::uint32_t kWordsToScan = 64;
     auto& memory = GameCall::memory();
     const std::uint32_t stack = gameStack();
@@ -1639,11 +2276,15 @@ bool drawnForTheRace() {
         if (!memory.isCommitted(address)) {
             break;
         }
-        if (memory.read32(address) == kRaceTwoDLayer) {
+        if (std::ranges::find(returnAddresses, memory.read32(address)) != returnAddresses.end()) {
             return true;
         }
     }
     return false;
+}
+
+bool drawnForTheRace() {
+    return drawnThrough({kRaceTwoDLayer, kTutorialTwoDLayer});
 }
 
 // Menu panels. The game's menu panels run from x = 30 to 610 and, when in
@@ -1651,13 +2292,64 @@ bool drawnForTheRace() {
 // panel picture is carried on to the edges of the screen (the sides of a wide
 // screen too), so the menus fill the screen as if made for it. The picture's
 // look a little in from its edge is stretched out (see drawToScreenEdges), so
-// a bar carries on in its own colours. While a panel slides in or out it
-// reaches the sides only.
+// a bar carries on in its own colours.
 constexpr float kPanelLeft = 30.0f;
 constexpr float kPanelRight = 610.0f;
 constexpr float kPanelTop = 22.0f;
 constexpr float kPanelBottom = 458.0f;
 constexpr float kPanelEdgeTolerance = 1.0f;
+
+// Between screens the menus slide their top and bottom panels, with all that
+// is on them, out of the screen and back in. How far they are out is seen from
+// two pictures that every such menu has, at the top and at the bottom. The
+// pieces on a sliding panel are treated as they are when it is in its place,
+// so nothing changes or disappears on the way.
+struct MenuSlide {
+    std::optional<float> top;    // Game pixels; 0 in its place, below 0 further out.
+    std::optional<float> bottom; // The same, above 0 further out.
+};
+MenuSlide menuSlide;          // In this frame, once the pictures have been drawn.
+MenuSlide menuSlideLastFrame; // In the frame before.
+
+// The furthest the panels slide out, and how low the pieces on the top panel
+// and how high those on the bottom one lie when in their place.
+constexpr float kTopSlide = 95.0f;
+constexpr float kBottomSlide = 104.0f;
+constexpr float kTopPanelEnds = 135.0f;
+constexpr float kBottomPanelStarts = 350.0f;
+// On a TV the panels are out of sight then. On a PC, which shows the whole
+// picture, they have to go this much further.
+constexpr float kFurtherOut = 22.0f;
+
+// Sees from a picture whether it is one of the two, and how far it is out.
+void noteMenuSlide(const FlatExtent& extent) {
+    auto near = [](float a, float b) { return std::abs(a - b) <= 2.0f; };
+    const float height = extent.bottom - extent.top;
+    if (near(extent.left, kPanelLeft) && near(extent.right, kPanelRight) && near(height, 63.5f)) {
+        const float out = extent.top - kPanelTop;
+        if (out <= 1.0f && out >= -kTopSlide - 1.0f) {
+            menuSlide.top = std::min(out, 0.0f);
+        }
+    }
+    if (!near(extent.left, kPanelLeft) || !near(extent.right, 320.0f)) {
+        return;
+    }
+    if (near(height, 33.0f)) {
+        const float out = extent.bottom - kPanelBottom;
+        if (out >= -1.0f && out <= kBottomSlide + 1.0f) {
+            menuSlide.bottom = std::max(out, 0.0f);
+        }
+    } else if (near(height, 35.4f) && !menuSlide.bottom && menuSlideLastFrame.bottom) {
+        // The panel's piece above that one is drawn first. Where it was in the
+        // frame before would leave a gap below it.
+        constexpr float kPieceBottom = 425.3f;
+        constexpr float kFurthestInAFrame = 15.0f;
+        const float out = std::max(extent.bottom - kPieceBottom, 0.0f);
+        if (std::abs(out - *menuSlideLastFrame.bottom) <= kFurthestInAFrame) {
+            menuSlide.bottom = out;
+        }
+    }
+}
 
 // A TV shows a little less than the whole picture, so the game's menus left
 // a border round their panels. Shown this much larger, the panels reach the
@@ -1679,29 +2371,63 @@ constexpr FlatExtent kButtonList = {495.0f, 600.0f, 370.0f, 450.0f};
 constexpr float kButtonListRight = 591.0f;
 constexpr float kButtonListLineHeight = 25.0f;
 // The description and stats: text and bars from y = 384, starting at x = 83
-// or more. Text there always shrinks, even a long line; pictures 200 or more
-// wide are the panel itself and stay as they are.
+// or more. Text there always shrinks, even a long line. The widest picture that
+// shrinks is the bar for the highest stat, 204 wide for the Uberboard's speed;
+// wider ones are the panel itself (290 wide) and stay as they are.
 constexpr FlatExtent kBottomLeft = {40.0f, 495.0f, 380.0f, 452.0f};
 constexpr float kBottomLeftEdge = 60.0f;
-constexpr float kWidestBottomPiece = 200.0f;
+constexpr float kWidestBottomPiece = 250.0f;
 
 bool inside(const FlatExtent& extent, const FlatExtent& box) {
     return extent.left >= box.left && extent.right <= box.right && extent.top >= box.top &&
            extent.bottom <= box.bottom;
 }
 
+// Where a piece is when its panel is in its place, and how far that is out.
+struct PlaceInMenu {
+    FlatExtent extent;
+    float slide = 0;
+    bool onPanel = false;
+};
+
+PlaceInMenu placeInMenu(const FlatExtent& extent) {
+    auto withoutSlide = [&extent](float slide) {
+        FlatExtent inPlace = extent;
+        inPlace.top -= slide;
+        inPlace.bottom -= slide;
+        return PlaceInMenu{inPlace, slide, true};
+    };
+    const std::optional<float> top = menuSlide.top ? menuSlide.top : menuSlideLastFrame.top;
+    const std::optional<float> bottom =
+        menuSlide.bottom ? menuSlide.bottom : menuSlideLastFrame.bottom;
+    if (top && extent.bottom - *top <= kTopPanelEnds) {
+        return withoutSlide(*top);
+    }
+    if (bottom && extent.top - *bottom >= kBottomPanelStarts) {
+        return withoutSlide(*bottom);
+    }
+    return {extent, 0, false};
+}
+
+// The DVD Content menus have another bottom panel, with room for what is on it
+// at the left, but the same list of buttons (see decideForDvdPicture).
+constexpr std::uint64_t kDvdBackgroundHash = 0x60E2C089D46599D5;
+bool dvdBackgroundDrawn = false; // The picture behind those menus, in this frame.
+bool courseScreenDrawn = false;  // The yellow one while a race loads, in this frame.
+
 // Shows the piece smaller if it lies in the bottom panel (see above).
-void shrinkIfInBottomPanel(TwoDPiece& piece, bool letters) {
-    const FlatExtent& extent = piece.extent;
+void shrinkIfInBottomPanel(TwoDPiece& piece, const PlaceInMenu& place, bool letters) {
+    const FlatExtent& extent = place.extent;
     if (inside(extent, kButtonList) && extent.bottom - extent.top <= kButtonListLineHeight) {
         piece.shrink = kBottomPanelShrink;
         piece.shrinkX = kButtonListRight;
-        piece.shrinkY = kBottomPanelInnerBottom;
+        piece.shrinkY = kBottomPanelInnerBottom + place.slide;
     } else if (inside(extent, kBottomLeft) &&
-               (letters || extent.right - extent.left < kWidestBottomPiece)) {
+               (letters || extent.right - extent.left < kWidestBottomPiece) &&
+               !dvdBackgroundDrawn) {
         piece.shrink = kBottomPanelShrink;
         piece.shrinkX = kBottomLeftEdge;
-        piece.shrinkY = kBottomPanelInnerBottom;
+        piece.shrinkY = kBottomPanelInnerBottom + place.slide;
     }
 }
 
@@ -1727,8 +2453,7 @@ void zoomFromTheMiddle(float zoom) {
 // the shapes it follows, so it starts at x = 37 and can end at 617.
 constexpr float kShadowOffset = 8.0f;
 
-void reachScreenEdgesIfPanel(TwoDPiece& piece) {
-    const FlatExtent& extent = piece.extent;
+void reachScreenEdgesIfPanel(TwoDPiece& piece, const FlatExtent& extent) {
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
     const bool plain = state.textures[0] == 0;
     // How far off the panel's edge a piece may start and still reach out.
@@ -1741,75 +2466,327 @@ void reachScreenEdgesIfPanel(TwoDPiece& piece) {
     piece.reachBottom = panel && near(extent.bottom, kPanelBottom);
 }
 
-// Decides what is done with a piece: left out, moved or left alone.
-void decideForPiece(TwoDPiece& piece, bool letters) {
-    if (!piece.flat) {
+// The title screen, the first one after starting: its menu and the text below
+// it lie on the title picture, which is part of the 3D scene and not shown
+// larger. So that they keep their place on that picture, they are not shown
+// larger either. Other menus can have the title picture behind them too (DVD
+// Content does), but they have panels or other flat pictures. The title screen
+// only has that of a button and, on the way back to it, a picture of the
+// screen before, which fades out over all of it.
+constexpr float kWidestTitlePicture = 60.0f;
+bool titleDoorsDrawn = false; // The title picture's doors, in this frame.
+bool menuPanelDrawn = false;  // A flat picture the title screen does not have.
+bool menuPanelDrawnLastFrame = false;
+
+bool coversWholeScreen(const FlatExtent& extent) {
+    return extent.right - extent.left >= kWholeScreenWidth &&
+           extent.bottom - extent.top >= kWholeScreenHeight;
+}
+
+bool onTitleScreen() {
+    return titleDoorsDrawn && !menuPanelDrawn && !menuPanelDrawnLastFrame;
+}
+
+// Photos in the menus. The panels' pictures are plain bars, which can be
+// stretched out to the side of a wide screen. A photo cannot: it would show as
+// coloured streaks. Two menus have one at the panel's left edge:
+//
+// - The rider profile has a tall photo there, torn along its right edge, where
+//   a plain panel starts. On wide screens that panel carries on to the left of
+//   the photo, whose left edge is then torn as well.
+// - The trick book has a portrait there, cut off at the shoulder. It fades out
+//   at that edge. The pattern of hexagons behind it is repeated to the sides.
+//
+// A photo is told from the panels' pictures by its texture, which it shows
+// whole; the panels' are all parts of one sheet.
+constexpr float kProfilePhotoHeight = 300.0f; // At least; it is 331, a portrait 177.
+constexpr float kWidestPhoto = 200.0f;
+constexpr float kWidestTornEdge = 15.0f;
+constexpr float kPortraitFade = 14.0f;
+// The hexagons: six pictures side by side fill the panel.
+constexpr float kPatternWidth = (kPanelRight - kPanelLeft) / 6;
+
+// The plain (untextured) picture drawn last in a menu, and how it was drawn.
+struct PlainPanel {
+    FlatExtent extent;
+    float shownTop = 0; // On the screen, once enlarged.
+    float shownBottom = 0;
+    game_window::DrawSettings settings;
+    game_window::Vertex corner;
+};
+std::optional<PlainPanel> lastPlainPanel;
+
+// Where the rider profile's photo is, once it has been drawn in this frame.
+std::optional<FlatExtent> profilePhoto;
+
+// False on a screen without room beside the menus' panels, such as a 4:3 one.
+bool roomBesidePanels() {
+    const float zoom = game_window::menusCroppedLikeTv() ? kMenuZoomLikeTv : 1.0f;
+    const float room = game_window::sideMargin() + 320.0f - (320.0f - kPanelLeft) * zoom;
+    return room >= kWidestTornEdge * zoom;
+}
+
+void keepPhotosWhole(TwoDPiece& piece, const FlatExtent& extent) {
+    if (!roomBesidePanels()) {
+        return;
+    }
+    auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+    const float width = extent.right - extent.left;
+    const float height = extent.bottom - extent.top;
+    const bool besideProfilePhoto = profilePhoto && near(extent.right, profilePhoto->right);
+
+    if (state.textures[0] == 0) {
+        // The bar behind the rider's rank lies on the photo.
+        if (besideProfilePhoto) {
+            piece.reachLeft = false;
+        }
+        return;
+    }
+    if (besideProfilePhoto && width <= kWidestTornEdge) {
+        piece.besidePhoto = BesidePhoto::kTornEdge;
+        return;
+    }
+    if ((piece.reachLeft || piece.reachRight) && near(width, kPatternWidth)) {
+        piece.besidePhoto = BesidePhoto::kPattern;
+        return;
+    }
+    const FlatExtent& part = piece.onTexture;
+    const bool wholeTexture =
+        part.left <= 0.0f && part.top <= 0.0f && part.right >= 1.0f && part.bottom >= 1.0f;
+    if (!piece.reachLeft || !wholeTexture || width > kWidestPhoto) {
+        return;
+    }
+    if (height < kProfilePhotoHeight) {
+        piece.besidePhoto = BesidePhoto::kPortrait;
+    } else if (lastPlainPanel && near(lastPlainPanel->extent.left, extent.right)) {
+        piece.besidePhoto = BesidePhoto::kProfilePhoto;
+        profilePhoto = extent;
+    }
+}
+
+// The course screen, shown while a race loads, is a yellow panel in a black
+// frame. On wide screens:
+//
+// - Its two rows of hexagons are repeated to both sides. Each row is six
+//   pictures wide, and starts or ends past the panel's edges.
+// - The frame carries on to the right as it does to the left. The game ends it
+//   there with a slanted corner, at the edge of a 4:3 screen, past which the
+//   frame would be narrower. The corners are left out, and the straight pieces
+//   before them carry on instead.
+//
+// The frame's shadow is made of the same pieces, a little to the right.
+//
+// The first one after starting ("Basic controls") is a single picture instead,
+// with a rider whose arm is cut off at its right edge. It fades out there into
+// its own background, as it is at its left edge, which goes on to the side.
+constexpr float kCoursePatternWidth = 105.7f;
+constexpr float kCourseCornerSize = 21.75f; // As wide as it is high.
+constexpr float kCourseCornerLeft = 588.2f;
+constexpr float kCourseShadowCornerLeft = 595.5f;
+constexpr float kWholePictureFade = 40.0f;
+
+void widenCourseScreen(TwoDPiece& piece, const FlatExtent& extent) {
+    if (!roomBesidePanels()) {
+        return;
+    }
+    auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+    const bool plain = state.textures[0] == 0;
+    const float width = extent.right - extent.left;
+    const float height = extent.bottom - extent.top;
+    if (!plain && near(width, kCoursePatternWidth)) {
+        piece.reachLeft = extent.left <= kPanelLeft + kPanelEdgeTolerance;
+        piece.reachRight = extent.right >= kPanelRight - kPanelEdgeTolerance;
+        if (piece.reachLeft || piece.reachRight) {
+            piece.besidePhoto = BesidePhoto::kPattern;
+        }
+        return;
+    }
+    if (!plain && coversWholeScreen(extent)) {
+        piece.reachRight = false;
+        piece.besidePhoto = BesidePhoto::kWholePicture;
+        return;
+    }
+    if (!near(height, kCourseCornerSize)) {
+        return;
+    }
+    auto atCorner = [&near](float x) {
+        return near(x, kCourseCornerLeft) || near(x, kCourseShadowCornerLeft);
+    };
+    if (plain && atCorner(extent.right)) {
+        piece.reachRight = true;
+    } else if (!plain && near(width, kCourseCornerSize) && atCorner(extent.left)) {
+        piece.hidden = true;
+    }
+}
+
+// The DVD Content menus: a picture of a black frame with orange shapes in it,
+// with everything else on top. On wide screens:
+//
+// - The shapes go on to both sides as in a mirror, and the frame is level all
+//   the way across (see drawDvdBackground).
+// - The pages that are not shown wait beside a 4:3 screen, where a wide one
+//   would show them all at once. They wait further out, and slide in and out
+//   that much faster.
+// - The riders' pictures ("Character Voices") are cut off at their right edge,
+//   which a 4:3 screen hides. They fade out there.
+//
+// The background is drawn first, and is told by its texture.
+
+// The riders' pictures all have this place.
+constexpr float kDvdRiderLeft = 346.3f;
+constexpr float kDvdRiderRight = 615.4f;
+constexpr float kDvdRiderFade = 30.0f;
+
+// Where the pages wait: their text starts at least this far left of the screen,
+// or right of it.
+constexpr float kDvdWaitsLeft = 455.0f;
+constexpr float kDvdWaitsRight = 315.0f;
+
+// How much further out a piece of a page is shown than the game has it. Nothing
+// while any of it could be seen on a 4:3 screen in its place; then more and
+// more, up to where it is just past the side of this screen when it waits.
+float dvdMoveOut(const FlatExtent& extent, float zoom) {
+    constexpr float kSpare = 10.0f;
+    // How far this screen reaches past each side of the game's.
+    const float side = (320.0f + game_window::sideMargin()) / zoom - 320.0f + kSpare;
+    const float width = extent.right - extent.left;
+    if (extent.left < 0.0f) {
+        const float missing = std::max(side - (kDvdWaitsLeft - width), 0.0f);
+        return missing * extent.left / kDvdWaitsLeft;
+    }
+    if (extent.right > 640.0f) {
+        const float missing = std::max(side - kDvdWaitsRight, 0.0f);
+        return missing * (extent.right - 640.0f) / (kDvdWaitsRight + width);
+    }
+    return 0.0f;
+}
+
+// Decides what is done with a picture of the DVD Content menus.
+void decideForDvdPicture(TwoDPiece& piece) {
+    if (!roomBesidePanels()) {
         return;
     }
     const FlatExtent& extent = piece.extent;
+    auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
+    if (piece.reachLeft && piece.reachRight && coversWholeScreen(extent)) {
+        piece.besidePhoto = BesidePhoto::kDvdBackground;
+    } else if (near(extent.left, kDvdRiderLeft) && near(extent.right, kDvdRiderRight)) {
+        piece.besidePhoto = BesidePhoto::kDvdRider;
+    }
+}
+
+// Decides what is done with a piece of a menu.
+void decideForMenuPiece(TwoDPiece& piece, bool letters) {
+    if (!letters) {
+        menuPanelDrawn |= piece.extent.right - piece.extent.left > kWidestTitlePicture &&
+                          !coversWholeScreen(piece.extent);
+        noteMenuSlide(piece.extent);
+        dvdBackgroundDrawn |= coversWholeScreen(piece.extent) &&
+                              textureContentHash(state.textures[0]) == kDvdBackgroundHash;
+    }
+    const bool onCourseScreen = drawnThrough({kCourseScreen});
+    courseScreenDrawn |= onCourseScreen;
+    const PlaceInMenu place = placeInMenu(piece.extent);
+    if (game_window::screenEdgeHidden() && !place.onPanel && inScreenEdge(piece.extent)) {
+        piece.hidden = true;
+        return;
+    }
+    if (!letters) {
+        reachScreenEdgesIfPanel(piece, place.extent);
+        keepPhotosWhole(piece, place.extent);
+        if (onCourseScreen) {
+            widenCourseScreen(piece, place.extent);
+        } else if (dvdBackgroundDrawn) {
+            decideForDvdPicture(piece);
+        }
+    }
+    if (game_window::menusCroppedLikeTv()) {
+        if (!onTitleScreen() || coversWholeScreen(piece.extent)) {
+            piece.zoom = kMenuZoomLikeTv;
+            if (!onCourseScreen) { // It has no such panel.
+                shrinkIfInBottomPanel(piece, place, letters);
+            }
+        }
+    } else if (game_window::screenEdgeHidden()) {
+        piece.moveY = place.slide * kFurtherOut / (place.slide < 0 ? kTopSlide : kBottomSlide);
+    }
+    if (dvdBackgroundDrawn) {
+        piece.moveX = dvdMoveOut(piece.extent, piece.zoom) * piece.zoom;
+    }
+}
+
+// Notes a piece of the race's 2D layer if it is part of a menu's panel.
+void noteRaceMenuPanel(const TwoDPiece& piece) {
+    const FlatExtent& extent = piece.extent;
+    const bool scoreBox = extent.bottom <= kLowestScoreBox && extent.left >= kNoScoreBoxNearSides &&
+                          extent.right <= 640.0f - kNoScoreBoxNearSides && state.textures[0] != 0;
+    const bool controller = race_hud::isController(
+        {extent.left, extent.right, extent.top, extent.bottom, piece.letters});
+    if (piece.letters || extent.right - extent.left < kMenuPanelWidth || scoreBox || controller) {
+        return;
+    }
+    FlatExtent& panel = raceMenu.panel;
+    raceMenu.started = true;
+    panel.left = std::min(panel.left, extent.left);
+    panel.right = std::max(panel.right, extent.right);
+    panel.top = std::min(panel.top, extent.top);
+    panel.bottom = std::max(panel.bottom, extent.bottom);
+}
+
+// Whether a piece lies over the whole screen, such as a flash.
+bool liesOverTheRace(const TwoDPiece& piece) {
+    const FlatExtent& extent = piece.extent;
+    return !piece.letters && extent.right - extent.left >= kWholeScreenWidth &&
+           extent.bottom - extent.top >= kWholeScreenHeight;
+}
+
+// Decides what is done with a piece of the race's 2D layer.
+void decideForRacePiece(TwoDPiece& piece, bool letters) {
+    const FlatExtent& extent = piece.extent;
+    if (liesOverTheRace(piece)) {
+        piece.reachLeft = piece.reachRight = piece.reachTop = piece.reachBottom = true;
+        return;
+    }
     if (game_window::screenEdgeHidden() && inScreenEdge(extent)) {
         piece.hidden = true;
         return;
     }
-    if (!drawnForTheRace()) {
-        if (!letters) {
-            reachScreenEdgesIfPanel(piece);
-        }
-        if (game_window::menusCroppedLikeTv()) {
-            piece.zoom = kMenuZoomLikeTv;
-            shrinkIfInBottomPanel(piece, letters);
-        }
-        return;
-    }
-
-    // The race.
-    piece.inRace = true;
-    if (!letters && extent.right - extent.left >= kMenuPanelWidth) {
-        FlatExtent& panel = raceMenu.panel;
-        raceMenu.started = true;
-        panel.left = std::min(panel.left, extent.left);
-        panel.right = std::max(panel.right, extent.right);
-        panel.top = std::min(panel.top, extent.top);
-        panel.bottom = std::max(panel.bottom, extent.bottom);
-    }
+    const race_hud::Piece hudPiece = {extent.left, extent.right, extent.top, extent.bottom,
+                                      letters};
+    const bool controller = race_hud::isController(hudPiece);
+    noteRaceMenuPanel(piece);
     if (raceMenu.started) {
-        // Part of the menu.
+        // Part of the menu. Its dark panel is made of three pictures: one across
+        // the menu, and narrower ones above and below it, between the curves of
+        // the yellow lines. The game draws them in any order, so a narrow one
+        // can come first and be all there is of the panel; it must not reach
+        // out, or it shows as a dark strip outside the lines.
         if (!letters) {
             auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
-            piece.reachLeft = near(extent.left, raceMenu.panel.left);
-            piece.reachRight = near(extent.right, raceMenu.panel.right);
+            piece.reachLeft =
+                extent.left <= kRaceMenuEdge && near(extent.left, raceMenu.panel.left);
+            piece.reachRight =
+                extent.right >= 640.0f - kRaceMenuEdge && near(extent.right, raceMenu.panel.right);
         }
         return;
     }
-    // The HUD goes by thirds: the speed and time go left, the Tricky meter
-    // right, and the trick names in the middle stay. Along the top of the
-    // screen pieces that touch go together, so the boost bar, which can reach
-    // well into the middle, goes right as a whole, with the score beside it,
-    // and the place (2nd / 6) goes left.
-    constexpr float kThird = 640.0f / 3;
-    constexpr float kTopOfScreen = 120.0f;
-    int side = 0; // -1 left, 0 middle, 1 right.
-    if (extent.bottom <= kTopOfScreen) {
-        topOfHud.thisFrame.push_back(extent);
-        const FlatExtent joined = joinedAlongTheTop(extent);
-        if (joined.right <= kThird) {
-            side = -1;
-        } else if (joined.right >= 2 * kThird) {
-            side = 1;
-        }
-    } else if (extent.right <= kThird) {
-        side = -1;
-    } else if (extent.left >= 2 * kThird) {
-        side = 1;
-    }
-    piece.move = static_cast<float>(side) * std::max(game_window::hudMove(), 0.0f);
 
+    piece.hudPiece = raceHud.pieces.size();
+    raceHud.pieces.push_back(hudPiece);
+    if (controller) {
+        raceHud.controller = hudPiece;
+    }
     // A larger or smaller HUD grows from the corner or edge of the screen it
-    // sits at, so each piece keeps its place beside the others there.
+    // sits at, so each piece keeps its place beside the others there. Across
+    // the screen, placeRaceHud does that.
     if (game_window::hudSize() != 1.0f) {
-        const float middleY = (extent.top + extent.bottom) / 2;
+        // The buttons on the controller stay on it.
+        const bool onController =
+            raceHud.controller && race_hud::liesOn(hudPiece, *raceHud.controller);
+        const race_hud::Piece& anchor = onController ? *raceHud.controller : hudPiece;
+        const float middleY = (anchor.top + anchor.bottom) / 2;
         piece.shrink = game_window::hudSize();
-        piece.shrinkX = 320.0f + static_cast<float>(side) * 320.0f;
+        piece.shrinkX = 320.0f;
         if (middleY < 160.0f) {
             piece.shrinkY = 0.0f;
         } else if (middleY > 320.0f) {
@@ -1820,9 +2797,14 @@ void decideForPiece(TwoDPiece& piece, bool letters) {
     }
 }
 
+// Whether the menus and the race HUD are shown other than on the Xbox. If not, only
+// their button prompts are.
+bool movesTwoDPieces() {
+    return game_window::screenEdgeHidden() || game_window::sideMargin() > 0.0f;
+}
+
 // For a draw made by the letter or picture function: returns its piece, or
-// nullptr if it is to be left out, and moves it if it belongs to the race
-// HUD.
+// nullptr if it is to be left out, and places it.
 const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const ProgramInputs& draw,
                                const DrawSetup& setup) {
     RetrickyRegisters registers{};
@@ -1835,6 +2817,7 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     if (std::find(parts.begin(), parts.end(), part) == parts.end()) {
         // A new piece, starting at this part.
         currentPiece = {};
+        currentPiece.letters = letters;
         auto& memory = GameCall::memory();
         for (std::uint32_t entry = letters ? registers.edi : part;
              entry != 0 && currentPiece.parts.size() < kMostParts;
@@ -1845,7 +2828,21 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
             currentPiece.parts.push_back(entry);
         }
         findWherePieceIs(currentPiece, letters, program, draw, setup);
-        decideForPiece(currentPiece, letters);
+        currentPiece.inRace = currentPiece.flat && drawnForTheRace();
+        if (!movesTwoDPieces()) {
+            // Only what the button prompts need to know.
+            if (currentPiece.inRace && !liesOverTheRace(currentPiece) &&
+                !inScreenEdge(currentPiece.extent)) {
+                noteRaceMenuPanel(currentPiece);
+            }
+        } else if (currentPiece.inRace) {
+            decideForRacePiece(currentPiece, letters);
+        } else if (currentPiece.flat) {
+            decideForMenuPiece(currentPiece, letters);
+        }
+        if (currentPiece.flat && !currentPiece.hidden) {
+            noteForButtonPrompts(currentPiece, setup);
+        }
     }
     if (currentPiece.hidden) {
         return nullptr;
@@ -1856,30 +2853,31 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     if (currentPiece.zoom != 1.0f) {
         zoomFromTheMiddle(currentPiece.zoom);
     }
-    state.constants[kViewportOffset].x += currentPiece.move;
+    state.constants[kViewportOffset].x += currentPiece.moveX;
+    state.constants[kViewportOffset].y += currentPiece.moveY;
     return &currentPiece;
 }
 
-// Draws, for a menu panel picture that reaches out to the screen's edges (see
-// reachScreenEdgesIfPanel), the area between the picture and those edges.
-// Beyond its left or right edge the area shows the picture's column a little
-// in from that edge (past the thin frame some pictures have there, or in the
-// race the rounded ends of the bars), and above or below it the row a little
-// in, so a bar carries on in its own colours. Only the parts of the picture
-// lying at the panel's edges reach out. Pictures are rectangles: two corners
-// at the top and two at the bottom.
-void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& program,
-                       const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
-                       const DrawSetup& setup) {
-    if (!piece.reachLeft && !piece.reachRight) {
-        return;
-    }
-    const float lookInFromEdge = piece.inRace ? 24.0f : 6.0f; // Game pixels.
+// The corners of a picture where it is shown.
+struct PictureCorners {
+    game_window::Vertex topLeft;
+    game_window::Vertex topRight;
+    game_window::Vertex bottomLeft;
+    game_window::Vertex bottomRight;
+};
+
+// Works out a picture's corners from the vertices it is drawn with. Pictures
+// are rectangles: two corners at the top and two at the bottom. Returns nothing
+// for other shapes.
+std::optional<PictureCorners> pictureCorners(const vertex_program::Program& program,
+                                             const ProgramInputs& inputs,
+                                             const std::vector<std::uint32_t>& numbers,
+                                             const DrawSetup& setup) {
     std::vector<std::uint32_t> vertices = numbers;
     std::sort(vertices.begin(), vertices.end());
     vertices.erase(std::unique(vertices.begin(), vertices.end()), vertices.end());
     if (vertices.size() != 4) {
-        return;
+        return std::nullopt;
     }
     vertex_program::Constants constants = state.constants;
     std::vector<game_window::Vertex> corners;
@@ -1894,10 +2892,260 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
             std::swap(corners[row], corners[row + 1]);
         }
     }
-    const game_window::Vertex& topLeft = corners[0];
-    const game_window::Vertex& topRight = corners[1];
-    const game_window::Vertex& bottomLeft = corners[2];
-    const game_window::Vertex& bottomRight = corners[3];
+    return PictureCorners{corners[0], corners[1], corners[2], corners[3]};
+}
+
+// Leaves a point's colour as it is, but makes it see-through.
+constexpr std::uint32_t kColourWithoutAlpha = 0x00FFFFFFu;
+
+// Adds the two triangles of a rectangle.
+void addRectangle(const PictureCorners& corners, std::vector<game_window::Vertex>& triangles) {
+    triangles.insert(triangles.end(), {corners.topLeft, corners.topRight, corners.bottomLeft,
+                                       corners.topRight, corners.bottomRight, corners.bottomLeft});
+}
+
+// The point a fraction of the way along an edge of a picture, with the look it
+// has there. Its colour is that of the edge's start.
+game_window::Vertex pointBetween(const game_window::Vertex& from, const game_window::Vertex& to,
+                                 float fraction) {
+    game_window::Vertex point = from;
+    point.x += (to.x - from.x) * fraction;
+    point.y += (to.y - from.y) * fraction;
+    for (std::uint32_t stage = 0; stage < kTextureStages; ++stage) {
+        point.texture[stage].u += (to.texture[stage].u - from.texture[stage].u) * fraction;
+        point.texture[stage].v += (to.texture[stage].v - from.texture[stage].v) * fraction;
+    }
+    return point;
+}
+
+// Draws triangles worked out here rather than by the game, as one of the
+// game's pictures is drawn.
+void drawLikePicture(const game_window::DrawSettings& picture,
+                     std::vector<game_window::Vertex> triangles) {
+    if (triangles.empty()) {
+        return;
+    }
+    game_window::DrawSettings settings = picture;
+    settings.fog = {};
+    settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
+    game_window::drawTriangles(settings, std::move(triangles));
+}
+
+// The panel right of the rider profile's photo, from the left side of the
+// screen to the photo.
+void drawPanelLeftOfPhoto(const PlainPanel& panel, float photoLeft) {
+    PictureCorners area = {panel.corner, panel.corner, panel.corner, panel.corner};
+    area.topLeft.x = area.bottomLeft.x = -game_window::sideMargin();
+    area.topRight.x = area.bottomRight.x = photoLeft;
+    area.topLeft.y = area.topRight.y = panel.shownTop;
+    area.bottomLeft.y = area.bottomRight.y = panel.shownBottom;
+    std::vector<game_window::Vertex> triangles;
+    addRectangle(area, triangles);
+    drawLikePicture(panel.settings, std::move(triangles));
+}
+
+// A part of the photo's torn right edge, on its left edge: as in a mirror in
+// the middle of the photo.
+void drawTornLeftEdge(const TwoDPiece& piece, PictureCorners corners, const DrawSetup& setup) {
+    const float photoMiddle = (profilePhoto->left + profilePhoto->right) / 2;
+    const float mirror = (photoMiddle - 320.0f) * piece.zoom + 320.0f;
+    for (game_window::Vertex* corner :
+         {&corners.topLeft, &corners.topRight, &corners.bottomLeft, &corners.bottomRight}) {
+        corner->x = 2 * mirror - corner->x;
+    }
+    std::vector<game_window::Vertex> triangles;
+    addRectangle(corners, triangles);
+    drawLikePicture(setup.settings, std::move(triangles));
+}
+
+// A pattern's picture again and again, from the panel's edge to the side of
+// the screen.
+void drawPatternToSide(const TwoDPiece& piece, PictureCorners corners, const DrawSetup& setup) {
+    const float width = corners.topRight.x - corners.topLeft.x;
+    const float side = game_window::sideMargin();
+    const float room = piece.reachLeft ? corners.topLeft.x + side : 640 + side - corners.topRight.x;
+    const float step = piece.reachLeft ? -width : width;
+    std::vector<game_window::Vertex> triangles;
+    for (float filled = 0; filled < room; filled += width) {
+        for (game_window::Vertex* corner :
+             {&corners.topLeft, &corners.topRight, &corners.bottomLeft, &corners.bottomRight}) {
+            corner->x += step;
+        }
+        addRectangle(corners, triangles);
+    }
+    drawLikePicture(setup.settings, std::move(triangles));
+}
+
+// The trick book's portrait, or a rider in the DVD Content menus, in place of the
+// game's own draw: fading out at its left or right edge.
+void drawFadingPortrait(const TwoDPiece& piece, const PictureCorners& corners,
+                        const DrawSetup& setup) {
+    const float width = corners.topRight.x - corners.topLeft.x;
+    if (piece.besidePhoto == BesidePhoto::kDvdRider) {
+        const float fraction = 1.0f - kDvdRiderFade * piece.zoom / width;
+        const game_window::Vertex top = pointBetween(corners.topLeft, corners.topRight, fraction);
+        const game_window::Vertex bottom =
+            pointBetween(corners.bottomLeft, corners.bottomRight, fraction);
+        PictureCorners fading = {top, corners.topRight, bottom, corners.bottomRight};
+        fading.topRight.colour &= kColourWithoutAlpha;
+        fading.bottomRight.colour &= kColourWithoutAlpha;
+        std::vector<game_window::Vertex> triangles;
+        addRectangle({corners.topLeft, top, corners.bottomLeft, bottom}, triangles);
+        addRectangle(fading, triangles);
+        drawLikePicture(setup.settings, std::move(triangles));
+        return;
+    }
+    const float fraction = kPortraitFade * piece.zoom / width;
+    const game_window::Vertex top = pointBetween(corners.topLeft, corners.topRight, fraction);
+    const game_window::Vertex bottom =
+        pointBetween(corners.bottomLeft, corners.bottomRight, fraction);
+    PictureCorners fading = {corners.topLeft, top, corners.bottomLeft, bottom};
+    fading.topLeft.colour &= kColourWithoutAlpha;
+    fading.bottomLeft.colour &= kColourWithoutAlpha;
+    std::vector<game_window::Vertex> triangles;
+    addRectangle(fading, triangles);
+    addRectangle({top, corners.topRight, bottom, corners.bottomRight}, triangles);
+    drawLikePicture(setup.settings, std::move(triangles));
+}
+
+// The background of the DVD Content menus beside its picture, and above and
+// below it where the picture ends before the screen does.
+//
+// The picture is repeated to both sides, every other time as in a mirror, so its
+// shapes go on without a seam. It is darker along its left and right edges, so
+// what is repeated starts a little in from there and covers them. The top of the
+// frame is not level: it ends in a slanted corner at the right, after a notch.
+// It is drawn over with its look before the notch, and with that of its left
+// end at the left.
+void drawDvdBackground(const TwoDPiece& piece, const PictureCorners& corners,
+                       const DrawSetup& setup) {
+    // In the game's pixels, on a picture 580 wide and 436 high.
+    constexpr float kDarkEdge = 14.0f;
+    constexpr float kNotch = 118.0f;      // From the right edge to before the notch.
+    constexpr float kFrameHeight = 62.0f; // At the top.
+    constexpr float kFrameShadow = 8.0f;  // Below that, fading out.
+    constexpr float kLineBelowEdge = 2.0f;
+
+    const float left = corners.topLeft.x;
+    const float right = corners.topRight.x;
+    const float top = corners.topLeft.y;
+    const float bottom = corners.bottomLeft.y;
+    const float width = right - left;
+    const float height = bottom - top;
+    const float margin = game_window::sideMargin();
+    // The look of the picture at (lookX, lookY) on the screen, shown at (x, y).
+    auto point = [&](float x, float y, float lookX, float lookY) {
+        const float across = (lookX - left) / width;
+        game_window::Vertex shown = pointBetween(
+            pointBetween(corners.topLeft, corners.topRight, across),
+            pointBetween(corners.bottomLeft, corners.bottomRight, across), (lookY - top) / height);
+        shown.x = x;
+        shown.y = y;
+        return shown;
+    };
+    std::vector<game_window::Vertex> triangles;
+
+    // One part of the screen's height, from the top of the screen to its bottom.
+    const float innerLeft = left + kDarkEdge * piece.zoom;
+    const float innerRight = right - kDarkEdge * piece.zoom;
+    const float innerWidth = innerRight - innerLeft;
+    auto addRow = [&](float y0, float y1, float look0, float look1) {
+        if (y1 <= y0) {
+            return;
+        }
+        auto addTile = [&](float x0, float x1, float lookX0, float lookX1) {
+            addRectangle({point(x0, y0, lookX0, look0), point(x1, y0, lookX1, look0),
+                          point(x0, y1, lookX0, look1), point(x1, y1, lookX1, look1)},
+                         triangles);
+        };
+        bool mirrored = true;
+        for (float out = 0; innerLeft - out > -margin; out += innerWidth) {
+            const float near = mirrored ? innerLeft : innerRight;
+            const float far = mirrored ? innerRight : innerLeft;
+            addTile(innerLeft - out - innerWidth, innerLeft - out, far, near);
+            addTile(innerRight + out, innerRight + out + innerWidth, far, near);
+            mirrored = !mirrored;
+        }
+        if (look0 == look1) { // Above or below the picture itself.
+            addTile(innerLeft, innerRight, innerLeft, innerRight);
+        }
+    };
+    const float edge = kLineBelowEdge * piece.zoom;
+    addRow(0.0f, top, top + edge, top + edge);
+    addRow(top, bottom, top, bottom);
+    addRow(bottom, 480.0f, bottom - edge, bottom - edge);
+
+    // The top of the frame.
+    const float frameBottom = top + kFrameHeight * piece.zoom;
+    const float shadowBottom = frameBottom + kFrameShadow * piece.zoom;
+    auto addFrame = [&](float x0, float x1, float lookX) {
+        const game_window::Vertex bottomLeft = point(x0, frameBottom, lookX, frameBottom);
+        const game_window::Vertex bottomRight = point(x1, frameBottom, lookX, frameBottom);
+        addRectangle(
+            {point(x0, top, lookX, top), point(x1, top, lookX, top), bottomLeft, bottomRight},
+            triangles);
+        PictureCorners shadow = {bottomLeft, bottomRight,
+                                 point(x0, shadowBottom, lookX, shadowBottom),
+                                 point(x1, shadowBottom, lookX, shadowBottom)};
+        shadow.bottomLeft.colour &= kColourWithoutAlpha;
+        shadow.bottomRight.colour &= kColourWithoutAlpha;
+        addRectangle(shadow, triangles);
+    };
+    const float beforeNotch = right - kNotch * piece.zoom;
+    addFrame(-margin, innerLeft, innerLeft);
+    addFrame(beforeNotch, 640.0f + margin, beforeNotch);
+    drawLikePicture(setup.settings, std::move(triangles));
+}
+
+// Draws, for a menu panel picture that reaches out to the screen's edges (see
+// reachScreenEdgesIfPanel), the area between the picture and those edges.
+// Beyond its left or right edge the area shows the picture's column a little
+// in from that edge (past the thin frame some pictures have there, or in the
+// race the rounded ends of the bars), and above or below it the row a little
+// in, so a bar carries on in its own colours. Only the parts of the picture
+// lying at the panel's edges reach out. Beside the photos in the menus, other
+// things are drawn (see keepPhotosWhole).
+void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& program,
+                       const ProgramInputs& inputs, const std::vector<std::uint32_t>& numbers,
+                       const DrawSetup& setup) {
+    const bool reaches = piece.reachLeft || piece.reachRight;
+    const bool plainPanel =
+        !piece.inRace && !piece.letters && setup.settings.textures[0] == nullptr;
+    if (!reaches && !plainPanel && piece.besidePhoto == BesidePhoto::kNothing) {
+        return;
+    }
+    const std::optional<PictureCorners> corners = pictureCorners(program, inputs, numbers, setup);
+    if (!corners) {
+        return;
+    }
+    const auto& [topLeft, topRight, bottomLeft, bottomRight] = *corners;
+    if (plainPanel) {
+        lastPlainPanel = {piece.extent, topLeft.y, bottomLeft.y, setup.settings, topLeft};
+    }
+    switch (piece.besidePhoto) {
+    case BesidePhoto::kNothing:
+    case BesidePhoto::kWholePicture: // Its right side is drawn below.
+        break;
+    case BesidePhoto::kProfilePhoto:
+        drawPanelLeftOfPhoto(*lastPlainPanel, topLeft.x);
+        return;
+    case BesidePhoto::kTornEdge:
+        drawTornLeftEdge(piece, *corners, setup);
+        return;
+    case BesidePhoto::kPattern:
+        drawPatternToSide(piece, *corners, setup);
+        return;
+    case BesidePhoto::kDvdBackground:
+        drawDvdBackground(piece, *corners, setup);
+        return;
+    case BesidePhoto::kPortrait:
+    case BesidePhoto::kDvdRider:
+        return; // See drawFadingPortrait.
+    }
+    if (!reaches) {
+        return;
+    }
+    const float lookInFromEdge = piece.inRace ? 24.0f : 6.0f; // Game pixels.
     const float left = topLeft.x;
     const float right = topRight.x;
     const float top = topLeft.y;
@@ -1908,8 +3156,8 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
 
     // The piece's edges where it is shown (the corners above are), and
     // whether this part lies at them.
-    auto shownX = [&piece](float x) { return (x - 320.0f) * piece.zoom + 320.0f + piece.move; };
-    auto shownY = [&piece](float y) { return (y - 240.0f) * piece.zoom + 240.0f; };
+    auto shownX = [&piece](float x) { return (x - 320.0f) * piece.zoom + 320.0f; };
+    auto shownY = [&piece](float y) { return (y - 240.0f) * piece.zoom + 240.0f + piece.moveY; };
     auto near = [](float a, float b) { return std::abs(a - b) <= kPanelEdgeTolerance; };
     const bool toLeft = piece.reachLeft && near(left, shownX(piece.extent.left));
     const bool toRight = piece.reachRight && near(right, shownX(piece.extent.right));
@@ -2009,13 +3257,116 @@ void drawToScreenEdges(const TwoDPiece& piece, const vertex_program::Program& pr
             triangles.insert(triangles.end(), {a, b, c, b, d, c});
         }
     }
-    if (triangles.empty()) {
+    if (piece.besidePhoto == BesidePhoto::kWholePicture) {
+        const float fadeStart = right - kWholePictureFade * piece.zoom;
+        constexpr int kLeftColumn = 0;
+        for (int row = 0; row < 3; ++row) {
+            if (!rowUsed[row] || rows[row + 1] <= rows[row]) {
+                continue;
+            }
+            auto addArea = [&](float from, float to, bool fading) {
+                PictureCorners area = {pointAt(kLeftColumn, row, from, rows[row]),
+                                       pointAt(kLeftColumn, row, to, rows[row]),
+                                       pointAt(kLeftColumn, row, from, rows[row + 1]),
+                                       pointAt(kLeftColumn, row, to, rows[row + 1])};
+                if (fading) {
+                    area.topLeft.colour &= kColourWithoutAlpha;
+                    area.bottomLeft.colour &= kColourWithoutAlpha;
+                }
+                addRectangle(area, triangles);
+            };
+            addArea(fadeStart, right, true);
+            addArea(right, 640.0f + margin, false);
+        }
+    }
+    drawLikePicture(setup.settings, std::move(triangles));
+}
+
+// Set when the draw just made was the game's full-screen shadow layer.
+bool shadowLayerDrawn = false;
+
+// The corners of the two triangles that each of the title picture's four
+// panels is drawn with.
+constexpr std::size_t kTitlePanelCorners = 6;
+
+// Notes when one of those panels is drawn (see onTitleScreen).
+void noteTitleDoors(const std::vector<std::uint32_t>& numbers) {
+    if (!titleDoorsDrawn && numbers.size() == kTitlePanelCorners &&
+        title_filler::panelWithHash(textureContentHash(state.textures[0]))) {
+        titleDoorsDrawn = true;
+    }
+}
+
+// Tells title_filler about the doors of the title screen when one of their
+// four panels is drawn: two triangles with the panel's texture.
+void noteTitlePanel(const vertex_program::Program& program, const ProgramInputs& draw,
+                    const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
+    if (numbers.size() != kTitlePanelCorners || !setup.settings.textures[0]) {
         return;
     }
-    game_window::DrawSettings settings = setup.settings;
-    settings.fog = {};
-    settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
-    game_window::drawTriangles(settings, std::move(triangles));
+    const std::optional<title_filler::Panel> panel =
+        title_filler::panelWithHash(textureContentHash(state.textures[0]));
+    if (!panel) {
+        return;
+    }
+    std::vector<title_filler::Corner> corners;
+    vertex_program::Constants constants = state.constants;
+    for (std::uint32_t number : numbers) {
+        const game_window::Vertex vertex =
+            shadeVertexNumber(program, draw, number, constants, setup).vertex;
+        corners.push_back({vertex.texture[0].u, vertex.texture[0].v, vertex.x, vertex.y, vertex.z,
+                           1 / vertex.rhw});
+    }
+    title_filler::panelDrawn(*panel, setup.settings.textures[0], corners);
+}
+
+// A picture of a controller or a button that the game draws: which sheet it is
+// from, and where it is on that and on the screen.
+struct ControllerPicture {
+    controller_pictures::Sheet sheet;
+    controller_pictures::Area onSheet;
+    controller_pictures::Area onScreen;
+};
+
+// The one being drawn, if it is one and the player's controller has pictures of
+// its own.
+std::optional<ControllerPicture> controllerPicture(const vertex_program::Program& program,
+                                                   const ProgramInputs& draw,
+                                                   const std::vector<std::uint32_t>& numbers,
+                                                   const DrawSetup& setup) {
+    constexpr std::size_t kPictureCorners = 6;
+    if (!controller_pictures::hasPictures() || numbers.size() != kPictureCorners) {
+        return std::nullopt;
+    }
+    const std::optional<controller_pictures::Sheet> sheet =
+        controller_pictures::sheetWithHash(textureContentHash(state.textures[0]));
+    if (!sheet) {
+        return std::nullopt;
+    }
+    ControllerPicture picture = {*sheet, {}, {}};
+    vertex_program::Constants constants = state.constants;
+    for (std::uint32_t number : numbers) {
+        const game_window::Vertex vertex =
+            shadeVertexNumber(program, draw, number, constants, setup).vertex;
+        picture.onSheet.add(vertex.texture[0].u, vertex.texture[0].v);
+        picture.onScreen.add(vertex.x, vertex.y);
+    }
+    return picture;
+}
+
+// On the controller in the lessons, the game marks the buttons to press. Moves
+// the mark to where that button is on the controller shown.
+void moveControllerMark(const vertex_program::Program& program, const ProgramInputs& draw,
+                        const std::vector<std::uint32_t>& numbers, const DrawSetup& setup) {
+    const std::optional<ControllerPicture> picture =
+        controllerPicture(program, draw, numbers, setup);
+    if (!picture || !controller_pictures::hasMarks(picture->sheet)) {
+        return;
+    }
+    const controller_pictures::Point move =
+        controller_pictures::markMove(picture->onSheet, picture->onScreen);
+    state.constants[kViewportOffset].x += move.x;
+    state.constants[kViewportOffset].y += move.y;
 }
 
 // Draws one draw call through the current vertex shader's program. Returns
@@ -2086,16 +3437,33 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     state.constants[kViewportOffset] = {viewport.x + viewport.width / 2,
                                         viewport.y + viewport.height / 2, viewport.minimumZ, 0};
 
-    DrawSetup setup = currentDrawSetup();
+    DrawSetup setup;
+    {
+        Timer timer(timeSpent.settingUp);
+        setup = currentDrawSetup();
+        if (game_window::smoothSnow() && calledFrom({kGround, kSceneryModels})) {
+            drawSnowLikeThePs2(setup.settings);
+        }
+        if (game_window::hdHud() && calledFrom({kLetter, kPicture})) {
+            useOwnPicture(setup.settings);
+        }
+    }
 
     // The vertices the triangles use. Each is run once, however many
     // triangles use it.
     static std::vector<std::uint32_t> numbers;
-    triangleOrder(primitive, count, numbers);
+    const bool points = primitive == kPointList;
+    if (points) {
+        numbers.resize(count);
+        for (std::uint32_t i = 0; i < count; ++i) {
+            numbers[i] = vertexAt(i);
+        }
+    } else {
+        listTriangles(primitive, count, vertexAt, numbers);
+    }
     std::uint32_t lowest = 0xFFFFFFFFu;
     std::uint32_t highest = 0;
-    for (std::uint32_t& number : numbers) {
-        number = vertexAt(number); // From a position in the draw to a vertex number.
+    for (const std::uint32_t number : numbers) {
         lowest = std::min(lowest, number);
         highest = std::max(highest, number);
     }
@@ -2116,6 +3484,12 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     }
 
     logProgramDrawIfFlat(*program, {attributes, streams, streamStart}, numbers, setup);
+    if (flatDrawLog.thisFrame && game_window::logSceneDraws()) {
+        logSceneDraw(setup, numbers.size(),
+                     inputsForLog({attributes, streams, streamStart}) +
+                         firstCornerColoursForLog(*program, {attributes, streams, streamStart},
+                                                  numbers.front(), setup));
+    }
 
     if (visibilityTest.open) {
         addVisiblePixels(*program, {attributes, streams, streamStart}, numbers, setup);
@@ -2127,22 +3501,63 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         test.right = visibilityTest.right;
         test.bottom = visibilityTest.bottom;
     }
+    if (game_window::titleFillerShown()) {
+        noteTitlePanel(*program, {attributes, streams, streamStart}, numbers, setup);
+    }
+    noteTitleDoors(numbers);
+    moveControllerMark(*program, {attributes, streams, streamStart}, numbers, setup);
     // After the visibility test above, which works in the game's own
     // (squeezed) pixels: the window stretches its box itself.
     const TwoDPiece* piece = nullptr;
-    if (game_window::sceneStretch() != 1.0f && drawnForTheWholeScreen()) {
-        stretchLikeTheScene();
-    } else if ((game_window::screenEdgeHidden() || game_window::sideMargin() > 0.0f) &&
-               calledFrom({kLetter, kPicture})) {
+    if (calledFrom({kFullScreenLayer})) {
+        // The layer that darkens shadows comes after the solid 3D objects.
+        shadowLayerDrawn = setup.settings.states.stencilTest;
+        stretchFullScreenLayer();
+    } else if (calledFrom({kLetter, kPicture})) {
         piece = placeTwoDPart(*program, {attributes, streams, streamStart}, setup);
         if (piece == nullptr) {
             return true; // Left out.
         }
+        if (piece->besidePhoto == BesidePhoto::kPortrait ||
+            piece->besidePhoto == BesidePhoto::kDvdRider) {
+            const std::optional<PictureCorners> corners =
+                pictureCorners(*program, {attributes, streams, streamStart}, numbers, setup);
+            if (corners) {
+                drawFadingPortrait(*piece, *corners, setup);
+                return true;
+            }
+        }
     }
 
+    if (points) {
+        setup.settings.states.cullMode = game_window::RenderStates::kDrawBothSides;
+    }
     if (game_window::gpuRunsVertexPrograms() && !program->writesConstants()) {
-        GpuDraw draw{cachedProgram->instructionWords, attributes, streams, streamStart, setup};
-        drawOnGpu(draw, numbers, lowest, highest);
+        GpuDraw draw{cachedProgram->instructionWords,
+                     attributes,
+                     streams,
+                     streamStart,
+                     setup,
+                     points,
+                     calledFrom({kLetter, kPicture}),
+                     calledFrom({kMist})};
+        const std::size_t drawnBefore = game_window::programDraws().size();
+        {
+            Timer timer(timeSpent.handingOver);
+            drawOnGpu(draw, numbers, lowest, highest);
+        }
+        const std::size_t drawn = game_window::programDraws().size();
+        if (drawn > drawnBefore && calledFrom({kLightTest, kGlare})) {
+            stretchGlare(game_window::programDraws().back());
+        }
+        if (piece != nullptr && piece->hudPiece && drawn > drawnBefore) {
+            raceHud.draws.push_back({drawn - 1, *piece->hudPiece});
+        }
+        if (piece != nullptr && piece->promptPiece && drawn > drawnBefore) {
+            buttonPrompts.draws.push_back({drawn - 1, *piece->promptPiece,
+                                           viewport.x + viewport.width / 2,
+                                           viewport.y + viewport.height / 2});
+        }
         if (piece != nullptr) {
             drawToScreenEdges(*piece, *program, {attributes, streams, streamStart}, numbers, setup);
         }
@@ -2231,14 +3646,16 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
     runInParallel(toShade.size(), shadeRange);
 
     std::vector<game_window::Vertex> triangles;
-    triangles.reserve(numbers.size());
-    for (std::size_t corner = 0; corner + 2 < numbers.size(); corner += 3) {
-        // Strips often join pieces with triangles that have no area (two
-        // corners the same vertex); they draw nothing, so are left out.
-        if (numbers[corner] == numbers[corner + 1] || numbers[corner + 1] == numbers[corner + 2] ||
-            numbers[corner] == numbers[corner + 2]) {
-            continue;
+    if (points) {
+        triangles.reserve(6 * shaded.size());
+        for (const ShadedVertex& point : shaded) {
+            addPoint(point, triangles);
         }
+        numbers.clear(); // All drawn: no triangles between vertices.
+    } else {
+        triangles.reserve(numbers.size());
+    }
+    for (std::size_t corner = 0; corner + 2 < numbers.size(); corner += 3) {
         const ShadedVertex& first = shaded[slotOf(numbers[corner])];
         const ShadedVertex& second = shaded[slotOf(numbers[corner + 1])];
         const ShadedVertex& third = shaded[slotOf(numbers[corner + 2])];
@@ -2262,8 +3679,14 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
 template <typename VertexNumber>
 void drawVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt) {
     Timer timer(timeSpent.drawing);
+    drawnFrom = GameCall::memory().read32(gameStack());
+    drawnThisFrame = true;
     if ((state.vertexShader & 1u) != 0) {
+        shadowLayerDrawn = false;
         drawWithVertexShader(primitive, count, vertexAt);
+        if (shadowLayerDrawn) {
+            title_filler::drawAroundDoors();
+        }
     } else {
         drawScreenVertices(primitive, count, vertexAt);
     }
@@ -2333,18 +3756,19 @@ void logFrameRate() {
         return std::to_string(total / std::max<std::uint64_t>(frames, 1));
     };
     retricky::core::logInfo(
-        "direct3d",
-        "Frame " + std::to_string(presentCount) + ", " +
-            std::to_string(static_cast<int>(framesPerSecond)) +
-            " frames a second (ms per frame: drawing " + perFrame(timeSpent.drawing) +
-            ", of which textures " + perFrame(timeSpent.textures) +
-            ", waiting for the next frame " + perFrame(timeSpent.waiting) +
-            "). Vertex programs per frame: " + perFrameCount(timeSpent.gpuProgramDraws) +
-            " on the GPU, " + perFrameCount(timeSpent.processorProgramDraws) +
-            " on the processor (" + perFrameCount(timeSpent.processorVertices) +
-            " vertices). Longest frame " + milliseconds(timeSpent.longestFrame) + " ms. " +
-            std::to_string(texturesWithMipLevels) + " of " + std::to_string(texturesDecoded) +
-            " textures so far have mip levels");
+        "direct3d", "Frame " + std::to_string(presentCount) + ", " +
+                        std::to_string(static_cast<int>(framesPerSecond)) +
+                        " frames a second (ms per frame: drawing " + perFrame(timeSpent.drawing) +
+                        ", of which reading settings " + perFrame(timeSpent.settingUp) +
+                        " (textures " + perFrame(timeSpent.textures) + "), handing to the GPU " +
+                        perFrame(timeSpent.handingOver) + "; waiting for the next frame " +
+                        perFrame(timeSpent.waiting) + "). Vertex programs per frame: " +
+                        perFrameCount(timeSpent.gpuProgramDraws) + " on the GPU, " +
+                        perFrameCount(timeSpent.processorProgramDraws) + " on the processor (" +
+                        perFrameCount(timeSpent.processorVertices) + " vertices). Longest frame " +
+                        milliseconds(timeSpent.longestFrame) + " ms. " +
+                        std::to_string(texturesWithMipLevels) + " of " +
+                        std::to_string(texturesDecoded) + " textures so far have mip levels");
     timeSpent = {};
     intervalStart = now;
     framesAtStart = presentCount;
@@ -2492,8 +3916,12 @@ void replaced_Surface_LockRect(void) {
 void replaced_SetRenderState_Simple(void) {
     GameCall call;
     constexpr std::uint32_t kMethodBits = 0x0003FFFF;
-    state.chipSettings[call.ecx() & kMethodBits] = call.edx();
-    ++state.renderStateChanges;
+    const auto [setting, isNew] =
+        state.chipSettings.try_emplace(call.ecx() & kMethodBits, call.edx());
+    if (isNew || setting->second != call.edx()) {
+        setting->second = call.edx();
+        ++state.renderStateChanges;
+    }
     call.finish(0);
 }
 
@@ -2547,6 +3975,13 @@ void replaced_Present(void) {
         drawBackBuffer();
         backBufferWritten = false;
     }
+    // While the game shows the course, a button skips that, as in a menu.
+    const bool inMenu = raceMenuIsShown() || hasCinematicBars() || !race_menus::isRaceRunning();
+    game_input::setInMenu(inMenu);
+    showMenuButtons(inMenu);
+    arrangeButtonPrompts();
+    placeRaceHud();
+    cheat_title::draw(courseScreenDrawn);
     endFrameTiming();
     logFrameRate();
     {
@@ -2556,24 +3991,80 @@ void replaced_Present(void) {
         game_window::present();
     }
     ++presentCount;
+    lightVisibility.startFrame();
+    hd_textures::startFrame();
+    drawnThisFrame = false;
     startOrEndFlatDrawLog();
-    startRaceMenuFrame();
+    raceMenu = {};
+    menuSlideLastFrame = std::exchange(menuSlide, {});
+    titleDoorsDrawn = false;
+    dvdBackgroundDrawn = false;
+    courseScreenDrawn = false;
+    menuPanelDrawnLastFrame = std::exchange(menuPanelDrawn, false);
+    lastPlainPanel.reset();
+    profilePhoto.reset();
+    title_filler::startFrame();
     currentPiece = {};
     game_cheats::applyEachFrame();
+    rider_stats::applyEachFrame();
+    always_tricky::applyEachFrame();
+    shoulder_grabs::applyEachFrame();
+    keepScreenShape();
     startFrameTiming();
     call.finish(4);
 }
 
+namespace {
+
+// True if Direct3D's viewport is the whole 640 x 480 screen.
+bool viewportIsWholeScreen() {
+    const Viewport& viewport = state.viewport;
+    return viewport.x <= 0 && viewport.y <= 0 && viewport.x + viewport.width >= kScreenWidth &&
+           viewport.y + viewport.height >= kScreenHeight;
+}
+
+// Fills the viewport with a colour, over what is drawn there already.
+void fillViewport(std::uint32_t argbColour) {
+    // On wide screens the viewport is stretched from the middle, as the 3D
+    // scene drawn in it is.
+    auto stretched = [](float x) { return (x - 320.0f) * game_window::sceneStretch() + 320.0f; };
+    const float left = stretched(state.viewport.x);
+    const float right = stretched(state.viewport.x + state.viewport.width);
+    const float top = state.viewport.y;
+    const float bottom = state.viewport.y + state.viewport.height;
+    auto corner = [argbColour](float x, float y) {
+        game_window::Vertex vertex;
+        vertex.x = x;
+        vertex.y = y;
+        vertex.colour = argbColour;
+        return vertex;
+    };
+    game_window::drawTriangles({},
+                               {corner(left, top), corner(right, top), corner(right, bottom),
+                                corner(left, top), corner(right, bottom), corner(left, bottom)});
+}
+
+} // namespace
+
 // Clear(rectangle count, rectangles, flags, colour, depth, stencil). Clearing
-// the colour clears the whole frame, depth and stencil included; clearing only
-// the depth or stencil keeps the picture. Rectangles are not used yet.
+// only the depth or stencil keeps the picture. Direct3D clears no more than
+// the viewport: the game uses that to paint the black bars above and below
+// the scenes that introduce a race, after drawing them. Rectangles are not
+// used: the game never gives any.
 void replaced_Clear(void) {
     GameCall call;
     constexpr std::uint32_t kClearDepth = 0x00000003;  // Depth and stencil.
     constexpr std::uint32_t kClearColour = 0x000000F0; // Red, green, blue and alpha.
     const std::uint32_t flags = call.argument(2);
-    if ((flags & kClearColour) != 0) {
-        game_window::clear(call.argument(3));
+    if ((flags & kClearColour) != 0 && (!drawnThisFrame || viewportIsWholeScreen())) {
+        game_window::clear(call.argument(3)); // Depth and stencil included.
+        raceHud = {};                         // Nothing drawn before this is shown.
+        drawnThisFrame = false;
+    } else if ((flags & kClearColour) != 0) {
+        if ((flags & kClearDepth) != 0) {
+            game_window::clearDepth();
+        }
+        fillViewport(call.argument(3));
     } else if ((flags & kClearDepth) != 0) {
         game_window::clearDepth();
     }
@@ -2633,7 +4124,6 @@ void replaced_SetViewport(void) {
 // SetTexture(stage, texture).
 void replaced_SetTexture(void) {
     GameCall call;
-    noteNotDrawnYet("SetTexture");
     const std::uint32_t stage = call.argument(0);
     if (stage < kTextureStages) {
         state.textures[stage] = call.argument(1);
@@ -2655,36 +4145,24 @@ void replaced_BeginVisibilityTest(void) {
 // EndVisibilityTest(index): keeps the test under the game's number for it.
 void replaced_EndVisibilityTest(void) {
     GameCall call;
-    std::vector<FinishedVisibilityTest>& tests = visibilityResults[call.argument(0)];
-    tests.push_back(
-        {visibilityTest.serial, static_cast<std::uint32_t>(visibilityTest.pixels + 0.5)});
-    if (tests.size() > kTestsKeptPerNumber) {
-        tests.erase(tests.begin());
+    const std::uint32_t index = call.argument(0);
+    const VisibilityTest& test = visibilityTest;
+    visibilityTestAreas[index] = static_cast<std::uint32_t>(test.pixels + 0.5);
+    if (test.left < test.right && test.top < test.bottom) {
+        lightVisibility.tested(index, test.serial, (test.left + test.right) / 2,
+                               (test.top + test.bottom) / 2);
+    } else {
+        lightVisibility.testedOffScreen(index);
     }
     visibilityTest.open = false;
     call.finish(1);
 }
-// The pixel count to give the game for one of its numbers: that of the
-// newest test the window has counted, or else the newest test's area on
-// the screen.
+// The pixel count to give the game for one of its numbers.
 std::uint32_t visibilityTestResult(std::uint32_t index) {
-    // The game's only visibility tests are for the sun: the more of it can be
-    // seen, the brighter its glare. With the glare off, none of it can.
-    if (!game_window::sunGlareShown()) {
-        return 0;
+    if (!game_window::gpuRunsVertexPrograms()) {
+        return visibilityTestAreas[index];
     }
-    auto found = visibilityResults.find(index);
-    if (found == visibilityResults.end() || found->second.empty()) {
-        return 0;
-    }
-    const std::vector<FinishedVisibilityTest>& tests = found->second;
-    for (auto test = tests.rbegin(); test != tests.rend(); ++test) {
-        const std::int64_t counted = game_window::visibilityTestPixels(test->serial);
-        if (counted >= 0) {
-            return static_cast<std::uint32_t>(counted);
-        }
-    }
-    return tests.back().pixelsOnScreen;
+    return lightVisibility.pixelsInView(index, game_window::visibilityTestPixels);
 }
 // GetVisibilityTestResult(index, pixel count out, time stamp out): the
 // result is always ready at once (see visibilityTestResult), as the game
@@ -2709,7 +4187,6 @@ void replaced_GetVisibilityTestResult(void) {
 // DrawVertices(primitive type, start vertex, vertex count).
 void replaced_DrawVertices(void) {
     GameCall call;
-    noteNotDrawnYet("DrawVertices");
     ++flatDrawLog.drawCalls;
     const std::uint32_t start = call.argument(1);
     describeDraw("DrawVertices", call.argument(0), start, call.argument(2), 0);
@@ -2720,7 +4197,6 @@ void replaced_DrawVertices(void) {
 // DrawIndexedVertices(primitive type, vertex count, indices).
 void replaced_DrawIndexedVertices(void) {
     GameCall call;
-    noteNotDrawnYet("DrawIndexedVertices");
     ++flatDrawLog.drawCalls;
     const std::uint32_t indices = call.argument(2);
     const std::uint32_t count = call.argument(1);
@@ -2759,7 +4235,6 @@ void replaced_SetShaderConstantMode(void) {
 // SetVertexShader(handle).
 void replaced_SetVertexShader(void) {
     GameCall call;
-    noteNotDrawnYet("SetVertexShader");
     state.vertexShader = call.argument(0);
     call.finish(1);
 }
@@ -2802,7 +4277,6 @@ void replaced_SetVertexShaderInput(void) {
 // SetPixelShader(handle).
 void replaced_SetPixelShader(void) {
     GameCall call;
-    noteNotDrawnYet("SetPixelShader");
     state.pixelShader = call.argument(0);
     call.finish(1);
 }

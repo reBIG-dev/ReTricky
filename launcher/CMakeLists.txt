@@ -8,7 +8,9 @@ include(Sdl3)
 include(RmlUi)
 
 add_executable(retricky-launcher
+    bar_colours.cpp
     disk_importer.cpp
+    game_builder.cpp
     game_starter.cpp
     launcher_art.cpp
     launcher_fonts.cpp
@@ -18,18 +20,32 @@ add_executable(retricky-launcher
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
     site_links.cpp
-    updater.cpp)
+    texture_importer.cpp
+    top_bar.cpp
+    whats_new.cpp)
+# Only published releases can update themselves. In other builds there is
+# nothing to update to, and the launcher has no code that downloads programs.
+if(RETRICKY_SELF_UPDATE)
+    target_sources(retricky-launcher PRIVATE updater.cpp)
+else()
+    target_sources(retricky-launcher PRIVATE updater_none.cpp)
+endif()
 # A window program on Windows: no console window opens with it. The .rc file
-# gives the program the ReTricky snowflake icon in Explorer.
+# gives the program the ReTricky snowflake icon in Explorer, and its name and
+# version in the file's Properties.
 set_target_properties(retricky-launcher PROPERTIES WIN32_EXECUTABLE ON)
 if(WIN32)
     target_sources(retricky-launcher PRIVATE retricky-launcher.rc)
 endif()
+if(MSVC)
+    target_sources(retricky-launcher PRIVATE "${PROJECT_SOURCE_DIR}/cmake/utf-8.manifest")
+endif()
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::settings retricky::iso RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
+    retricky::input retricky::settings retricky::iso retricky::textures
+    RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 
-# The screens and the logo go in a "launcher" folder beside the program. This
+# The screens, their icons and the logo go in a "launcher" folder beside the program. This
 # runs on every build, so a change to the screens alone is copied too.
 add_custom_target(retricky-launcher-screens ALL
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:retricky-launcher>/launcher"
@@ -37,7 +53,11 @@ add_custom_target(retricky-launcher-screens ALL
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rml"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rcss"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/links.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/whats-new.txt"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-logo.png"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-icon.png"
-        "$<TARGET_FILE_DIR:retricky-launcher>/launcher")
+        "$<TARGET_FILE_DIR:retricky-launcher>/launcher"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/icons"
+        "$<TARGET_FILE_DIR:retricky-launcher>/launcher/icons")
 add_dependencies(retricky-launcher retricky-launcher-screens)

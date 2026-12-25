@@ -66,8 +66,10 @@ class ProgramShaderCache {
     SDL_GPUShader*
     vertexShaderFor(const std::shared_ptr<const std::vector<std::uint32_t>>& instructions,
                     const std::array<ProgramDraw::Attribute, 16>& attributes);
-    // The pixel shader written for a game pixel shader, or for none (null).
-    SDL_GPUShader* pixelShaderFor(const std::shared_ptr<const PixelShader>& pixelShader);
+    // The pixel shader written for a game pixel shader, or for none (null),
+    // with or without the alpha test.
+    SDL_GPUShader* pixelShaderFor(const std::shared_ptr<const PixelShader>& pixelShader,
+                                  bool alphaTest);
     // The vertex shader for ready-made vertices (screen.vert.hlsl).
     SDL_GPUShader* screenVertexShader() const {
         return screenVertexEntry_.shader;
@@ -80,7 +82,8 @@ class ProgramShaderCache {
   private:
     // What a shader is written for: the first word of each entry's key. The
     // rest of the key is, for a vertex program, the format of each of its 16
-    // inputs and then its instructions; for a pixel shader, its settings.
+    // inputs and then its instructions; for a pixel shader, 1 if it does the
+    // alpha test (else 0) and then its settings.
     enum Kind : std::uint32_t { kVertexProgram = 1, kPixelShader = 2, kScreenVertices = 3 };
 
     struct Entry {
@@ -97,7 +100,7 @@ class ProgramShaderCache {
 
     // An instruction list or pixel shader this cache has seen, by the
     // address the draws share and, for a vertex program, the formats of its
-    // inputs (all 0 for a pixel shader). The object is held so that the
+    // inputs (for a pixel shader, whether it does the alpha test). The object is held so that the
     // address cannot be reused for another one while it is here.
     using KnownKey = std::pair<const void*, std::array<std::uint32_t, 16>>;
     struct Known {
@@ -130,7 +133,7 @@ class ProgramShaderCache {
 
     // Window thread only.
     std::map<KnownKey, Known> known_;
-    Entry* noPixelShaderEntry_ = nullptr;
+    Entry* noPixelShaderEntries_[2] = {}; // Without and with the alpha test.
 
     // Shared with the workers.
     std::mutex mutex_;

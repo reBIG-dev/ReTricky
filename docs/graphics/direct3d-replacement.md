@@ -140,11 +140,18 @@ picture of its own (`visibility.frag.hlsl` marks each pixel) against the
 depth buffer as it stands, so pixels behind buildings and mountains are left
 out. It reads back the part of that picture the draw can reach and, once the
 GPU has finished, counts the marked pixels and hands the count back
-(`game_window::visibilityTestPixels`). The GPU draws a frame or two behind
-the game, so GetVisibilityTestResult answers with the newest test of that
-index the window has counted.
+(`game_window::visibilityTestPixels`). The GPU draws a few frames behind the
+game, so GetVisibilityTestResult answers with the newest count there is for
+the same light (light_visibility.h).
 
-Until a count is back, and where the GPU can't count (the software drawer,
-or a draw whose program runs on the processor), the answer is the quad's
-area on the screen: ReTricky runs the draw's program on the processor and
-adds up the pixels its triangles cover inside the viewport.
+- The game's index does not say which light it is: it is given anew in each
+  frame. The tests are matched by where they are on the screen, as a light moves
+  only a little from one frame to the next.
+- While newer counts are missing, the last one stays.
+- A light that was never counted is taken as hidden. When it counted as fully in
+  view, the sun's rays flashed through rocks every few pictures.
+
+Where the GPU can't count (the software drawer, or a draw whose program runs on
+the processor), the answer is the quad's area on the screen: ReTricky runs the
+draw's program on the processor and adds up the pixels its triangles cover inside
+the viewport.

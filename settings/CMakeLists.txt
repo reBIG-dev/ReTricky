@@ -2,7 +2,9 @@
 # game, which reads them, and the launcher, which edits them.
 
 add_library(retricky_settings
-    src/game_settings.cpp)
+    src/controls.cpp
+    src/game_settings.cpp
+    src/setting_list.cpp)
 
 add_library(retricky::settings ALIAS retricky_settings)
 

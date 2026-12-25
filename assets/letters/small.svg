@@ -1,0 +1,370 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048" fill="#fff">
+<g class="tilde" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="16.00" d="M107.20 43.20L121.10 31.29C125.77 27.28 134.11 26.25 139.62 29.01L153.18 35.79C158.69 38.55 167.07 37.57 171.80 33.63L187.20 20.80"/>
+</g>
+<g class="dash" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M230.40 37.28L295.20 37.28"/>
+</g>
+<g class="high line" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M334.40 30.40L420.80 30.40"/>
+</g>
+<g class="dot" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="23.20" d="M452.32 41.52L480.00 41.52"/>
+</g>
+<g class="quotes" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M532.80 23.20L532.80 52.80"/>
+<path stroke-width="17.92" d="M566.40 23.20L566.40 52.80"/>
+</g>
+<g class="equals" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="16.00" d="M678.40 37.60L747.20 37.60"/>
+<path stroke-width="16.00" d="M678.40 69.60L747.20 69.60"/>
+</g>
+<clipPath id="cut6"><rect x="-16000.00" y="22.40" width="32000.00" height="56.80"/></clipPath>
+<g class="circumflex" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut6)">
+<path stroke-width="17.92" d="M777.60 86.40L824.00 33.60L870.40 86.40"/>
+</g>
+<g class="colon" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="24.48" d="M965.60 34.96L991.20 34.96"/>
+<path stroke-width="24.48" d="M965.60 82.96L991.20 82.96"/>
+</g>
+<g class="plus" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1060.80 23.20L1060.80 85.60"/>
+<path stroke-width="17.92" d="M1029.60 52.80L1093.60 52.80"/>
+</g>
+<g class="u" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1205.60 29.60L1205.60 67.20C1205.60 81.28 1217.12 92.80 1231.20 92.80L1269.60 92.80"/>
+<path stroke-width="17.92" d="M1269.60 29.60L1269.60 101.76"/>
+</g>
+<clipPath id="cut10"><rect x="-16000.00" y="29.12" width="32000.00" height="72.64"/></clipPath>
+<g class="v" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut10)">
+<path stroke-width="17.92" d="M1321.60 17.60L1364.80 97.60L1406.40 17.60"/>
+</g>
+<clipPath id="cut11"><rect x="-16000.00" y="29.12" width="32000.00" height="72.64"/></clipPath>
+<g class="x" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut11)">
+<path stroke-width="17.92" d="M1441.60 19.20L1534.40 111.20"/>
+<path stroke-width="17.92" d="M1528.00 19.20L1441.60 111.20"/>
+</g>
+<g class="s" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1638.40 38.40L1600.25 38.40C1593.07 38.40 1587.20 44.27 1587.20 51.45L1587.20 51.45C1587.20 57.91 1592.47 63.60 1598.91 64.09L1627.91 66.28C1634.56 66.79 1640.00 72.66 1640.00 79.33L1640.00 79.33C1640.00 86.74 1633.94 92.80 1626.53 92.80L1577.60 92.80"/>
+</g>
+<g class="o" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1685.60 65.60C1685.60 50.64 1697.84 38.40 1712.80 38.40L1721.60 38.40C1736.56 38.40 1748.80 50.64 1748.80 65.60L1748.80 65.60C1748.80 80.56 1736.56 92.80 1721.60 92.80L1712.80 92.80C1697.84 92.80 1685.60 80.56 1685.60 65.60Z"/>
+</g>
+<g class="asterisk" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1829.60 29.60L1829.60 100.00"/>
+<path stroke-width="15.20" d="M1799.20 36.80L1860.00 92.80"/>
+<path stroke-width="15.20" d="M1860.00 36.80L1799.20 92.80"/>
+</g>
+<g class="m" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="15.68" d="M1909.60 100.80L1909.60 37.60L1955.20 37.60C1964.88 37.60 1972.80 45.52 1972.80 55.20L1972.80 100.80"/>
+<path stroke-width="15.68" d="M1942.40 37.60L1942.40 100.80"/>
+</g>
+<g class="e" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M53.60 173.60L116.00 173.60L116.00 173.60C116.00 160.84 105.56 150.40 92.80 150.40L80.80 150.40C65.84 150.40 53.60 162.64 53.60 177.60L53.60 177.60C53.60 192.56 65.84 204.80 80.80 204.80L115.20 204.80"/>
+</g>
+<g class="c" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M244.80 164.80L244.80 163.20C244.80 156.16 239.04 150.40 232.00 150.40L208.80 150.40C193.84 150.40 181.60 162.64 181.60 177.60L181.60 177.60C181.60 192.56 193.84 204.80 208.80 204.80L232.00 204.80C239.04 204.80 244.80 199.04 244.80 192.00L244.80 192.00"/>
+</g>
+<g class="a" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M310.40 150.40L350.40 150.40C362.72 150.40 372.80 160.48 372.80 172.80L372.80 213.60"/>
+<path stroke-width="17.92" d="M372.80 176.00L323.20 176.00C315.28 176.00 308.80 182.48 308.80 190.40L308.80 190.40C308.80 198.32 315.28 204.80 323.20 204.80L372.80 204.80"/>
+</g>
+<g class="n" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M430.40 141.60L430.40 213.60"/>
+<path stroke-width="17.92" d="M430.40 150.56L461.60 150.56C474.80 150.56 485.60 161.36 485.60 174.56L485.60 213.60"/>
+</g>
+<clipPath id="cut20"><rect x="-16000.00" y="141.60" width="32000.00" height="72.16"/></clipPath>
+<g class="w" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut20)">
+<path stroke-width="15.68" d="M532.80 128.00L534.07 158.41C534.25 162.80 535.30 169.89 536.40 174.15L546.40 212.80L565.60 168.00L584.00 212.80L594.67 174.11C595.84 169.87 596.95 162.80 597.13 158.41L598.40 128.00"/>
+<path stroke-width="15.68" d="M565.60 141.60L565.60 179.20"/>
+</g>
+<g class="r" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M654.40 141.60L654.40 213.60"/>
+<path stroke-width="17.92" d="M654.40 150.56L702.40 150.56C708.56 150.56 713.60 155.60 713.60 161.76L713.60 164.00"/>
+</g>
+<clipPath id="cut22"><rect x="748.80" y="-16000.00" width="76.80" height="32000.00"/></clipPath>
+<g class="z" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut22)">
+<path stroke-width="17.92" d="M748.80 150.40L816.00 150.40L755.20 204.80L824.00 204.80"/>
+</g>
+<clipPath id="cut23"><rect x="-16000.00" y="136.80" width="32000.00" height="94.40"/></clipPath>
+<g class="percent" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut23)">
+<path stroke-width="17.92" d="M979.20 129.60L867.20 241.60"/>
+<path stroke-width="23.20" d="M883.20 153.20L908.80 153.20"/>
+<path stroke-width="24.80" d="M932.80 214.80L959.20 214.80"/>
+</g>
+<g class="number" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="15.20" d="M1049.60 140.80L1024.00 230.40"/>
+<path stroke-width="15.20" d="M1081.60 140.80L1056.00 230.40"/>
+<path stroke-width="14.40" d="M1017.60 165.60L1092.00 165.60"/>
+<path stroke-width="14.40" d="M1006.40 207.20L1075.20 207.20"/>
+</g>
+<g class="dot of semicolon" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="24.48" d="M1125.60 146.96L1151.20 146.96"/>
+</g>
+<clipPath id="cut26"><rect x="-16000.00" y="140.00" width="32000.00" height="92.00"/></clipPath>
+<g class="slash" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut26)">
+<path stroke-width="17.92" d="M1302.40 131.20L1193.60 240.00"/>
+</g>
+<clipPath id="cut27"><rect x="-16000.00" y="141.60" width="32000.00" height="88.80"/></clipPath>
+<g class="y" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut27)">
+<path stroke-width="17.92" d="M1315.20 131.20L1355.20 196.80"/>
+<path stroke-width="17.92" d="M1385.60 131.20L1328.00 240.00"/>
+</g>
+<clipPath id="cut28"><rect x="-16000.00" y="140.00" width="32000.00" height="92.00"/></clipPath>
+<g class="backslash" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut28)">
+<path stroke-width="17.92" d="M1406.40 131.20L1515.20 240.00"/>
+</g>
+<g class="p" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1557.60 141.60L1557.60 229.60"/>
+<path stroke-width="17.92" d="M1557.60 150.40L1598.40 150.40C1610.28 150.40 1620.00 160.12 1620.00 172.00L1620.00 172.00C1620.00 183.88 1610.28 193.60 1598.40 193.60L1557.60 193.60"/>
+</g>
+<g class="i" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="18.40" d="M1692.80 142.80L1711.20 142.80"/>
+<path stroke-width="17.92" d="M1678.40 170.40L1701.60 170.40L1701.60 221.92"/>
+<path stroke-width="17.92" d="M1677.60 221.60L1721.60 221.60"/>
+</g>
+<g class="q" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1845.60 229.60L1845.60 150.40L1804.00 150.40C1792.12 150.40 1782.40 160.12 1782.40 172.00L1782.40 172.00C1782.40 183.88 1792.12 193.60 1804.00 193.60L1845.60 193.60"/>
+</g>
+<g class="g" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1972.80 184.80L1927.20 184.80C1917.96 184.80 1910.40 177.24 1910.40 168.00L1910.40 167.20C1910.40 157.96 1917.96 150.40 1927.20 150.40L1972.80 150.40L1972.80 199.20C1972.80 211.52 1962.72 221.60 1950.40 221.60L1907.20 221.60"/>
+</g>
+<g class="B" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M84.80 317.92L96.80 317.92C108.24 317.92 117.60 327.28 117.60 338.72L117.60 343.20C117.60 355.52 107.52 365.60 95.20 365.60L53.60 365.60L53.60 270.40L88.80 270.40C100.24 270.40 109.60 279.76 109.60 291.20L109.60 297.12C109.60 308.56 100.24 317.92 88.80 317.92L53.60 317.92"/>
+</g>
+<g class="E" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M249.60 270.40L181.60 270.40L181.60 365.60L249.60 365.60"/>
+<path stroke-width="17.92" d="M181.60 317.92L233.60 317.92"/>
+</g>
+<g class="H" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M309.60 262.40L309.60 373.60"/>
+<path stroke-width="17.92" d="M373.60 262.40L373.60 373.60"/>
+<path stroke-width="17.92" d="M309.60 318.40L373.60 318.40"/>
+</g>
+<g class="I" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M429.60 270.40L473.60 270.40"/>
+<path stroke-width="17.92" d="M452.80 270.40L452.80 365.60"/>
+<path stroke-width="17.92" d="M429.60 365.60L473.60 365.60"/>
+</g>
+<g class="D" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M533.60 270.40L557.60 270.40C579.60 270.40 597.60 288.40 597.60 310.40L597.60 325.60C597.60 347.60 579.60 365.60 557.60 365.60L533.60 365.60Z"/>
+</g>
+<g class="C" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M726.40 289.60L726.40 289.60C726.40 279.04 717.76 270.40 707.20 270.40L701.60 270.40C679.60 270.40 661.60 288.40 661.60 310.40L661.60 325.60C661.60 347.60 679.60 365.60 701.60 365.60L707.20 365.60C717.76 365.60 726.40 356.96 726.40 346.40L726.40 346.40"/>
+</g>
+<g class="F" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M857.60 270.40L789.60 270.40L789.60 373.60"/>
+<path stroke-width="17.92" d="M789.60 317.92L841.60 317.92"/>
+</g>
+<g class="G" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M982.40 288.00L982.40 288.00C982.40 278.32 974.48 270.40 964.80 270.40L956.00 270.40C934.88 270.40 917.60 287.68 917.60 308.80L917.60 327.20C917.60 348.32 934.88 365.60 956.00 365.60L973.60 365.60C978.00 365.60 981.60 362.00 981.60 357.60L981.60 319.20L952.00 319.20"/>
+</g>
+<g class="J" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1109.60 262.40L1109.60 338.40C1109.60 353.36 1097.36 365.60 1082.40 365.60L1072.00 365.60C1057.04 365.60 1044.80 353.36 1044.80 338.40L1044.80 333.60"/>
+</g>
+<clipPath id="cut42"><rect x="-16000.00" y="261.60" width="32000.00" height="113.12"/></clipPath>
+<g class="greater" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut42)">
+<path stroke-width="17.92" d="M1150.40 249.60L1212.80 316.80L1145.60 385.60"/>
+</g>
+<g class="dot of exclamation" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.60" d="M1260.80 366.40L1280.00 366.40"/>
+</g>
+<clipPath id="cut44"><rect x="-16000.00" y="261.60" width="32000.00" height="113.12"/></clipPath>
+<g class="less" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut44)">
+<path stroke-width="17.92" d="M1393.60 249.60L1324.80 316.80L1392.00 385.60"/>
+</g>
+<clipPath id="cut45"><rect x="-16000.00" y="-16000.00" width="32000.00" height="16376.00"/></clipPath>
+<g class="Q" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut45)">
+<path stroke-width="17.92" d="M1429.60 302.40C1429.60 284.80 1444.00 270.40 1461.60 270.40L1461.60 270.40C1479.20 270.40 1493.60 284.80 1493.60 302.40L1493.60 333.60C1493.60 351.20 1479.20 365.60 1461.60 365.60L1461.60 365.60C1444.00 365.60 1429.60 351.20 1429.60 333.60Z"/>
+<path stroke-width="17.92" d="M1468.80 334.40L1508.80 387.20"/>
+</g>
+<clipPath id="cut46"><rect x="-16000.00" y="261.60" width="32000.00" height="113.12"/></clipPath>
+<g class="R" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut46)">
+<path stroke-width="17.92" d="M1557.60 373.60L1557.60 270.40L1596.00 270.40C1610.08 270.40 1621.60 281.92 1621.60 296.00L1621.60 300.00C1621.60 314.08 1610.08 325.60 1596.00 325.60L1557.60 325.60"/>
+<path stroke-width="17.92" d="M1587.20 324.80L1635.20 387.20"/>
+</g>
+<g class="S" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1746.40 288.00L1746.40 288.00C1746.40 278.32 1738.48 270.40 1728.80 270.40L1709.19 270.40C1696.21 270.40 1685.60 281.01 1685.60 293.99L1685.60 293.99C1685.60 306.09 1695.49 316.62 1707.57 317.37L1727.63 318.63C1739.71 319.38 1749.60 329.91 1749.60 342.01L1749.60 342.01C1749.60 354.99 1738.99 365.60 1726.01 365.60L1700.80 365.60C1691.12 365.60 1683.20 357.68 1683.20 348.00L1683.20 347.20"/>
+</g>
+<clipPath id="cut48"><rect x="1814.40" y="261.60" width="14185.60" height="113.12"/></clipPath>
+<g class="K" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut48)">
+<path stroke-width="17.92" d="M1907.20 249.60L1808.00 348.80"/>
+<path stroke-width="17.92" d="M1843.20 321.60L1889.60 384.00"/>
+</g>
+<g class="stem of K" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1813.60 262.40L1813.60 374.40"/>
+</g>
+<g class="L" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1941.60 262.40L1941.60 365.60L2009.60 365.60"/>
+</g>
+<clipPath id="cut51"><rect x="-16000.00" y="405.60" width="32000.00" height="113.12"/></clipPath>
+<g class="V" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut51)">
+<path stroke-width="17.92" d="M44.00 395.20L84.80 515.20L125.60 395.20"/>
+</g>
+<clipPath id="cut52"><rect x="-16000.00" y="405.60" width="32000.00" height="113.12"/></clipPath>
+<g class="W" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut52)">
+<path stroke-width="16.80" d="M180.80 400.00L185.60 516.80L214.40 468.80L241.60 516.80L246.40 400.00"/>
+</g>
+<g class="question" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M308.80 446.40L308.80 436.80C308.80 424.48 318.88 414.40 331.20 414.40L352.80 414.40C363.80 414.40 372.80 423.40 372.80 434.40L372.80 435.20C372.80 439.60 369.97 445.43 366.52 448.16L352.45 459.27C346.92 463.63 342.40 472.96 342.40 480.00L342.40 488.00"/>
+<path stroke-width="19.20" d="M332.80 508.80L352.00 508.80"/>
+</g>
+<g class="T" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M420.80 414.40L496.00 414.40"/>
+<path stroke-width="17.92" d="M453.60 414.40L453.60 517.60"/>
+</g>
+<clipPath id="cut55"><rect x="524.00" y="-16000.00" width="77.60" height="32000.00"/></clipPath>
+<g class="Z" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut55)">
+<path stroke-width="17.92" d="M524.80 414.40L592.00 414.40L530.40 509.92L601.60 509.92"/>
+</g>
+<g class="square bracket left" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M696.80 414.40L661.60 414.40L661.60 509.92L696.80 509.92"/>
+</g>
+<clipPath id="cut57"><rect x="-16000.00" y="405.60" width="32000.00" height="113.12"/></clipPath>
+<g class="A" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut57)">
+<path stroke-width="17.92" d="M745.60 531.20L789.60 409.60L832.80 531.20"/>
+<path stroke-width="17.92" d="M764.80 484.00L814.40 484.00"/>
+</g>
+<g class="square bracket right" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M877.60 414.40L917.60 414.40L917.60 509.92L877.60 509.92"/>
+</g>
+<g class="9" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M981.60 438.00C981.60 425.02 992.22 414.40 1005.20 414.40L1030.00 414.40C1042.98 414.40 1053.60 425.02 1053.60 438.00L1053.60 438.00C1053.60 450.98 1042.98 461.60 1030.00 461.60L1005.20 461.60C992.22 461.60 981.60 450.98 981.60 438.00Z"/>
+<path stroke-width="17.92" d="M1053.60 436.80L1053.60 451.43C1053.60 462.74 1049.27 480.18 1043.97 490.18L1043.97 490.18C1038.27 500.95 1023.63 509.76 1011.44 509.76L990.40 509.76"/>
+</g>
+<g class="8" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1117.60 436.00C1117.60 424.12 1127.32 414.40 1139.20 414.40L1152.80 414.40C1164.68 414.40 1174.40 424.12 1174.40 436.00L1174.40 436.00C1174.40 447.88 1164.68 457.60 1152.80 457.60L1139.20 457.60C1127.32 457.60 1117.60 447.88 1117.60 436.00Z"/>
+<path stroke-width="17.92" d="M1109.60 484.00C1109.60 470.36 1120.76 459.20 1134.40 459.20L1157.60 459.20C1171.24 459.20 1182.40 470.36 1182.40 484.00L1182.40 485.12C1182.40 498.76 1171.24 509.92 1157.60 509.92L1134.40 509.92C1120.76 509.92 1109.60 498.76 1109.60 485.12Z"/>
+</g>
+<clipPath id="cut61"><rect x="-16000.00" y="405.60" width="17315.20" height="112.80"/></clipPath>
+<g class="7" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut61)">
+<path stroke-width="17.92" d="M1229.60 414.40L1308.00 414.40L1257.60 528.00"/>
+</g>
+<g class="6" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1365.60 484.80C1365.60 471.60 1376.40 460.80 1389.60 460.80L1414.40 460.80C1427.60 460.80 1438.40 471.60 1438.40 484.80L1438.40 485.92C1438.40 499.12 1427.60 509.92 1414.40 509.92L1389.60 509.92C1376.40 509.92 1365.60 499.12 1365.60 485.92Z"/>
+<path stroke-width="17.92" d="M1365.60 484.80L1365.60 472.00C1365.60 461.44 1370.94 446.01 1377.48 437.71L1385.30 427.77C1390.75 420.86 1402.40 415.04 1411.20 414.84L1430.40 414.40"/>
+</g>
+<g class="b" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1493.60 406.40L1493.60 518.88"/>
+<path stroke-width="17.92" d="M1493.60 453.60L1532.80 453.60C1546.88 453.60 1558.40 465.12 1558.40 479.20L1558.40 484.32C1558.40 498.40 1546.88 509.92 1532.80 509.92L1493.60 509.92"/>
+</g>
+<g class="5" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1702.40 414.40L1621.60 414.40L1621.60 454.40L1669.60 454.40C1682.80 454.40 1693.60 465.20 1693.60 478.40L1693.60 484.32C1693.60 498.40 1682.08 509.92 1668.00 509.92L1640.00 509.92C1629.44 509.92 1620.80 501.28 1620.80 490.72L1620.80 489.60"/>
+</g>
+<g class="d" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1813.60 406.40L1813.60 518.88"/>
+<path stroke-width="17.92" d="M1813.60 453.60L1775.20 453.60C1761.12 453.60 1749.60 465.12 1749.60 479.20L1749.60 484.32C1749.60 498.40 1761.12 509.92 1775.20 509.92L1813.60 509.92"/>
+</g>
+<clipPath id="cut66"><rect x="1864.00" y="405.60" width="14136.00" height="15594.40"/></clipPath>
+<g class="4" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut66)">
+<path stroke-width="17.92" d="M1933.60 406.40L1933.60 518.40"/>
+<path stroke-width="17.92" d="M1936.80 398.40L1856.80 478.40L1957.60 478.40"/>
+</g>
+<g class="f" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M108.00 558.40L94.40 558.40C81.20 558.40 70.40 569.20 70.40 582.40L70.40 661.60"/>
+<path stroke-width="17.92" d="M38.40 605.60L108.00 605.60"/>
+</g>
+<g class="U" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M149.60 550.40L149.60 626.40C149.60 641.36 161.84 653.60 176.80 653.60L186.40 653.60C201.36 653.60 213.60 641.36 213.60 626.40L213.60 550.40"/>
+</g>
+<g class="h" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M277.60 550.40L277.60 661.60"/>
+<path stroke-width="17.92" d="M277.60 597.60L308.00 597.60C322.08 597.60 333.60 609.12 333.60 623.20L333.60 661.60"/>
+</g>
+<clipPath id="cut70"><rect x="-16000.00" y="549.60" width="32000.00" height="113.12"/></clipPath>
+<g class="X" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut70)">
+<path stroke-width="17.92" d="M392.00 539.20L480.00 672.80"/>
+<path stroke-width="17.92" d="M478.40 539.20L388.80 672.80"/>
+</g>
+<g class="j" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="18.40" d="M556.80 558.80L575.20 558.80"/>
+<path stroke-width="17.92" d="M543.20 588.00L565.60 588.00L565.60 633.12C565.60 644.56 556.24 653.92 544.80 653.92L516.80 653.92"/>
+</g>
+<clipPath id="cut72"><rect x="-16000.00" y="549.60" width="32000.00" height="113.12"/></clipPath>
+<g class="k" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut72)">
+<path stroke-width="17.92" d="M621.60 550.40L621.60 661.60"/>
+<path stroke-width="17.92" d="M676.80 585.60L622.40 625.60"/>
+<path stroke-width="17.92" d="M638.40 611.20L688.00 673.60"/>
+</g>
+<g class="l" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M718.40 558.40L741.60 558.40L741.60 653.92"/>
+<path stroke-width="17.92" d="M717.60 653.92L761.60 653.92"/>
+</g>
+<g class="3" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M819.20 576.00L819.20 572.80C819.20 564.88 825.68 558.40 833.60 558.40L871.20 558.40C883.52 558.40 893.60 568.48 893.60 580.80L893.60 583.20C893.60 595.52 883.52 605.60 871.20 605.60L838.40 605.60"/>
+<path stroke-width="17.92" d="M867.20 605.60L871.20 605.60C883.52 605.60 893.60 615.68 893.60 628.00L893.60 629.92C893.60 643.12 882.80 653.92 869.60 653.92L838.40 653.92C827.84 653.92 819.20 645.28 819.20 634.72L819.20 633.60"/>
+</g>
+<clipPath id="cut75"><rect x="940.80" y="-16000.00" width="15059.20" height="32000.00"/></clipPath>
+<g class="2" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut75)">
+<path stroke-width="17.92" d="M949.60 587.20L949.60 580.80C949.60 568.48 959.68 558.40 972.00 558.40L999.20 558.40C1010.64 558.40 1020.00 567.76 1020.00 579.20L1020.00 580.80C1020.00 586.08 1016.81 593.31 1012.91 596.87L950.40 653.92L1029.60 653.92"/>
+</g>
+<g class="1" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1102.40 549.60L1102.40 660.80"/>
+<path stroke-width="17.92" d="M1068.00 653.92L1130.40 653.92"/>
+</g>
+<clipPath id="cut77"><rect x="-16000.00" y="549.60" width="32000.00" height="113.12"/></clipPath>
+<g class="Y" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut77)">
+<path stroke-width="17.92" d="M1159.20 539.20L1205.60 611.20L1249.60 539.20"/>
+<path stroke-width="17.92" d="M1205.60 608.00L1205.60 661.60"/>
+</g>
+<g class="at" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="14.40" d="M1374.40 655.20L1332.00 655.20C1314.40 655.20 1300.00 640.80 1300.00 623.20L1300.00 589.60C1300.00 572.00 1314.40 557.60 1332.00 557.60L1350.40 557.60C1364.48 557.60 1376.00 569.12 1376.00 583.20L1376.00 616.80C1376.00 622.08 1371.68 626.40 1366.40 626.40L1348.80 626.40"/>
+<path stroke-width="14.40" d="M1332.00 594.40C1332.00 590.00 1335.60 586.40 1340.00 586.40L1348.00 586.40C1352.40 586.40 1356.00 590.00 1356.00 594.40L1356.00 618.40C1356.00 622.80 1352.40 626.40 1348.00 626.40L1340.00 626.40C1335.60 626.40 1332.00 622.80 1332.00 618.40Z"/>
+</g>
+<g class="0" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1429.60 593.60C1429.60 574.24 1445.44 558.40 1464.80 558.40L1466.40 558.40C1485.76 558.40 1501.60 574.24 1501.60 593.60L1501.60 618.72C1501.60 638.08 1485.76 653.92 1466.40 653.92L1464.80 653.92C1445.44 653.92 1429.60 638.08 1429.60 618.72Z"/>
+<path stroke-width="15.20" d="M1494.40 569.60L1436.80 643.20"/>
+</g>
+<clipPath id="cut80"><rect x="-16000.00" y="548.80" width="32000.00" height="117.60"/></clipPath>
+<g class="round bracket right" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut80)">
+<path stroke-width="17.92" d="M1539.20 542.40L1566.21 565.68C1576.87 574.88 1585.60 593.92 1585.60 608.00L1585.60 608.00C1585.60 622.08 1576.87 641.12 1566.21 650.32L1539.20 673.60"/>
+</g>
+<g class="t" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M1669.60 558.40L1669.60 637.92C1669.60 646.72 1676.80 653.92 1685.60 653.92L1707.20 653.92"/>
+<path stroke-width="17.92" d="M1645.60 597.60L1701.60 597.60"/>
+</g>
+<clipPath id="cut82"><rect x="-16000.00" y="548.80" width="32000.00" height="117.60"/></clipPath>
+<g class="round bracket left" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut82)">
+<path stroke-width="17.92" d="M1793.60 542.40L1767.90 565.35C1757.39 574.73 1748.80 593.92 1748.80 608.00L1748.80 608.00C1748.80 622.08 1757.39 641.27 1767.90 650.65L1793.60 673.60"/>
+</g>
+<clipPath id="cut83"><rect x="-16000.00" y="549.60" width="32000.00" height="113.12"/></clipPath>
+<g class="and" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut83)">
+<path stroke-width="16.00" d="M1913.60 673.60L1847.38 596.85C1845.08 594.18 1843.20 589.12 1843.20 585.60L1843.20 579.20C1843.20 570.40 1850.40 563.20 1859.20 563.20L1864.98 563.20C1872.80 563.20 1879.20 569.60 1879.20 577.42L1879.20 577.42C1879.20 583.68 1875.01 591.75 1869.90 595.35L1847.78 610.91C1841.30 615.47 1836.00 625.68 1836.00 633.60L1836.00 634.40C1836.00 644.96 1844.64 653.60 1855.20 653.60L1857.60 653.60C1867.28 653.60 1878.91 646.60 1883.45 638.05L1896.00 614.40"/>
+</g>
+<g class="dollar" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="16.00" d="M1988.80 572.00L1949.45 572.00C1939.85 572.00 1932.00 579.85 1932.00 589.45L1932.00 589.45C1932.00 597.45 1938.51 604.64 1946.48 605.43L1973.24 608.07C1981.80 608.91 1988.80 616.64 1988.80 625.24L1988.80 625.24C1988.80 635.56 1980.36 644.00 1970.04 644.00L1928.00 644.00"/>
+<path stroke-width="12.80" d="M1960.00 549.60L1960.00 662.40"/>
+</g>
+<clipPath id="cut85"><rect x="-16000.00" y="694.40" width="32000.00" height="111.36"/></clipPath>
+<g class="M" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut85)">
+<path stroke-width="17.60" d="M53.60 814.40L53.60 683.20L85.60 753.60L117.60 683.20L117.60 814.40"/>
+</g>
+<clipPath id="cut86"><rect x="172.64" y="694.40" width="81.92" height="111.36"/></clipPath>
+<g class="N" fill="none" stroke="#fff" stroke-miterlimit="10" clip-path="url(#cut86)">
+<path stroke-width="17.92" d="M181.60 694.40L181.60 805.60"/>
+<path stroke-width="17.92" d="M245.60 694.40L245.60 805.60"/>
+<path stroke-width="17.92" d="M174.40 686.40L252.80 814.40"/>
+</g>
+<g class="P" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M309.60 805.60L309.60 702.40L346.40 702.40C361.36 702.40 373.60 714.64 373.60 729.60L373.60 731.20C373.60 746.16 361.36 758.40 346.40 758.40L309.60 758.40"/>
+</g>
+<g class="curly bracket left" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M488.00 701.60L467.20 701.60C455.76 701.60 446.40 710.96 446.40 722.40L446.40 737.60C446.40 745.52 439.92 752.00 432.00 752.00L425.60 752.00"/>
+<path stroke-width="17.92" d="M425.60 752.00L432.00 752.00C439.92 752.00 446.40 758.48 446.40 766.40L446.40 782.40C446.40 793.84 455.76 803.20 467.20 803.20L488.00 803.20"/>
+</g>
+<g class="upright line" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M533.60 694.40L533.60 805.60"/>
+</g>
+<g class="curly bracket right" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M579.20 701.60L600.80 701.60C612.24 701.60 621.60 710.96 621.60 722.40L621.60 737.60C621.60 745.52 628.08 752.00 636.00 752.00L642.40 752.00"/>
+<path stroke-width="17.92" d="M642.40 752.00L636.00 752.00C628.08 752.00 621.60 758.48 621.60 766.40L621.60 782.40C621.60 793.84 612.24 803.20 600.80 803.20L579.20 803.20"/>
+</g>
+<g class="O" fill="none" stroke="#fff" stroke-miterlimit="10">
+<path stroke-width="17.92" d="M693.60 734.40C693.60 716.80 708.00 702.40 725.60 702.40L725.60 702.40C743.20 702.40 757.60 716.80 757.60 734.40L757.60 765.60C757.60 783.20 743.20 797.60 725.60 797.60L725.60 797.60C708.00 797.60 693.60 783.20 693.60 765.60Z"/>
+</g>
+<path class="flag of 1" d="M1067.20 563.20L1096.00 549.60L1102.40 549.60L1102.40 568.00L1067.20 582.40Z"/>
+<path class="comma" d="M613.60 22.40L640.00 22.40L638.40 54.40L623.20 75.20L609.60 75.20L619.20 51.20Z"/>
+<path class="grave" d="M900.80 29.60L927.68 29.60L925.60 67.20L907.20 67.20Z"/>
+<path class="apostrophe" d="M1133.60 29.60L1159.20 29.60L1153.60 80.00L1136.00 80.00Z"/>
+<path class="tail of semicolon" d="M1125.60 182.40L1152.00 182.40L1150.40 214.40L1135.20 235.20L1121.60 235.20L1131.20 211.20Z"/>
+<path class="exclamation" d="M1257.60 262.40L1282.40 262.40L1286.40 294.40L1276.00 340.00L1264.80 340.00L1253.60 294.40Z"/></svg>

@@ -4,7 +4,8 @@
 //   Keyboard               Controller          Move
 //   arrow keys             d-pad, left stick   up, down, left, right
 //   Enter, Space           A, Start            press the chosen button
-//   Escape, Backspace      B                   back
+//   Escape, Backspace      B, Y                back
+//   Delete                 X                   no key or button (Controls tab)
 //   Page Up, Page Down     left/right shoulder previous/next settings tab
 //
 // A d-pad or stick held in one direction repeats, like a held key.
@@ -17,6 +18,10 @@
 #include <optional>
 
 namespace retricky::launcher {
+
+// Opens every controller that is not open yet, as only open ones can be read.
+// Returns whether there is one.
+bool openControllers();
 
 class LauncherInput {
   public:
@@ -38,6 +43,7 @@ class LauncherInput {
     std::optional<LauncherScreens::Move> heldDirection() const;
 
     std::optional<LauncherScreens::Move> held_;
+    bool waitForRelease_ = false;
     Uint64 nextRepeat_ = 0; // In milliseconds since SDL started.
 };
 

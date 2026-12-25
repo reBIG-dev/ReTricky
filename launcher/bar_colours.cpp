@@ -143,8 +143,7 @@ std::string matchingStyle(const MainColour& colour) {
            "#news { decorator: vertical-gradient(" + frameTop + " " + frameBottom + "); }\n" +
            "#news-inside { background-color: " + text(inside) + "; }\n" +
            "#news-fade { decorator: vertical-gradient(" + text(inside, 0) + " " + text(inside) +
-           "); }\n" +
-           "#news-date, .news-heading, .bullet { color: " + text(bright) + "; }\n" +
+           "); }\n" + "#news-date, .news-heading, .bullet { color: " + text(bright) + "; }\n" +
            "#news-more.focused, .news-section.focused { border-color: " + text(bright) + "; }\n";
 }
 

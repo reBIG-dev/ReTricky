@@ -479,7 +479,7 @@ std::uint64_t cameraOf(const ProgramDraw& draw) {
     Hash hash;
     hash.add(matrixOf(draw));
     if (draw.trail) {
-        for (std::size_t input : {7, 8, 9}) {
+        for (std::size_t input : {7u, 8u, 9u}) {
             for (float number : draw.attributes[input].value) {
                 hash.add(std::bit_cast<std::uint32_t>(number));
             }

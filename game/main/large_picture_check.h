@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace game_window {
@@ -54,7 +55,7 @@ class LargePictureCheck {
         if (pictures_ <= kPicturesToSkip) {
             return false;
         }
-        working_[pictures_ - kPicturesToSkip - 1] = working;
+        working_[static_cast<std::size_t>(pictures_ - kPicturesToSkip - 1)] = working;
         if (pictures_ < kPicturesToSkip + kPicturesToJudge) {
             return false;
         }

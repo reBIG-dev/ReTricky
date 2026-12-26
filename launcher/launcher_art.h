@@ -1,10 +1,10 @@
-// The launcher's background: an orange sky with light streaks and big faint
-// snowflakes, drawn by code so nothing from the game is shipped.
+// The launcher's background: ReTricky's own pictures (assets/backgrounds) take
+// turns filling the window, a different one each time the launcher opens.
 //
 // Pictures of the player's own in the theme folder (user-data/theme) are used
-// instead where they exist: the pictures in theme/backgrounds take turns
-// filling the window, a different one each time the launcher opens, and
-// characters.png stands at the bottom right.
+// instead where they exist: those in theme/backgrounds take turns in the same
+// way, and characters.png stands at the bottom right. Without any picture, an
+// orange sky with light streaks and big faint snowflakes is drawn by code.
 #pragma once
 
 #include "bar_colours.h"
@@ -41,14 +41,16 @@ class LauncherArt {
 
     SDL_Renderer* renderer_;
     MainColour mainColour_ = {28, 1};   // Of the launcher's own orange background.
-    SDL_Texture* background_ = nullptr; // From the theme folder, if there.
+    SDL_Texture* background_ = nullptr; // Empty to draw one by code.
     SDL_Texture* characters_ = nullptr; // From the theme folder, if there.
 };
 
-// The next background picture in turn from theme/backgrounds (PNG or BMP, in
-// name order; theme/background.png counts too), or empty if there are none.
-// Which one comes next is kept in the state file.
+// The next background picture in turn (PNG or BMP): the player's own from
+// theme/backgrounds and theme/background.png, or else ReTricky's from
+// shippedBackgrounds. Empty if there are none at all. Which one comes next is kept
+// in the state file.
 std::filesystem::path nextBackground(const std::filesystem::path& themeFolder,
+                                     const std::filesystem::path& shippedBackgrounds,
                                      const std::filesystem::path& stateFile);
 
 } // namespace retricky::launcher

@@ -2,7 +2,7 @@
 
 The first part builds ReTricky's own code (the runtime libraries, tools and tests).
 The second part, "Building the game code", translates and compiles the game from your
-own disc. The game is not runnable yet; that needs the runtime from milestone 1.4.
+own disc. To play ReTricky you need none of this: see the [README](../../README.md).
 
 ## What you need
 
@@ -106,8 +106,7 @@ Then start it from the ReTricky folder:
 .\build\windows-msvc\game\retricky.exe --game-data game-data
 ```
 
-For now the game stops at the first Xbox kernel function ReTricky does not
-implement yet and says which one. Logs and crash reports go into `logs\`
+Logs and crash reports go into `logs\`
 (ignored by Git). Add `--verbose` to log every kernel call and every file the
 game opens.
 

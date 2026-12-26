@@ -1,7 +1,8 @@
 # ReTricky Architecture
 
-> Status: **Phase 0 proposal, awaiting review.** Nothing in this document is implemented yet.
-> Phase 0 deliverable 1 (project architecture). Last updated 2026-12-14.
+> This is the plan of 2026-12-14 that ReTricky was built from. Version 1.0 has the game, the
+> launcher and the updater. The mod, music and Discord parts are not built yet.
+> [PROJECT_STATUS.md](PROJECT_STATUS.md) says what works.
 
 ReTricky is a game project first, a launcher second and a modding platform third. The three are designed together here and built in that order.
 

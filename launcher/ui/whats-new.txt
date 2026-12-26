@@ -3,17 +3,15 @@
 # [Name] starts a part with that heading, and each line that starts with "-" is
 # one point in it. Long lists scroll.
 #
-# "Full release notes" opens the launcher's own Release Notes tab. For a release,
-# take the # away from the Notes line to open the notes on GitHub instead (while
-# the repository is private, only its members can open that page).
+# "Full release notes" opens the page in the Notes line (while the repository is
+# private, only its members can open that page). Without that line it opens the
+# launcher's own Release Notes tab.
+#
+# Change all of this for each release: see docs/building/releases.md.
 
-Title = What's New in ReTricky
-Date = Development build, not released yet
-
-# For the 1.0 release, use these two lines instead of the two above:
-# Title = ReTricky 1.0 Release
-# Date = 1 January 2027
-# Notes = https://github.com/reBIG-dev/ReTricky/releases
+Title = ReTricky 1.0 Release
+Date = 1 January 2027
+Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [Graphics]
 - Sharp at any size: render scale up to 200%, with smooth edges
@@ -21,6 +19,7 @@ Date = Development build, not released yet
 - Wide screens up to 32:9, with menus and loading screens that fill them
 - Soft shadows, and a choice of Xbox or PS2 snow, weather and sun glare
 - Import your copy of the PS2 HD textures by Bl4ckH4nd
+- Redrawn HD letters in the menus and the race HUD
 - Put your own HD pictures in the menus and the race HUD
 
 [Controls]
@@ -33,12 +32,17 @@ Date = Development build, not released yet
 - F2 saves a screenshot
 - Cheats: unlock everything, full stats, broken stats and always TRICKY
 - Go straight to the title screen by skipping the intro videos
+- When a new version is out, one press on Update installs it
 
 [Fixes]
 - Steadier fog, mist and sun glare in races
 - No more missing pieces in busy scenes
 - Photos in the Trick Book and rider profile are no longer stretched on wide screens
 
+[Known issues]
+- Aloha Ice Jam: the roof above the start can glitch in replays. A later update will fix it
+
 [Planned]
 - Mods and the Community tab
+- A jukebox
 - Discord Rich Presence

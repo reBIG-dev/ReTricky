@@ -92,7 +92,7 @@ The launcher expects the dist folder's layout, as `build-game.bat` makes it:
 ```
 retricky-launcher.exe   the launcher
 retricky.exe            the game
-launcher\               the launcher's screens and icons, the ReTricky logo, links.txt and whats-new.txt
+launcher\               the launcher's screens, icons and backgrounds, the ReTricky logo, links.txt and whats-new.txt
 game-data\              the files from your disc
 user-data\              saves, game.toml, and the theme folder
 release-notes.txt       shown on the Release Notes tab (latest changes)
@@ -229,13 +229,15 @@ replaces it.
 
 ## The player's own art and quotes
 
-Nothing from the game is shipped. The background is drawn by the launcher
-itself (an orange sky with streaks and snowflakes). Anyone can make it look
-like the mockups with files of their own in `user-data\theme`:
+Nothing from the game is shipped. The background is one of ReTricky's own pictures
+in `launcher\backgrounds` (`assets/backgrounds` in the repository), a different one
+each time the launcher opens. Without them the launcher draws an orange sky with
+streaks and snowflakes. Players can use files of their own in `user-data\theme`,
+which updates never touch:
 
 | File | Used for |
 |------|----------|
-| `backgrounds\*.png` | Fill the window instead of the drawn background, taking turns: a different one each time the launcher opens (`user-data\launcher.toml` remembers which is next) |
+| `backgrounds\*.png` | Fill the window instead of ReTricky's backgrounds, taking turns in the same way (`user-data\launcher.toml` remembers which is next) |
 | `background.png` | Joins the turns too |
 | `characters.png` | Stands at the bottom right, three quarters of the window high |
 | `quotes.txt` | One quote per line; one is picked at random each start and shown above Start Game, such as `"I got the skills to pay the bills!" ~Mac Fraser` |

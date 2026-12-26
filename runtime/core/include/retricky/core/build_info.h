@@ -29,7 +29,7 @@ std::string_view architectureName();
 std::string compilerDescription();
 
 // One line with everything above, for logs and bug reports.
-// Example: "ReTricky 0.1.0 (Windows x86_64, MSVC 19.40)"
+// Example: "ReTricky 1.0 (Windows x86_64, MSVC 19.40)"
 std::string summary();
 
 } // namespace retricky::core

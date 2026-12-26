@@ -376,7 +376,10 @@ int main(int argc, char** argv) {
         screens.showDone("Updated to ReTricky " + versionText(core::version()) + ".");
     }
 
-    LauncherArt art(renderer, nextBackground(themeFolder, userData / "launcher.toml"), themeFolder);
+    LauncherArt art(renderer,
+                    nextBackground(themeFolder, folder / "launcher" / "backgrounds",
+                                   userData / "launcher.toml"),
+                    themeFolder);
     addStyle(*document, matchingStyle(art.mainColour()));
     bool gameWasRunning = false;
     LauncherInput input;

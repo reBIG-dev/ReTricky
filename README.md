@@ -1,20 +1,96 @@
-# ReTricky
+<p align="center"><img src="assets/branding/retricky-logo.png" alt="ReTricky"></p>
 
 *Everything that makes SSX Tricky great, rebuilt independently for modern PCs.*
 
-ReTricky is an independent, community PC project that rebuilds SSX Tricky (original Xbox, USA release) to run natively on Windows, Linux and macOS, with its own launcher and modding framework.
+ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
+in an emulator. The game's own code is translated into a program for your PC, and
+everything around it is new: the graphics, the sound, the controls, the settings and a
+launcher.
 
-**Status: Phase 0 (architecture), nothing playable yet.** See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
 
-## You need your own game
-ReTricky contains no game code, art, audio, video or text from SSX Tricky. You provide your own legally obtained USA Xbox disc image; ReTricky builds the game from it on your machine. Builds made from your disc must not be shared.
+## What you need
 
-ReTricky is not affiliated with or endorsed by Electronic Arts or Microsoft. SSX and SSX Tricky are trademarks of their respective owners.
+- **Your own copy of the game:** a disc image (`.iso`) of the USA Xbox version of SSX
+  Tricky, made from your own disc. Other versions do not work. ReTricky comes with
+  nothing from the game and cannot help you find it.
+- **A 64-bit Windows PC** with an up-to-date graphics driver.
+- **About 4 GB of free space.**
 
-## Documents
-* [ARCHITECTURE.md](ARCHITECTURE.md): how the game, launcher, mod loader and Discord integration fit together
-* [docs/phase0/](docs/phase0/README.md): Phase 0 deliverables and open questions
-* [docs/decisions.md](docs/decisions.md): architecture decisions
+## Installing
+
+1. Download `ReTricky-1.0-windows-x64.zip` and unpack all of it into a folder of its own,
+   not into Program Files.
+2. Start `retricky-launcher.exe`. ReTricky is not signed, so Windows may show a blue
+   "Windows protected your PC" window the first time: choose **More info**, then
+   **Run anyway**.
+3. Press **Insert Disk** and choose your disc image.
+4. Wait while ReTricky copies the files and builds the game from them. This takes a few
+   minutes and is done once.
+5. Press **Start Game**. The picture is 4:3 at first, as on the Xbox. For a wide screen,
+   choose its shape under **Settings**, **Display**.
+
+When a new version is out, the launcher says so, and one press on **Update** installs it.
+Your saves, settings and installed game stay as they are.
+
+**Do not share the folder once the game is installed.** It then holds files from your disc
+and a program made from them. Share the link to this page instead.
+
+## What it does
+
+- **Wide screens** up to 32:9, with menus and loading screens that fill them
+- **Smooth and sharp:** up to 240 frames a second or no limit, and up to 200% render scale
+- **Xbox or PS2 look** for the snow, the weather and the sun's glare, plus soft shadows and
+  a longer draw distance
+- **HD menus:** redrawn letters, and room for HD pictures of your own
+- **HD textures:** imports your copy of the
+  [PS2 texture pack by Bl4ckH4nd](https://www.patreon.com/cw/Bl4ckH4nd/posts), which does
+  not come with ReTricky
+- **PS2 grabs:** L1 and R1 grab as they do there, so all 15 grabs can be reached
+- **Your controls:** change every key and button, with the right button pictures in the game
+  for Xbox, Xbox 360, PS2, GameCube and Switch controllers
+- **Cheats:** unlock everything, full stats, broken stats and always TRICKY
+
+Press **F1** in the game to change the settings while you play, and **F2** for a screenshot.
+
+## Known issues
+
+- **Aloha Ice Jam:** the roof above the start can glitch in replays. A later update will
+  fix it.
+
+If something else goes wrong, please
+[open an issue](https://github.com/reBIG-dev/ReTricky/issues) and attach the newest files
+from the `logs` folder.
+
+## Windows, Linux and macOS
+
+Version 1.0 is for Windows only. The code also builds on Linux and macOS, but nobody has
+tested the game there yet, so there is no download for them.
+
+## What comes next
+
+- Mod support, with mods from [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
+- A jukebox
+- Discord Rich Presence
+
+## Community
+
+- [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
+- [Discord](https://discord.gg/TQJJsWuSwu)
+- [OpenSlope](https://github.com/swax/OpenSlope)
+
+## For developers
+
+- [Building ReTricky](docs/building/README.md) and [making a release](docs/building/releases.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together
+- [PROJECT_STATUS.md](PROJECT_STATUS.md): what works, and what it was tested on
+- [docs/decisions.md](docs/decisions.md): why things are the way they are
 
 ## Licence
-ReTricky's own code is licensed under GPL-3.0-or-later (see [LICENSE](LICENSE)). Third-party components and their licences are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The licence covers ReTricky's code only, never game content or game executables built from a disc.
+
+ReTricky's own code is free software under the GPL, version 3 or later (see
+[LICENSE](LICENSE)). [THIRD_PARTY.md](THIRD_PARTY.md) lists the other software it uses, with
+their licences. None of this covers the game itself, or anything built from your disc.
+
+ReTricky is not affiliated with or endorsed by Electronic Arts or Microsoft. SSX and SSX
+Tricky are trademarks of their respective owners.

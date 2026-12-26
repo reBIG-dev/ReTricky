@@ -42,6 +42,23 @@ SDL_FColor colour(int red, int green, int blue, float alpha = 1.0f) {
             static_cast<float>(blue) / 255.0f, alpha};
 }
 
+// Every PNG and BMP picture in the folder, in name order.
+std::vector<std::filesystem::path> picturesIn(const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> pictures;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        std::string extension = entry.path().extension().string();
+        std::transform(
+            extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+        if (entry.is_regular_file() && (extension == ".png" || extension == ".bmp")) {
+            pictures.push_back(entry.path());
+        }
+    }
+    std::sort(pictures.begin(), pictures.end());
+    return pictures;
+}
+
 } // namespace
 
 LauncherArt::LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
@@ -162,26 +179,18 @@ void LauncherArt::drawSnowflake(float x, float y, float size, float alpha) {
 }
 
 std::filesystem::path nextBackground(const std::filesystem::path& themeFolder,
+                                     const std::filesystem::path& shippedBackgrounds,
                                      const std::filesystem::path& stateFile) {
-    std::vector<std::filesystem::path> pictures;
+    std::vector<std::filesystem::path> pictures = picturesIn(themeFolder / "backgrounds");
     if (std::filesystem::exists(themeFolder / "background.png")) {
         pictures.push_back(themeFolder / "background.png");
     }
-    std::error_code error;
-    for (const auto& entry :
-         std::filesystem::directory_iterator(themeFolder / "backgrounds", error)) {
-        std::string extension = entry.path().extension().string();
-        std::transform(
-            extension.begin(), extension.end(), extension.begin(),
-            [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-        if (entry.is_regular_file() && (extension == ".png" || extension == ".bmp")) {
-            pictures.push_back(entry.path());
-        }
+    if (pictures.empty()) {
+        pictures = picturesIn(shippedBackgrounds);
     }
     if (pictures.empty()) {
         return {};
     }
-    std::sort(pictures.begin(), pictures.end());
 
     // Take the one the state file says is next, and note the one after it.
     std::size_t next = 0;
@@ -190,11 +199,12 @@ std::filesystem::path nextBackground(const std::filesystem::path& themeFolder,
         next = static_cast<std::size_t>(std::max(saved, 0.0));
     }
     next %= pictures.size();
+    std::error_code error;
     std::filesystem::create_directories(stateFile.parent_path(), error);
     std::ofstream out(stateFile, std::ios::binary);
     out << "# The launcher's own notes. It changes this file itself.\n"
         << "[launcher]\n"
-        << "# Which background picture in user-data/theme/backgrounds shows next.\n"
+        << "# Which background picture shows next.\n"
         << "next_background = " << (next + 1) % pictures.size() << "\n";
     return pictures[next];
 }

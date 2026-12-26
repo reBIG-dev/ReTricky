@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(ReTricky
-    VERSION 0.1.0 # As players see it: 1.0, 1.1 for fixes, 2.0 for something big.
+    VERSION 1.0 # As players see it: 1.0, 1.1 for fixes, 2.0 for something big.
     DESCRIPTION "Everything that makes SSX Tricky great, rebuilt independently for modern PCs."
     LANGUAGES C CXX)
 

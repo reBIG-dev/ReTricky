@@ -1,8 +1,8 @@
 // ffn-to-ttf: turns one of the game's FNTF fonts into a TrueType file.
 //
 // Usage: ffn-to-ttf <font.ffn> <font.ttf> [family name]
-//   The launcher's settings font was made with
-//   ffn-to-ttf game-data/data/fonts/menu.ffn assets/fonts/menu-font.ttf
+//   For example: ffn-to-ttf game-data/data/fonts/menu.ffn build/menu.ttf
+//   The letters belong to the game: never commit or share the result.
 
 #include "game_font.h"
 

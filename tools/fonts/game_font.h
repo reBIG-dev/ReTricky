@@ -3,8 +3,7 @@
 // SSX Tricky keeps its fonts in data/fonts/*.ffn ("FNTF" files): a list of
 // letters and one picture holding them all, 4 bits per pixel. A TrueType
 // file made from one draws each pixel as a small square, so the letters keep
-// the game's blocky look at any size. The launcher's settings font,
-// assets/fonts/menu-font.ttf, was made this way from menu.ffn.
+// the game's blocky look at any size.
 //
 // The FNTF layout (little-endian):
 //   0x00  "FNTF"

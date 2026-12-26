@@ -46,4 +46,5 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - Mod support: in-game map, outfits and board selector accessible from the home menu
 - The Community tab
 - Jukebox Editor: in-game menu track selector
-- Discord Rich Presence
+- TrickyHub integration: direct mod support
+- Discord Rich Presence: live status updating while you play

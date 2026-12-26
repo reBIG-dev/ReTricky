@@ -2,8 +2,10 @@
 //
 // A PNG file in user-data/pictures with the name of one of the game's pictures
 // (see game_pictures.h), such as rider-profiles/mac-1.png, is shown in its place.
-// It can be much larger, and so sharp on a large screen. Where there is no
-// file, the game's own picture is shown. See docs/graphics/own-pictures.md.
+// It can be much larger, and so sharp on a large screen. ReTricky includes such
+// files for the three sheets of letters; the player's come before those. Where
+// there is no file, the game's own picture is shown. See
+// docs/graphics/own-pictures.md.
 #pragma once
 
 #include "game_window.h"
@@ -15,11 +17,12 @@
 
 namespace own_pictures {
 
-// Where the game's files and the player's pictures are. Call before the game
-// starts.
-void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& pictures);
+// Where the game's files, the player's pictures and those that come with
+// ReTricky are. Call before the game starts.
+void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& players,
+                const std::filesystem::path& included);
 
-// The player's picture for one of the game's, known by the hash of its
+// The picture to show for one of the game's, known by the hash of its
 // contents, or null if there is none or it is still being read. Reads files on
 // a thread of its own and looks for changes about once a second, so a file that
 // is saved again shows a moment later. Call for each menu and HUD draw, always

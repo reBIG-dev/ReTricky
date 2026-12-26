@@ -38,7 +38,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.weather` | `"xbox"` or `"ps2"` (no thick fog while it snows) | `"xbox"` | `--weather` |
 | `display.snowfall` | `"chance"` (as in the game, rare), `"always"` or `"never"` | `"chance"` | `--snowfall` |
 | `display.lightmap_smoothing` | `true` or `false` | `false` | |
-| `display.hd_hud` | `true` or `false` (the player's own pictures and letters in the menus and the race HUD, where there are any; see docs/graphics/own-pictures.md) | `true` | `--no-hd-hud` |
+| `display.hd_hud` | `true` or `false` (ReTricky's letters in the menus and the race HUD, and the player's own pictures and letters where there are any; see docs/graphics/own-pictures.md) | `true` | `--no-hd-hud` |
 | `display.hd_textures` | `true` or `false` (the HD textures imported in the launcher, if any; see docs/graphics/hd-textures.md) | `true` | `--no-hd-textures` |
 | `game.unlock_everything` | `true` or `false` | `false` | `--unlock-everything` |
 | `game.full_stats` | `true` or `false` (only with `unlock_everything`; see docs/game/cheats.md) | `false` | `--full-stats` |

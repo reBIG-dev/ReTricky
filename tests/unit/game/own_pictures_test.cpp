@@ -23,6 +23,7 @@ const std::filesystem::path kFolder =
     std::filesystem::temp_directory_path() / "retricky_own_pictures_test";
 const std::filesystem::path kGameData = kFolder / "game-data";
 const std::filesystem::path kPictures = kFolder / "pictures";
+const std::filesystem::path kIncluded = kFolder / "included";
 
 void add(std::vector<std::uint8_t>& bytes, std::uint32_t value, int size) {
     for (int i = 0; i < size; ++i) {
@@ -136,7 +137,7 @@ void onlyTheOriginalsNotThereAreSaved() {
 
 void aFileReplacesThePictureWithItsName() {
     const std::uint64_t hash = readMac()->contentHash;
-    own_pictures::setFolders(kGameData, kPictures);
+    own_pictures::setFolders(kGameData, kPictures, kIncluded);
     const std::filesystem::path file = kPictures / "rider-profiles/mac-1.png";
 
     // The originals do not replace anything.
@@ -159,6 +160,26 @@ void aFileReplacesThePictureWithItsName() {
     CHECK(waitFor(hash, [](const auto& picture) { return picture == nullptr; }) == nullptr);
 }
 
+// Uses the folders set by the test before.
+void thePlayersFileComesBeforeTheIncludedOne() {
+    const std::uint64_t hash = readMac()->contentHash;
+    const std::filesystem::path players = kPictures / "rider-profiles/mac-1.png";
+    const auto waitForWidth = [hash](std::uint32_t width) {
+        const auto picture = waitFor(
+            hash, [width](const auto& shown) { return shown != nullptr && shown->width == width; });
+        return picture != nullptr && picture->width == width;
+    };
+
+    writePicture(kIncluded / "rider-profiles/mac-1.png", 16, 200);
+    CHECK(waitForWidth(16));
+    writePicture(players, 32, 200);
+    CHECK(waitForWidth(32));
+
+    // Without the player's, the included one is back.
+    std::filesystem::remove(players);
+    CHECK(waitForWidth(16));
+}
+
 int main() {
     std::filesystem::remove_all(kFolder);
     writeGameFile();
@@ -168,6 +189,7 @@ int main() {
     RUN_TEST(seeThroughPixelsTakeTheColourBesideThem);
     RUN_TEST(onlyTheOriginalsNotThereAreSaved);
     RUN_TEST(aFileReplacesThePictureWithItsName);
+    RUN_TEST(thePlayersFileComesBeforeTheIncludedOne);
     std::filesystem::remove_all(kFolder);
     return simple_test::finish();
 }

@@ -182,6 +182,12 @@ def add_programs(build: Path, target: Path) -> None:
         copy(title_picture, target / "title" / title_picture.name)
         print(f"Packed the title picture {title_picture}. It must hold nothing from the game.")
 
+    # ReTricky's own versions of the game's letters. By name, so that nothing else
+    # that is put in that folder gets packed.
+    for size in ("large", "medium", "small"):
+        copy(ROOT / "assets" / "letters" / f"{size}.png",
+             target / "pictures" / "letters" / f"{size}.png")
+
     (target / "README.txt").write_text(README, encoding="utf-8", newline="\r\n")
     (target / "release-notes.txt").write_text("\n".join(git("log", "-15", "--format=%s")) + "\n",
                                               encoding="utf-8")

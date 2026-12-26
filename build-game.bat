@@ -85,6 +85,12 @@ if exist assets\title\title-screen.png (
 ) else (
     if exist dist\title\title-screen.png del dist\title\title-screen.png
 )
+rem ReTricky's own versions of the game's letters (assets\letters\README.md).
+robocopy assets\letters dist\pictures\letters *.png /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 (
+    echo Copying the letters into dist failed.
+    goto failed
+)
 if not exist dist\licences mkdir dist\licences
 copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\RmlUi.txt >nul
 copy /y build\windows-msvc-release\_deps\freetype-src\docs\FTL.TXT dist\licences\FreeType.txt >nul

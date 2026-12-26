@@ -532,7 +532,8 @@ int run(const Options& options) {
                                   "benchmark-report.txt");
     }
     game_window::setShaderCacheFolder(options.userData / "shader-cache");
-    own_pictures::setFolders(options.gameData, options.userData / "pictures");
+    own_pictures::setFolders(options.gameData, options.userData / "pictures",
+                             retricky::input::iconsFolder().parent_path() / "pictures");
     cheat_title::setGameData(options.gameData);
     hd_textures::setFolder(options.userData / "textures");
     game_window::setAspectRatio(options.aspectRatio);

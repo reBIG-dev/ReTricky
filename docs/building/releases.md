@@ -62,6 +62,8 @@ Controller pictures that Git ignores, as they come from a game disc, are left ou
 A title picture in `assets\title\title-screen.png` is packed. The script cannot see what is
 drawn on it, so check that yourself (docs/graphics/title-screen-picture.md).
 
+The three sheets of letters in `assets\letters` are packed in `pictures\letters`.
+
 ## Before publishing
 
 - Install it from the zip on a PC without Visual Studio, and play a race.

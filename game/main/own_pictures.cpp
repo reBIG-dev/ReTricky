@@ -131,7 +131,7 @@ BackgroundWorker& worker() {
     return *only;
 }
 
-// ---- The player's files ----
+// ---- The picture files ----
 
 // A file as it was when it was looked at.
 struct FileVersion {
@@ -145,16 +145,31 @@ using FilesByHash = std::unordered_map<std::uint64_t, FileVersion>;
 
 // Set once, before the game starts.
 std::filesystem::path gameDataFolder;
-std::filesystem::path picturesFolder;
+std::filesystem::path playersFolder;
+std::filesystem::path includedFolder;
 
-// Finds the player's files and which of the game's pictures they stand for.
+// Finds the picture files and which of the game's pictures they stand for.
 // Only used on the worker thread.
 class Finder {
   public:
     FilesByHash find() {
         FilesByHash found;
+        addFrom(includedFolder, found);
+        // Last, so that the player's take the place of the included ones.
+        addFrom(playersFolder, found);
+        return found;
+    }
+
+  private:
+    // What has to be known about one of the game's pictures.
+    struct Original {
+        std::uint64_t contentHash = 0;
+        std::uint32_t width = 0;
+    };
+
+    void addFrom(const std::filesystem::path& folder, FilesByHash& found) {
         std::error_code error;
-        std::filesystem::recursive_directory_iterator files(picturesFolder, error);
+        std::filesystem::recursive_directory_iterator files(folder, error);
         for (; !error && files != std::filesystem::recursive_directory_iterator();
              files.increment(error)) {
             const std::filesystem::path& path = files->path();
@@ -165,7 +180,7 @@ class Finder {
             if (lowerCase(utf8(path.extension())) != ".png") {
                 continue;
             }
-            std::filesystem::path name = path.lexically_relative(picturesFolder);
+            std::filesystem::path name = path.lexically_relative(folder);
             name.replace_extension();
             const std::u8string text = name.generic_u8string();
             const std::optional<Original> original =
@@ -176,15 +191,7 @@ class Finder {
                 found[original->contentHash] = {path, saved, original->width};
             }
         }
-        return found;
     }
-
-  private:
-    // What has to be known about one of the game's pictures.
-    struct Original {
-        std::uint64_t contentHash = 0;
-        std::uint32_t width = 0;
-    };
 
     std::optional<Original> originalNamed(const std::string& name) {
         const auto known = originals_.find(name);
@@ -275,9 +282,11 @@ void readInto(std::uint64_t contentHash, const FileVersion& version) {
 
 } // namespace
 
-void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& pictures) {
+void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& players,
+                const std::filesystem::path& included) {
     gameDataFolder = gameData;
-    picturesFolder = pictures;
+    playersFolder = players;
+    includedFolder = included;
 }
 
 std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_t smallestWidth) {

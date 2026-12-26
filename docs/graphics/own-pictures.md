@@ -4,6 +4,9 @@ The game's letters and 2D pictures were made for a 640 x 480 screen and look sof
 one. Each of them can be replaced by a PNG file of your own at a much higher resolution.
 Where you have none, the game's own picture is shown.
 
+ReTricky comes with new versions of the three sheets of letters, drawn for it
+(`assets/letters/README.md`), so those are sharp without any files of yours.
+
 ## Making one
 
 1. Start `save-original-pictures.bat` in the `dist` folder once (or run
@@ -27,11 +30,11 @@ Where you have none, the game's own picture is shown.
 4. Start the game with **HD HUD and menus** on (in the launcher, or F1 in the game). Switch it
    off and on to compare.
 
-The repository has new versions of the three letter sheets, drawn for ReTricky:
-see `assets/letters/README.md`.
+Letters of your own are shown instead of ReTricky's. For the game's own letters beside your
+other pictures, copy the files from `originals\letters` to `letters`.
 
 If you save a file again while the game runs, the new picture appears after a moment. Take
-the file away for the game's own.
+the file away for the game's own, or ReTricky's in the case of letters.
 
 ## What to keep in place
 
@@ -58,7 +61,8 @@ chip keeps them (compressed ones as they are, fonts with 4 bits a channel).
 
 `replaced_direct3d.cpp` sees which draws come from the game's own letter and picture functions,
 and `useOwnPicture` asks `own_pictures.cpp` for the player's version by the texture's hash.
-That looks for new or changed files once a second and reads them on a thread of its own; until
+It looks in the folder `pictures` beside the program, with what comes with ReTricky, and then
+in `user-data/pictures`, whose files win. It looks for new or changed files once a second and reads them on a thread of its own; until
 one is read, the game's own is shown. The size of a texture does not matter to the game, as
 places on it go from 0 to 1.
 

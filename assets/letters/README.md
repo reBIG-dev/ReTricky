@@ -12,15 +12,12 @@ drawing to edit; the PNG is made from it.
 
 ## Using them
 
-**ReTricky does not load these by itself yet.** To see them in the game:
+The game shows these by itself while **HD HUD and menus** is on (in the launcher, or F1 in
+the game), as it is from the start. Switch it off for the game's own letters.
 
-1. Copy `large.png`, `medium.png` and `small.png` to `user-data\pictures\letters`, beside
-   the game. The names are already right: they are those of the originals that
-   `save-original-pictures.bat` saves in `user-data\pictures\originals\letters`.
-2. Start the game with **HD HUD and menus** on (in the launcher, or F1 in the game).
-
-Take the files out of that folder for the game's own letters.
+`build-game.bat` copies the PNGs to `dist\pictures\letters`, and `pack-release.bat` puts them
+in the release. To use other letters, do not change those copies: put yours in
+`user-data\pictures\letters` under the same names, and they are shown instead.
 docs/graphics/own-pictures.md says how such pictures work.
 
-They are not copied to `dist` and are not part of a release. The game's own sheets
-belong to the game: never put them in this folder.
+The game's own sheets belong to the game: never put them in this folder.

@@ -83,8 +83,8 @@ struct GameSettings {
     std::string snowfall = "chance";
     // Smooths the light baked into the snow and slopes.
     bool lightmapSmoothing = false;
-    // The player's own pictures and letters in the menus and the race HUD,
-    // where there are any. Off: always the game's.
+    // ReTricky's letters in the menus and the race HUD, and the player's own
+    // pictures and letters where there are any. Off: always the game's.
     bool hdHud = true;
     // The HD textures the player has imported from a pack, if any. Off: always
     // the game's.

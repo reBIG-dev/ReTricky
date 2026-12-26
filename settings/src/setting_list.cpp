@@ -182,9 +182,8 @@ std::vector<Setting> describeSettings() {
                                 &GameSettings::sharperTextures));
     list.push_back(onOffSetting(
         "graphics", "HD HUD and menus",
-        "Shows your own pictures and letters from the folder user-data, pictures, in the menus and "
-        "the race HUD. Where you have none, the game's own are shown. Off always shows the "
-        "game's own.",
+        "Sharp new letters in the menus and the race HUD, and your own pictures and letters from "
+        "the folder user-data, pictures, where you have any. Off always shows the game's own.",
         &GameSettings::hdHud));
     list.push_back(experimental(
         onOffSetting("graphics", "Soft shadows",

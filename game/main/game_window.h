@@ -386,8 +386,8 @@ bool smoothEdges();
 void setSmoothSnow(bool smooth);
 bool smoothSnow();
 
-// Shows the player's own pictures and letters in the menus and the race HUD,
-// where there are any (see own_pictures.h).
+// Shows ReTricky's letters, and the player's own pictures and letters where there
+// are any, in the menus and the race HUD (see own_pictures.h).
 void setHdHud(bool on);
 bool hdHud();
 

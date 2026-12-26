@@ -277,8 +277,8 @@ std::string GameSettings::fileText() const {
     text += "snowfall = \"" + snowfall + "\"\n";
     text += "# Smooths the light baked into the snow and slopes.\n";
     text += "lightmap_smoothing = " + trueOrFalse(lightmapSmoothing) + "\n";
-    text += "# The letters and pictures of the menus and the race HUD drawn from versions\n";
-    text += "# four times the size, made from the game's own. false: as on the Xbox.\n";
+    text += "# Sharp new letters in the menus and the race HUD, and your own pictures and\n";
+    text += "# letters from user-data/pictures, if any. false: always the game's own.\n";
     text += "hd_hud = " + trueOrFalse(hdHud) + "\n";
     text += "# The HD textures imported in the launcher, if any. false: always the game's own.\n";
     text += "hd_textures = " + trueOrFalse(hdTextures) + "\n";

@@ -70,7 +70,7 @@ tested the game there yet, so there is no download for them.
 ## What comes next
 
 - Mod support, with mods from [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
-- A jukebox
+- Jukebox Editor with in-game menu track selector
 - Discord Rich Presence
 
 ## Community

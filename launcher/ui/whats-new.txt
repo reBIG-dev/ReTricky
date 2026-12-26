@@ -44,5 +44,5 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [Planned]
 - Mods and the Community tab
-- A jukebox
+- Jukebox Editor with in-game menu track selector
 - Discord Rich Presence

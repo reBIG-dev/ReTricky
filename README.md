@@ -69,7 +69,8 @@ tested the game there yet, so there is no download for them.
 
 ## What comes next
 
-- Mod support, with mods from [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
+- Mod support: in-game map, outfits and board selector accessible from the home menu, with
+  mods from [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
 - Jukebox Editor with in-game menu track selector
 - Discord Rich Presence
 

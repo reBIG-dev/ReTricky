@@ -43,6 +43,7 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - Aloha Ice Jam: the roof above the start can glitch in replays. A later update will fix it
 
 [Planned]
-- Mods and the Community tab
+- Mod support: in-game map, outfits and board selector accessible from the home menu
+- The Community tab
 - Jukebox Editor with in-game menu track selector
 - Discord Rich Presence

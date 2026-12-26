@@ -1,13 +1,49 @@
 <p align="center"><img src="assets/branding/retricky-logo.png" alt="ReTricky"></p>
+<p align="center">
+  <a href="https://trickyhub.rebig-info.workers.dev/"><img alt="TrickyHub" src="https://img.shields.io/badge/ReTricky-yellow"></a>
+  <a href="https://trickyhub.rebig-info.workers.dev/"><img alt="TrickyHub" src="https://img.shields.io/badge/TrickyHub-orange"></a>
+  <a href="https://github.com/reBIG-dev/ReTricky/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/reBIG-dev/ReTricky?label=release&color=green"></a>
+  <a href="https://discord.gg/TQJJsWuSwu"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white"></a>
+</p>
 
-*Everything that makes SSX Tricky great, rebuilt independently for modern PCs.*
+
+<p>The Ultimate SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
 
 ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
-in an emulator. The game's own code is translated into a program for your PC, and
+in an emulator. The game's own code is translated into a program for your PC and
 everything around it is new: the graphics, the sound, the controls, the settings and a
 launcher.
 
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%201.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%201.png?raw=true" /></a>
+      <br><b>Jukebox Editor</b><br>Native in the menu
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true"><img width="100%" alt="Boards in 3D" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true" /></a>
+      <br><b>Jukebox Editor</b><br>Music Track Selection
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/user-attachments/assets/ee07d8ba-231b-45a9-b6ce-3f515ea7a0a9"><img width="100%" alt="Wireframe" src="https://github.com/user-attachments/assets/ee07d8ba-231b-45a9-b6ce-3f515ea7a0a9" /></a>
+      <br><b>Wireframe</b><br>The model's triangles drawn over it
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/user-attachments/assets/29bc26f9-4e1b-4d82-b32e-974547f18f34"><img width="100%" alt="Split View" src="https://github.com/user-attachments/assets/29bc26f9-4e1b-4d82-b32e-974547f18f34" /></a>
+      <br><b>Split View</b><br>Two views of the same board
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <a href="https://github.com/user-attachments/assets/7510d13d-22c1-4691-9411-32bbb970a7b2"><img width="70%" alt="UI textures" src="https://github.com/user-attachments/assets/7510d13d-22c1-4691-9411-32bbb970a7b2" /></a>
+      <br><b>UI textures</b><br>Menus, HUD and loading pictures in 2D
+    </td>
+  </tr>
+</table>
 
 ## What you need
 
@@ -77,8 +113,8 @@ tested the game there yet, so there is no download for them.
 ## Community
 
 - [TrickyHub](https://trickyhub.rebig-info.workers.dev/)
-- [Discord](https://discord.gg/TQJJsWuSwu)
 - [OpenSlope](https://github.com/swax/OpenSlope)
+- [Discord Server](https://discord.gg/TQJJsWuSwu) 
 
 ## For developers
 
@@ -93,5 +129,5 @@ ReTricky's own code is free software under the GPL, version 3 or later (see
 [LICENSE](LICENSE)). [THIRD_PARTY.md](THIRD_PARTY.md) lists the other software it uses, with
 their licences. None of this covers the game itself, or anything built from your disc.
 
-ReTricky is not affiliated with or endorsed by Electronic Arts or Microsoft. SSX and SSX
+ReTricky is not affiliated with or endorsed by Electronic Arts, Microsoft or OpenTricky. SSX and SSX
 Tricky are trademarks of their respective owners.

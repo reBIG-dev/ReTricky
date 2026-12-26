@@ -4,9 +4,13 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(ReTricky
-    VERSION 0.1.0
+    VERSION 0.1.0 # As players see it: 1.0, 1.1 for fixes, 2.0 for something big.
     DESCRIPTION "Everything that makes SSX Tricky great, rebuilt independently for modern PCs."
     LANGUAGES C CXX)
+
+if(NOT PROJECT_VERSION_PATCH)
+    set(PROJECT_VERSION_PATCH 0) # A version may have two numbers: 1.1 is 1.1.0.
+endif()
 
 # Language standards: C++20 for our code, C11 for generated game code.
 set(CMAKE_CXX_STANDARD 20)

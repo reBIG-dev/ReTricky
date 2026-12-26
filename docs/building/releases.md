@@ -68,8 +68,40 @@ The three sheets of letters in `assets\letters` are packed in `pictures\letters`
 
 - Install it from the zip on a PC without Visual Studio, and play a race.
 - The programs are not signed (D-009), so Windows SmartScreen asks before the first start.
-- The launcher cannot update itself in this build. That needs `RETRICKY_SELF_UPDATE`, which
-  made Windows Defender suspicious (docs/launcher.md, "Updates").
+- Check the packed `retricky-launcher.exe` with Windows Defender: it can download and
+  replace programs, which antivirus programs may take for malware (docs/launcher.md,
+  "Updates").
+
+## Publishing
+
+Players' launchers find a release by themselves once it is on GitHub.
+
+1. Set the version at the top of `CMakeLists.txt`, such as `1.1`, and update
+   `launcher/ui/whats-new.txt`.
+2. Run `pack-release.bat`.
+3. On GitHub, make a release with the tag `v` and that same version, such as `v1.1`, and
+   attach the zip without changing its name. Do not mark it as a pre-release.
+
+The tag and the version in `CMakeLists.txt` must be the same. With an older version in
+the programs, the launcher would offer the same update again and again.
+
+The repository must be public: GitHub tells others nothing about a private one.
+
+## Trying an update out
+
+To see an update happen without publishing anything, configure a build with
+`-DRETRICKY_LATEST_RELEASE_ADDRESS=http://localhost:8000/latest.json` and serve that
+file and a zip of a newer version from a folder with `python -m http.server`. The file
+needs what GitHub's answer has:
+
+```
+{"tag_name": "v9.0", "assets": [{"name": "ReTricky-9.0-windows-x64.zip",
+ "size": 123, "digest": "sha256:...",
+ "browser_download_url": "http://localhost:8000/ReTricky-9.0-windows-x64.zip"}]}
+```
+
+Never publish such a build. The address stays in the build folder until it is
+configured again, so use a build folder of its own.
 
 ## Looking into a failed install
 

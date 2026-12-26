@@ -104,9 +104,14 @@ class LauncherScreens {
     };
     void showTextureImport(const TextureImport& textures);
 
-    // Shows a line about an update ("" hides it), with a button: "Update now",
-    // "Restart" or "" for none.
+    // Shows a line about an update ("" hides it), with a button: "Update",
+    // "Try again", "Restart" or "" for none.
     void showUpdate(const std::string& text, const std::string& button);
+
+    // Whether settings were changed and not saved yet.
+    bool hasUnsavedSettings() const {
+        return unsaved_;
+    }
 
     // A key or controller button. The first one shows which button is
     // chosen; after that each one moves or presses.
@@ -154,6 +159,7 @@ class LauncherScreens {
         std::string text;
         std::string icon;
     };
+    void pressUpdate();
     void fillNotices();
     void hideOldNotices();
 

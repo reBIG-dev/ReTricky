@@ -133,34 +133,51 @@ docs/graphics/hd-textures.md.
 
 ## Updates
 
-Only builds made with `-DRETRICKY_SELF_UPDATE=ON` can update themselves, and
-it is off unless asked for, build-game.bat included. While there are no
-published releases there is nothing to update to, and an unsigned program that
-downloads, replaces and restarts programs looks like malware to antivirus
-programs. Without it, `launcher/updater_none.cpp` is built in instead, which
-never finds an update. The rest of this section is about builds that have it.
-
 When the launcher opens it asks GitHub for ReTricky's latest release
-(`launcher/updater.cpp`). If it is newer than the launcher's own version and
-has a zip for this system, a box at the bottom right offers it: "Update now"
-downloads the zip, checks its SHA-256 against the one GitHub lists for it,
-unpacks it and puts its files over the launcher's (files in use are renamed to
-`*.old` and removed the next time the launcher opens); "Restart" then opens
-the new launcher. game-data and user-data are never touched. If GitHub answers
-and there is nothing newer, "Game is up to date." shows at the bottom right.
-Without a network, with no release, or in a build that cannot update itself,
-nothing shows, as nothing was checked.
+(`launcher/updater.cpp`). If that is newer than itself and has a zip for this
+system, a box at the bottom right says so, such as "ReTricky 1.1 is out. You have
+1.0.", with an **Update** button. Nothing is downloaded before the player presses
+it. Then the launcher, without asking anything else,
 
-To publish a release the launcher can install:
+1. downloads the zip, showing how far it is,
+2. checks its SHA-256 against the one GitHub lists for it, and unpacks it,
+3. puts its files over ReTricky's own (`launcher/update_files.cpp`), the launcher
+   last,
+4. starts the new launcher and closes. The new one says "Updated to ReTricky 1.1."
+   If settings were changed and not saved, it waits for the player to press
+   **Restart** instead.
 
-- Build it with `-DRETRICKY_SELF_UPDATE=ON`.
-- Tag it with the version, such as `v0.2.0` (the version in the top
-  CMakeLists.txt must match, so the new launcher knows it is up to date).
-- Attach a zip per system, its name holding `windows`, `linux` or `macos`,
-  such as `ReTricky-0.2.0-windows-x64.zip`, with the files as they should sit
-  beside the launcher (a single top folder inside the zip is fine).
-- GitHub can only be asked about releases of a public repository; while the
-  repository is private the launcher simply finds none.
+If the new version needs the game's code built again, the new launcher does that by
+itself, from the disc files already copied (see "Importing the disk").
+
+`game-data`, `user-data` and `logs` are never touched. If anything goes wrong, or the
+launcher is closed during the download, ReTricky is as it was, and the box offers to
+try again. If files could not be replaced, `logs\update.log` says why. Replaced files
+are kept as `*.before-update` until the new launcher has started. Files that a new
+version no longer has are not deleted.
+
+While files are being replaced the game cannot be started and nothing can be imported;
+while something is being imported, an update cannot start.
+
+If GitHub answers and there is nothing newer, "Game is up to date." shows for a
+while. Without a network or with no release, nothing shows, as nothing was checked.
+
+### Versions
+
+A version is two numbers: the second one goes up for fixes (1.1, 1.2), the first
+one for something big (2.0). A third is possible (1.1.1). Each counts on its own,
+so 1.10 is newer than 1.9. The launcher always goes straight to the latest release.
+How to publish one: docs/building/releases.md.
+
+### Builds without it
+
+Only builds with `RETRICKY_SELF_UPDATE` can update themselves. `pack-release.bat`
+turns it on. Developer builds (`build-game.bat`) leave it off, as a release must not
+replace them; `launcher/updater_none.cpp` stands in for it and never finds an update.
+
+An unsigned program that downloads and replaces programs can look like malware to
+antivirus programs. Windows Defender took a build with an earlier updater for a trojan
+on 2026-12-24; whether the updater was the reason is not known.
 
 ## Notices
 
@@ -251,7 +268,9 @@ holds the name and version shown in the file's Properties) and
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
 - `launcher/texture_importer.cpp`: imports the HD texture pack.
 - `launcher/game_builder.cpp`: builds the game's code from it, in a release.
-- `launcher/updater.cpp`: finds, downloads and installs updates;
+- `launcher/updater.cpp`: finds, downloads and installs updates, with
+  `launcher/release_info.cpp` (versions and GitHub's answer) and
+  `launcher/update_files.cpp` (putting the files in place);
   `launcher/updater_none.cpp` stands in for it in builds without updates.
 - `launcher/launcher_input.cpp`: keys and controllers.
 - `launcher/top_bar.cpp`: makes the top bar's text fit beside the logo.

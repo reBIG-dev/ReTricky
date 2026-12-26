@@ -16,10 +16,11 @@ void versionMatchesTheGeneratedHeader() {
 
 void versionStringMatchesTheNumbers() {
     const Version current = version();
-    const std::string expected = std::to_string(current.major) + "." +
-                                 std::to_string(current.minor) + "." +
-                                 std::to_string(current.patch);
-    CHECK_EQUAL(std::string(versionString()), expected);
+    const std::string twoNumbers =
+        std::to_string(current.major) + "." + std::to_string(current.minor);
+    const std::string threeNumbers = twoNumbers + "." + std::to_string(current.patch);
+    const std::string text(versionString());
+    CHECK(text == threeNumbers || (text == twoNumbers && current.patch == 0));
 }
 
 void platformIsOneWeSupport() {

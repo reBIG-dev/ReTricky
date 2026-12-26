@@ -95,6 +95,9 @@ README = """ReTricky
 Unpack the whole zip into a folder of your own first, not into Program Files.
 Saves and settings go into the user-data folder, logs into logs.
 
+When a new version is out, the launcher says so. Press Update to install it:
+your saves, settings and installed game stay as they are.
+
 Don't share the folder once the game is installed: game-data and
 game-code.dll are made from your own disc. Share the zip instead.
 
@@ -158,6 +161,9 @@ def check_build(build: Path) -> None:
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
     if not re.search(r"^RETRICKY_BUILD_RELEASE_GAME:BOOL=(ON|TRUE|1)$", cache, re.MULTILINE):
         raise PackError(f"{build} is not a release build. Use the windows-release preset.")
+    if not re.search(r"^RETRICKY_SELF_UPDATE:BOOL=(ON|TRUE|1)$", cache, re.MULTILINE):
+        raise PackError(f"The launcher in {build} could never update itself. "
+                        "Use the windows-release preset.")
 
 
 def add_programs(build: Path, target: Path) -> None:
@@ -333,6 +339,8 @@ def main() -> int:
         print(f"Not packed. {error}")
         return 1
     print(f"Packed {archive} ({archive.stat().st_size / 1e6:.0f} MB)")
+    print(f"To publish it: make a release with the tag v{project_version()} on GitHub and attach "
+          "the zip.")
     return 0
 
 

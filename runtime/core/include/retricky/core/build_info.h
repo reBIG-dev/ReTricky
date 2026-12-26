@@ -16,7 +16,7 @@ struct Version {
 // The ReTricky version this binary was built from.
 Version version();
 
-// The same version as text, for example "0.1.0".
+// The same version as text, for example "1.1".
 std::string_view versionString();
 
 // The operating system this binary was built for: "Windows", "Linux" or "macOS".

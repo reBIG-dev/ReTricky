@@ -1,13 +1,11 @@
-// Keeps the launcher up to date from ReTricky's releases on GitHub.
+// Keeps ReTricky up to date from its releases on GitHub.
 //
 // When the launcher opens, it asks GitHub for the latest release. If that is
-// newer than this build and has a download for this system (a .zip whose
-// name holds "windows", "linux" or "macos"), the launcher offers it. Updating
-// downloads the zip, checks it against the SHA-256 GitHub lists for it,
-// unpacks it, and puts its files over the launcher's own. Files in use are
-// renamed to *.old first (Windows lets a running program be renamed); they
-// are cleared away the next time the launcher opens. game-data and user-data
-// are never touched.
+// newer than this build and has a download for this system (release_info.h),
+// the launcher offers it. Nothing is downloaded until the player says so.
+// Updating then downloads the zip, checks it against the SHA-256 GitHub lists
+// for it, unpacks it and puts its files over ReTricky's own (update_files.h).
+// The player's disc files, saves and settings are never touched.
 //
 // Talking to GitHub and unpacking use the curl and tar programs that come
 // with Windows 10 and later, macOS and Linux (unzip on Linux), so no network
@@ -17,11 +15,15 @@
 // releases). Other builds use updater_none.cpp, which never finds an update.
 #pragma once
 
+#include "release_info.h"
+
 #include <atomic>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace retricky::launcher {
 
@@ -39,15 +41,17 @@ class Updater {
 
     // folder: the launcher's own folder, where the update goes.
     explicit Updater(std::filesystem::path folder);
+    // Stops a download that is not finished. ReTricky is then as it was.
     ~Updater();
 
     Updater(const Updater&) = delete;
     Updater& operator=(const Updater&) = delete;
 
-    // Removes *.old files left by the last update, then starts asking GitHub.
+    // Clears away what the last update replaced, then starts asking GitHub.
     void startChecking();
 
-    // Downloads and installs the newer release (when state() is kAvailable).
+    // Downloads and installs the newer release (when state() is kAvailable, or
+    // kFailed to try again).
     void startInstalling();
 
     // Opens the launcher again after an update (when state() is kInstalled).
@@ -57,7 +61,20 @@ class Updater {
     State state() const {
         return state_;
     }
-    // The newer version, such as "0.2.0".
+    // Whether ReTricky's files are being replaced, or have been and the launcher
+    // must restart. Nothing else may use them now.
+    bool replacingFiles() const {
+        return state_ == State::kInstalling || state_ == State::kInstalled;
+    }
+    // Whether this is the first start after an update.
+    bool justUpdated() const {
+        return justUpdated_;
+    }
+    // How much of the update is downloaded, from 0 to 100.
+    int percent() const {
+        return percent_;
+    }
+    // The newer version, such as "1.1".
     std::string newVersion() const;
     // What went wrong, when installing failed.
     std::string message() const;
@@ -65,16 +82,21 @@ class Updater {
   private:
     void check();
     void install();
+    // Runs a program and waits for it, unless the launcher closes first.
+    // Returns what it printed, or nothing if it did not run to its end.
+    std::optional<std::string> runProgram(const std::vector<std::string>& arguments);
+    // Downloads the update to a file. Returns whether all of it came.
+    bool download(const ReleaseDownload& update, const std::filesystem::path& target);
     void fail(const std::string& why);
 
     std::filesystem::path folder_;
     std::thread worker_;
     std::atomic<State> state_ = State::kChecking;
-    mutable std::mutex lock_;
-    std::string newVersion_;
-    std::string downloadUrl_;
-    std::string downloadName_;
-    std::string downloadSha256_;
+    std::atomic<bool> stopping_ = false;
+    std::atomic<int> percent_ = 0;
+    bool justUpdated_ = false;
+    mutable std::mutex lock_; // For the two below.
+    Release newRelease_;      // When there is one, with its download.
     std::string message_;
 };
 

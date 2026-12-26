@@ -17,6 +17,7 @@ add_executable(retricky-launcher
     launcher_input.cpp
     launcher_screens.cpp
     main.cpp
+    release_info.cpp
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
     site_links.cpp
@@ -26,7 +27,13 @@ add_executable(retricky-launcher
 # Only published releases can update themselves. In other builds there is
 # nothing to update to, and the launcher has no code that downloads programs.
 if(RETRICKY_SELF_UPDATE)
-    target_sources(retricky-launcher PRIVATE updater.cpp)
+    target_sources(retricky-launcher PRIVATE update_files.cpp updater.cpp)
+    # Another address is only for trying an update out (docs/building/releases.md).
+    set(RETRICKY_LATEST_RELEASE_ADDRESS
+        "https://api.github.com/repos/reBIG-dev/ReTricky/releases/latest"
+        CACHE STRING "Where the launcher asks for the latest release")
+    set_source_files_properties(updater.cpp PROPERTIES COMPILE_DEFINITIONS
+        "RETRICKY_LATEST_RELEASE_ADDRESS=\"${RETRICKY_LATEST_RELEASE_ADDRESS}\"")
 else()
     target_sources(retricky-launcher PRIVATE updater_none.cpp)
 endif()

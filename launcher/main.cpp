@@ -17,6 +17,7 @@
 #include "launcher_fonts.h"
 #include "launcher_input.h"
 #include "launcher_screens.h"
+#include "release_info.h"
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
 #include "site_links.h"
@@ -25,6 +26,7 @@
 #include "updater.h"
 #include "whats_new.h"
 
+#include "retricky/core/build_info.h"
 #include "retricky/settings/game_settings.h"
 
 #include <RmlUi/Core.h>
@@ -53,6 +55,9 @@ namespace {
 // smaller if the screen is small (see windowSize).
 constexpr int kLayoutWidth = 1280;
 constexpr int kLayoutHeight = 720;
+
+// Said when something needs ReTricky's files while an update replaces them.
+constexpr const char* kWaitForUpdate = "ReTricky is updating. Please wait until it is done.";
 
 std::vector<std::string> readLines(const std::filesystem::path& path) {
     std::vector<std::string> lines;
@@ -207,16 +212,22 @@ LauncherScreens::Installation installationState(const DiskImporter& importer,
 void showUpdateState(const Updater& updater, LauncherScreens& screens) {
     switch (updater.state()) {
     case Updater::State::kAvailable:
-        screens.showUpdate("ReTricky " + updater.newVersion() + " is out.", "Update now");
+        screens.showUpdate("ReTricky " + updater.newVersion() + " is out. You have " +
+                               versionText(core::version()) + ".",
+                           "Update");
         break;
     case Updater::State::kInstalling:
-        screens.showUpdate("Updating to ReTricky " + updater.newVersion() + "...", "");
+        screens.showUpdate(updater.percent() < 100
+                               ? "Downloading ReTricky " + updater.newVersion() + ": " +
+                                     std::to_string(updater.percent()) + "%"
+                               : "Installing ReTricky " + updater.newVersion() + "...",
+                           "");
         break;
-    case Updater::State::kInstalled:
-        screens.showUpdate("Updated to ReTricky " + updater.newVersion() + ".", "Restart");
+    case Updater::State::kInstalled: // Only seen with unsaved settings: see main.
+        screens.showUpdate("ReTricky " + updater.newVersion() + " is installed.", "Restart");
         break;
     case Updater::State::kFailed:
-        screens.showUpdate(updater.message(), "");
+        screens.showUpdate(updater.message(), "Try again");
         break;
     case Updater::State::kChecking:
     case Updater::State::kUpToDate:
@@ -305,23 +316,42 @@ int main(int argc, char** argv) {
     PickedPath pickedTexturePack;
     Updater updater(folder);
     updater.startChecking();
-    LauncherScreens screens(settings::gameSettingsPath(userData), icons, readReleaseNotes(folder),
-                            pickQuote(themeFolder),
-                            {[&game] { return game.start(); }, [&quit] { quit = true; },
-                             [&] {
-                                 if (importer.diskImported() && builder.needed()) {
-                                     builder.start(); // "Try again"
-                                 } else {
-                                     askForDiskImage(window, pickedImage);
-                                 }
-                             },
-                             [&] { askForTexturePack(window, pickedTexturePack); },
-                             [&updater] { updater.startInstalling(); },
-                             [&] {
-                                 updater.openLauncherAgain();
-                                 quit = true;
-                             },
-                             [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
+    LauncherScreens screens(
+        settings::gameSettingsPath(userData), icons, readReleaseNotes(folder),
+        pickQuote(themeFolder),
+        {[&]() -> std::string { return updater.replacingFiles() ? kWaitForUpdate : game.start(); },
+         [&quit] { quit = true; },
+         [&] {
+             if (updater.replacingFiles()) {
+                 screens.setStatus(kWaitForUpdate);
+             } else if (importer.diskImported() && builder.needed()) {
+                 builder.start(); // "Try again"
+             } else {
+                 askForDiskImage(window, pickedImage);
+             }
+         },
+         [&] {
+             if (updater.replacingFiles()) {
+                 screens.setStatus(kWaitForUpdate);
+             } else {
+                 askForTexturePack(window, pickedTexturePack);
+             }
+         },
+         [&] {
+             // Importing uses files that the update replaces.
+             if (importer.state() == DiskImporter::State::kWorking ||
+                 builder.state() == GameBuilder::State::kWorking || textureImporter.working()) {
+                 screens.setStatus("ReTricky can update once the import is "
+                                   "finished.");
+             } else {
+                 updater.startInstalling();
+             }
+         },
+         [&] {
+             updater.openLauncherAgain();
+             quit = true;
+         },
+         [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
     if (!screens.connect(*context)) {
@@ -342,6 +372,9 @@ int main(int argc, char** argv) {
     }
     document->Show();
     screens.showPage(options.page);
+    if (updater.justUpdated()) {
+        screens.showDone("Updated to ReTricky " + versionText(core::version()) + ".");
+    }
 
     LauncherArt art(renderer, nextBackground(themeFolder, userData / "launcher.toml"), themeFolder);
     addStyle(*document, matchingStyle(art.mainColour()));
@@ -370,10 +403,13 @@ int main(int argc, char** argv) {
 
         // A disc image or a texture pack picked in the file window starts
         // importing.
-        if (const auto image = pickedImage.take()) {
+        const auto image = pickedImage.take();
+        const auto pack = pickedTexturePack.take();
+        if ((image || pack) && updater.replacingFiles()) {
+            screens.setStatus(kWaitForUpdate); // It began while the file window was open.
+        } else if (image) {
             importer.start(*image);
-        }
-        if (const auto pack = pickedTexturePack.take()) {
+        } else if (pack) {
             textureImporter.start(*pack);
         }
         screens.showTextureImport(
@@ -393,6 +429,12 @@ int main(int argc, char** argv) {
         }
         wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+        // Once updated, on with the new launcher. Settings that are not saved yet
+        // would be lost, so then the player presses Restart.
+        if (updater.state() == Updater::State::kInstalled && !screens.hasUnsavedSettings()) {
+            updater.openLauncherAgain();
+            quit = true;
+        }
         if (installation.ready && !saidUpToDate && updater.state() == Updater::State::kUpToDate) {
             screens.showUpToDate();
             saidUpToDate = true;

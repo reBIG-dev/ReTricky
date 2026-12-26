@@ -231,14 +231,8 @@ bool LauncherScreens::connect(Rml::Context& context) {
         "open_texture_site", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             actions_.openAddress(kTexturePackSite);
         });
-    constructor.BindEventCallback(
-        "update", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            if (updateButton_ == "Restart") {
-                actions_.restart();
-            } else {
-                actions_.update();
-            }
-        });
+    constructor.BindEventCallback("update", [this](Rml::DataModelHandle, Rml::Event&,
+                                                   const Rml::VariantList&) { pressUpdate(); });
     constructor.BindEventCallback(
         "open_notes",
         [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { openFullNotes(); });
@@ -364,6 +358,14 @@ void LauncherScreens::showUpdate(const std::string& text, const std::string& but
     updateText_ = text;
     updateButton_ = button;
     model_.DirtyAllVariables();
+}
+
+void LauncherScreens::pressUpdate() {
+    if (updateButton_ == "Restart") {
+        actions_.restart();
+    } else {
+        actions_.update();
+    }
 }
 
 std::vector<const LauncherScreens::Setting*> LauncherScreens::settingsOnTab() const {
@@ -611,6 +613,9 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
             lines.push_back({"full-notes"});
         }
         lines.push_back({"play", "quit"});
+        if (!updateButton_.empty()) {
+            lines.back().push_back("update");
+        }
         return lines;
     }
     lines.push_back({"tabs"});
@@ -750,6 +755,8 @@ void LauncherScreens::pressFocused() {
         showPage("settings");
     } else if (focus_ == "full-notes") {
         openFullNotes();
+    } else if (focus_ == "update") {
+        pressUpdate();
     } else if (focus_ == "quit") {
         actions_.quit();
     } else if (focus_.rfind("link", 0) == 0) {

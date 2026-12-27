@@ -184,8 +184,8 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
 
     list.push_back(window(textSetting(
         "display", "Screen Shape",
-        "The shape of your screen. Wider shapes show more of the mountain at the sides; "
-        "the menus stay 4:3 in the middle.",
+        "The shape of your screen. Wider shapes show more of the mountain at the sides, and "
+        "the menus fill them too.",
         {{"4:3", "4:3"}, {"16:10", "16:10"}, {"16:9", "16:9"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
         &GameSettings::aspect)));
 

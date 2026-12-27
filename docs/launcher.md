@@ -244,8 +244,12 @@ only in the dist folder shows at once, but the next build replaces it.
 ## Pictures of the choices
 
 Beside the settings, the launcher shows what a choice looks like in the game, for those it has
-a picture of. For now that is **Race HUD Shape**: point at its row or change it, and the
-picture on the right goes with the choice.
+a picture of: point at a row or change it, and the picture on the right goes with the choice.
+
+- **Race HUD Shape**, **Menus**, **Text**, **Sun Glare**, **Snow Look**, **Weather**,
+  **Sharper Textures** and **Soft Shadows** have a picture of every choice.
+- **Shadow Softness** and **Render Quality** show the picture closest to the percentage.
+- **Title Screen Artwork** shows the player's own picture, straight from `mods\ui\title`.
 
 The pictures are in `assets/previews`, which the build copies to `launcher\previews`. Its
 README says how to add one.

@@ -153,14 +153,13 @@ h2, .button {
 }
 
 /* A picture of what a choice looks like. It fills the space beside the card, up to
-   the width at which a 16:9 picture and its caption are as tall as the card is in a
-   wide window. */
+   the width at which a 16:9 picture and its caption leave room for the notices. */
 #preview {
     position: absolute;
     left: 682dp;
     right: 32dp;
     top: 76dp;
-    max-width: 1020dp;
+    max-width: 920dp;
     box-sizing: border-box;
     padding: 8dp;
     background-color: #17141cdc;
@@ -169,9 +168,16 @@ h2, .button {
     text-align: center;
 }
 
-/* Leaves room for the notices below it. */
-#preview.above-notices {
-    max-width: 920dp;
+/* In a very wide window the notices are beside it, so it can be as tall as the card. */
+@media (min-aspect-ratio: 13/4) {
+    #preview {
+        max-width: 1020dp;
+    }
+}
+
+/* The offer of an update takes more room than the notices. */
+#preview.above-update {
+    max-width: 720dp;
 }
 
 #preview img {

@@ -97,8 +97,10 @@ add_executable(retricky
 # Only Windows has a shader compiler built in (see main/shader_compiler.h).
 # It is loaded while the game runs, so nothing more is linked. Only Windows
 # tells how full the graphics card's memory is, too (see main/card_memory.h).
+# The .rc file gives the program its icon.
 if(WIN32)
     target_sources(retricky PRIVATE
+        retricky.rc
         main/card_memory_windows.cpp
         main/shader_compiler_windows.cpp)
     target_link_libraries(retricky PRIVATE dxgi)

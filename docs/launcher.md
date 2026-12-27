@@ -284,7 +284,8 @@ Linux.
 The launcher's icon is the ReTricky snowflake, `assets/branding/retricky-icon.ico`
 (the program in Explorer, through `launcher/retricky-launcher.rc`, which also
 holds the name and version shown in the file's Properties) and
-`retricky-icon.png` (the window, copied to the launcher folder).
+`retricky-icon.png` (the window, copied to the launcher folder). The game has a red one of its
+own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 
 ## How it is built
 

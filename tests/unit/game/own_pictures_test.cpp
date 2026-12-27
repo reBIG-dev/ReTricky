@@ -142,6 +142,7 @@ void onlyTheOriginalsNotThereAreSaved() {
 void aFileReplacesThePictureWithItsName() {
     const std::uint64_t hash = readMac()->contentHash;
     own_pictures::setFolders(kGameData, kPictures, kIncluded);
+    own_pictures::setShown(true, true);
     const std::filesystem::path file = kPictures / "rider-profiles/mac-1.png";
 
     // The originals do not replace anything.
@@ -159,6 +160,12 @@ void aFileReplacesThePictureWithItsName() {
     const auto second = waitFor(
         hash, [](const auto& picture) { return picture != nullptr && picture->width == 32; });
     CHECK_EQUAL(second->width, 32u);
+
+    // Letters and other pictures are switched on and off by themselves.
+    own_pictures::setShown(false, true);
+    CHECK(own_pictures::replacementFor(hash) == nullptr);
+    own_pictures::setShown(true, false);
+    CHECK(own_pictures::replacementFor(hash) != nullptr);
 
     std::filesystem::remove(file);
     CHECK(waitFor(hash, [](const auto& picture) { return picture == nullptr; }) == nullptr);

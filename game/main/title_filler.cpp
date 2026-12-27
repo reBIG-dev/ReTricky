@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
-#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <system_error>
@@ -47,6 +46,10 @@ constexpr float kDesignReach = 620.0f;
 constexpr float kScreenMiddle = 202.0f;
 constexpr float kAboveMiddle = 302.0f;
 constexpr float kBelowMiddle = 338.0f;
+constexpr float kDesignShape = 32.0f / 9.0f;
+
+// How far up from its middle a screen shows, without the extra for the lean.
+constexpr float kShownAboveMiddle = 245.0f;
 
 constexpr float kPixelsPerUnit = 2.0f;
 constexpr int kPanelSize = 256;
@@ -64,14 +67,8 @@ struct Point {
     float y = 0;
 };
 
-Point operator+(Point a, Point b) {
-    return {a.x + b.x, a.y + b.y};
-}
 Point operator-(Point a, Point b) {
     return {a.x - b.x, a.y - b.y};
-}
-Point operator*(Point a, float times) {
-    return {a.x * times, a.y * times};
 }
 float dot(Point a, Point b) {
     return a.x * b.x + a.y * b.y;
@@ -79,27 +76,23 @@ float dot(Point a, Point b) {
 float length(Point a) {
     return std::sqrt(dot(a, a));
 }
-Point turned(Point a, float radians) {
-    const float c = std::cos(radians);
-    const float s = std::sin(radians);
-    return {a.x * c - a.y * s, a.x * s + a.y * c};
-}
-
 // How the artwork is laid out for the player's screen. A wider field of view
-// makes the doors smaller, so more has to be painted around them. The
-// paintings on both sides then grow with that space and stay at its outer
-// edges, with plain brush strokes between them and the doors.
+// makes the doors smaller, so more has to be painted around them. The black at
+// the bottom, which gets lower towards the sides, then grows with that space.
 struct Layout {
     float reach = kDesignReach; // How far out beside the doors it is painted.
     float top = kScreenMiddle - kAboveMiddle;
     float bottom = kScreenMiddle + kBelowMiddle;
     float pixelsPerUnit = kPixelsPerUnit;
-    float larger = 1; // The size of the paintings, against the design.
+    float larger = 1; // The size of the black at the bottom, against the design.
+
+    // From the middle of the screen to its sides, and to its top and bottom.
+    float screenAcross = kShownAboveMiddle * kDesignShape;
+    float screenDown = kShownAboveMiddle;
 
     static Layout forScreen(float widthOverHeight, float fieldOfView) {
         // The title screen's own field of view, from top to bottom.
         constexpr float kTitleView = 0.859f;
-        constexpr float kDesignShape = 32.0f / 9.0f;
         Layout layout;
 
         // How many times more of the doors' plane is seen up and down.
@@ -116,15 +109,10 @@ struct Layout {
         // most, and as much as the view.
         const float space = layout.reach / kDesignReach;
         layout.larger = std::min(space, (space + more) / 2);
-        return layout;
-    }
 
-    // Where in the design a point of the doors' plane is.
-    Point inDesign(Point p) const {
-        const float outerEdge = p.x < kMiddle ? -reach : kDoorsWidth + reach;
-        const float designEdge = p.x < kMiddle ? -kDesignReach : kDoorsWidth + kDesignReach;
-        return {designEdge + (p.x - outerEdge) / larger,
-                kScreenMiddle + (p.y - kScreenMiddle) / larger};
+        layout.screenDown = kShownAboveMiddle * more;
+        layout.screenAcross = layout.screenDown * widthOverHeight;
+        return layout;
     }
 };
 
@@ -144,405 +132,53 @@ float step(float from, float to, float value) {
     return t * t * (3 - 2 * t);
 }
 
-// The paint's colours.
-constexpr Colour kOrange = {0.89f, 0.48f, 0.05f};
-constexpr Colour kAmber = {0.97f, 0.66f, 0.08f};
-constexpr Colour kYellow = {1.00f, 0.80f, 0.16f};
-constexpr Colour kRed = {0.77f, 0.24f, 0.05f};
-constexpr Colour kDarkRed = {0.60f, 0.17f, 0.05f};
-constexpr Colour kPurple = {0.50f, 0.37f, 0.47f};
+// The plain colour the sides turn into: an orange as in the title picture.
+constexpr Colour kPlainColour = {0.89f, 0.56f, 0.14f};
+
 constexpr Colour kLogoEdgeBlue = {0.39f, 0.71f, 0.90f};
-
-// ---- Random patterns, the same every time ----
-
-std::uint32_t scrambled(std::int32_t x, std::int32_t y, std::uint32_t seed) {
-    std::uint32_t h = static_cast<std::uint32_t>(x) * 0x8DA6B343u ^
-                      static_cast<std::uint32_t>(y) * 0xD8163841u ^ seed * 0xCB1AB31Fu;
-    h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
-    h = (h ^ (h >> 12)) * 0x297A2D39u;
-    return h ^ (h >> 15);
-}
-
-// 0 to 1.
-float random(std::int32_t x, std::int32_t y, std::uint32_t seed) {
-    return static_cast<float>(scrambled(x, y, seed) >> 8) / 16777216.0f;
-}
-
-// Smooth hills and valleys about 1 apart, 0 to 1.
-float smoothNoise(Point p, std::uint32_t seed) {
-    const float floorX = std::floor(p.x);
-    const float floorY = std::floor(p.y);
-    const auto x = static_cast<std::int32_t>(floorX);
-    const auto y = static_cast<std::int32_t>(floorY);
-    const float acrossRaw = p.x - floorX;
-    const float downRaw = p.y - floorY;
-    const float across = acrossRaw * acrossRaw * (3 - 2 * acrossRaw);
-    const float down = downRaw * downRaw * (3 - 2 * downRaw);
-    const float top = std::lerp(random(x, y, seed), random(x + 1, y, seed), across);
-    const float bottom = std::lerp(random(x, y + 1, seed), random(x + 1, y + 1, seed), across);
-    return std::lerp(top, bottom, down);
-}
-
-// Smooth noise with finer and finer detail added, about 0 to 1.
-float roughNoise(Point p, std::uint32_t seed, int layers) {
-    float sum = 0;
-    float weight = 0.5f;
-    float total = 0;
-    for (int i = 0; i < layers; ++i) {
-        sum += weight * smoothNoise(p, seed + static_cast<std::uint32_t>(i));
-        total += weight;
-        weight *= 0.5f;
-        p = turned(p, 0.6f) * 2.03f;
-    }
-    return sum / total;
-}
-
-// How much of a point is under drops of paint: one drop, of a random size,
-// in some of the squares of a grid. amount (0 to 1) is how many have one.
-float drops(Point p, float spacing, float amount, std::uint32_t seed) {
-    const Point cell = p * (1.0f / spacing);
-    const auto x = static_cast<std::int32_t>(std::floor(cell.x));
-    const auto y = static_cast<std::int32_t>(std::floor(cell.y));
-    float covered = 0;
-    for (std::int32_t row = y - 1; row <= y + 1; ++row) {
-        for (std::int32_t column = x - 1; column <= x + 1; ++column) {
-            if (random(column, row, seed) >= amount) {
-                continue; // No drop in this square.
-            }
-
-            const Point centre = {static_cast<float>(column) + random(column, row, seed + 1),
-                                  static_cast<float>(row) + random(column, row, seed + 2)};
-            const float size = random(column, row, seed + 3);
-
-            const float radius = spacing * (0.06f + 0.36f * size * size * size * size);
-            const Point from = (cell - centre) * spacing;
-            if (dot(from, from) > 2 * radius * radius + 1) {
-                continue; // Too far away, whatever its shape.
-            }
-
-            // Not quite round.
-            const float wobble = 0.75f + 0.5f * smoothNoise(p * (2.2f / spacing), seed + 4);
-            const float distance = length(from) * wobble;
-            covered = std::max(covered, step(radius + 0.4f, radius - 0.4f, distance));
-        }
-    }
-
-    return covered;
-}
-
-// Splattered paint: ragged patches where density is high, breaking up into
-// drops where it is low. density and the result are 0 to 1.
-float splatter(Point p, float density, std::uint32_t seed) {
-    if (density <= 0) {
-        return 0;
-    }
-    const float ragged = roughNoise(p * (1 / 26.0f), seed, 5);
-    const float edge = 0.78f - 0.56f * density;
-    const float patch = step(edge - 0.012f, edge + 0.012f, ragged);
-    if (patch >= 1) {
-        return 1;
-    }
-    const float large = drops(p, 15.0f, density * 0.75f, seed + 20);
-    const float small = drops(p, 6.0f, density * 0.8f, seed + 30);
-    return std::max({patch, large, small});
-}
-
-// Dry brush strokes along a direction: long thin streaks. 0 to 1.
-float brush(Point p, float radians, float density, std::uint32_t seed) {
-    if (density <= 0) {
-        return 0;
-    }
-    const Point along = turned(p, -radians);
-    const float streaks = 0.65f * roughNoise({along.x / 210.0f, along.y / 11.0f}, seed, 3) +
-                          0.35f * smoothNoise({along.x / 90.0f, along.y / 2.6f}, seed + 9);
-    const float edge = 0.86f - 0.62f * density;
-    return step(edge - 0.02f, edge + 0.02f, streaks);
-}
-
-// Printed dots on a slanted grid, larger where density is high.
-float printedDots(Point p, float spacing, float density) {
-    if (density <= 0) {
-        return 0;
-    }
-    const Point cell = turned(p, 0.6f) * (1.0f / spacing);
-    const Point fromCentre = {cell.x - std::round(cell.x), cell.y - std::round(cell.y)};
-    const float radius = 0.62f * std::sqrt(density) * spacing;
-    return step(radius + 0.5f, radius - 0.5f, length(fromCentre) * spacing);
-}
-
-// ---- Shapes, as the distance to their edge (negative inside) ----
-
-// A rounded bar from one point to another, with its own radius at each.
-float bar(Point p, Point from, Point to, float fromRadius, float toRadius) {
-    const Point line = to - from;
-    const float along = std::clamp(dot(p - from, line) / dot(line, line), 0.0f, 1.0f);
-    return length(p - (from + line * along)) - std::lerp(fromRadius, toRadius, along);
-}
-
-// A smooth curve through points, drawn with a pen whose width changes.
-struct PenPoint {
-    Point at;
-    float radius;
-};
-float penStroke(Point p, const std::vector<PenPoint>& points) {
-    float nearest = 1e9f;
-    for (std::size_t i = 0; i + 1 < points.size(); ++i) {
-        nearest = std::min(nearest, bar(p, points[i].at, points[i + 1].at, points[i].radius,
-                                        points[i + 1].radius));
-    }
-    return nearest;
-}
-
-// Joins the points a curve is given by with many short lines.
-std::vector<PenPoint> smoothCurve(std::initializer_list<PenPoint> given) {
-    const std::vector<PenPoint> knots(given);
-    std::vector<PenPoint> points;
-    constexpr int kSteps = 14;
-    const auto knot = [&knots](std::ptrdiff_t i) {
-        return knots[static_cast<std::size_t>(
-            std::clamp<std::ptrdiff_t>(i, 0, std::ssize(knots) - 1))];
-    };
-
-    for (std::ptrdiff_t i = 0; i + 1 < std::ssize(knots); ++i) {
-        const PenPoint a = knot(i - 1);
-        const PenPoint b = knot(i);
-        const PenPoint c = knot(i + 1);
-        const PenPoint d = knot(i + 2);
-        for (int s = 0; s < kSteps; ++s) {
-            // A Catmull-Rom curve, which passes through every point given.
-            const float t = static_cast<float>(s) / kSteps;
-            const float t2 = t * t;
-            const float t3 = t2 * t;
-            const Point at = (b.at * 2.0f + (c.at - a.at) * t +
-                              (a.at * 2.0f - b.at * 5.0f + c.at * 4.0f - d.at) * t2 +
-                              (b.at * 3.0f - a.at - c.at * 3.0f + d.at) * t3) *
-                             0.5f;
-            points.push_back({at, std::lerp(b.radius, c.radius, t)});
-        }
-    }
-
-    points.push_back(knots.back());
-    return points;
-}
-
-// A snowboarder in mid air, grabbing the board. About 200 across, around
-// (0, 0).
-float snowboarder(Point p) {
-    float d = 1e9f;
-    const auto add = [&](Point from, Point to, float fromRadius, float toRadius) {
-        d = std::min(d, bar(p, from, to, fromRadius, toRadius));
-    };
-
-    // The board, tips turned up.
-    add({-70, 74}, {58, 12}, 8.5f, 8.5f);
-    add({-70, 74}, {-88, 78}, 8.5f, 6.5f);
-    add({58, 12}, {75, -2}, 8.5f, 6.5f);
-
-    // Boots and legs, knees bent.
-    add({-44, 54}, {-36, 44}, 10, 9);
-    add({-40, 46}, {-46, 8}, 10, 12);
-    add({-46, 8}, {-8, -14}, 12.5f, 14);
-    add({30, 18}, {28, 6}, 10, 9);
-    add({28, 8}, {34, -28}, 10, 12);
-    add({34, -28}, {-4, -16}, 12.5f, 14);
-
-    // Body, leaning forward, and the jacket's hem.
-    add({-4, -16}, {-14, -52}, 16, 17);
-    add({-14, -52}, {-16, -60}, 18, 14);
-
-    // Head and hood.
-    add({-20, -80}, {-24, -84}, 12, 11);
-    add({-16, -66}, {-19, -76}, 9, 9);
-
-    // The front arm down to the board, the other one out behind.
-    add({-24, -56}, {-42, -26}, 8.5f, 7.5f);
-    add({-42, -26}, {-22, 34}, 7.5f, 6);
-    add({-22, 34}, {-18, 44}, 6.5f, 6);
-    add({-4, -58}, {30, -74}, 8.5f, 7);
-    add({30, -74}, {58, -100}, 7, 5.5f);
-    add({58, -100}, {64, -107}, 6.5f, 5);
-    return d;
-}
 
 // ---- The title picture ----
 
 using Images = std::array<std::shared_ptr<const game_window::TextureImage>, kPanels>;
 
-// The four textures as one picture.
-class TitlePicture {
-  public:
-    explicit TitlePicture(const Images& panels) : panels_(panels) {
-        measureEdges();
-        findLetters();
-    }
+// The colour of the title picture near its sides, for the artwork to carry on
+// from.
+struct SideColours {
+    Colour left;
+    Colour right;
+};
 
-    // The picture's colour beside a door, going down: that of its edge,
-    // blurred, for the artwork to carry on from.
-    Colour besideLeft(float y) const {
-        return edgeAt(leftEdge_, y);
-    }
-    Colour besideRight(float y) const {
-        return edgeAt(rightEdge_, y);
-    }
-    // And above the doors, going across.
-    Colour above(float x) const {
-        return edgeAt(topEdge_, x * kPictureSize / kDoorsWidth * kDoorsHeight / kPictureSize);
-    }
-
-    // How far a point is inside the logo's white SSX letters: 1 inside, 0
-    // away from them, and smoothly between near their edges. x and y are in
-    // the picture's pixels.
-    float letters(float x, float y) const {
-        return sampled(letters_, x, y);
-    }
-    // The same for the letters grown outwards on all sides.
-    float lettersOutline(float x, float y) const {
-        return sampled(outline_, x, y);
-    }
-
-  private:
-    using Edge = std::array<Colour, kPictureSize>;
-    using Mask = std::vector<float>; // kPictureSize x kPictureSize.
-
-    Colour pixel(int x, int y) const {
-        x = std::clamp(x, 0, kPictureSize - 1);
-        y = std::clamp(y, 0, kPictureSize - 1);
-        const int panel = (x / kPanelSize) * 2 + y / kPanelSize;
-        const std::uint32_t rgba =
-            panels_[static_cast<std::size_t>(panel)]
-                ->pixels[static_cast<std::size_t>((y % kPanelSize) * kPanelSize + x % kPanelSize)];
-        return {static_cast<float>(rgba & 0xFF) / 255.0f,
-                static_cast<float>((rgba >> 8) & 0xFF) / 255.0f,
-                static_cast<float>((rgba >> 16) & 0xFF) / 255.0f};
-    }
-
-    static Colour edgeAt(const Edge& edge, float unitsDown) {
-        const float position = unitsDown * kPictureSize / kDoorsHeight;
-        return edge[static_cast<std::size_t>(
-            std::clamp(position, 0.0f, static_cast<float>(kPictureSize - 1)))];
-    }
-
-    void measureEdges() {
-        // Rows and columns a little way in, past the picture's dark border.
-        constexpr int kIn = 34;
+SideColours measureSides(const Images& panels) {
+    // The average of some columns and all rows between the picture's black
+    // bands. The columns are past its dark border, and beside the logo and the
+    // riders.
+    const auto average = [&panels](int firstColumn, int lastColumn) {
         constexpr int kFirstRow = 62;
         constexpr int kLastRow = 424;
-        constexpr int kBlur = 48;
-        for (int i = 0; i < kPictureSize; ++i) {
-            Colour left;
-            Colour right;
-            Colour top;
-
-            float topCount = 0;
-            for (int b = -kBlur; b <= kBlur; ++b) {
-                const int row = std::clamp(i + b, kFirstRow, kLastRow);
-                const int column = std::clamp(i + b, kIn, kPictureSize - 1 - kIn);
-                constexpr float kShare = 1.0f / (2 * kBlur + 1);
-                const auto add = [](Colour& sum, Colour c) {
-                    sum = {sum.r + c.r * kShare, sum.g + c.g * kShare, sum.b + c.b * kShare};
-                };
-
-                add(left, pixel(kIn, row));
-                add(right, pixel(kPictureSize - 1 - kIn, row));
-
-                // The logo reaches the top edge: only its surroundings count.
-                const Colour above = pixel(column, kFirstRow);
-                if (above.b < 0.5f * above.r) {
-                    add(top, above);
-                    topCount += kShare;
-                }
-            }
-
-            if (topCount > 0) {
-                top = {top.r / topCount, top.g / topCount, top.b / topCount};
-            }
-
-            const auto index = static_cast<std::size_t>(i);
-            leftEdge_[index] = left;
-            rightEdge_[index] = right;
-            topEdge_[index] = top;
-        }
-    }
-
-    void findLetters() {
-        // The part of the picture that holds the white letters.
-        constexpr int kLeft = 110;
-        constexpr int kRight = 253;
-        constexpr int kLettersTop = 84;
-        constexpr int kLettersBottom = 238;
-        Mask white(kPictureSize * kPictureSize, 0.0f);
-        for (int y = kLettersTop; y < kLettersBottom; ++y) {
-            for (int x = kLeft; x < kRight; ++x) {
-                const Colour c = pixel(x, y);
-                white[index(x, y)] = step(0.62f, 0.92f, std::min(c.r, c.b));
+        Colour sum;
+        float count = 0;
+        for (int y = kFirstRow; y <= kLastRow; ++y) {
+            for (int x = firstColumn; x <= lastColumn; ++x) {
+                const int panel = (x / kPanelSize) * 2 + y / kPanelSize;
+                const int place = (y % kPanelSize) * kPanelSize + x % kPanelSize;
+                const std::uint32_t rgba = panels[static_cast<std::size_t>(panel)]
+                                               ->pixels[static_cast<std::size_t>(place)];
+                sum.r += static_cast<float>(rgba & 0xFF);
+                sum.g += static_cast<float>((rgba >> 8) & 0xFF);
+                sum.b += static_cast<float>((rgba >> 16) & 0xFF);
+                ++count;
             }
         }
 
-        letters_ = blurred(white, 1);
+        const float share = 1 / (255.0f * count);
+        return Colour{sum.r * share, sum.g * share, sum.b * share};
+    };
 
-        // Grown: the most of any pixel nearby.
-        constexpr int kGrow = 13;
-        Mask grown(kPictureSize * kPictureSize, 0.0f);
-        for (int y = kLettersTop - kGrow; y < kLettersBottom + kGrow; ++y) {
-            for (int x = kLeft - kGrow; x < kRight + kGrow; ++x) {
-                float most = 0;
-                for (int down = -kGrow; down <= kGrow; ++down) {
-                    for (int across = -kGrow; across <= kGrow; ++across) {
-                        // The picture's pixels are twice as wide as tall.
-                        if (4 * across * across + down * down <= kGrow * kGrow) {
-                            most = std::max(most, white[index(x + across, y + down)]);
-                        }
-                    }
-                }
-
-                grown[index(x, y)] = most;
-            }
-        }
-
-        outline_ = blurred(grown, 1);
-    }
-
-    static std::size_t index(int x, int y) {
-        return static_cast<std::size_t>(y * kPictureSize + x);
-    }
-
-    static Mask blurred(const Mask& mask, int by) {
-        Mask result(mask.size(), 0.0f);
-        const float share = 1.0f / static_cast<float>((2 * by + 1) * (2 * by + 1));
-        for (int y = by; y < kPictureSize - by; ++y) {
-            for (int x = by; x < kPictureSize - by; ++x) {
-                float sum = 0;
-                for (int down = -by; down <= by; ++down) {
-                    for (int across = -by; across <= by; ++across) {
-                        sum += mask[index(x + across, y + down)];
-                    }
-                }
-                result[index(x, y)] = sum * share;
-            }
-        }
-        return result;
-    }
-
-    static float sampled(const Mask& mask, float x, float y) {
-        if (!(x >= 0 && y >= 0 && x < kPictureSize - 1 && y < kPictureSize - 1)) {
-            return 0;
-        }
-        const int left = static_cast<int>(x);
-        const int top = static_cast<int>(y);
-        const float across = x - static_cast<float>(left);
-        const float down = y - static_cast<float>(top);
-        return std::lerp(
-            std::lerp(mask[index(left, top)], mask[index(left + 1, top)], across),
-            std::lerp(mask[index(left, top + 1)], mask[index(left + 1, top + 1)], across), down);
-    }
-
-    const Images& panels_;
-    Edge leftEdge_;
-    Edge rightEdge_;
-    Edge topEdge_;
-    Mask letters_;
-    Mask outline_;
-};
+    // The left is a dull brown, which would stand out as a dark band between
+    // the logo and the plain colour: a little brighter.
+    constexpr float kBrighter = 0.35f;
+    return {mix(average(50, 100), kPlainColour, kBrighter), average(440, 470)};
+}
 
 // ---- The artwork ----
 
@@ -553,10 +189,31 @@ struct Painted {
 
 class Painter {
   public:
-    Painter(const Images& panels, const Layout& layout) : picture_(panels), layout_(layout) {}
+    Painter(const Images& panels, const Layout& layout)
+        : sides_(measureSides(panels)), layout_(layout) {}
 
-    // The artwork at a point in the doors' coordinates.
+    // The artwork at a point in the doors' coordinates, vignette included.
     Painted at(Point p) const {
+        const Painted plain = withoutVignette(p);
+        const float light = vignette(p);
+
+        // Darkens the artwork, and the title picture where that shows through.
+        const float cover = 1 - (1 - plain.cover) * light;
+        if (cover <= 0) {
+            return plain;
+        }
+        const float share = plain.cover * light / cover;
+        const Colour colour = plain.colour;
+        return {{colour.r * share, colour.g * share, colour.b * share}, cover};
+    }
+
+  private:
+    // How far around the picture its colours reach, and how far inside the
+    // doors' sides they start to turn into the plain one.
+    static constexpr float kBlendDistance = 380.0f;
+    static constexpr float kBlendInside = 60.0f;
+
+    Painted withoutVignette(Point p) const {
         const bool left = p.x < kMiddle;
         // How far out from the doors' side: negative on the doors.
         const float out = left ? -p.x : p.x - kDoorsWidth;
@@ -567,130 +224,26 @@ class Painter {
             return {{0, 0, 0}, covered};
         }
 
-        // Near the title picture its own colours, further out the paint's.
-        const float vivid = step(-60.0f, 120.0f, out);
-        const Colour beside = left ? picture_.besideLeft(p.y) : picture_.besideRight(p.y);
-        const Colour near = mix(picture_.above(p.x), beside, step(-60.0f, 0.0f, out));
-        // The strokes all over grow around the doors' middle, so that the
-        // left and the right side meet there.
-        const Point stroke = {kMiddle + (p.x - kMiddle) / layout_.larger,
-                              kScreenMiddle + (p.y - kScreenMiddle) / layout_.larger};
-        const float cloud = roughNoise(stroke * (1 / 170.0f), 3, 3);
-        const Colour paint = mix(kOrange, kAmber, step(0.3f, 0.7f, cloud));
-        Colour colour = mix(near, paint, vivid);
-        // Broad, faint sweeps, as on the picture.
-        const float turning = left ? 0.0f : step(-150.0f, 60.0f, out);
-        const float sweep =
-            std::lerp(turning < 1 ? brush(stroke, 0.5f, 0.52f, 40) : 0.0f,
-                      turning > 0 ? brush(stroke, -0.62f, 0.52f, 40) : 0.0f, turning);
-        colour = mix(colour, mix(colour, kYellow, 0.35f), sweep * (0.35f + 0.4f * vivid));
-
-        const float beyondDoor = step(0.0f, 120.0f, out);
-        if (left) {
-            paintLeft(layout_.inDesign(p), beyondDoor, colour);
-        } else {
-            paintRight(layout_.inDesign(p), beyondDoor, colour);
-        }
+        // The picture's own colours around it, which turn into the plain one
+        // further out.
+        const Colour near = mix(sides_.left, sides_.right, step(0.0f, kDoorsWidth, p.x));
+        const Point away = {std::max(out + kBlendInside, 0.0f), std::max(kPictureTop - p.y, 0.0f)};
+        Colour colour = mix(near, kPlainColour, step(0.0f, kBlendDistance, length(away)));
         if (p.y < kPictureTop + 1.0f) {
             paintLogoTip(p, colour);
         }
         return {fadedAtBottom(p, out, colour), covered};
     }
 
-  private:
-    // Both take a point in the design, and how far it is from the title
-    // picture's soft edge: 0 at the door, 1 well beside it.
-    void paintLeft(Point p, float vivid, Colour& colour) const {
-        // Red paint down from the top left corner.
-        const float corner = step(330.0f, 40.0f, length(p - Point{-560, -60}));
-        colour = mix(colour, kRed, 0.85f * splatter(p, corner, 60));
-        // Yellow paint above the letters.
-        const float yellow = step(210.0f, 20.0f, length(p - Point{-235, 5}));
-        colour = mix(colour, kYellow, 0.75f * splatter(p, 0.85f * yellow, 80));
-        // A red bolt from the letters down to the bottom left corner.
-        const float bolt = std::min(bar(p, {-95, 235}, {-330, 330}, 2, 46),
-                                    bar(p, {-330, 330}, {-640, 480}, 46, 4));
-        const float ragged = 26.0f * (roughNoise(p * (1 / 30.0f), 95, 4) - 0.5f);
-        colour = mix(colour, kRed, 0.8f * step(1.5f, -1.5f, bolt + ragged));
-        const float underBolt = step(150.0f, 10.0f, std::abs(p.y - 380.0f + 0.35f * (p.x + 330)));
-        colour = mix(colour, kYellow, 0.7f * vivid * splatter(p, 0.6f * underBolt, 110));
-
-        // The letters from the title picture's logo, twice as large, printed
-        // over the paint and worn away in places.
-        constexpr float kLarger = 1.95f;
-        constexpr Point kLettersMiddle = {182, 162}; // In the picture's pixels.
-        constexpr Point kPrintedAt = {-262, 158};
-        const Point fromMiddle = (p - kPrintedAt) * (1 / kLarger);
-        const float x = kLettersMiddle.x + fromMiddle.x * kPictureSize / kDoorsWidth;
-        const float y = kLettersMiddle.y + fromMiddle.y * kPictureSize / kDoorsHeight;
-        const float outline = step(0.40f, 0.60f, picture_.lettersOutline(x, y));
-        const float inside = step(0.40f, 0.60f, picture_.letters(x, y));
-        const float worn = outline > 0 ? splatter(p + Point{900, 0}, 0.16f, 130) : 0.0f;
-        colour = mix(colour, kDarkRed, 0.88f * outline * (1 - 0.6f * worn));
-        const float light = roughNoise(p * (1 / 60.0f), 150, 3);
-        colour = mix(colour, mix(kOrange, kYellow, step(0.3f, 0.75f, light)),
-                     inside * (1 - 0.7f * worn));
-
-        // A few drops beside them.
-        const float clear = vivid * (1 - outline);
-        if (clear <= 0) {
-            return;
-        }
-        colour = mix(colour, kYellow, 0.8f * clear * drops(p, 24.0f, 0.3f, 170));
-        colour = mix(colour, kDarkRed, 0.7f * clear * drops(p, 19.0f, 0.25f, 180));
-    }
-
-    void paintRight(Point p, float vivid, Colour& colour) const {
-        const Point q = {p.x - kDoorsWidth, p.y}; // From the right door's top right corner.
-
-        // A bright yellow sweep up to the right, with red strokes along it.
-        const float across = q.y - 330.0f + 0.62f * q.x;
-        const float sweep = step(120.0f, 0.0f, std::abs(across - 30));
-        colour = mix(colour, kYellow, 0.9f * vivid * brush(p, -0.555f, 0.95f * sweep, 200));
-        const float strokes = step(46.0f, 0.0f, std::abs(across + 62));
-        colour = mix(colour, kRed, 0.85f * vivid * brush(p, -0.555f, 0.85f * strokes, 220));
-
-        // Red paint in the top right corner, breaking up into printed dots.
-        const float corner = step(330.0f, 60.0f, length(q - Point{590, -40}));
-        colour = mix(colour, kRed, 0.9f * splatter(p, 0.95f * step(0.35f, 1.0f, corner), 240));
-        colour = mix(colour, kDarkRed, 0.75f * printedDots(p, 9.0f, 0.75f * corner));
-
-        // The snowboarder.
-        constexpr Point kRiderAt = {285, 135};
-        const Point fromRider = q - kRiderAt;
-        const float rider =
-            length(fromRider) < 160 ? snowboarder(turned(fromRider, -0.12f) * (1 / 1.12f)) : 100.0f;
-        const float worn = rider < 1 ? splatter(p + Point{400, 90}, 0.1f, 260) : 0.0f;
-        colour = mix(colour, mix(kRed, kDarkRed, 0.45f),
-                     0.85f * step(1.0f, -1.0f, rider) * (1 - 0.7f * worn));
-
-        // A purple swoosh along the bottom right.
-        static const std::vector<PenPoint> kSwoosh = smoothCurve({{{120, 372}, 1},
-                                                                  {{215, 316}, 9},
-                                                                  {{330, 280}, 17},
-                                                                  {{430, 283}, 23},
-                                                                  {{468, 322}, 24},
-                                                                  {{420, 372}, 19},
-                                                                  {{352, 408}, 12},
-                                                                  {{330, 428}, 10},
-                                                                  {{400, 420}, 14},
-                                                                  {{520, 376}, 19},
-                                                                  {{700, 296}, 22}});
-        const bool nearSwoosh = q.x > 100 && q.y > 240 && q.y < 460;
-        const float swoosh = !nearSwoosh ? 100.0f
-                                         : penStroke(q, kSwoosh) +
-                                               5.0f * (roughNoise(p * (1 / 9.0f), 280, 3) - 0.5f);
-        colour = mix(colour, kPurple, 0.88f * step(1.0f, -1.0f, swoosh));
-
-        // Dots over the bottom right corner, and a few drops everywhere.
-        const float low = step(260.0f, 30.0f, length(q - Point{560, 470}));
-        colour = mix(colour, kRed, 0.8f * printedDots(p, 8.0f, 0.7f * low));
-        const float clear = vivid * step(4.0f, 12.0f, std::min(rider, swoosh));
-        if (clear <= 0) {
-            return;
-        }
-        colour = mix(colour, kYellow, 0.8f * clear * drops(p, 24.0f, 0.25f, 300));
-        colour = mix(colour, kDarkRed, 0.7f * clear * drops(p, 19.0f, 0.25f, 310));
+    // How much light the vignette leaves: all in the middle of the screen, less
+    // towards its edges and the least in its corners.
+    float vignette(Point p) const {
+        constexpr float kStart = 0.55f; // 1 is the middle of a screen's edge.
+        constexpr float kEnd = 1.45f;   // Just past the corners.
+        constexpr float kDarkest = 0.85f;
+        const Point fromMiddle = {(p.x - kMiddle) / layout_.screenAcross,
+                                  (p.y - kScreenMiddle) / layout_.screenDown};
+        return 1 - kDarkest * step(kStart, kEnd, length(fromMiddle));
     }
 
     // The title picture's top edge cuts off the logo's highest point: paints
@@ -718,9 +271,7 @@ class Painter {
     Colour fadedAtBottom(Point p, float out, Colour colour) const {
         const float larger = layout_.larger;
         const float side = step(-20.0f, 520.0f, kDesignReach - (layout_.reach - out) / larger);
-        const float uneven =
-            70.0f * larger * side * (roughNoise(p * (1 / (130.0f * larger)), 330, 2) - 0.5f);
-        const float end = kPictureBottom + 330.0f * larger * side + uneven;
+        const float end = kPictureBottom + 330.0f * larger * side;
         const float start =
             std::max(end - 10.0f - 200.0f * larger * std::sqrt(side), kPictureBottom);
         const float light = step(std::max(end, start + 1.0f), start, p.y);
@@ -728,20 +279,20 @@ class Painter {
     }
 
     // How much the artwork covers: nothing on the title picture itself, all
-    // beside it, and a soft, uneven change between.
+    // beside it, and a soft change between.
     static float cover(Point p, float out) {
-        const float uneven = roughNoise(p * (1 / 22.0f), 350, 4) - 0.5f;
-        const float beside = step(-98.0f, -42.0f, out + 60.0f * uneven);
+        // It starts beside the logo on the left and the riders on the right.
+        const float beside = step(p.x < kMiddle ? -165.0f : -120.0f, -40.0f, out);
+
         // The logo reaches the top edge: a thin change there.
         constexpr float kTipAcross = 280.0f * kDoorsWidth / kPictureSize;
-        const float soft = 1.5f + 17.0f * step(24.0f, 110.0f, std::abs(p.x - kTipAcross));
-        const float above =
-            step(kPictureTop + soft, kPictureTop + 0.25f * soft, p.y + soft * 1.2f * uneven);
+        const float soft = 1.5f + 50.0f * step(24.0f, 130.0f, std::abs(p.x - kTipAcross));
+        const float above = step(kPictureTop + soft, kPictureTop, p.y);
         const float below = step(kPictureBottom - 0.5f, kPictureBottom + 0.5f, p.y);
-        return std::max({beside, p.y < kPictureTop ? 1.0f : above, below});
+        return std::max({beside, above, below});
     }
 
-    TitlePicture picture_;
+    SideColours sides_;
     Layout layout_;
 };
 

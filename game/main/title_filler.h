@@ -2,14 +2,13 @@
 //
 // The title picture is on a pair of doors in front of the lounge, which slide
 // apart when the game starts. The Xbox only ever showed the 4:3 middle, so
-// everything beside and above the doors is black. ReTricky fills it with
-// paint splatter, brush strokes and dots in the picture's own colours, that
-// belong to the doors and move with them (see "Around the title picture" in
-// docs/graphics/3d-drawing.md).
+// everything beside and above the doors is black. ReTricky fills it with a
+// plain colour that the picture blends into. It belongs to the doors and moves
+// with them (see "Around the title picture" in docs/graphics/3d-drawing.md).
 //
 // The artwork is worked out here, while the game runs, so there is no
-// picture file. The large SSX on the left is read from the title picture in
-// the player's own copy of the game.
+// picture file. The colours next to the picture are read from the title picture
+// in the player's own copy of the game.
 //
 // A picture file can take the place of all of it, the title picture included
 // (see title_picture.h). It belongs to the doors in the same way.

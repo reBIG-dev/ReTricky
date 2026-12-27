@@ -19,6 +19,11 @@ namespace retricky::settings {
 // GameSettings::brokenStats for no broken stats.
 inline constexpr int kBrokenStatsOff = 0;
 
+// GameSettings::titleArtwork for the title screen as on the Xbox, and for artwork
+// painted around the game's own title picture.
+inline constexpr const char* kTitleArtworkOff = "off";
+inline constexpr const char* kTitleArtworkReTricky = "retricky";
+
 struct GameSettings {
     // "windowed", or "borderless": the whole screen, without a border.
     std::string windowMode = "windowed";
@@ -55,18 +60,20 @@ struct GameSettings {
     // width of the screen.
     std::string hudAspect = "4:3";
 
-    // Menus a little larger with the border round their panels off the
-    // screen, as a TV showed them ("ReTricky" on the settings screen). Off:
-    // all of the menus, border filled in ("Original").
-    bool menusLikeTv = true;
+    // ReTricky's menus: a little larger, with the border round their panels off the
+    // screen, as a TV showed them, and with the player's own pictures (in the race HUD
+    // too) where there are any. Off: the game's menus and pictures, border filled in.
+    bool newMenus = true;
 
     // The sun's glare when looking towards the sun: "xbox", "ps2" (half as
     // strong) or "off".
     std::string sunGlare = "xbox";
 
-    // The player's own title picture if there is one, or else artwork that fills
-    // the black around the game's on wide screens.
-    bool titleFiller = true;
+    // What the title screen shows: kTitleArtworkOff, kTitleArtworkReTricky (artwork
+    // that fills the black around the game's picture on wide screens), or the name of
+    // a picture in mods/ui/title. Empty while the player has not chosen: a picture of
+    // their own if there is one, or else ReTricky's artwork (see players_files.h).
+    std::string titleArtwork;
 
     // The black bars that close in above and below the picture during the
     // look at the course before a race.
@@ -106,19 +113,19 @@ struct GameSettings {
     // Smooths the light baked into the snow and slopes.
     bool lightmapSmoothing = false;
 
-    // ReTricky's letters in the menus and the race HUD, and the player's own
-    // pictures and letters where there are any. Off: always the game's.
-    bool hdHud = true;
-
-    // The HD textures the player has imported from a pack, if any. Off: always
+    // ReTricky's letters, or the player's own, in the menus and the race HUD. Off:
     // the game's.
-    bool hdTextures = true;
+    bool hdText = true;
+
+    // The texture pack to show: the name of a folder in mods/texturepacks. Empty:
+    // the game's own textures.
+    std::string texturePack;
 
     // Every track, rider, outfit and board can be picked (the save is not
     // changed).
     bool unlockEverything = false;
 
-    // Your rider's stats at the rider's own highest, and past it: 40 to 200
+    // Your rider's stats at the rider's own highest, and past it: 65 to 500
     // stat points, or 0 for off. Both need unlockEverything: see usesFullStats and
     // brokenStatsInUse.
     bool fullStats = false;
@@ -126,6 +133,9 @@ struct GameSettings {
 
     // All six TRICKY letters lit: your boost bar stays full and Tricky mode on.
     bool alwaysTricky = false;
+
+    // Your boost bar never runs out. Tricky mode and its letters stay as they are.
+    bool alwaysBoost = false;
 
     // "third": the camera behind the rider, as in the game. "first": from the
     // rider's eyes.
@@ -227,8 +237,12 @@ inline constexpr int kLowestShadowSoftness = 0;
 inline constexpr int kHighestShadowSoftness = 100;
 // Unlock broken stats, when it is on (see kBrokenStatsOff), in stat points as
 // the game's bars show them. 50 is the most the game itself can count.
-inline constexpr int kLowestBrokenStats = 40;
-inline constexpr int kHighestBrokenStats = 200;
+inline constexpr int kLowestBrokenStats = 65;
+inline constexpr int kHighestBrokenStats = 500;
+
+// Whether a text can be the name of a file or folder, and be kept in the settings
+// file. A name with a folder in it is not one.
+bool isFileName(std::string_view text);
 
 // The width divided by the height of a shape written as "16:9". Nothing if the
 // text is not a shape.

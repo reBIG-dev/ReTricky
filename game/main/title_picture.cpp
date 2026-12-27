@@ -5,6 +5,7 @@
 #include "texture_decoder.h"
 
 #include "retricky/core/log.h"
+#include "retricky/settings/players_files.h"
 
 #include <SDL3/SDL.h>
 
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <future>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -186,13 +188,28 @@ struct FileVersion {
 };
 
 std::filesystem::path pictureFolder;
+std::mutex choiceMutex;
+std::string chosen;                // Set on the window's thread, read on the one that draws.
 std::optional<FileVersion> newest; // The last version whose reading was started.
 std::future<std::optional<Halves>> reading;
 std::optional<Halves> shown;
 std::chrono::steady_clock::time_point nextLook;
 
 std::optional<FileVersion> findFile() {
-    const std::filesystem::path path = pictureFolder / kFileName;
+    namespace settings = retricky::settings;
+    std::string choice;
+    {
+        std::lock_guard lock(choiceMutex);
+        choice = chosen;
+    }
+    const std::optional<std::string> name =
+        settings::titlePictureFor(choice, settings::titlePicturesIn(pictureFolder));
+    if (!name) {
+        return std::nullopt;
+    }
+
+    const std::filesystem::path path =
+        pictureFolder / std::filesystem::path(std::u8string(name->begin(), name->end()));
     std::error_code missing;
     const auto saved = std::filesystem::last_write_time(path, missing);
     if (missing) {
@@ -211,6 +228,11 @@ void startReading(const std::filesystem::path& file) {
 
 void setFolder(const std::filesystem::path& folder) {
     pictureFolder = folder;
+}
+
+void setChoice(const std::string& titleArtwork) {
+    std::lock_guard lock(choiceMutex);
+    chosen = titleArtwork;
 }
 
 std::optional<Halves> read(const std::filesystem::path& file) {

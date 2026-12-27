@@ -22,7 +22,6 @@
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
 #include "site_links.h"
-#include "texture_importer.h"
 #include "top_bar.h"
 #include "updater.h"
 #include "whats_new.h"
@@ -88,16 +87,6 @@ std::string pickQuote(const std::filesystem::path& themeFolder) {
     return quotes[pick(seed)];
 }
 
-// The Release Notes tab: release-notes.txt beside the launcher, written by
-// build-game.bat from the latest changes.
-std::vector<std::string> readReleaseNotes(const std::filesystem::path& folder) {
-    std::vector<std::string> notes = readLines(folder / "release-notes.txt");
-    if (notes.empty()) {
-        notes.push_back("This is a development build of ReTricky.");
-    }
-    return notes;
-}
-
 struct Options {
     std::string page = "home";
     std::string screenshot; // Empty: run normally.
@@ -144,7 +133,7 @@ void saveScreenshot(SDL_Renderer* renderer, const std::string& path) {
     SDL_DestroySurface(picture);
 }
 
-// The disc image or folder the player picked in the file window. The window
+// The disc image the player picked in the file window. The window
 // answers on another thread, so the choice waits here until the next frame
 // takes it.
 struct PickedPath {
@@ -170,10 +159,6 @@ void askForDiskImage(SDL_Window* window, PickedPath& picked) {
     static const SDL_DialogFileFilter kFilters[] = {{"Xbox disc images", "iso;xiso"},
                                                     {"All files", "*"}};
     SDL_ShowOpenFileDialog(pathPicked, &picked, window, kFilters, 2, nullptr, false);
-}
-
-void askForTexturePack(SDL_Window* window, PickedPath& picked) {
-    SDL_ShowOpenFolderDialog(pathPicked, &picked, window, nullptr, false);
 }
 
 // How far the game is installed: first the disk's files are copied
@@ -318,13 +303,10 @@ int main(int argc, char** argv) {
     }
 
     PickedPath pickedImage;
-    TextureImporter textureImporter(userData);
-    PickedPath pickedTexturePack;
     Updater updater(folder);
     updater.startChecking();
     LauncherScreens screens(
-        settings::gameSettingsPath(userData), icons, readReleaseNotes(folder),
-        pickQuote(themeFolder),
+        settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),
         {[&]() -> std::string { return updater.replacingFiles() ? kWaitForUpdate : game.start(); },
          [&quit] { quit = true; },
          [&] {
@@ -337,16 +319,9 @@ int main(int argc, char** argv) {
              }
          },
          [&] {
-             if (updater.replacingFiles()) {
-                 screens.setStatus(kWaitForUpdate);
-             } else {
-                 askForTexturePack(window, pickedTexturePack);
-             }
-         },
-         [&] {
              // Importing uses files that the update replaces.
              if (importer.state() == DiskImporter::State::kWorking ||
-                 builder.state() == GameBuilder::State::kWorking || textureImporter.working()) {
+                 builder.state() == GameBuilder::State::kWorking) {
                  screens.setStatus("ReTricky can update once the import is "
                                    "finished.");
              } else {
@@ -410,23 +385,22 @@ int main(int argc, char** argv) {
                 passMouseEvent(*context, event, SDL_GetWindowPixelDensity(window));
             }
 
+            // The player may have added a texture pack or a picture meanwhile.
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                screens.lookForFiles();
+            }
+
             haveEvent = SDL_PollEvent(&event);
         }
 
-        // A disc image or a texture pack picked in the file window starts
-        // importing.
+        // A disc image picked in the file window starts importing.
         const auto image = pickedImage.take();
-        const auto pack = pickedTexturePack.take();
-        if ((image || pack) && updater.replacingFiles()) {
+        if (image && updater.replacingFiles()) {
             screens.setStatus(kWaitForUpdate); // It began while the file window was open.
         } else if (image) {
             importer.start(*image);
-        } else if (pack) {
-            textureImporter.start(*pack);
         }
 
-        screens.showTextureImport(
-            {textureImporter.working(), textureImporter.percent(), textureImporter.message()});
         // Once its files are there, the game's code is built from them.
         const DiskImporter::State importState = importer.state();
         if (importState == DiskImporter::State::kDone && lastImportState != importState &&
@@ -466,6 +440,7 @@ int main(int argc, char** argv) {
             SDL_ShowWindow(window);
             SDL_RaiseWindow(window);
             screens.setStatus("");
+            screens.gameClosed();
             openControllers(); // Those connected in the meantime.
         }
         gameWasRunning = gameRunning;

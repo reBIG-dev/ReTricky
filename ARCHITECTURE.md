@@ -47,7 +47,7 @@ ReTricky is a game project first, a launcher second and a modding platform third
 | **Game layer** | `game/` | Game-specific glue: function patches, PC improvements, state probes, mod hook points | Runtime, mod loader, GameLink |
 | **Mod core** | `modding/core/` | Manifests, validation, dependencies, conflicts, load order, the load plan | Used by launcher (to manage) and game (to load) |
 | **Mod types** | `modding/types/` | Models, textures, JUKEBOX music, maps: each a plugin to mod core | Mod core |
-| **Textures** | `textures/` | Import HD texture packs; read and write BC7 pictures | Launcher (imports), game (reads) |
+| **Textures** | `textures/` | Find and read HD texture packs; read and write BC7 pictures | Settings (finds), game (reads) |
 | **Settings** | `settings/` | One schema for every option; read, validate, migrate | Launcher (edits), game (reads) |
 | **Input names** | `input/` | Names and texts for keys and controller buttons; waiting for the player to press one | Launcher, game |
 | **GameLink** | `ipc/` | Versioned local IPC between game and launcher | Game, launcher |
@@ -118,7 +118,7 @@ A **portable mode** (a `portable.txt` next to the launcher) keeps everything bes
 | Build | CMake + Ninja, `CMakePresets.json` per platform | Standard, cross-platform, works with every IDE |
 | Window, input, audio, GPU | SDL3 (zlib licence), including SDL_GPU | One dependency covers Windows, Linux and macOS; native D3D12, Vulkan and Metal; wide controller support |
 | HD HUD and menus | The player's own PNG files, and ReTricky's own letters | See [5.1](#51-hd-hud-and-menus) |
-| HD textures | Imported from the player's copy of a PS2 texture pack, kept as BC7 | See [5.2](#52-hd-textures) |
+| HD textures | Read from the player's texture packs, shown as BC7 | See [5.2](#52-hd-textures) |
 | Game vertex programs | Run on the GPU | See [5.3](#53-the-games-vertex-programs) |
 | Shaders | HLSL, compiled by SDL_shadercross into SPIR-V, DXIL and MSL | See [5.4](#54-shaders) |
 | Launcher UI | RmlUi (MIT) on SDL3, fully custom skin | HTML/CSS-like layouts make the orange SSX-style look easy to iterate; small and portable |
@@ -140,9 +140,9 @@ Nothing from the game's disc ships: the originals are saved from the player's ow
 
 Chosen 2026-12-24.
 
-The launcher imports a PS2 texture pack from the player's copy into `user-data/textures`. A list pairs its files with the Xbox's textures (`textures/`, `assets/texture-packs/`, `game/main/hd_textures.cpp`; see [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)). The textures are kept as BC7, with ReTricky's own code to read and write it.
+The game reads texture packs from folders in `mods/texturepacks`. For packs made for the PS2, a list pairs the files with the Xbox's textures (`textures/`, `assets/texture-packs/`, `game/main/hd_textures.cpp`; see [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)). What is prepared from them is kept as BC7 in `user-data/texture-cache`, with ReTricky's own code to read and write it.
 
-**Why:** the pack is someone else's work, so ReTricky ships only the list. BC7 takes a quarter of the graphics card's memory.
+**Why:** packs were first imported in the launcher. Since 2026-12-27 they are only put in a folder, so that players can make their own and switch between them. The PS2 pack is someone else's work, so ReTricky ships only the list. BC7 takes a quarter of the graphics card's memory.
 
 The game's textures and the PS2's are in the same order, so they could be paired without guessing.
 

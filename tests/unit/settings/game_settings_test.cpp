@@ -19,9 +19,9 @@ void theWrittenFileReadsBackTheSame() {
     settings.hudSize = 80;
     settings.aspect = "32:9";
     settings.hudAspect = "full";
-    settings.menusLikeTv = false;
+    settings.newMenus = false;
     settings.sunGlare = "ps2";
-    settings.titleFiller = false;
+    settings.titleArtwork = "my title.png";
     settings.swapMenuBack = true;
     settings.showFrameRate = true;
     settings.skipIntroVideos = true;
@@ -35,29 +35,37 @@ void theWrittenFileReadsBackTheSame() {
     settings.weather = "ps2";
     settings.snowfall = "always";
     settings.lightmapSmoothing = true;
-    settings.hdHud = false;
-    settings.hdTextures = false;
+    settings.hdText = false;
+    settings.texturePack = "Bl4ckH4nd's pack #2";
     settings.unlockEverything = true;
     settings.fullStats = true;
     settings.brokenStats = 150;
     settings.alwaysTricky = true;
+    settings.alwaysBoost = true;
     settings.camera = "first";
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
     CHECK(result.messages.empty());
     CHECK(result.settings == settings);
 }
 
-// It was once only on or off.
+// It was once only on or off, and later started at 40 points.
 void brokenStatsFromAnOlderFile() {
     const auto read = [](const std::string& value) {
         return retricky::settings::gameSettingsFromText("[game]\nbroken_stats = " + value + "\n");
     };
-    CHECK_EQUAL(read("true").settings.brokenStats, 50);
+    CHECK_EQUAL(read("true").settings.brokenStats, 65);
     CHECK(read("true").messages.empty());
     CHECK_EQUAL(read("false").settings.brokenStats, 0);
     CHECK(read("false").messages.empty());
     CHECK_EQUAL(read("30").settings.brokenStats, 0);
     CHECK(!read("30").messages.empty());
+
+    CHECK_EQUAL(read("40").settings.brokenStats, 65);
+    CHECK_EQUAL(read("60").settings.brokenStats, 65);
+    CHECK(read("60").messages.empty());
+    CHECK_EQUAL(read("200").settings.brokenStats, 200);
+    CHECK_EQUAL(read("500").settings.brokenStats, 500);
+    CHECK_EQUAL(read("505").settings.brokenStats, 0);
 }
 
 void theDefaultFileHasNoMistakes() {
@@ -83,12 +91,13 @@ void mistakesKeepTheDefaults() {
                                                  "shadow_softness = 101\n"
                                                  "snow_look = \"soft\"\n"
                                                  "snowfall = \"often\"\n"
+                                                 "texture_pack = \"../elsewhere\"\n"
                                                  "[game]\n"
                                                  "camera = \"side\"\n"
                                                  "[extra]\n"
                                                  "thing = 1\n");
     CHECK(result.settings == GameSettings{});
-    CHECK_EQUAL(result.messages.size(), std::size_t{16});
+    CHECK_EQUAL(result.messages.size(), std::size_t{17});
 }
 
 void aFrameRateOf0IsNoLimit() {
@@ -113,6 +122,28 @@ void settingsFromBeforeAreStillRead() {
     const ReadResult on = retricky::settings::gameSettingsFromText("[display]\nsun_glare = true\n");
     CHECK(on.messages.empty());
     CHECK_EQUAL(on.settings.sunGlare, std::string("xbox"));
+}
+
+// The title screen's artwork was once on or off, the menus' pictures and letters had one
+// setting together, and there was only one texture pack.
+void pictureSettingsFromBeforeAreStillRead() {
+    const ReadResult off = retricky::settings::gameSettingsFromText(
+        "[display]\ntitle_filler = false\nhd_hud = false\nhd_menus = false\nhd_textures = true\n");
+    CHECK(off.messages.empty());
+    CHECK_EQUAL(off.settings.titleArtwork, std::string("off"));
+    CHECK(off.settings.newMenus);
+    CHECK(!off.settings.hdText);
+    CHECK_EQUAL(off.settings.texturePack, std::string());
+
+    // Original menus, as this row was called.
+    const ReadResult original =
+        retricky::settings::gameSettingsFromText("[display]\nmenus = \"full\"\n");
+    CHECK(original.messages.empty());
+    CHECK(!original.settings.newMenus);
+
+    const ReadResult on =
+        retricky::settings::gameSettingsFromText("[display]\ntitle_filler = true\nhd_hud = true\n");
+    CHECK(on.settings == GameSettings{});
 }
 
 void shapesAreRead() {
@@ -162,6 +193,7 @@ int main() {
     RUN_TEST(aFrameRateOf0IsNoLimit);
     RUN_TEST(anOldLargeRenderScaleBecomesTheMostAllowed);
     RUN_TEST(settingsFromBeforeAreStillRead);
+    RUN_TEST(pictureSettingsFromBeforeAreStillRead);
     RUN_TEST(shapesAreRead);
     RUN_TEST(writesAndReadsAFile);
     RUN_TEST(foldersArePartOfTheGamesOwn);

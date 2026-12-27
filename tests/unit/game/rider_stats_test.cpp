@@ -318,6 +318,14 @@ void brokenStatsGoPast50Points() {
     CHECK_EQUAL(retricky_rider_speed(kSaved, 100.0f), 250.0f);
     CHECK_EQUAL(retricky_rider_speed(kSaved + 4, 100.0f), 100.0f);
 
+    rider_stats::setBrokenStats(500);
+    checkBars(41, 41, 9, 50);
+    CHECK_EQUAL(numberText(), std::string("500/500"));
+    setUpRider(kForPlayer);
+    CHECK_EQUAL(retricky_rider_stat(kRacer + kSpeed, 1000), 2550u);
+    CHECK_EQUAL(retricky_rider_stat(kRacer + kSpeed, 400), 1020u);
+    CHECK_EQUAL(retricky_rider_speed(kSaved, 100.0f), 350.0f);
+
     rider_stats::setBrokenStats(50);
     setUpRider(kForPlayer);
     CHECK_EQUAL(retricky_rider_stat(kRacer + kSpeed, 400), 255u);

@@ -27,7 +27,7 @@ const std::vector<std::string> kKnownNames = {
     "display.hud_aspect",
     "display.menus",
     "display.sun_glare",
-    "display.title_filler",
+    "display.title_artwork",
     "display.cinematic_bars",
     "display.sharper_textures",
     "display.show_frame_rate",
@@ -39,14 +39,23 @@ const std::vector<std::string> kKnownNames = {
     "display.weather",
     "display.snowfall",
     "display.lightmap_smoothing",
+    "display.hd_text",
+    "display.texture_pack",
+
+    // Only in older files. hd_menus, hd_textures and smooth_edges are ignored: the menus'
+    // pictures go with display.menus now, a texture pack is chosen by its name, and edges
+    // are always smoothed.
+    "display.title_filler",
     "display.hd_hud",
+    "display.hd_menus",
     "display.hd_textures",
-    "display.smooth_edges", // Only in older files. Ignored: edges are always smoothed.
+    "display.smooth_edges",
 
     "game.unlock_everything",
     "game.full_stats",
     "game.broken_stats",
     "game.always_tricky",
+    "game.always_boost",
     "game.camera",
     "game.controller_profile",
     "game.swap_menu_back",
@@ -113,6 +122,20 @@ void readOneOf(const core::SettingsFile& file, const std::string& name,
     }
 
     messages.push_back(message);
+}
+
+// Reads a text setting that is the name of a file or folder, or empty.
+void readFileName(const core::SettingsFile& file, const std::string& name, std::string& value,
+                  std::vector<std::string>& messages) {
+    const std::optional<std::string> text = file.text(name);
+    if (!text) {
+        return;
+    }
+    if (text->empty() || isFileName(*text)) {
+        value = *text;
+    } else {
+        messages.push_back(name + " should be the name of a file or folder, without its path");
+    }
 }
 
 // The controls' part of the file: one line for each, such as
@@ -258,15 +281,16 @@ std::string GameSettings::fileText() const {
 
     text += "# \"tv\": the menus a little larger, with the border round their panels off the\n";
     text += "# screen, as a TV showed them. \"full\": the menus whole, border filled in.\n";
-    text += std::string("menus = \"") + (menusLikeTv ? "tv" : "full") + "\"\n";
+    text += std::string("menus = \"") + (newMenus ? "tv" : "full") + "\"\n";
 
     text += "# The sun's glare when looking towards the sun: \"xbox\", \"ps2\" (half as strong)\n";
     text += "# or \"off\".\n";
     text += "sun_glare = \"" + sunGlare + "\"\n";
 
-    text += "# Your own title picture (mods/ui/title/titlescreen.png) if there is one,\n";
-    text += "# or else artwork that fills the black around the game's on wide screens.\n";
-    text += "title_filler = " + trueOrFalse(titleFiller) + "\n";
+    text += "# The title screen: \"off\" (as on the Xbox), \"retricky\" (artwork that fills the\n";
+    text += "# black around the game's picture on wide screens), or the name of a picture in\n";
+    text += "# mods/ui/title. \"\": such a picture if there is one, or else \"retricky\".\n";
+    text += "title_artwork = \"" + titleArtwork + "\"\n";
 
     text += "# The black bars above and below the picture during the look at the course\n";
     text += "# before a race.\n";
@@ -306,12 +330,13 @@ std::string GameSettings::fileText() const {
     text += "# Smooths the light baked into the snow and slopes.\n";
     text += "lightmap_smoothing = " + trueOrFalse(lightmapSmoothing) + "\n";
 
-    text += "# Sharp new letters in the menus and the race HUD, and your own pictures and\n";
-    text += "# letters from user-data/pictures, if any. false: always the game's own.\n";
-    text += "hd_hud = " + trueOrFalse(hdHud) + "\n";
+    text += "# Sharp new letters in the menus and the race HUD. false: the game's own.\n";
+    text += "hd_text = " + trueOrFalse(hdText) + "\n";
 
-    text += "# The HD textures imported in the launcher, if any. false: always the game's own.\n";
-    text += "hd_textures = " + trueOrFalse(hdTextures) + "\n";
+    text +=
+        "# The texture pack to show: the name of its folder in mods/texturepacks. \"\": none,\n";
+    text += "# the game's own textures.\n";
+    text += "texture_pack = \"" + texturePack + "\"\n";
     text += "\n";
 
     text += "[game]\n";
@@ -321,12 +346,15 @@ std::string GameSettings::fileText() const {
     text += "# Your rider's stats at the rider's own highest (only with unlock_everything).\n";
     text += "full_stats = " + trueOrFalse(fullStats) + "\n";
 
-    text += "# Those stats past what any rider can reach, in stat points: 40 to 200, or 0\n";
+    text += "# Those stats past what any rider can reach, in stat points: 65 to 500, or 0\n";
     text += "# for off (only with full_stats).\n";
     text += "broken_stats = " + std::to_string(brokenStats) + "\n";
 
     text += "# All six TRICKY letters lit: your boost bar stays full and Tricky mode on.\n";
     text += "always_tricky = " + trueOrFalse(alwaysTricky) + "\n";
+
+    text += "# Your boost bar never runs out, without the letters and Tricky mode.\n";
+    text += "always_boost = " + trueOrFalse(alwaysBoost) + "\n";
 
     text += "# \"third\": the camera behind the rider. \"first\": from the rider's eyes.\n";
     text += "camera = \"" + camera + "\"\n";
@@ -422,7 +450,7 @@ ReadResult gameSettingsFromText(std::string_view text) {
 
     if (const std::optional<std::string> menus = file.text("display.menus")) {
         if (*menus == "tv" || *menus == "full") {
-            settings.menusLikeTv = *menus == "tv";
+            settings.newMenus = *menus == "tv";
         } else {
             result.messages.push_back("display.menus should be \"tv\" or \"full\"");
         }
@@ -468,7 +496,13 @@ ReadResult gameSettingsFromText(std::string_view text) {
                   result.messages);
     }
 
-    settings.titleFiller = file.yesOrNo("display.title_filler").value_or(settings.titleFiller);
+    // Older files only have title_filler, true or false.
+    if (file.yesOrNo("display.title_filler") == false) {
+        settings.titleArtwork = kTitleArtworkOff;
+    }
+    readFileName(file, "display.title_artwork", settings.titleArtwork, result.messages);
+    readFileName(file, "display.texture_pack", settings.texturePack, result.messages);
+
     settings.cinematicBars =
         file.yesOrNo("display.cinematic_bars").value_or(settings.cinematicBars);
     settings.sharperTextures =
@@ -482,23 +516,31 @@ ReadResult gameSettingsFromText(std::string_view text) {
     settings.softShadows = file.yesOrNo("display.soft_shadows").value_or(settings.softShadows);
     settings.lightmapSmoothing =
         file.yesOrNo("display.lightmap_smoothing").value_or(settings.lightmapSmoothing);
-    settings.hdHud = file.yesOrNo("display.hd_hud").value_or(settings.hdHud);
-    settings.hdTextures = file.yesOrNo("display.hd_textures").value_or(settings.hdTextures);
+
+    // hd_hud in older files was for the letters, and pictures if the player had any.
+    const bool hdHud = file.yesOrNo("display.hd_hud").value_or(true);
+    settings.hdText = file.yesOrNo("display.hd_text").value_or(hdHud);
+
     settings.unlockEverything =
         file.yesOrNo("game.unlock_everything").value_or(settings.unlockEverything);
     settings.fullStats = file.yesOrNo("game.full_stats").value_or(settings.fullStats);
 
-    // Older files have true, which meant 50 points, or false here.
-    constexpr int kBrokenStatsBefore = 50;
+    // Older files have true or false here, or points from 40 on. What was on stays on,
+    // with the fewest points there are now.
+    constexpr int kLowestBrokenStatsBefore = 40;
     const std::string broken = file.text("game.broken_stats").value_or("");
     if (broken == "true" || broken == "false") {
-        settings.brokenStats = broken == "true" ? kBrokenStatsBefore : kBrokenStatsOff;
-    } else if (file.number("game.broken_stats") != kBrokenStatsOff) {
+        settings.brokenStats = broken == "true" ? kLowestBrokenStats : kBrokenStatsOff;
+    } else if (const auto points = file.number("game.broken_stats");
+               points >= kLowestBrokenStatsBefore && points < kLowestBrokenStats) {
+        settings.brokenStats = kLowestBrokenStats;
+    } else if (points != kBrokenStatsOff) {
         readWholeNumber(file, "game.broken_stats", kLowestBrokenStats, kHighestBrokenStats,
                         settings.brokenStats, result.messages);
     }
 
     settings.alwaysTricky = file.yesOrNo("game.always_tricky").value_or(settings.alwaysTricky);
+    settings.alwaysBoost = file.yesOrNo("game.always_boost").value_or(settings.alwaysBoost);
 
     readBindings(file, "keyboard", settings.keyboard);
     const bool isOlder = file.number("game.controls_version").value_or(1) < kControlsVersion;
@@ -567,6 +609,15 @@ bool writeGameSettings(const GameSettings& settings, const std::filesystem::path
     }
     std::filesystem::rename(newFile, path, error);
     return !error;
+}
+
+bool isFileName(std::string_view text) {
+    const bool plain = std::none_of(text.begin(), text.end(), [](char character) {
+        const auto code = static_cast<unsigned char>(character);
+        return code < ' ' || character == '/' || character == '\\' || character == '"' ||
+               character == ':';
+    });
+    return plain && !text.empty() && text != "." && text != "..";
 }
 
 std::optional<float> widthOverHeight(std::string_view shape) {

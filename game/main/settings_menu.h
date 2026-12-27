@@ -2,7 +2,8 @@
 // settings (retricky/settings/setting_list.h) and changes them while the game
 // runs, to compare them on the spot and take screenshots with F2. Like
 // the launcher's settings screen it has the tabs of kTabs. On Controls the keys
-// and controller buttons are changed too.
+// and controller buttons are changed too, and on Presets whole sets of settings
+// are saved and loaded.
 //
 // The menu is drawn into a picture of its own with SDL's simple renderer and
 // the small font built into SDL; the drawer puts it on top of the game (see
@@ -13,6 +14,7 @@
 #include "retricky/input/button_icons.h"
 #include "retricky/settings/controls.h"
 #include "retricky/settings/game_settings.h"
+#include "retricky/settings/presets.h"
 #include "retricky/settings/setting_list.h"
 
 #include <SDL3/SDL.h>
@@ -20,6 +22,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace game_window {
@@ -65,14 +68,21 @@ class SettingsMenu {
     void handleKey(SDL_Keycode key);
     void handleSettingsKey(SDL_Keycode key);
     void handleControlsKey(SDL_Keycode key);
+    void handlePresetsKey(SDL_Keycode key);
     void handleClick(float x, float y);
     void setOpen(bool open);
+    // Looks again which files there are to choose from.
+    void refreshSettings();
+    bool isOnTab(std::string_view name) const;
     bool onControls() const;
+    bool onPresets() const;
     // Shows the tab this many further on, going round at the ends.
     void turnTab(int steps);
     void showTab(std::size_t tab);
+    void listTab(); // Fills onTab_.
     int rowCount() const;
-    // Whether a row has a setting. The Controls tab has other rows below those.
+    // Whether a row has a setting. The Controls tab has other rows below those,
+    // and the Presets tab has only its presets.
     bool isSetting(int row) const;
     // Whether a heading is shown above a row, and the line a row is on with
     // the headings above it counted too.
@@ -101,6 +111,17 @@ class SettingsMenu {
     void handleCapture(retricky::input::BindingCapture::Answer answer);
     void updateCapture();
 
+    // The Presets tab: a row for each preset, with three buttons.
+    enum class PresetButton { kLoad, kSave, kDelete };
+    void pressPresetButton();
+    void loadPreset(int preset);
+    // Asks first if saving would lose a preset with other settings.
+    void savePreset(int preset);
+    // Always asks first.
+    void deletePreset(int preset);
+    void stopAsking();
+    std::string presetButtonLabel(int preset, PresetButton button) const;
+
     // The chosen value's place in a setting's list of choices; 0 if the file
     // holds something else.
     int choiceOf(const retricky::settings::Setting& setting,
@@ -121,6 +142,9 @@ class SettingsMenu {
     void drawControls();
     void drawProfileRow();
     void drawControlRow(int row);
+    void drawPresets();
+    void drawPresetButton(int row, PresetButton button);
+    void drawPresetsHelp();
     void drawInput(int row, retricky::settings::Device device, float x);
     // Draws text over several lines.
     void drawWrapped(const std::string& text, float y);
@@ -140,11 +164,15 @@ class SettingsMenu {
     std::vector<retricky::settings::Setting> settings_;
     retricky::settings::GameSettings values_; // As the game runs now.
     retricky::settings::GameSettings saved_;  // As in the file.
+    retricky::settings::Presets presets_;
     std::string message_;
     std::size_t tab_ = 0;                                   // Its place in kTabs.
     std::vector<const retricky::settings::Setting*> onTab_; // From settings_.
     int chosen_ = 0;                                        // The row, counting from 0.
     retricky::settings::Device chosenDevice_ = retricky::settings::Device::kController;
+    PresetButton chosenButton_ = PresetButton::kLoad;
+    int replacing_ = -1; // The preset that Save asks about, or -1.
+    int deleting_ = -1;  // The same for Delete.
     retricky::input::BindingCapture capture_;
     int secondsShown_ = 0; // Of the wait for a key or button.
     retricky::input::ButtonIcons icons_;

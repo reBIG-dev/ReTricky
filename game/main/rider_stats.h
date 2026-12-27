@@ -3,7 +3,7 @@
 //
 // Full stats is the game's own "Max attrib" cheat. Every rider has a highest
 // value of their own for each stat, 80 to 99 percent, and the cheat gives them
-// that. Broken stats gives 40 to 200 points instead, or the rider's highest
+// that. Broken stats gives 65 to 500 points instead, or the rider's highest
 // where that is more. 50 points are 100 percent, which no rider reaches in the
 // game. Past it the game has no room, as it keeps a stat in one byte that 100
 // percent fills. So the byte stays at 100 percent, and the rest is added each

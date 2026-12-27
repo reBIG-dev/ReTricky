@@ -12,9 +12,10 @@
 // Cheats
 //   --unlock-everything  Switch on the game's own Unlock everything cheat (for testing)
 //   --full-stats  The player's riders with their stats at their highest (only together
-//                 with --unlock-everything); --broken-stats <40-200> gives them that many
+//                 with --unlock-everything); --broken-stats <65-500> gives them that many
 //                 points
 //   --always-tricky  The player's boost bar stays full and Tricky mode stays on
+//   --always-boost  The player's boost bar stays full, without Tricky mode
 //
 // The window and the speed
 //   --borderless  Cover the whole screen without a border (Alt+Enter switches too)
@@ -31,7 +32,8 @@
 //                (default: 4:3, in the middle of the screen)
 //   --hud-size   The race HUD's size in percent of the game's own (50 to 150)
 //   --full-menus  Show the menus whole, filling in the border round their panels,
-//                 instead of a little larger with that border off the screen as on a TV
+//                 instead of a little larger with that border off the screen as on a TV.
+//                 Your own menu pictures from user-data/pictures are not shown either
 //   --show-screen-edge  Also draw the menu pieces the game parks at the top and bottom
 //                       edge between screens (a TV hides them)
 //
@@ -57,17 +59,19 @@
 //                       distance (default: textures read as the game asks, as on the Xbox)
 //
 // Pictures of your own
-//   --no-title-filler  The title screen as on the Xbox: no picture of your own, and black
-//                      sides on wide screens
+//   --title-artwork off|retricky|<name>  The title screen as on the Xbox, with ReTricky's
+//                                        artwork at the sides on wide screens, or a
+//                                        picture in mods/ui/title
 //   --save-title-template  Save title-template.png in user-data/title, to start a title
 //                          picture of your own from, and close
 //                          (docs/graphics/title-screen-picture.md)
-//   --no-hd-hud  Show the game's own pictures and letters in the menus and the race HUD,
-//                not yours from user-data/pictures
+//   --no-hd-text  Show the game's own letters in the menus and the race HUD, not
+//                 ReTricky's or yours
 //   --save-pictures  Save the pictures and letters of the menus and the race HUD in
 //                    user-data/pictures/originals, to draw your own from, and close
 //                    (docs/graphics/own-pictures.md)
-//   --no-hd-textures  Show the game's own textures, not an imported HD pack
+//   --texture-pack <name>  Show the texture pack in this folder of mods/texturepacks
+//                          (docs/graphics/hd-textures.md)
 //
 // Measuring and finding faults
 //   --benchmark  Play into a race by itself, measure the speed with one setting after
@@ -84,6 +88,7 @@
 // The game stops with a message if it calls a kernel function that ReTricky does
 // not implement yet. The message names the function.
 
+#include "always_boost.h"
 #include "always_tricky.h"
 #include "cheat_title.h"
 #include "controller_pictures.h"
@@ -109,6 +114,7 @@
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
 #include "retricky/settings/game_settings.h"
+#include "retricky/settings/players_files.h"
 #include "retricky/xbe/xbe_file.h"
 
 #include <charconv>
@@ -142,19 +148,20 @@ struct Options {
     bool fullStats = false;                      // Only with unlockEverything.
     int brokenStats = settings::kBrokenStatsOff; // Only with fullStats.
     bool alwaysTricky = false;
+    bool alwaysBoost = false;
 
     float aspectRatio = 4.0f / 3.0f; // Width divided by height.
     float hudAspectRatio = 4.0f / 3.0f;
 
     game_cheats::SunGlare sunGlare = game_cheats::SunGlare::kXbox;
-    bool titleFiller = true;
+    std::string titleArtwork; // As in GameSettings.
     bool saveTitleTemplate = false;
     bool savePictures = false;
 
     bool cinematicBars = true;
     bool sharperTextures = false;
-    bool hdHud = settings::GameSettings{}.hdHud;
-    bool hdTextures = settings::GameSettings{}.hdTextures;
+    bool hdText = settings::GameSettings{}.hdText;
+    std::string texturePack; // Its name, or "" for none.
 
     float drawDistance = 1.0f;
     int fieldOfView = 100; // Percent of the game's own.
@@ -227,6 +234,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
             ++i;
         } else if (argument == "--always-tricky") {
             options.alwaysTricky = true;
+        } else if (argument == "--always-boost") {
+            options.alwaysBoost = true;
         } else if (argument == "--skip-intro-videos") {
             options.skipIntroVideos = true;
         } else if (argument == "--show-screen-edge") {
@@ -236,8 +245,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
         } else if (argument == "--sun-glare" && i + 1 < argc &&
                    parseSunGlare(argv[i + 1], options.sunGlare)) {
             ++i;
-        } else if (argument == "--no-title-filler") {
-            options.titleFiller = false;
+        } else if (argument == "--title-artwork" && i + 1 < argc) {
+            options.titleArtwork = argv[++i];
         } else if (argument == "--save-title-template") {
             options.saveTitleTemplate = true;
         } else if (argument == "--save-pictures") {
@@ -287,10 +296,10 @@ bool parseArguments(int argc, char** argv, Options& options) {
             ++i;
         } else if (argument == "--sharper-textures") {
             options.sharperTextures = true;
-        } else if (argument == "--no-hd-hud") {
-            options.hdHud = false;
-        } else if (argument == "--no-hd-textures") {
-            options.hdTextures = false;
+        } else if (argument == "--no-hd-text") {
+            options.hdText = false;
+        } else if (argument == "--texture-pack" && i + 1 < argc) {
+            options.texturePack = argv[++i];
         } else if (argument == "--benchmark") {
             options.benchmark = true;
         } else if (argument == "--log-flat-draws") {
@@ -304,23 +313,24 @@ bool parseArguments(int argc, char** argv, Options& options) {
                    parseHudRatio(argv[i + 1], options.hudAspectRatio)) {
             ++i;
         } else {
-            std::fprintf(
-                stderr,
-                "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
-                "[--verbose] [--unlock-everything] [--full-stats] [--broken-stats] "
-                "[--always-tricky] [--aspect <width:height>] "
-                "[--hud-aspect <width:height>|full] [--sun-glare xbox|ps2|off] [--no-title-filler] "
-                "[--save-title-template] [--save-pictures] [--skip-intro-videos] "
-                "[--no-cinematic-bars] [--draw-distance "
-                "original|far|max] "
-                "[--field-of-view <75-150>] [--hud-size <50-150>] "
-                "[--render-scale <75-200>] [--frame-rate <30-240|unlimited>] "
-                "[--no-steady-frame-rate] [--no-vsync] [--borderless] [--first-person] "
-                "[--snow-look xbox|ps2] [--weather xbox|ps2] "
-                "[--snowfall chance|always|never] "
-                "[--soft-shadows] [--shadow-softness <0-100>] "
-                "[--sharper-textures] [--show-screen-edge] [--full-menus] "
-                "[--benchmark] [--log-flat-draws] [--log-scene-draws]\n");
+            std::fprintf(stderr,
+                         "Usage: retricky [--game-data <folder>] [--user-data <folder>] "
+                         "[--verbose] [--unlock-everything] [--full-stats] [--broken-stats] "
+                         "[--always-tricky] [--always-boost] [--aspect <width:height>] "
+                         "[--hud-aspect <width:height>|full] [--sun-glare xbox|ps2|off] "
+                         "[--title-artwork off|retricky|<picture>] "
+                         "[--save-title-template] [--save-pictures] [--skip-intro-videos] "
+                         "[--no-cinematic-bars] [--draw-distance "
+                         "original|far|max] "
+                         "[--field-of-view <75-150>] [--hud-size <50-150>] "
+                         "[--render-scale <75-200>] [--frame-rate <30-240|unlimited>] "
+                         "[--no-steady-frame-rate] [--no-vsync] [--borderless] [--first-person] "
+                         "[--snow-look xbox|ps2] [--weather xbox|ps2] "
+                         "[--snowfall chance|always|never] "
+                         "[--soft-shadows] [--shadow-softness <0-100>] "
+                         "[--no-hd-text] [--texture-pack <name>] "
+                         "[--sharper-textures] [--show-screen-edge] [--full-menus] "
+                         "[--benchmark] [--log-flat-draws] [--log-scene-draws]\n");
             return false;
         }
     }
@@ -358,18 +368,19 @@ void readSettings(Options& options) {
     const settings::GameSettings& values = result.settings;
     parseRatio(values.aspect, options.aspectRatio);
     parseHudRatio(values.hudAspect, options.hudAspectRatio);
-    options.fullMenus = !values.menusLikeTv;
+    options.fullMenus = !values.newMenus;
     parseSunGlare(values.sunGlare, options.sunGlare);
-    options.titleFiller = values.titleFiller;
+    options.titleArtwork = values.titleArtwork;
     options.cinematicBars = values.cinematicBars;
     options.showScreenEdge = values.showScreenEdge;
     options.unlockEverything = values.unlockEverything;
     options.fullStats = values.fullStats;
     options.brokenStats = values.brokenStats;
     options.alwaysTricky = values.alwaysTricky;
+    options.alwaysBoost = values.alwaysBoost;
     options.sharperTextures = values.sharperTextures;
-    options.hdHud = values.hdHud;
-    options.hdTextures = values.hdTextures;
+    options.hdText = values.hdText;
+    options.texturePack = values.texturePack;
     parseDrawDistance(values.drawDistance, options.drawDistance);
 
     // The settings library has already checked the ranges.
@@ -437,26 +448,29 @@ void logSettingsInUse(const Options& options) {
         stats = "broken (" + std::to_string(options.brokenStats) + " points)";
     }
 
-    char line[768];
+    char line[1280];
     std::snprintf(
         line, sizeof(line),
         "Settings in use: %s; screen shape %.2f:1; race HUD shape %s; race HUD size %d%%; "
-        "menus %s; sun glare %s; sharper textures %s; HD HUD and menus %s; "
-        "HD textures %s; draw distance %.0fx; field of view %d%%; render scale %d%%; %s; "
+        "menus %s; sun glare %s; sharper textures %s; "
+        "HD text %s; texture pack %s; draw distance %.0fx; field of view %d%%; render scale %d%%; "
+        "%s; "
         "steady frame rate %s; vsync %s; screen edge pieces %s; camera %s; snow look %s; "
         "weather %s; snowfall %s; soft shadows %s (softness %d); title screen artwork %s; "
-        "cinematic bars %s; unlock everything %s; stats %s; always TRICKY %s",
+        "cinematic bars %s; unlock everything %s; stats %s; always TRICKY %s; always boost %s",
         options.borderless ? "borderless full screen" : "in a window",
         static_cast<double>(options.aspectRatio), hudShape, options.hudSize,
         options.fullMenus ? "original" : "ReTricky", glareName(options.sunGlare),
-        onOff(options.sharperTextures), onOff(options.hdHud), onOff(options.hdTextures),
+        onOff(options.sharperTextures), onOff(options.hdText),
+        options.texturePack.empty() ? "off" : options.texturePack.c_str(),
         static_cast<double>(options.drawDistance), options.fieldOfView, options.renderScale,
         frameRate.c_str(), onOff(options.steadyFrameRate), onOff(options.verticalSync),
         onOff(options.showScreenEdge), options.firstPerson ? "first person" : "third person",
         console(options.smoothSnow), console(options.clearWeather), snowfallName(options.snowfall),
-        onOff(options.softShadows), options.shadowSoftness, onOff(options.titleFiller),
+        onOff(options.softShadows), options.shadowSoftness,
+        options.titleArtwork.empty() ? "not chosen" : options.titleArtwork.c_str(),
         onOff(options.cinematicBars), onOff(options.unlockEverything), stats.c_str(),
-        onOff(options.alwaysTricky));
+        onOff(options.alwaysTricky), onOff(options.alwaysBoost));
     core::logInfo("main", line);
 }
 
@@ -573,7 +587,8 @@ int run(const Options& options) {
     own_pictures::setFolders(options.gameData, options.userData / "pictures",
                              retricky::input::iconsFolder().parent_path() / "pictures");
     cheat_title::setGameData(options.gameData);
-    hd_textures::setFolder(options.userData / "textures");
+    hd_textures::setFolders(settings::texturePacksFolder(options.userData),
+                            options.userData / "texture-cache");
     game_window::setAspectRatio(options.aspectRatio);
 
     if (options.aspectRatio > 4.0f / 3.0f + 0.01f) {
@@ -594,7 +609,7 @@ int run(const Options& options) {
     }
 
     game_cheats::setSunGlare(options.sunGlare);
-    game_window::setTitleFiller(options.titleFiller);
+    game_window::setTitleFiller(options.titleArtwork != settings::kTitleArtworkOff);
     game_window::setCinematicBars(options.cinematicBars);
     game_window::setScreenEdgeHidden(!options.showScreenEdge);
     game_window::setMenusCroppedLikeTv(!options.fullMenus);
@@ -627,8 +642,9 @@ int run(const Options& options) {
         core::logInfo("main", "Sharper textures: 16x anisotropic filtering");
     }
 
-    game_window::setHdHud(options.hdHud);
-    game_window::setHdTextures(options.hdTextures);
+    own_pictures::setShown(!options.fullMenus, options.hdText);
+    hd_textures::setPack(options.texturePack);
+    game_window::setHdTextures(!options.texturePack.empty());
     game_window::setSettingsMenuFiles(settings::gameSettingsPath(options.userData),
                                       options.userData / "screenshots", options.gameData);
     game_window::setLogFlatDraws(options.logFlatDraws);
@@ -643,6 +659,7 @@ int run(const Options& options) {
     }
 
     always_tricky::setOn(options.alwaysTricky);
+    always_boost::setOn(options.alwaysBoost);
 
     // The benchmark starts the same way for everyone.
     intro_videos::setSkipped(options.skipIntroVideos && !options.benchmark);
@@ -655,8 +672,8 @@ int run(const Options& options) {
     controller_pictures::setProfile(options.controllerProfile);
     controller_sheets::prepareFirstScreen(options.gameData);
 
-    // The mods folder is beside the user-data folder.
-    title_picture::setFolder(options.userData.parent_path() / "mods" / "ui" / "title");
+    title_picture::setFolder(settings::titlePicturesFolder(options.userData));
+    title_picture::setChoice(options.titleArtwork);
     title_filler::prepare(options.gameData);
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 

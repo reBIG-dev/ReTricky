@@ -12,6 +12,7 @@ using namespace title_picture;
 
 namespace {
 
+constexpr const char* kFileName = "titlescreen.png";
 const std::filesystem::path kFolder =
     std::filesystem::temp_directory_path() / "retricky_title_picture_test";
 
@@ -96,6 +97,11 @@ void thePictureInTheFolderIsShown() {
     const std::optional<Halves> picture = waitForCurrent();
     CHECK(picture.has_value());
     CHECK_EQUAL(picture->left->pixels.front(), 0xFF000014u);
+
+    // Not while another choice has been made.
+    setChoice("retricky");
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100)); // It looks once a second.
+    CHECK(!title_picture::current());
 }
 
 int main() {

@@ -24,9 +24,9 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.hud_size` | 50 to 150 (percent of the game's own race HUD) | 100 | `--hud-size` |
 | `display.aspect` | `"4:3"`, `"16:9"`, `"21:9"`, `"32:9"` or any `"W:H"` | `"4:3"` | `--aspect` |
 | `display.hud_aspect` | `"W:H"` or `"full"` | `"4:3"` | `--hud-aspect` |
-| `display.menus` | `"tv"` ("ReTricky" on the settings screen) or `"full"` ("Original") | `"tv"` | `--full-menus` |
+| `display.menus` | `"tv"` ("ReTricky" on the settings screen: larger menus, and your own pictures where there are any; see docs/graphics/own-pictures.md) or `"full"` ("Off") | `"tv"` | `--full-menus` |
 | `display.sun_glare` | `"xbox"`, `"ps2"` (half as strong) or `"off"` | `"xbox"` | `--sun-glare` |
-| `display.title_filler` | `true` or `false` (your own title picture, or artwork around the game's on wide screens; see docs/graphics/title-screen-picture.md) | `true` | `--no-title-filler` |
+| `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), or the name of a picture in `mods/ui/title`. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |
 | `display.cinematic_bars` | `true` or `false` (black bars during the look at the course before a race) | `true` | `--no-cinematic-bars` |
 | `display.sharper_textures` | `true` or `false` | `false` | `--sharper-textures` |
 | `display.show_frame_rate` | `true` or `false` (the number of pictures shown a second, in the window's top left corner and in the F1 menu) | `false` | |
@@ -38,12 +38,13 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.weather` | `"xbox"` or `"ps2"` (no thick fog while it snows) | `"xbox"` | `--weather` |
 | `display.snowfall` | `"chance"` (as in the game, rare), `"always"` or `"never"` | `"chance"` | `--snowfall` |
 | `display.lightmap_smoothing` | `true` or `false` | `false` | |
-| `display.hd_hud` | `true` or `false` (ReTricky's letters in the menus and the race HUD, and the player's own pictures and letters where there are any; see docs/graphics/own-pictures.md) | `true` | `--no-hd-hud` |
-| `display.hd_textures` | `true` or `false` (the HD textures imported in the launcher, if any; see docs/graphics/hd-textures.md) | `true` | `--no-hd-textures` |
+| `display.hd_text` | `true` or `false` (ReTricky's letters, or the player's own, in the menus and the race HUD) | `true` | `--no-hd-text` |
+| `display.texture_pack` | The name of a folder in `mods/texturepacks`, or `""` for none (see docs/graphics/hd-textures.md) | `""` | `--texture-pack` |
 | `game.unlock_everything` | `true` or `false` | `false` | `--unlock-everything` |
 | `game.full_stats` | `true` or `false` (only with `unlock_everything`; see docs/game/cheats.md) | `false` | `--full-stats` |
-| `game.broken_stats` | `0` (off), or `40` to `200` stat points (only with `full_stats`) | `0` | `--broken-stats 150` |
+| `game.broken_stats` | `0` (off), or `65` to `500` stat points (only with `full_stats`) | `0` | `--broken-stats 150` |
 | `game.always_tricky` | `true` or `false` | `false` | `--always-tricky` |
+| `game.always_boost` | `true` or `false` | `false` | `--always-boost` |
 | `game.camera` | `"third"`; `"first"` (first person) is not ready and is ignored | `"third"` | `--first-person` |
 | `game.skip_intro_videos` | `true` or `false` (straight to the title screen when the game starts) | `false` | `--skip-intro-videos` |
 | `game.swap_menu_back` | `true` or `false` (in the menus, swaps Triangle with Circle on a PS2 controller and B with Y on the others; see docs/game/menu-buttons.md) | `false` | |
@@ -115,12 +116,17 @@ shows menu pieces that are not meant to be seen, which only helps when looking
 for mistakes. Edges are always smoothed; `display.smooth_edges` in an older
 file is ignored.
 
-A row is greyed out while another setting makes it useless: Shadow softness
-without Soft shadows, and the two stats cheats without Unlock everything
-(`Setting::matters` in setting_list.cpp). Settings can share a heading, such as
+Older files can also have `display.title_filler`, where `false` counts as title artwork `"off"`;
+`display.hd_hud`, which counts for the text; and `display.hd_menus` and `display.hd_textures`, which
+are ignored: the menus' pictures go with `display.menus`, and a texture pack is chosen by its name.
+
+A row is greyed out while another setting makes it useless: Shadow Softness
+without Soft Shadows, and the two stats cheats without Unlock everything
+(`Setting::matters` in setting_list.cpp). So is Texture Pack while there
+are no packs to choose from. Settings can share a heading, such as
 Cheats (`Setting::heading`). Discord Rich Presence is greyed out until ReTricky
 supports it, and is not in the file yet.
 
-Camera view (`game.camera`) has no row until first person is ready. Setting
+Camera View (`game.camera`) has no row until first person is ready. Setting
 `kFirstPersonReady` in game_settings.h to true brings the row back.
 `--first-person` still shows the view as it is now.

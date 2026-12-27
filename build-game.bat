@@ -99,8 +99,8 @@ copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\Rml
 copy /y build\windows-msvc-release\_deps\freetype-src\docs\FTL.TXT dist\licences\FreeType.txt >nul
 copy /y build\windows-msvc-release\_deps\sdl3-src\LICENSE.txt dist\licences\SDL3.txt >nul
 copy /y third_party\smaa\LICENSE.txt dist\licences\SMAA.txt >nul
-rem The launcher shows the latest changes in its Release Notes panel.
-git log -15 --format=%%s > dist\release-notes.txt 2>nul
+rem Left by older builds: the launcher no longer shows it.
+if exist dist\release-notes.txt del dist\release-notes.txt
 > dist\start-retricky.bat echo @echo off
 >> dist\start-retricky.bat echo cd /d "%%~dp0"
 >> dist\start-retricky.bat echo retricky.exe --game-data game-data

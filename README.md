@@ -70,20 +70,24 @@ and a program made from them. Share the link to this page instead.
 ## What it does
 
 - **Wide screens** up to 32:9, with menus and loading screens that fill them
-- **Smooth and sharp:** up to 240 frames a second or no limit, and up to 200% render scale
+- **Smooth and sharp:** up to 240 frames a second or no limit, and up to 200% render quality
 - **Xbox or PS2 look** for the snow, the weather and the sun's glare, plus soft shadows and
   a longer draw distance
 - **HD menus:** redrawn letters, and room for HD pictures of your own
-- **HD textures:** imports your copy of the
+- **HD texture packs:** put a pack's folder in `mods\texturepacks` and choose it in the
+  settings, such as the
   [PS2 texture pack by Bl4ckH4nd](https://www.patreon.com/cw/Bl4ckH4nd/posts), which does
-  not come with ReTricky
+  not come with ReTricky. You can [make your own](docs/graphics/hd-textures.md) too
 - **Your own title screen:** save a picture as `mods\ui\title\titlescreen.png` (see
   [how to make one](docs/graphics/title-screen-picture.md)). The other `mods` folders are
   for later updates
 - **PS2 grabs:** L1 and R1 grab as they do there, so all 15 grabs can be reached
 - **Your controls:** change every key and button, with the right button pictures in the game
   for Xbox, Xbox 360, PS2, GameCube and Switch controllers
-- **Cheats:** unlock everything, full stats, broken stats and always TRICKY
+- **Three presets** that each keep all your settings and controls, for example one for each
+  screen or controller you play with
+- **Cheats:** unlock everything, full stats, broken stats, always TRICKY and always
+  boost
 
 Press **F1** in the game to change the settings while you play, and **F2** for a screenshot.
 

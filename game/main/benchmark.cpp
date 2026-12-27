@@ -104,8 +104,8 @@ void Benchmark::describeTests() {
     tests_.back().smoothEdges = false;
     addTest("Soft shadows", [](Settings& settings) { settings.softShadows = true; });
     addTest("Sharper textures", [](Settings& settings) { settings.sharperTextures = true; });
-    addTest("HD HUD and menus off", [](Settings& settings) { settings.hdHud = false; });
-    addTest("HD textures off", [](Settings& settings) { settings.hdTextures = false; });
+    addTest("HD text off", [](Settings& settings) { settings.hdText = false; });
+    addTest("Texture pack off", [](Settings& settings) { settings.texturePack.clear(); });
     addTest("Draw distance far", [](Settings& settings) { settings.drawDistance = "far"; });
     addTest("Draw distance max", [](Settings& settings) { settings.drawDistance = "max"; });
     addTest("PS2 snow", [](Settings& settings) { settings.snowLook = "ps2"; });

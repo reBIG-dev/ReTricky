@@ -4,11 +4,13 @@
 add_library(retricky_settings
     src/controls.cpp
     src/game_settings.cpp
+    src/players_files.cpp
+    src/presets.cpp
     src/setting_list.cpp)
 
 add_library(retricky::settings ALIAS retricky_settings)
 
 target_include_directories(retricky_settings PUBLIC include)
-target_link_libraries(retricky_settings PUBLIC retricky::core)
+target_link_libraries(retricky_settings PUBLIC retricky::core PRIVATE retricky::textures)
 
 retricky_set_warnings(retricky_settings)

@@ -1,8 +1,5 @@
-// HD textures from a pack that the player has imported in the launcher.
-//
-// The import leaves one file for each of the game's textures it has a picture
-// for, in a folder of user-data/textures. The file's name is the hash of the
-// texture's contents (see content_hash.h). See docs/graphics/hd-textures.md.
+// HD textures from a pack that the player has put in mods/texturepacks (see
+// retricky/textures/texture_pack.h and docs/graphics/hd-textures.md).
 #pragma once
 
 #include "game_window.h"
@@ -10,12 +7,17 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 
 namespace hd_textures {
 
-// Where the imported packs are, each in a folder of its own. Looks through
-// them on another thread. Call before the game starts.
-void setFolder(const std::filesystem::path& textures);
+// Where the packs are, each in a folder of its own, and where what has been read from
+// them is kept to read it faster the next time. Call before the game starts.
+void setFolders(const std::filesystem::path& packs, const std::filesystem::path& caches);
+
+// Shows the pack with this name from now on. "" for none. Looks through its files on
+// another thread.
+void setPack(const std::string& name);
 
 // The HD texture for one of the game's, known by the hash of its contents. Null
 // if there is none, or while it is still being read: the game never waits for

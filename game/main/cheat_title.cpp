@@ -125,12 +125,10 @@ void draw(bool isLoading) {
     settings.textures[0] = letters->picture;
     settings.sampling[0].addressU = game_window::TextureSampling::kClamp;
     settings.sampling[0].addressV = game_window::TextureSampling::kClamp;
-    // The player's own letters, if there are any (see own_pictures.h).
-    if (game_window::hdHud()) {
-        if (auto own = own_pictures::replacementFor(letters->contentHash)) {
-            settings.textures[0] = std::move(own);
-            settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
-        }
+    // ReTricky's letters or the player's own, if there are any (see own_pictures.h).
+    if (auto own = own_pictures::replacementFor(letters->contentHash)) {
+        settings.textures[0] = std::move(own);
+        settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
     }
     settings.states.blend = true;
     settings.states.blendSource = 0x302;      // Source alpha.

@@ -189,8 +189,6 @@ def add_programs(build: Path, target: Path) -> None:
              target / "pictures" / "letters" / f"{size}.png")
 
     (target / "README.txt").write_text(README, encoding="utf-8", newline="\r\n")
-    (target / "release-notes.txt").write_text("\n".join(git("log", "-15", "--format=%s")) + "\n",
-                                              encoding="utf-8")
 
     licences = target / "licences"
     copy(ROOT / "LICENSE", licences / "ReTricky.txt")

@@ -1,11 +1,15 @@
 #include "live_settings.h"
 
+#include "always_boost.h"
 #include "always_tricky.h"
 #include "controller_pictures.h"
 #include "game_input.h"
 #include "game_window.h"
+#include "hd_textures.h"
 #include "intro_videos.h"
+#include "own_pictures.h"
 #include "rider_stats.h"
+#include "title_picture.h"
 
 #include <optional>
 
@@ -107,12 +111,13 @@ void applyPictureChanges(const GameSettings& before, const GameSettings& now) {
                                              : game_window::TextureFiltering::kAsTheGame);
     }
 
-    if (now.hdHud != before.hdHud) {
-        game_window::setHdHud(now.hdHud);
+    if (now.newMenus != before.newMenus || now.hdText != before.hdText) {
+        own_pictures::setShown(now.newMenus, now.hdText);
     }
 
-    if (now.hdTextures != before.hdTextures) {
-        game_window::setHdTextures(now.hdTextures);
+    if (now.texturePack != before.texturePack) {
+        hd_textures::setPack(now.texturePack);
+        game_window::setHdTextures(!now.texturePack.empty());
     }
 
     if (now.softShadows != before.softShadows || now.shadowSoftness != before.shadowSoftness) {
@@ -151,8 +156,8 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
         }
     }
 
-    if (now.menusLikeTv != before.menusLikeTv) {
-        game_window::setMenusCroppedLikeTv(now.menusLikeTv);
+    if (now.newMenus != before.newMenus) {
+        game_window::setMenusCroppedLikeTv(now.newMenus);
     }
 
     if (now.showScreenEdge != before.showScreenEdge) {
@@ -177,8 +182,9 @@ void applyWorldChanges(const GameSettings& before, const GameSettings& now) {
         }
     }
 
-    if (now.titleFiller != before.titleFiller) {
-        game_window::setTitleFiller(now.titleFiller);
+    if (now.titleArtwork != before.titleArtwork) {
+        title_picture::setChoice(now.titleArtwork);
+        game_window::setTitleFiller(now.titleArtwork != retricky::settings::kTitleArtworkOff);
     }
 
     if (now.snowLook != before.snowLook) {
@@ -210,6 +216,10 @@ void applyWorldChanges(const GameSettings& before, const GameSettings& now) {
 
     if (now.alwaysTricky != before.alwaysTricky) {
         always_tricky::setOn(now.alwaysTricky);
+    }
+
+    if (now.alwaysBoost != before.alwaysBoost) {
+        always_boost::setOn(now.alwaysBoost);
     }
 }
 

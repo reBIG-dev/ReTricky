@@ -30,9 +30,6 @@ bool game_cheats::courseLoaded() {
 bool rider_stats::raceHasBrokenStats() {
     return brokenRace;
 }
-bool game_window::hdHud() {
-    return true;
-}
 float game_window::hudSize() {
     return size;
 }

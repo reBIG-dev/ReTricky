@@ -22,7 +22,6 @@ add_executable(retricky-launcher
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
     site_links.cpp
-    texture_importer.cpp
     top_bar.cpp
     whats_new.cpp)
 # Only published releases can update themselves. In other builds there is
@@ -52,7 +51,7 @@ if(MSVC)
 endif()
 
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::input retricky::settings retricky::iso retricky::textures
+    retricky::input retricky::settings retricky::iso
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 

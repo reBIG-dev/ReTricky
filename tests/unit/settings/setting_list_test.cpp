@@ -10,13 +10,17 @@
 using retricky::settings::Choice;
 using retricky::settings::GameSettings;
 using retricky::settings::kTabs;
+using retricky::settings::PlayersFiles;
 using retricky::settings::Setting;
 using retricky::settings::Tab;
+
+// Something to choose from for every setting that needs it.
+const PlayersFiles kFiles{{"Bl4ckH4nd", "Another pack"}, {"titlescreen.png", "two.png"}};
 
 // A setting whose default is not one of its choices would show a wrong value.
 void everyDefaultIsAChoice() {
     const GameSettings defaults;
-    for (const Setting& setting : retricky::settings::describeSettings()) {
+    for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
         const std::string value = setting.read(defaults);
         CHECK(std::any_of(setting.choices.begin(), setting.choices.end(),
                           [&](const Choice& choice) { return choice.value == value; }));
@@ -25,7 +29,7 @@ void everyDefaultIsAChoice() {
 
 // Each choice must be kept by the settings, and by the file they are saved in.
 void everyChoiceReadsBackTheSame() {
-    for (const Setting& setting : retricky::settings::describeSettings()) {
+    for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
         if (setting.name == "Discord Rich Presence") {
             continue; // Not ready yet: always shows Off.
         }
@@ -45,7 +49,7 @@ void everyChoiceReadsBackTheSame() {
 
 void everyRowIsComplete() {
     std::set<std::string> names;
-    for (const Setting& setting : retricky::settings::describeSettings()) {
+    for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
         CHECK(std::any_of(kTabs.begin(), kTabs.end(),
                           [&](const Tab& tab) { return setting.tab == tab.name; }));
         CHECK(!setting.note.empty());
@@ -56,7 +60,7 @@ void everyRowIsComplete() {
 }
 
 void shadowSoftnessNeedsSoftShadows() {
-    for (const Setting& setting : retricky::settings::describeSettings()) {
+    for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
         if (setting.name == "Discord Rich Presence") {
             continue; // Not ready yet: see discordCannotBeChangedYet.
         }
@@ -64,7 +68,7 @@ void shadowSoftnessNeedsSoftShadows() {
         settings.unlockEverything = true;
         settings.fullStats = true;
         settings.softShadows = false;
-        if (setting.name == "Shadow softness") {
+        if (setting.name == "Shadow Softness") {
             CHECK(!setting.canBeChanged(settings));
         }
         settings.softShadows = true;
@@ -80,12 +84,12 @@ Setting settingNamed(const std::vector<Setting>& list, const std::string& name) 
 }
 
 void statsCheatsNeedUnlockEverything() {
-    const std::vector<Setting> list = retricky::settings::describeSettings();
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
     const Setting full = settingNamed(list, "Unlock full stats");
     const Setting broken = settingNamed(list, "Unlock broken stats");
     CHECK(broken.slider);
     CHECK_EQUAL(broken.choices.front().label, std::string("Off"));
-    CHECK_EQUAL(broken.choices.back().label, std::string("200"));
+    CHECK_EQUAL(broken.choices.back().label, std::string("500"));
     GameSettings settings;
     settings.fullStats = true;
     settings.brokenStats = 150;
@@ -105,27 +109,38 @@ void statsCheatsNeedUnlockEverything() {
     CHECK_EQUAL(broken.read(settings), std::string("0"));
 }
 
-void alwaysTrickyWorksByItself() {
-    const Setting tricky = settingNamed(retricky::settings::describeSettings(), "Always TRICKY");
+void alwaysTrickyAndAlwaysBoostWorkByThemselves() {
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
     GameSettings settings;
+
+    const Setting tricky = settingNamed(list, "Always TRICKY");
     CHECK(tricky.canBeChanged(settings));
     tricky.write(settings, "on");
     CHECK(settings.alwaysTricky);
+    CHECK(!settings.alwaysBoost);
+
+    const Setting boost = settingNamed(list, "Always Boost");
+    CHECK(boost.canBeChanged(settings));
+    boost.write(settings, "on");
+    CHECK(settings.alwaysBoost);
     CHECK(!settings.unlockEverything);
+
+    CHECK(!tricky.experimental);
+    CHECK(!boost.experimental);
 }
 
 void discordCannotBeChangedYet() {
     const Setting discord =
-        settingNamed(retricky::settings::describeSettings(), "Discord Rich Presence");
+        settingNamed(retricky::settings::describeSettings(kFiles), "Discord Rich Presence");
     CHECK_EQUAL(discord.tab, std::string("misc"));
     CHECK(!discord.canBeChanged(GameSettings{}));
     CHECK_EQUAL(discord.read(GameSettings{}), std::string("off"));
 }
 
 void cameraViewIsLeftOutUntilFirstPersonIsReady() {
-    const std::vector<Setting> list = retricky::settings::describeSettings();
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
     const bool listed = std::any_of(list.begin(), list.end(), [](const Setting& setting) {
-        return setting.name == "Camera view";
+        return setting.name == "Camera View";
     });
     CHECK_EQUAL(listed, retricky::settings::kFirstPersonReady);
 }
@@ -135,7 +150,7 @@ void theCheatsShareOneHeading() {
     std::vector<std::string> headings; // Each with its tab.
     const Setting* previous = nullptr;
 
-    const std::vector<Setting> list = retricky::settings::describeSettings();
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
     for (const Setting& setting : list) {
         if (retricky::settings::startsHeading(setting, previous)) {
             headings.push_back(setting.tab + ": " + setting.heading);
@@ -148,10 +163,68 @@ void theCheatsShareOneHeading() {
         }
     }
 
-    CHECK(headings ==
-          std::vector<std::string>({"display: HUD", "gameplay: Cheats", "misc: Folders"}));
-    CHECK(cheats == std::vector<std::string>({"Unlock everything", "Unlock full stats",
-                                              "Unlock broken stats", "Always TRICKY"}));
+    CHECK(headings == std::vector<std::string>(
+                          {"display: Window Settings", "display: HUD Settings", "display: Other",
+                           "graphics: Performance", "graphics: Texture Replacement",
+                           "graphics: Visuals/Environment", "graphics: Other", "gameplay: Cheats",
+                           "misc: Preferences", "misc: Folders"}));
+    CHECK(cheats ==
+          std::vector<std::string>({"Unlock everything", "Unlock full stats", "Unlock broken stats",
+                                    "Always TRICKY", "Always Boost"}));
+}
+
+void texturePacksAreOfferedByName() {
+    const Setting packs =
+        settingNamed(retricky::settings::describeSettings(kFiles), "Texture Pack");
+    CHECK_EQUAL(packs.choices.size(), std::size_t{3});
+    CHECK_EQUAL(packs.choices[0].label, std::string("Off"));
+    CHECK_EQUAL(packs.choices[1].label, std::string("Bl4ckH4nd"));
+    CHECK(packs.canBeChanged(GameSettings{}));
+
+    GameSettings settings;
+    CHECK_EQUAL(packs.read(settings), std::string());
+    settings.texturePack = "Taken away";
+    CHECK_EQUAL(packs.read(settings), std::string());
+}
+
+void withoutFilesThereIsNothingToChoose() {
+    const std::vector<Setting> list = retricky::settings::describeSettings({});
+    GameSettings settings;
+    settings.texturePack = "Bl4ckH4nd";
+
+    const Setting packs = settingNamed(list, "Texture Pack");
+    CHECK(!packs.canBeChanged(settings));
+    CHECK_EQUAL(packs.read(settings), std::string());
+
+    // Off or ReTricky, also before there are pictures.
+    const Setting menus = settingNamed(list, "Menus");
+    CHECK(menus.canBeChanged(settings));
+    CHECK_EQUAL(menus.read(settings), std::string("on"));
+    menus.write(settings, "off");
+    CHECK(!settings.newMenus);
+}
+
+void theTitleScreenShowsAPictureUntilThePlayerChooses() {
+    const Setting title =
+        settingNamed(retricky::settings::describeSettings(kFiles), "Title Screen Artwork");
+    GameSettings settings;
+    CHECK_EQUAL(title.read(settings), std::string("titlescreen.png"));
+    settings.titleArtwork = "two.png";
+    CHECK_EQUAL(title.read(settings), std::string("two.png"));
+    settings.titleArtwork = "retricky";
+    CHECK_EQUAL(title.read(settings), std::string("retricky"));
+
+    const Setting without =
+        settingNamed(retricky::settings::describeSettings({}), "Title Screen Artwork");
+    CHECK_EQUAL(without.read(GameSettings{}), std::string("retricky"));
+}
+
+void longNamesAreShortened() {
+    PlayersFiles files;
+    files.texturePacks = {"A name that is much too long for a row"};
+    const Setting packs = settingNamed(retricky::settings::describeSettings(files), "Texture Pack");
+    CHECK_EQUAL(packs.choices[1].label, std::string("A name that i..."));
+    CHECK_EQUAL(packs.choices[1].value, files.texturePacks[0]);
 }
 
 int main() {
@@ -160,9 +233,13 @@ int main() {
     RUN_TEST(everyRowIsComplete);
     RUN_TEST(shadowSoftnessNeedsSoftShadows);
     RUN_TEST(statsCheatsNeedUnlockEverything);
-    RUN_TEST(alwaysTrickyWorksByItself);
+    RUN_TEST(alwaysTrickyAndAlwaysBoostWorkByThemselves);
     RUN_TEST(discordCannotBeChangedYet);
     RUN_TEST(cameraViewIsLeftOutUntilFirstPersonIsReady);
     RUN_TEST(theCheatsShareOneHeading);
+    RUN_TEST(texturePacksAreOfferedByName);
+    RUN_TEST(withoutFilesThereIsNothingToChoose);
+    RUN_TEST(theTitleScreenShowsAPictureUntilThePlayerChooses);
+    RUN_TEST(longNamesAreShortened);
     return simple_test::finish();
 }

@@ -1,0 +1,78 @@
+#include "retricky/settings/players_files.h"
+
+#include "retricky/settings/game_settings.h"
+
+#include "retricky/textures/texture_pack.h"
+
+#include <algorithm>
+#include <cctype>
+#include <system_error>
+
+namespace retricky::settings {
+
+namespace {
+
+constexpr const char* kFirstTitlePicture = "titlescreen.png";
+
+std::string utf8(const std::filesystem::path& path) {
+    const std::u8string text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
+bool isPng(const std::filesystem::path& file) {
+    std::string extension = utf8(file.extension());
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+    return extension == ".png";
+}
+
+} // namespace
+
+std::filesystem::path texturePacksFolder(const std::filesystem::path& userData) {
+    return userData.parent_path() / "mods" / "texturepacks";
+}
+
+std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData) {
+    return userData.parent_path() / "mods" / "ui" / "title";
+}
+
+PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {
+    PlayersFiles found;
+    found.texturePacks = textures::packsIn(texturePacksFolder(userData));
+    std::erase_if(found.texturePacks, [](const std::string& name) { return !isFileName(name); });
+    found.titlePictures = titlePicturesIn(titlePicturesFolder(userData));
+    return found;
+}
+
+std::vector<std::string> titlePicturesIn(const std::filesystem::path& folder) {
+    std::vector<std::string> names;
+    std::error_code error;
+    std::filesystem::directory_iterator files(folder, error);
+    for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
+        const std::string name = utf8(files->path().filename());
+        if (isPng(files->path()) && isFileName(name)) {
+            names.push_back(name);
+        }
+    }
+
+    std::sort(names.begin(), names.end());
+    const auto first = std::find(names.begin(), names.end(), kFirstTitlePicture);
+    if (first != names.end()) {
+        std::rotate(names.begin(), first, first + 1);
+    }
+    return names;
+}
+
+std::optional<std::string> titlePictureFor(std::string_view titleArtwork,
+                                           const std::vector<std::string>& pictures) {
+    if (titleArtwork == kTitleArtworkOff || titleArtwork == kTitleArtworkReTricky) {
+        return std::nullopt;
+    }
+    const auto chosen = std::find(pictures.begin(), pictures.end(), titleArtwork);
+    if (chosen != pictures.end()) {
+        return *chosen;
+    }
+    return pictures.empty() ? std::nullopt : std::optional(pictures.front());
+}
+
+} // namespace retricky::settings

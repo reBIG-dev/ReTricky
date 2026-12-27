@@ -17,9 +17,6 @@ namespace retricky::launcher {
 
 namespace {
 
-// Where players get the HD texture pack that the Graphics tab imports.
-constexpr const char* kTexturePackSite = "https://www.patreon.com/cw/Bl4ckH4nd/posts";
-
 // How long a notice that something went well stays, in milliseconds.
 constexpr std::uint64_t kNoticeTime = 8000;
 constexpr const char* kNoController =
@@ -28,15 +25,22 @@ constexpr const char* kNoController =
 } // namespace
 
 LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
-                                 std::vector<std::string> releaseNotes, std::string quote,
-                                 Actions actions)
-    : settingsPath_(std::move(settingsPath)), icons_(icons),
-      settings_(settings::describeSettings()), actions_(std::move(actions)),
-      quote_(std::move(quote)), notes_(std::move(releaseNotes)) {
+                                 std::string quote, Actions actions)
+    : settingsPath_(std::move(settingsPath)), presets_(settingsPath_), icons_(icons),
+      actions_(std::move(actions)), quote_(std::move(quote)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
     saved_ = values_;
-    fillRows();
+    lookForFiles();
     fillControls();
+    fillPresets();
+}
+
+void LauncherScreens::lookForFiles() {
+    settings_ = settings::describeSettings(settings::findPlayersFiles(settingsPath_.parent_path()));
+    fillRows();
+    if (model_) {
+        model_.DirtyVariable("rows");
+    }
 }
 
 bool LauncherScreens::isCell(const std::string& name) {
@@ -69,6 +73,14 @@ void LauncherScreens::fillControls() {
         row.button = input::buttonLabel(profile, values_.controller()[control.control]);
         row.key = input::inputLabel(settings::Device::kKeyboard, values_.keyboard[control.control]);
         controls_.push_back(row);
+    }
+}
+
+void LauncherScreens::fillPresets() {
+    presetRows_.clear();
+    for (int preset = 0; preset < settings::kPresetCount; ++preset) {
+        presetRows_.push_back({settings::presetName(preset), presets_.stateOf(preset, values_),
+                               !presets_[preset], preset == replacing_, preset == deleting_});
     }
 }
 
@@ -107,6 +119,14 @@ bool LauncherScreens::connect(Rml::Context& context) {
         control.RegisterMember("button", &ControlRow::button);
     }
     constructor.RegisterArray<std::vector<ControlRow>>();
+    if (Rml::StructHandle<PresetRow> preset = constructor.RegisterStruct<PresetRow>()) {
+        preset.RegisterMember("name", &PresetRow::name);
+        preset.RegisterMember("state", &PresetRow::state);
+        preset.RegisterMember("empty", &PresetRow::empty);
+        preset.RegisterMember("replacing", &PresetRow::replacing);
+        preset.RegisterMember("deleting", &PresetRow::deleting);
+    }
+    constructor.RegisterArray<std::vector<PresetRow>>();
     if (Rml::StructHandle<SiteLink> link = constructor.RegisterStruct<SiteLink>()) {
         link.RegisterMember("name", &SiteLink::name);
         link.RegisterMember("icon", &SiteLink::icon);
@@ -132,22 +152,19 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.Bind("tab", &tab_);
     constructor.Bind("rows", &rows_);
     constructor.Bind("controls", &controls_);
+    constructor.Bind("presets", &presetRows_);
     constructor.Bind("profile", &profile_);
     constructor.Bind("waiting", &waitingCell_);
     constructor.Bind("seconds_left", &secondsLeft_);
     constructor.Bind("note", &note_);
     constructor.Bind("notices", &notices_);
     constructor.Bind("quote", &quote_);
-    constructor.Bind("notes", &notes_);
     constructor.Bind("play_label", &playLabel_);
     constructor.Bind("game_ready", &installation_.ready);
     constructor.Bind("disk_working", &installation_.working);
     constructor.Bind("disk_percent", &installation_.percent);
     constructor.Bind("disk_message", &installation_.message);
     constructor.Bind("disk_button", &installation_.button);
-    constructor.Bind("textures_working", &textureImport_.working);
-    constructor.Bind("textures_percent", &textureImport_.percent);
-    constructor.Bind("textures_message", &textureImport_.message);
     constructor.Bind("update_text", &updateText_);
     constructor.Bind("update_button", &updateButton_);
     constructor.Bind("links", &siteLinks_);
@@ -231,6 +248,24 @@ bool LauncherScreens::connect(Rml::Context& context) {
             }
         });
     constructor.BindEventCallback(
+        "load_preset", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
+            if (!values.empty()) {
+                loadPreset(values[0].Get<int>());
+            }
+        });
+    constructor.BindEventCallback(
+        "save_preset", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
+            if (!values.empty()) {
+                savePreset(values[0].Get<int>());
+            }
+        });
+    constructor.BindEventCallback(
+        "delete_preset", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
+            if (!values.empty()) {
+                deletePreset(values[0].Get<int>());
+            }
+        });
+    constructor.BindEventCallback(
         "save", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { save(); });
     constructor.BindEventCallback(
         "play", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { play(); });
@@ -238,16 +273,6 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.BindEventCallback("choose_disk",
                                   [this](Rml::DataModelHandle, Rml::Event&,
                                          const Rml::VariantList&) { actions_.chooseDisk(); });
-
-    constructor.BindEventCallback(
-        "choose_textures", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            actions_.chooseTexturePack();
-        });
-
-    constructor.BindEventCallback(
-        "open_texture_site", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            actions_.openAddress(kTexturePackSite);
-        });
 
     constructor.BindEventCallback("update", [this](Rml::DataModelHandle, Rml::Event&,
                                                    const Rml::VariantList&) { pressUpdate(); });
@@ -344,6 +369,7 @@ void LauncherScreens::showPage(const std::string& page) {
     }
     page_ = page;
     note_.clear();
+    stopAsking();
     if (!focus_.empty()) {
         focus_ = page_ == "home" ? "play" : "tabs";
     }
@@ -364,14 +390,6 @@ void LauncherScreens::showInstallation(const Installation& installation) {
     if (readyChanged) {
         fillRows(); // The Misc tab's settings come and go with the game.
     }
-    model_.DirtyAllVariables();
-}
-
-void LauncherScreens::showTextureImport(const TextureImport& textures) {
-    if (textures == textureImport_) {
-        return;
-    }
-    textureImport_ = textures;
     model_.DirtyAllVariables();
 }
 
@@ -441,8 +459,11 @@ void LauncherScreens::chooseTab(const std::string& tab) {
     tab_ = tab;
     tabChanged_ = true;
     note_.clear();
-    fillRows();
+    lookForFiles();
     fillControls(); // The disk may have been imported since: it has the icons.
+    replacing_ = -1;
+    deleting_ = -1;
+    fillPresets();
     model_.DirtyAllVariables();
 }
 
@@ -450,7 +471,11 @@ void LauncherScreens::showChanges() {
     unsaved_ = !(values_ == saved_);
     fillRows();
     fillControls();
+    replacing_ = -1;
+    deleting_ = -1;
+    fillPresets();
     model_.DirtyVariable("rows");
+    model_.DirtyVariable("presets");
     model_.DirtyVariable("controls");
     model_.DirtyVariable("profile");
     model_.DirtyVariable("unsaved");
@@ -476,6 +501,80 @@ void LauncherScreens::useDefaults() {
 
 void LauncherScreens::changeProfile(int step) {
     values_.controllerProfile = settings::profileAfter(values_.controllerProfile, step);
+    showChanges();
+}
+
+void LauncherScreens::loadPreset(int preset) {
+    if (preset < 0 || preset >= settings::kPresetCount || !presets_[preset]) {
+        return;
+    }
+    values_ = *presets_[preset];
+    showChanges();
+    showDone(settings::presetName(preset) + " loaded." +
+             (unsaved_ ? " Save or Start Game keeps it." : ""));
+}
+
+void LauncherScreens::savePreset(int preset) {
+    if (preset < 0 || preset >= settings::kPresetCount) {
+        return;
+    }
+    if (preset != replacing_ && presets_.wouldReplace(preset, values_)) {
+        askToReplace(preset);
+        return;
+    }
+    if (presets_.save(preset, values_)) {
+        showDone(settings::presetName(preset) + " saved.");
+    } else {
+        setStatus("Could not save the preset to " + presets_.pathOf(preset).string());
+    }
+    stopAsking();
+}
+
+void LauncherScreens::deletePreset(int preset) {
+    if (preset < 0 || preset >= settings::kPresetCount || !presets_[preset]) {
+        return;
+    }
+    if (preset != deleting_) {
+        askToDelete(preset);
+        return;
+    }
+    if (presets_.remove(preset)) {
+        showDone(settings::presetName(preset) + " deleted.");
+    } else {
+        setStatus("Could not delete " + presets_.pathOf(preset).string());
+    }
+    stopAsking();
+}
+
+void LauncherScreens::askToReplace(int preset) {
+    replacing_ = preset;
+    deleting_ = -1;
+    showPresets();
+}
+
+void LauncherScreens::askToDelete(int preset) {
+    deleting_ = preset;
+    replacing_ = -1;
+    showPresets();
+}
+
+void LauncherScreens::stopAsking() {
+    replacing_ = -1;
+    deleting_ = -1;
+    showPresets();
+}
+
+void LauncherScreens::showPresets() {
+    fillPresets();
+    model_.DirtyVariable("presets");
+}
+
+void LauncherScreens::gameClosed() {
+    presets_.readAgain();
+    saved_ = settings::readGameSettings(settingsPath_).settings;
+    if (!unsaved_) {
+        values_ = saved_;
+    }
     showChanges();
 }
 
@@ -584,7 +683,14 @@ void LauncherScreens::choose(int rowIndex, int choiceIndex) {
         !setting.canBeChanged(values_)) {
         return;
     }
-    setting.write(values_, setting.choices[static_cast<std::size_t>(choiceIndex)].value);
+
+    // A row can say so of the value it already shows. That is not a choice of the player's:
+    // a title picture that is shown because it is the only one stays not chosen.
+    const std::string& value = setting.choices[static_cast<std::size_t>(choiceIndex)].value;
+    if (setting.read(values_) == value) {
+        return;
+    }
+    setting.write(values_, value);
     showChanges();
 }
 
@@ -606,14 +712,9 @@ void LauncherScreens::play() {
     setStatus(problem.empty() ? "Starting the game..." : problem);
 }
 
-// From the What's New box: on the web, or else the Release Notes tab.
+// From the What's New box. Without an address it has no button for this.
 void LauncherScreens::openFullNotes() {
-    if (!whatsNew_.notesAddress.empty()) {
-        actions_.openAddress(whatsNew_.notesAddress);
-        return;
-    }
-    showPage("settings");
-    chooseTab("notes");
+    actions_.openAddress(whatsNew_.notesAddress);
 }
 
 void LauncherScreens::pointAt(int rowIndex) {
@@ -638,7 +739,9 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
             for (std::size_t i = 0; i < whatsNew_.sections.size(); ++i) {
                 lines.push_back({"news" + std::to_string(i)}); // To scroll through them.
             }
-            lines.push_back({"full-notes"});
+            if (!whatsNew_.notesAddress.empty()) {
+                lines.push_back({"full-notes"});
+            }
         }
         lines.push_back({"play", "quit"});
         if (!updateButton_.empty()) {
@@ -660,19 +763,13 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
         }
     }
 
-    if (tab_ == "graphics" && installation_.ready) {
-        if (textureImport_.working) {
-            lines.push_back({"texture-site"});
-        } else {
-            lines.push_back({"textures", "texture-site"});
-        }
-    }
     if (tab_ == "misc" && !installation_.working) {
         lines.push_back({"disk"});
     }
-    if (tab_ == "notes") {
-        for (std::size_t i = 0; i < notes_.size(); ++i) {
-            lines.push_back({"note" + std::to_string(i)}); // To scroll through them.
+    if (tab_ == "presets") {
+        for (std::size_t i = 0; i < presetRows_.size(); ++i) {
+            lines.push_back({"load" + std::to_string(i), "store" + std::to_string(i),
+                             "delete" + std::to_string(i)});
         }
         lines.push_back({"save", "play"});
     } else {
@@ -683,6 +780,9 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
 }
 
 void LauncherScreens::setFocus(const std::string& name) {
+    if (name != focus_) {
+        stopAsking();
+    }
     focus_ = name;
     if (name.rfind("row", 0) == 0) {
         pointAt(std::stoi(name.substr(3)));
@@ -731,7 +831,6 @@ void LauncherScreens::press(Move move) {
     for (const settings::Tab& tab : settings::kTabs) {
         tabs.emplace_back(tab.name);
     }
-    tabs.emplace_back("notes");
     auto nextTab = [&](int step) {
         const auto found = std::find(tabs.begin(), tabs.end(), tab_);
         const int index = found == tabs.end() ? 0 : static_cast<int>(found - tabs.begin());
@@ -807,14 +906,16 @@ void LauncherScreens::pressFocused() {
         pressRow(std::stoi(focus_.substr(3)));
     } else if (focus_ == "disk") {
         actions_.chooseDisk();
-    } else if (focus_ == "textures") {
-        actions_.chooseTexturePack();
-    } else if (focus_ == "texture-site") {
-        actions_.openAddress(kTexturePackSite);
     } else if (focus_ == "profile") {
         changeProfile(1);
     } else if (isCell(focus_)) {
         startCapture(focus_);
+    } else if (focus_.rfind("load", 0) == 0) {
+        loadPreset(std::stoi(focus_.substr(4)));
+    } else if (focus_.rfind("store", 0) == 0) {
+        savePreset(std::stoi(focus_.substr(5)));
+    } else if (focus_.rfind("delete", 0) == 0) {
+        deletePreset(std::stoi(focus_.substr(6)));
     } else if (focus_ == "defaults") {
         useDefaults();
     } else if (focus_ == "save") {

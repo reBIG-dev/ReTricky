@@ -14,6 +14,7 @@
 #include "retricky/input/button_icons.h"
 #include "retricky/settings/controls.h"
 #include "retricky/settings/game_settings.h"
+#include "retricky/settings/presets.h"
 #include "retricky/settings/setting_list.h"
 
 #include <RmlUi/Core/Context.h>
@@ -32,11 +33,10 @@ class LauncherScreens {
     struct Actions {
         // Starts the game. Returns "" if it started, otherwise why not.
         std::function<std::string()> play;
-        std::function<void()> quit;              // Close the launcher.
-        std::function<void()> chooseDisk;        // The button of the disk part of the Misc tab.
-        std::function<void()> chooseTexturePack; // The same of the textures part.
-        std::function<void()> update;            // Install the newer release.
-        std::function<void()> restart;           // Open the launcher again, updated.
+        std::function<void()> quit;       // Close the launcher.
+        std::function<void()> chooseDisk; // The button of the disk part of the Misc tab.
+        std::function<void()> update;     // Install the newer release.
+        std::function<void()> restart;    // Open the launcher again, updated.
         // Opens a web address in the player's browser.
         std::function<void(const std::string&)> openAddress;
     };
@@ -46,10 +46,9 @@ class LauncherScreens {
 
     // settingsPath: the game's settings file, read now and written by Save.
     // icons: the pictures of the buttons on the Controls tab.
-    // releaseNotes: lines for the Release Notes tab.
     // quote: shown above Play, or "".
     LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
-                    std::vector<std::string> releaseNotes, std::string quote, Actions actions);
+                    std::string quote, Actions actions);
 
     // The site buttons in the top bar. Call before connect.
     void setSiteLinks(std::vector<SiteLink> links);
@@ -94,19 +93,17 @@ class LauncherScreens {
     // leads to the disk part of the Misc tab.
     void showInstallation(const Installation& installation);
 
-    // How far the HD textures are imported, for the textures part of the Graphics tab.
-    struct TextureImport {
-        bool working = false; // Being imported now, this far:
-        int percent = 0;
-        std::string message;
-
-        bool operator==(const TextureImport&) const = default;
-    };
-    void showTextureImport(const TextureImport& textures);
+    // Looks again which texture packs and pictures of the player's there are to choose
+    // from. Call when the player comes back to the window.
+    void lookForFiles();
 
     // Shows a line about an update ("" hides it), with a button: "Update",
     // "Try again", "Restart" or "" for none.
     void showUpdate(const std::string& text, const std::string& button);
+
+    // The game closed: reads the settings and presets again, as its own menu
+    // (F1) can save them too.
+    void gameClosed();
 
     // Whether settings were changed and not saved yet.
     bool hasUnsavedSettings() const {
@@ -156,6 +153,14 @@ class LauncherScreens {
         std::string key;  // The texts shown for what is pressed.
         std::string button;
     };
+    // One line of the Presets tab.
+    struct PresetRow {
+        std::string name;
+        std::string state; // Such as "Empty".
+        bool empty = true;
+        bool replacing = false; // Save was pressed once: again replaces the preset.
+        bool deleting = false;  // The same for Delete.
+    };
     // One message at the bottom right.
     struct Notice {
         std::string text;
@@ -179,6 +184,18 @@ class LauncherScreens {
     void showWaiting(const std::string& cell);
     void useDefaults();
     void changeProfile(int step);
+    void fillPresets();
+    // Shows the preset's settings. Like any change, they are not saved yet.
+    void loadPreset(int preset);
+    // Keeps the settings as shown. Asks first if that would lose the old ones.
+    void savePreset(int preset);
+    // Empties the preset. Always asks first.
+    void deletePreset(int preset);
+    // Makes the preset's Save or Delete button ask for a second press.
+    void askToReplace(int preset);
+    void askToDelete(int preset);
+    void stopAsking();
+    void showPresets();
 
     // The settings on the chosen tab, in order.
     std::vector<const Setting*> settingsOnTab() const;
@@ -204,6 +221,9 @@ class LauncherScreens {
     std::filesystem::path settingsPath_;
     settings::GameSettings values_; // As shown; written to the file by Save.
     settings::GameSettings saved_;  // As in the file.
+    settings::Presets presets_;
+    int replacing_ = -1; // The preset that Save asks about, or -1.
+    int deleting_ = -1;  // The same for Delete.
     input::ButtonIcons& icons_;
     std::vector<Setting> settings_;
     Actions actions_;
@@ -214,6 +234,7 @@ class LauncherScreens {
     std::string tab_ = "display";
     std::vector<Row> rows_;
     std::vector<ControlRow> controls_;
+    std::vector<PresetRow> presetRows_;
     std::string profile_; // The controller profile's name.
     input::BindingCapture capture_;
     std::string waitingCell_; // The cell a key or button is waited for, or "".
@@ -227,9 +248,7 @@ class LauncherScreens {
     std::uint64_t upToDateUntil_ = 0;
     std::vector<Notice> notices_;
     std::string quote_;
-    std::vector<std::string> notes_;
     Installation installation_;
-    TextureImport textureImport_;
     std::string playLabel_;
     std::string updateText_;
     std::string updateButton_;

@@ -8,21 +8,26 @@ namespace retricky::launcher {
 namespace {
 
 // In small letters everywhere, as Linux tells "UI" from "ui".
-constexpr const char* kFolders[] = {"maps", "skins", "boards", "music", "ui/title"};
+constexpr const char* kFolders[] = {"texturepacks", "maps", "skins", "boards", "music", "ui/title"};
 
 constexpr const char* kReadme =
     R"(ReTricky mods
 
-ui/title   Your own title screen: put a picture here named titlescreen.png.
-           A picture in the shape of your screen fills it, such as 1920 x 1080
-           on a 16:9 screen. "Title screen artwork" must be on in the settings.
+texturepacks   HD texture packs. Unzip a pack and put its folder in here, such as
+               texturepacks/Bl4ckH4nd. Then choose it in the settings, under
+               Graphics, Texture Pack. You can have several and switch between them.
+
+ui/title       Your own title screen: put a PNG picture here, such as
+               titlescreen.png. A picture in the shape of your screen fills it,
+               such as 1920 x 1080 on a 16:9 screen. If there are several, choose
+               one under Graphics, Title Screen Artwork.
 
 These are for later versions of ReTricky, which does not read them yet:
 
-maps       Maps
-skins      Outfits for the riders
-boards     Boards
-music      Music
+maps           Maps
+skins          Outfits for the riders
+boards         Boards
+music          Music
 
 Updates of ReTricky leave your mods alone.
 )";

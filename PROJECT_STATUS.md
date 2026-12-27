@@ -132,14 +132,15 @@ and kernel imports. Nothing known is missing for 1.3.
 - The launcher runs it after importing the disc.
 - `pack-release.bat` packs the zip ([docs/building/releases.md](docs/building/releases.md)).
 
-**Still missing:** a test on a Windows PC without developer tools.
+**Still missing:** a test on a Windows PC that never had developer tools.
 
 **Tested**
 
 - Linux, 2026-12-24: the whole script, run on the real game, took 4.5 minutes on 4 cores,
   and a race ran with the result.
 - The packed Windows tools ran under Wine on a small test program, in a folder with an
-  accent in its name. Not yet on Windows.
+  accent in its name.
+- Installed from the release zip and played on Windows by the user (reported 2026-12-27).
 
 ## Runtime
 
@@ -401,8 +402,9 @@ pressing Start or A skips the intro videos. Real gamepads have not been tried on
 
 **What works**
 
-- With `display.hd_hud` (on by default; launcher and F1 menu), the player's own pictures and
-  letters in `user-data/pictures` are shown in the menus and the race HUD in place of the game's
+- With `display.menus` and `display.hd_text` (both on by default; Menus and Text in the launcher
+  and F1 menu), the player's own pictures and letters in `user-data/pictures` are shown in the
+  menus and the race HUD in place of the game's
   ([docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)).
 - ReTricky's own versions of the three letter sheets (`assets/letters`) are built in, and shown
   where the player has none.
@@ -415,20 +417,22 @@ its own; other art in the 3D world stays as it is.
 
 ### HD textures
 
-Bl4ckH4nd's PS2 pack. The pack itself is not part of ReTricky.
+Texture packs, such as Bl4ckH4nd's for the PS2. No pack is part of ReTricky.
 
 **What works**
 
-- The launcher's Graphics tab imports the player's own copy of the pack (`textures/`,
-  [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)).
-- `display.hd_textures` (on by default; launcher and F1 menu) shows it. 1,863 of the game's
-  textures are covered.
+- Packs are read from folders in `mods/texturepacks`, without importing them (`textures/`,
+  [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)). Players can make their own.
+- `display.texture_pack` (Texture Pack in the launcher and F1 menu) chooses one. Bl4ckH4nd's
+  covers 1,863 of the game's textures.
 
 **Still missing:** a test on a real graphics card.
 
-**Tested:** unit test, and the whole pack imported on a Linux VM. Menus, riders, the Trick Book and
-a Garibaldi race were looked at in a Linux container (software Vulkan), 2026-12-24. Not yet on
-Windows.
+**Tested:** unit tests, with small packs made for them, 2026-12-27. The whole of Bl4ckH4nd's pack
+was last looked at when it was still imported: menus, riders, the Trick Book and a Garibaldi race in
+a Linux container (software Vulkan), 2026-12-24. On Windows, 2026-12-27, all 1,863 of its textures
+were found in the folder, and each of the 94 that were tried could be read. Not yet seen in the game
+from the folder.
 
 ## Settings and launcher
 
@@ -444,11 +448,12 @@ The settings file is `user-data/game.toml`
   launcher edits it.
 - **Picture:** screen shape, HUD shape, TV-style menus, sun glare, screen-edge pieces, sharper
   textures and draw distance.
-- **Cheats:** unlock everything, full and broken stats, and always TRICKY
+- **Cheats:** unlock everything, full and broken stats, always TRICKY and always boost
   ([docs/game/cheats.md](docs/game/cheats.md)).
 - **Other:** skip the intro videos, and show the frame rate.
-- The launcher and the F1 menu sort them into the same tabs: Display, Graphics, Gameplay, Controls
-  and Misc, where buttons open the folders with screenshots, saved games and logs
+- The launcher and the F1 menu sort them into the same tabs: Display, Graphics, Gameplay,
+  Controls, Misc, where buttons open the folders with screenshots, saved games and logs, and
+  Presets, which keeps three sets of all the settings to switch between
   ([docs/game/settings-menu.md](docs/game/settings-menu.md)).
 - Command-line options win over the file. Unknown settings and wrong values are logged with their
   line number and ignored.
@@ -477,7 +482,7 @@ FreeType on SDL3's 2D renderer.
   icons.
 - The home screen, with the What's New box (from `launcher/whats-new.txt`), Start Game and Quit.
 - The settings screen, on a dark see-through card over the background, with sliders, a Save button
-  and a Controls tab for keys and controller. Its last tab is Release Notes.
+  and a Controls tab for keys and controller. Its last tab is Presets.
 - Notices at the bottom right, and the snowflake icon.
 
 **What works: starting and installing**

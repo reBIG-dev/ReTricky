@@ -22,11 +22,13 @@ namespace own_pictures {
 void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& players,
                 const std::filesystem::path& included);
 
+// Which are shown: pictures, letters or both. Can be changed at any time.
+void setShown(bool pictures, bool letters);
+
 // The picture to show for one of the game's, known by the hash of its
-// contents, or null if there is none or it is still being read. Reads files on
-// a thread of its own and looks for changes about once a second, so a file that
-// is saved again shows a moment later. Call for each menu and HUD draw, always
-// from the thread that draws.
+// contents, or null if there is none, it is still being read, or its kind is not shown. Reads files
+// on a thread of its own and looks for changes about once a second, so a file that is saved again
+// shows a moment later. Call for each menu and HUD draw, always from the thread that draws.
 std::shared_ptr<const game_window::TextureImage> replacementFor(std::uint64_t contentHash);
 
 // Reads a picture file and adds its smaller mip levels. smallestWidth is where

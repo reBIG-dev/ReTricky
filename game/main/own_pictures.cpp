@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cstddef>
@@ -35,6 +36,7 @@ using PicturePointer = std::shared_ptr<const TextureImage>;
 constexpr int kLargestPicture = 8192;
 
 constexpr const char* kOriginals = "originals";
+constexpr const char* kLetters = "letters/"; // How the names of the letters start.
 constexpr auto kTimeBetweenLooks = std::chrono::seconds(1);
 
 // When the pictures read take more memory than this, those not drawn lately
@@ -141,10 +143,14 @@ struct FileVersion {
     std::filesystem::path path;
     std::filesystem::file_time_type saved;
     std::uint32_t originalWidth = 0; // Of the game's picture it stands for.
+    bool letters = false;
 
     bool operator==(const FileVersion&) const = default;
 };
 using FilesByHash = std::unordered_map<std::uint64_t, FileVersion>;
+
+std::atomic<bool> picturesShown = false;
+std::atomic<bool> lettersShown = false;
 
 // Set once, before the game starts.
 std::filesystem::path gameDataFolder;
@@ -188,13 +194,14 @@ class Finder {
             std::filesystem::path name = path.lexically_relative(folder);
             name.replace_extension();
             const std::u8string text = name.generic_u8string();
-            const std::optional<Original> original =
-                originalNamed(lowerCase(std::string(text.begin(), text.end())));
+            const std::string originalName = lowerCase(std::string(text.begin(), text.end()));
+            const std::optional<Original> original = originalNamed(originalName);
             std::error_code gone;
 
             const auto saved = std::filesystem::last_write_time(path, gone);
             if (original && !gone) {
-                found[original->contentHash] = {path, saved, original->width};
+                found[original->contentHash] = {path, saved, original->width,
+                                                originalName.starts_with(kLetters)};
             }
         }
     }
@@ -336,7 +343,16 @@ std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_
     return image;
 }
 
+void setShown(bool pictures, bool letters) {
+    picturesShown = pictures;
+    lettersShown = letters;
+}
+
 PicturePointer replacementFor(std::uint64_t contentHash) {
+    if (!picturesShown && !lettersShown) {
+        return nullptr;
+    }
+
     const Clock::time_point now = Clock::now();
     if (now >= nextLook) {
         nextLook = now + kTimeBetweenLooks;
@@ -347,6 +363,10 @@ PicturePointer replacementFor(std::uint64_t contentHash) {
     const auto file = files.find(contentHash);
     if (file == files.end()) {
         drawn.erase(contentHash);
+        return nullptr;
+    }
+
+    if (!(file->second.letters ? lettersShown : picturesShown)) {
         return nullptr;
     }
 

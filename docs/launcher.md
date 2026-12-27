@@ -10,11 +10,22 @@ settings; Save writes them to the settings file,
 before starting the game. The launcher hides until the game closes.
 
 The settings screen has the tabs of the game's own settings menu, Display, Graphics,
-Gameplay, Controls and Misc (docs/game/settings-menu.md says what is on each), and Release
-Notes (the latest changes). The HD textures are imported on Graphics and the disk on Misc.
+Gameplay, Controls, Misc and Presets (docs/game/settings-menu.md says what is on each).
+The disk is imported on Misc. The texture packs and title pictures to choose from on Graphics
+are looked for when a tab is opened and when the player comes back to the window.
 Number settings are sliders. Defaults on the
 Controls tab puts back the controls only; on the other tabs it puts back
 everything else.
+
+The Presets tab keeps up to three sets of all the settings, controls too, such as one
+for each screen or controller. Save on a row keeps the settings as they are shown;
+if that would replace other settings, it asks "Replace?" and wants a second press.
+Load shows the preset's settings, and like any other change they are saved by Save or
+Start Game. Delete empties the preset; it asks "Delete?" and wants a second press too. The
+game's own menu has the same presets.
+
+When the game closes, the launcher reads the settings and presets again, as they may
+have been saved in the game.
 
 ## Keys and controllers
 
@@ -101,8 +112,7 @@ retricky.exe            the game
 launcher\               the launcher's screens, icons and backgrounds, the ReTricky logo, links.txt and whats-new.txt
 game-data\              the files from your disc
 mods\                   the player's own mods (docs/game/mods.md)
-user-data\              saves, game.toml, and the theme folder
-release-notes.txt       shown on the Release Notes tab (latest changes)
+user-data\              saves, game.toml, the presets and the theme folder
 licences\               licences of the libraries the launcher is built with
 installer\              releases only: what builds the game's code from the disc
 game-code.dll           releases only: that code, once it is built
@@ -132,14 +142,6 @@ A developer build has no `installer` folder and skips this, as its code is in
 
 Once the game is installed the home screen shows Start Game, and the Misc tab
 its settings.
-
-## Importing HD textures
-
-Under **Texture Pack**, the Graphics tab imports the HD texture pack by Bl4ckH4nd from
-the folder the player unpacked it to, into `user-data\textures\bl4ckh4nd`, in the
-background with a progress bar. A stopped import leaves an earlier one as it was.
-A second button opens the maker's page: the pack does not come with ReTricky. See
-docs/graphics/hd-textures.md.
 
 ## Updates
 
@@ -201,8 +203,8 @@ The box on the home screen comes from `launcher\whats-new.txt` (its source is
 `launcher/ui/whats-new.txt`): a title, a line under it such as a date, and
 points written for players, sorted under headings. Its frame and headings take
 their colours from the background, as the top bar does. The file says how. Change it for each release. "Full
-release notes" opens the Release Notes tab, or a web page if the file has a `Notes`
-line. Without the file or a title, the box is left out.
+release notes on GitHub" opens the web page in the file's `Notes` line, and is left out
+without one. Without the file or a title, the box is left out.
 
 ## Site buttons
 
@@ -281,7 +283,6 @@ holds the name and version shown in the file's Properties) and
   settings menu in the game (docs/game/settings-menu.md) shows the same list.
 - `launcher/game_starter.cpp`: starts the game and notices when it closes.
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
-- `launcher/texture_importer.cpp`: imports the HD texture pack.
 - `launcher/game_builder.cpp`: builds the game's code from it, in a release.
 - `launcher/updater.cpp`: finds, downloads and installs updates, with
   `launcher/release_info.cpp` (versions and GitHub's answer) and

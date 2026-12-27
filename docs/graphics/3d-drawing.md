@@ -1397,19 +1397,25 @@ of the lounge, seen from slightly above, which slide apart when the game
 starts. That is why its sides lean. A 4:3 screen never showed past the doors,
 so on wide screens there is only black beside and above them.
 
-game/main/title_filler.cpp paints artwork for that space (`display.title_filler`,
-`--no-title-filler`; never at 4:3). It is worked out while the game runs, once,
-on several threads, so ReTricky ships no picture. The large SSX letters and the
-colours next to the picture are read from the player's own title picture.
+game/main/title_filler.cpp fills that space with a plain colour (`display.title_artwork`,
+`--title-artwork`; never at 4:3). It is worked out while the game runs, once,
+on several threads, so ReTricky ships no picture.
 
-The painting takes a few seconds, so it starts with the game: the picture is read
+Next to the title picture it has the average colour of the picture's own side, left
+and right. Further out that turns slowly into one orange, `kPlainColour`. The
+picture's edges fade into it, and its bottom fades to black like the picture's.
+
+A vignette darkens the edges of the screen, most of all the corners. It is an oval in
+the screen's shape (`vignette` in title_filler.cpp), and also covers the title picture
+where that comes near an edge.
+
+The painting takes about a second, so it starts with the game: the picture is read
 straight from data/models/ssxfe.big (game/main/game_archive.cpp) instead of
 waiting for the game to draw it. If it is not found there, the artwork is painted
 once the title screen shows, and fades in.
 
 A wide field of view makes the doors smaller, so more is painted around them, by
-the screen's shape and `display.field_of_view` (`Layout` in title_filler.cpp). The
-paintings grow with the space and stay near the edges of the screen.
+the screen's shape and `display.field_of_view` (`Layout` in title_filler.cpp).
 
 Each door is two panels of two triangles, known by the hash of their textures.
 When one is drawn, its program is also run on the processor for its corners,

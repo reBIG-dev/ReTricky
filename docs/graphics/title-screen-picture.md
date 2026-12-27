@@ -3,15 +3,23 @@
 The first screen can show a picture of your own instead of the game's: the logo and
 riders in the middle and the sides of a wide screen, all in one PNG file.
 
-Save it as `mods\ui\title\titlescreen.png`, beside `retricky.exe`, and start the game with
-**Title screen artwork** on (in the launcher, or F1 in the game). The launcher makes the
-folder the first time it opens.
+Save it as `mods\ui\title\titlescreen.png`, beside `retricky.exe`, and start the game. The
+launcher makes the folder the first time it opens.
+
+The row **Title Screen Artwork** (on the Graphics tab in the launcher, or F1 in the game) offers
+
+- **Off:** the title screen as on the Xbox,
+- **ReTricky:** the game's own picture, blended into a plain colour on wide screens,
+- every PNG file in that folder, by its name, so you can have several and switch.
+
+Until you choose, your own picture is shown if there is one, `titlescreen.png` before others,
+and ReTricky's artwork if there is none.
 
 A picture in the shape of your screen, such as 1920 x 1080 for 16:9, fills the screen; a little
 is cut off at its edges. On a wider screen than the picture it is black at the sides.
 
 If you save the file again while the title screen shows, the new picture appears after a
-moment. Switch the setting off, or take the file away, for the game's own picture.
+moment. Choose Off or ReTricky, or take the file away, for the game's own picture.
 
 ## One picture for every screen shape
 

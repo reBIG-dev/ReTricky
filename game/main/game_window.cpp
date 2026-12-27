@@ -618,7 +618,6 @@ std::atomic<bool> firstPersonView = false;
 std::atomic<bool> shadowsSoftened = false;
 std::atomic<bool> edgesSmoothed = true;
 std::atomic<bool> snowSmoothed = false;
-std::atomic<bool> hdHudOn = false;
 std::atomic<bool> hdTexturesOn = false;
 std::atomic<bool> hdTexturesSupported = false;
 std::atomic<int> shadowSoftnessPercent = 50;
@@ -723,14 +722,6 @@ void setSmoothSnow(bool smooth) {
 
 bool smoothSnow() {
     return snowSmoothed;
-}
-
-void setHdHud(bool on) {
-    hdHudOn = on;
-}
-
-bool hdHud() {
-    return hdHudOn;
 }
 
 void setHdTextures(bool on) {

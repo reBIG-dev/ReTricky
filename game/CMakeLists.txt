@@ -53,6 +53,7 @@ retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/smaa_textures.h"
     "${PROJECT_SOURCE_DIR}/third_party/smaa/smaa_search.bin")
 
 add_executable(retricky
+    main/always_boost.cpp
     main/always_tricky.cpp
     main/benchmark.cpp
     main/button_prompts.cpp

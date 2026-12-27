@@ -12,8 +12,8 @@ drawing to edit; the PNG is made from it.
 
 ## Using them
 
-The game shows these by itself while **HD HUD and menus** is on (in the launcher, or F1 in
-the game), as it is from the start. Switch it off for the game's own letters.
+The game shows these by itself while **Text** is on ReTricky (on the Graphics tab in the
+launcher, or F1 in the game), as it is from the start. Choose Off for the game's own letters.
 
 `build-game.bat` copies the PNGs to `dist\pictures\letters`, and `pack-release.bat` puts them
 in the release. To use other letters, do not change those copies: put yours in

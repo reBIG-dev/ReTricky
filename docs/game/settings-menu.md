@@ -5,11 +5,12 @@ tabs:
 
 | Tab | What is on it |
 |-----|---------------|
-| Display | The window, the screen's shape and frame rate, the menus and the race HUD |
-| Graphics | How the world and its pictures are drawn, snow and weather too |
-| Gameplay | The title screen artwork and the cheats |
+| Display | Window Settings: the window, the screen's shape and the frame rate. HUD Settings: the race HUD. Other: the cinematic black bars |
+| Graphics | Performance, Texture Replacement (menus, text, texture pack and title screen), Visuals/Environment (sun, snow and weather), and Other: sharper textures and soft shadows |
+| Gameplay | The cheats |
 | Controls | The button that goes back in the menus, and every key and button |
 | Misc | Discord (not ready yet), the intro videos, the frame rate, and buttons that open the folders with screenshots, saved games and logs |
+| Presets | Three sets of all the settings, to save, load and delete |
 
 Saved games opens `user-data/harddisk/partition1/UDATA/45410004`, where the game keeps
 its saves, each in a folder of its own. The other folders in `harddisk` stand for the
@@ -35,7 +36,7 @@ everything has been let go of.
 
 The mouse works too: click a tab or a setting's arrows, or turn the wheel. Changes
 that are not saved last until the game closes. A setting that does nothing
-with the others as they are, such as Shadow softness without Soft shadows, is
+with the others as they are, such as Shadow Softness without Soft Shadows, is
 greyed out.
 
 ## The Controls tab
@@ -49,16 +50,35 @@ another control used it, the two swap. Delete, or X on the controller, leaves
 the control without one. Enter saves, Backspace goes back to what was saved. A
 change works as soon as the menu is closed.
 
+## The Presets tab
+
+A preset holds every setting of every tab, the controls too. There are three, for example
+one for each screen or controller. Up and down choose a preset, left and right its Load,
+Save or Delete button, and Space or A presses it. The word beside the name says whether the
+preset is empty, saved or in use (the same as the settings now).
+
+- **Save** keeps the settings as they are now. On a preset with other settings it asks
+  "Replace?"; press again to replace them.
+- **Load** changes the game to the preset's settings at once. Like any change in the menu
+  that lasts until the game closes, unless Enter saves it; Backspace goes back to what was
+  saved.
+- **Delete** empties the preset. It asks "Delete?"; press again to delete it. The settings in
+  use stay as they are.
+
+The presets are `user-data/presets/preset-1.toml` to `preset-3.toml`, written like
+`game.toml`, so one can be copied to another PC. The code that reads and writes them is
+`settings/src/presets.cpp`, shared with the launcher.
+
 ## The frame rate
 
-With "Show frame rate" on the Misc tab, the top left corner of the window shows how many
+With "Show Frame Rate" on the Misc tab, the top left corner of the window shows how many
 different pictures were shown in the last half second, as a number a second
 (`game/main/frame_counter.h`). While the menu is open the number is at its bottom right
 instead. Screenshots leave it out.
 
 ## The intro videos
 
-"Skip intro videos" on the Misc tab goes past EA BIG and the intro when the game starts
+"Skip Intro Videos" on the Misc tab goes past EA BIG and the intro when the game starts
 (`game/main/intro_videos.cpp`).
 
 The game keeps why it shows its menus at `0x001DF3F4`: 1 when it has just started, 2 when the
@@ -78,6 +98,8 @@ choices of a setting are easy to tell apart.
 
 - `settings/src/setting_list.cpp`: the list of settings, shared with the
   launcher. A setting added there appears in both.
+- `settings/src/players_files.cpp`: finds the texture packs and pictures that some rows offer.
+  The menu looks again each time it is opened.
 - `game/main/settings_menu.cpp`: the menu. It is drawn with SDL's simple
   renderer and built-in font into a picture of its own, which
   `gpu_drawer.cpp` copies over the finished frame.

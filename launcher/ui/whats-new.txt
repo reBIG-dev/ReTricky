@@ -4,8 +4,8 @@
 # one point in it. Long lists scroll.
 #
 # "Full release notes" opens the page in the Notes line (while the repository is
-# private, only its members can open that page). Without that line it opens the
-# launcher's own Release Notes tab.
+# private, only its members can open that page). Without that line there is no such
+# button.
 #
 # Change all of this for each release: see docs/building/releases.md.
 
@@ -14,11 +14,11 @@ Date = 1 January 2027
 Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [Graphics]
-- Sharp at any size: render scale up to 200%, with smooth edges
+- Sharp at any size: render quality up to 200%, with smooth edges
 - Up to 240 frames a second, or no limit at all
 - Wide screens up to 32:9, with menus and loading screens that fill them
 - Soft shadows, and a choice of Xbox or PS2 snow, weather and sun glare
-- Import your copy of the PS2 HD textures by Bl4ckH4nd
+- HD texture packs: put a pack, such as the PS2 one by Bl4ckH4nd, in the mods folder under texturepacks, and choose it in the settings
 - Redrawn HD letters in the menus and the race HUD
 - Put your own HD pictures in the menus and the race HUD
 - Your own title screen: put titlescreen.png in the mods folder, under ui, title
@@ -30,8 +30,9 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [While you play]
 - F1 opens the settings without leaving the game
+- Three presets keep all your settings, one for each screen or controller you play with
 - F2 saves a screenshot
-- Cheats: unlock everything, full stats, broken stats and always TRICKY
+- Cheats: unlock everything, full stats, broken stats, always TRICKY and always boost
 - Go straight to the title screen by skipping the intro videos
 - When a new version is out, one press on Update installs it
 

@@ -1,5 +1,5 @@
-// Picture files with BC7 blocks (see bc7.h), as DDS files: what HD texture
-// packs come in, and what ReTricky keeps them in once they are imported.
+// Picture files with BC7 blocks (see bc7.h), as DDS files: what most HD texture
+// packs come in, and what ReTricky keeps in its cache of them.
 #pragma once
 
 #include <cstddef>

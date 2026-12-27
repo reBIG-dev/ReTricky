@@ -212,7 +212,7 @@ UNINTERRUPTED_FUNCTIONS = {
 # than the byte holds. Only the stats behind the bars are here. For each read
 # there is the highest percentage it may answer with: past that, the formula
 # would turn against the rider. Changing this list also redoes the translate step.
-NO_LIMIT = 400
+NO_LIMIT = 1000  # 500 stat points, the most there are.
 RIDER_STAT_READS = {
     "0x0001F5B0": {"0x1A": [NO_LIMIT]},
     "0x0001FAB0": {"0x1A": [NO_LIMIT]},
@@ -223,8 +223,9 @@ RIDER_STAT_READS = {
     "0x00026EF0": {"0xE": [NO_LIMIT]},
 
     # 0xE: drag on the snow, below zero from 234 percent on. 0x11: speed lost by
-    # carving, which grows with the stat.
-    "0x00027230": {"0xE": [230], "0x11": [100], "0x19": [NO_LIMIT]},
+    # carving, which grows with the stat. 0x19: drag that grows with the speed
+    # squared, below zero from 443 percent on.
+    "0x00027230": {"0xE": [230], "0x11": [100], "0x19": [400]},
     "0x000274B0": {"0x13": [NO_LIMIT]},
     "0x00031910": {"0x12": [NO_LIMIT]},
     "0x000329E0": {"0x1D": [NO_LIMIT]},

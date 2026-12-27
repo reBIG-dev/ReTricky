@@ -14,6 +14,7 @@
 // Functions that only do bookkeeping in memory (creating buffers and shaders,
 // setting deferred states) still run as translated from the game.
 
+#include "always_boost.h"
 #include "always_tricky.h"
 #include "button_prompts.h"
 #include "cheat_title.h"
@@ -3636,7 +3637,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         if (game_window::smoothSnow() && calledFrom({kGround, kSceneryModels})) {
             drawSnowLikeThePs2(setup.settings);
         }
-        if (game_window::hdHud() && calledFrom({kLetter, kPicture})) {
+        if (calledFrom({kLetter, kPicture})) {
             useOwnPicture(setup.settings);
         }
     }
@@ -4240,6 +4241,7 @@ void replaced_Present(void) {
     game_cheats::applyEachFrame();
     rider_stats::applyEachFrame();
     always_tricky::applyEachFrame();
+    always_boost::applyEachFrame();
     shoulder_grabs::applyEachFrame();
     keepScreenShape();
     startFrameTiming();

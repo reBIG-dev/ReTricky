@@ -1,4 +1,4 @@
-// Checks reading and writing BC7 blocks, and importing an HD texture pack
+// Checks reading and writing BC7 blocks, and finding and reading HD texture packs
 // (textures/).
 
 #include "retricky/textures/bc7.h"
@@ -8,10 +8,12 @@
 #include "simple_test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -75,8 +77,7 @@ void readsEveryMode() {
 
 void theSceneIsTwiceAsBright() {
     const std::vector<std::uint32_t> pixels(64, rgba(100, 60, 20, 128));
-    PackEntry entry;
-    const CompressedTexture result = convertTexture(textureOf(pixels, 8), entry);
+    const CompressedTexture result = prepare({8, 8, pixels}, Ps2Texture{});
     CHECK_EQUAL(result.levels, 2u); // 8 and 4 pixels.
     CHECK_EQUAL(result.blocks.size(), compressedSize(8, 8) + compressedSize(4, 4));
     const std::vector<std::uint32_t> wanted(64, rgba(200, 120, 40, 255));
@@ -85,11 +86,18 @@ void theSceneIsTwiceAsBright() {
 
 void menusAreALittleBrighter() {
     const std::vector<std::uint32_t> pixels(16, rgba(100, 60, 203, 64));
-    PackEntry entry;
-    entry.look = Look::kMenu;
+    Ps2Texture texture;
+    texture.look = Look::kMenu;
     const std::vector<std::uint32_t> wanted(16, rgba(126, 75, 255, 128));
-    const CompressedTexture result = convertTexture(textureOf(pixels, 4), entry);
+    const CompressedTexture result = prepare({4, 4, pixels}, texture);
     CHECK(largestDifference(decode(result.blocks, 4, 4), wanted) <= 1);
+}
+
+void picturesWithTheXboxsNameStayAsTheyAre() {
+    const std::vector<std::uint32_t> pixels(64, rgba(100, 60, 20, 128));
+    const CompressedTexture result = prepare({8, 8, pixels}, std::nullopt);
+    CHECK_EQUAL(result.levels, 2u);
+    CHECK(largestDifference(decode(result.blocks, 8, 8), pixels) <= 1);
 }
 
 void cutoutsGetTheColoursBesideThem() {
@@ -98,12 +106,10 @@ void cutoutsGetTheColoursBesideThem() {
     for (std::uint32_t i = 0; i < 64; ++i) {
         pixels.push_back(i % 8 < 4 ? rgba(10, 100, 10, 128) : 0);
     }
-    PackEntry entry;
-    const auto topRight = [&] {
-        return decode(convertTexture(textureOf(pixels, 8), entry).blocks, 8, 8)[7];
-    };
+    Ps2Texture texture;
+    const auto topRight = [&] { return decode(prepare({8, 8, pixels}, texture).blocks, 8, 8)[7]; };
     CHECK(topRight() == 0);
-    entry.cutout = true;
+    texture.cutout = true;
     CHECK(topRight() >> 24 == 0);
     CHECK((topRight() >> 8 & 0xFF) > 190);
 }
@@ -131,13 +137,13 @@ void damagedFilesAreRefused() {
 }
 
 void readsAList() {
-    const std::vector<PackEntry> list = readPackList("# A note\n"
+    const std::vector<Ps2Texture> list = readPs2List("# A note\n"
                                                      "\n"
                                                      "abc-1 00000000000000ff scene cutout\r\n"
                                                      "abc-2 123456789abcdef0 menu\n"
                                                      "abc-3 12 menu\n");
     CHECK_EQUAL(list.size(), std::size_t{2});
-    CHECK_EQUAL(list[0].file, std::string("abc-1"));
+    CHECK_EQUAL(list[0].name, std::string("abc-1"));
     CHECK_EQUAL(list[0].contentHash, std::uint64_t{255});
     CHECK(list[0].look == Look::kScene && list[0].cutout);
     CHECK(list[1].look == Look::kMenu && !list[1].cutout);
@@ -145,37 +151,93 @@ void readsAList() {
 
 void theListThatComesWithReTrickyIsWhole() {
     std::set<std::uint64_t> hashes;
-    for (const PackEntry& entry : bl4ckh4ndList()) {
-        CHECK(hashes.insert(entry.contentHash).second);
-        CHECK_EQUAL(hashInFileName(importedFileName(entry.contentHash)), entry.contentHash);
+    for (const Ps2Texture& texture : ps2List()) {
+        CHECK(hashes.insert(texture.contentHash).second);
+        CHECK_EQUAL(hashInFileName(hashText(texture.contentHash) + ".dds"), texture.contentHash);
     }
     CHECK_EQUAL(hashes.size(), std::size_t{1863});
 }
 
-void importsWhatIsThere() {
-    const std::filesystem::path pack = testFolder / "pack" / "replacements";
-    const std::filesystem::path imported = testFolder / "imported";
-    std::filesystem::create_directories(pack);
-    writeTextureFile(textureOf(std::vector<std::uint32_t>(64, rgba(50, 50, 50, 128)), 8),
-                     pack / "good.dds");
-    std::ofstream(pack / "bad.dds") << "not a picture";
-    const std::vector<PackEntry> list = readPackList("good 0000000000000001 scene\n"
-                                                     "bad 0000000000000002 scene\n"
-                                                     "missing 0000000000000003 scene\n");
-    ImportProgress progress;
-    const ImportResult result = importPack(list, testFolder / "pack", imported, progress);
-    CHECK_EQUAL(result.problem, std::string());
-    CHECK_EQUAL(result.imported, std::size_t{1});
-    CHECK_EQUAL(result.missing, std::size_t{1});
-    CHECK_EQUAL(result.unreadable, std::size_t{1});
-    CHECK(readTextureFile(imported / "0000000000000001.dds").has_value());
+void addFile(const std::filesystem::path& file) {
+    std::filesystem::create_directories(file.parent_path());
+    std::ofstream(file) << "a picture";
+}
 
-    // The wrong folder: the earlier import stays.
-    std::filesystem::create_directories(testFolder / "empty");
-    ImportProgress again;
-    CHECK(!importPack(list, testFolder / "empty", imported, again).problem.empty());
-    CHECK(std::filesystem::exists(imported / "0000000000000001.dds"));
-    CHECK(!std::filesystem::exists(testFolder / "imported.importing"));
+void onlyFoldersWithUsablePicturesArePacks() {
+    const std::filesystem::path packs = testFolder / "texturepacks";
+    CHECK(packsIn(packs).empty()); // Not there yet.
+
+    addFile(packs / "Yours" / "0123456789abcdef.png");
+    addFile(packs / "Bl4ckH4nd" / "SLUS-20326" / "replacements" / (ps2List()[0].name + ".DDS"));
+    addFile(packs / "Holiday photos" / "beach.png");
+    addFile(packs / "0123456789abcdef.png"); // In no folder of its own.
+    std::filesystem::create_directories(packs / "Empty");
+    CHECK(packsIn(packs) == std::vector<std::string>({"Bl4ckH4nd", "Yours"}));
+}
+
+void aPackIsKnownByTheTexturesItCovers() {
+    const std::filesystem::path folder = testFolder / "names";
+    addFile(folder / "ps2-a.dds");
+    addFile(folder / "deeper" / "ps2-b.png");
+    addFile(folder / "0000000000000003.png");
+    addFile(folder / "ps2-c.dds");
+    addFile(folder / "readme.txt");
+    const Pack pack = readPack(folder, readPs2List("ps2-a 0000000000000001 scene\n"
+                                                   "ps2-a 0000000000000002 menu\n"
+                                                   "ps2-b 0000000000000004 scene\n"
+                                                   "ps2-c 0000000000000003 scene\n"
+                                                   "ps2-d 0000000000000005 scene\n"));
+    CHECK_EQUAL(pack.size(), std::size_t{4});
+    CHECK(pack.at(1).file == pack.at(2).file);
+    CHECK(pack.at(2).ps2 && pack.at(2).ps2->look == Look::kMenu);
+    CHECK(pack.at(4).file.filename() == "ps2-b.png");
+    // The Xbox's name wins over the PS2's.
+    CHECK(!pack.at(3).ps2);
+    CHECK(pack.at(3).file.filename() == "0000000000000003.png");
+}
+
+void picturesAreKeptUntilTheyChange() {
+    const std::filesystem::path file = testFolder / "kept" / "ps2.png";
+    const std::filesystem::path cache = testFolder / "cache" / "kept";
+    addFile(file);
+    int timesRead = 0;
+    std::uint32_t colour = rgba(50, 50, 50, 128);
+    const auto readPng = [&](const std::filesystem::path&) -> std::optional<Picture> {
+        ++timesRead;
+        return Picture{8, 8, std::vector<std::uint32_t>(64, colour)};
+    };
+    const auto firstPixel = [&] {
+        const auto texture = readPicture({file, Ps2Texture{}}, 7, cache, readPng);
+        CHECK(texture && texture->levels == 2);
+        return texture ? decode(texture->blocks, 8, 8)[0] & 0xFF : 0;
+    };
+
+    CHECK_EQUAL(firstPixel(), 100u);
+    CHECK_EQUAL(firstPixel(), 100u);
+    CHECK_EQUAL(timesRead, 1);
+
+    colour = rgba(80, 80, 80, 128);
+    const auto saved = std::filesystem::last_write_time(file);
+    std::filesystem::last_write_time(file, saved + std::chrono::minutes(1));
+    CHECK_EQUAL(firstPixel(), 160u);
+    CHECK_EQUAL(timesRead, 2);
+}
+
+void picturesThatCannotBeUsedAreRefused() {
+    const std::filesystem::path cache = testFolder / "cache" / "refused";
+    const std::filesystem::path damaged = testFolder / "refused" / "damaged.dds";
+    addFile(damaged);
+    const PngReader oddSize = [](const std::filesystem::path&) {
+        return Picture{6, 8, std::vector<std::uint32_t>(48)};
+    };
+    CHECK(!readPicture({damaged, Ps2Texture{}}, 1, cache, oddSize));
+    CHECK(!readPicture({damaged, std::nullopt}, 1, cache, oddSize));
+
+    const std::filesystem::path odd = testFolder / "refused" / "odd.png";
+    addFile(odd);
+    CHECK(!readPicture({odd, std::nullopt}, 2, cache, oddSize));
+    CHECK(!readPicture({testFolder / "missing.png", std::nullopt}, 3, cache, oddSize));
+    CHECK(!std::filesystem::exists(cache));
 }
 
 } // namespace
@@ -188,11 +250,15 @@ int main() {
     RUN_TEST(readsEveryMode);
     RUN_TEST(theSceneIsTwiceAsBright);
     RUN_TEST(menusAreALittleBrighter);
+    RUN_TEST(picturesWithTheXboxsNameStayAsTheyAre);
     RUN_TEST(cutoutsGetTheColoursBesideThem);
     RUN_TEST(damagedFilesAreRefused);
     RUN_TEST(readsAList);
     RUN_TEST(theListThatComesWithReTrickyIsWhole);
-    RUN_TEST(importsWhatIsThere);
+    RUN_TEST(onlyFoldersWithUsablePicturesArePacks);
+    RUN_TEST(aPackIsKnownByTheTexturesItCovers);
+    RUN_TEST(picturesAreKeptUntilTheyChange);
+    RUN_TEST(picturesThatCannotBeUsedAreRefused);
     std::filesystem::remove_all(testFolder);
     return simple_test::finish();
 }

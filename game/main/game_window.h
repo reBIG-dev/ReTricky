@@ -392,12 +392,7 @@ bool smoothEdges();
 void setSmoothSnow(bool smooth);
 bool smoothSnow();
 
-// Shows ReTricky's letters, and the player's own pictures and letters where there
-// are any, in the menus and the race HUD (see own_pictures.h).
-void setHdHud(bool on);
-bool hdHud();
-
-// Shows the HD textures the player has imported (see hd_textures.h). hdTextures()
+// Shows the HD textures of the player's texture pack (see hd_textures.h). hdTextures()
 // is false as well while the drawer cannot show them, which it says with
 // setHdTexturesSupported().
 void setHdTextures(bool on);

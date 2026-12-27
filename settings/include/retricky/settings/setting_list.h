@@ -4,6 +4,7 @@
 #pragma once
 
 #include "retricky/settings/game_settings.h"
+#include "retricky/settings/players_files.h"
 
 #include <array>
 #include <functional>
@@ -13,14 +14,15 @@
 
 namespace retricky::settings {
 
-// The tabs the settings are sorted into, in the order they are shown.
+// The tabs the settings are sorted into, in the order they are shown. Presets
+// has no settings of its own: see presets.h.
 struct Tab {
     const char* name; // As in Setting::tab.
     const char* label;
 };
-inline constexpr std::array kTabs = {Tab{"display", "Display"}, Tab{"graphics", "Graphics"},
+inline constexpr std::array kTabs = {Tab{"display", "Display"},   Tab{"graphics", "Graphics"},
                                      Tab{"gameplay", "Gameplay"}, Tab{"controls", "Controls"},
-                                     Tab{"misc", "Misc"}};
+                                     Tab{"misc", "Misc"},         Tab{"presets", "Presets"}};
 
 // One choice for a setting: what the settings file holds, and what is shown.
 struct Choice {
@@ -64,7 +66,8 @@ inline bool startsHeading(const Setting& setting, const Setting* previous) {
            (previous == nullptr || previous->heading != setting.heading);
 }
 
-// The settings in the order they are shown.
-std::vector<Setting> describeSettings();
+// The settings in the order they are shown. files: what the player has there to choose
+// from (see findPlayersFiles).
+std::vector<Setting> describeSettings(const PlayersFiles& files);
 
 } // namespace retricky::settings

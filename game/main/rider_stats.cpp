@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -92,10 +93,13 @@ constexpr std::uint32_t kStatAt100Percent = 255;
 // in kRacers.
 constexpr std::uint32_t kRacerOfRider = 0x494;
 
-// How much faster than the game allows a rider can go with the most broken
-// stats there are (200 points, which is 400 percent).
-constexpr float kMostSpeed = 2.5f;
-constexpr float kMostPercent = 400.0f;
+// How much faster than the game allows a rider can go: at 400 percent (200
+// points) and with the most broken stats there are (500 points). It rises more
+// slowly between those two: at 5.5 times, riders flew out of the course.
+constexpr float kFastSpeed = 2.5f;
+constexpr float kFastPercent = 400.0f;
+constexpr float kMostSpeed = 3.5f;
+constexpr float kMostPercent = 1000.0f;
 
 // The detailed stat for how well the board's edge grips in a turn.
 constexpr std::uint32_t kGrip = 5;
@@ -272,8 +276,12 @@ void useChangesAtTheStart() {
 
 // How many times faster than the game allows a player's rider can go.
 float speedIncrease() {
-    const float past100 = static_cast<float>(racePercent - 100) / (kMostPercent - 100.0f);
-    return 1.0f + (kMostSpeed - 1.0f) * past100;
+    const float percent = static_cast<float>(racePercent);
+    if (percent <= kFastPercent) {
+        return std::lerp(1.0f, kFastSpeed, (percent - 100.0f) / (kFastPercent - 100.0f));
+    }
+    return std::lerp(kFastSpeed, kMostSpeed,
+                     (percent - kFastPercent) / (kMostPercent - kFastPercent));
 }
 
 // Whether a detailed stat in the game's memory is that of a player's rider in

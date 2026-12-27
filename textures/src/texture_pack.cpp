@@ -6,39 +6,32 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
+#include <chrono>
 #include <cstdio>
-#include <optional>
 #include <sstream>
 #include <system_error>
-#include <thread>
-#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace retricky::textures {
 
 namespace {
 
-constexpr const char* kExtension = ".dds";
 constexpr std::size_t kHashDigits = 16;
 
-// How deep in the player's folder the pack's files are looked for, and how many
-// files are looked at: a whole drive, picked by mistake, would take very long.
+// How deep in a pack's folder its pictures are looked for, and how many files are
+// looked at: a whole drive, put there by mistake, would take very long.
 constexpr int kDeepestFolder = 4;
-constexpr std::size_t kMostFiles = 200'000;
+constexpr std::size_t kMostFiles = 100'000;
 
-// The room an import needs: about 700 MB, and some to spare.
-constexpr std::uintmax_t kSpaceNeeded = 900'000'000;
+// The cache is not added to when the drive has less room than this.
+constexpr std::uintmax_t kSpaceKeptFree = 2'000'000'000;
 
 // ---- Making a picture look like the Xbox's ----
 
 using Pixels = std::vector<std::uint32_t>;
-
-struct Picture {
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    Pixels pixels;
-};
 
 constexpr int kColours = 3;
 
@@ -148,18 +141,24 @@ void colourSeeThroughPixels(Picture& picture) {
     }
 }
 
-// ---- The player's folder ----
-
-using FilesByName = std::unordered_map<std::string, std::filesystem::path>;
+// ---- The player's files ----
 
 std::string utf8(const std::filesystem::path& path) {
     const std::u8string text = path.u8string();
     return {text.begin(), text.end()};
 }
 
-// The files of a pack in a folder and the folders in it, by name.
-FilesByName findFiles(const std::filesystem::path& folder) {
-    FilesByName found;
+std::string extensionOf(const std::filesystem::path& file) {
+    std::string extension = utf8(file.extension());
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+    return extension;
+}
+
+// Calls look for each picture file in a pack's folder and the folders in it, until look
+// returns false.
+void forEachPicture(const std::filesystem::path& folder,
+                    const std::function<bool(const std::filesystem::path&)>& look) {
     std::error_code error;
     std::filesystem::recursive_directory_iterator files(
         folder, std::filesystem::directory_options::skip_permission_denied, error);
@@ -168,60 +167,213 @@ FilesByName findFiles(const std::filesystem::path& folder) {
     for (; !error && files != std::filesystem::recursive_directory_iterator();
          files.increment(error)) {
         if (++lookedAt > kMostFiles) {
-            break;
+            return;
         }
 
         if (files.depth() >= kDeepestFolder) {
             files.disable_recursion_pending();
         }
 
-        if (files->path().extension() == kExtension) {
-            found.emplace(utf8(files->path().stem()), files->path());
+        const std::string extension = extensionOf(files->path());
+        if ((extension == ".dds" || extension == ".png") && !look(files->path())) {
+            return;
         }
     }
+}
 
+bool isPs2Name(const std::string& name) {
+    static const std::unordered_set<std::string> names = [] {
+        std::unordered_set<std::string> all;
+        for (const Ps2Texture& texture : ps2List()) {
+            all.insert(texture.name);
+        }
+        return all;
+    }();
+    return names.contains(name);
+}
+
+bool isPack(const std::filesystem::path& folder) {
+    bool found = false;
+    forEachPicture(folder, [&found](const std::filesystem::path& file) {
+        found = hashInFileName(file) != 0 || isPs2Name(utf8(file.stem()));
+        return !found;
+    });
     return found;
+}
+
+// ---- The cache ----
+
+// A file in the cache is for the picture that was saved at the same moment as it says.
+// Some drives only keep every second one.
+bool isFor(const std::filesystem::path& cached, std::filesystem::file_time_type saved) {
+    std::error_code missing;
+    const auto time = std::filesystem::last_write_time(cached, missing);
+    return !missing && std::chrono::abs(time - saved) <= std::chrono::seconds(2);
+}
+
+// Without the cache the picture is only slower to read, so it does not matter if this
+// fails.
+void saveInCache(const CompressedTexture& texture, const std::filesystem::path& cached,
+                 std::filesystem::file_time_type saved) {
+    std::error_code error;
+    std::filesystem::create_directories(cached.parent_path(), error);
+    const std::filesystem::space_info space = std::filesystem::space(cached.parent_path(), error);
+    if (error || space.available < kSpaceKeptFree) {
+        return;
+    }
+
+    // Under another name until it is whole.
+    std::filesystem::path unfinished = cached;
+    unfinished += ".unfinished";
+    if (writeTextureFile(texture, unfinished)) {
+        std::filesystem::last_write_time(unfinished, saved, error);
+        if (!error) {
+            std::filesystem::rename(unfinished, cached, error);
+        }
+    }
+    std::filesystem::remove(unfinished, error);
+}
+
+std::optional<Picture> readPixels(const std::filesystem::path& file, const PngReader& readPng) {
+    if (extensionOf(file) == ".png") {
+        return readPng(file);
+    }
+
+    const std::optional<CompressedTexture> texture = readTextureFile(file);
+    if (!texture) {
+        return std::nullopt;
+    }
+    return Picture{texture->width, texture->height,
+                   decode(texture->blocks, texture->width, texture->height)};
+}
+
+bool cardsCanRead(std::uint32_t width, std::uint32_t height) {
+    return width != 0 && height != 0 && width % kBlockSide == 0 && height % kBlockSide == 0;
 }
 
 } // namespace
 
-std::vector<PackEntry> readPackList(std::string_view text) {
-    std::vector<PackEntry> list;
+std::vector<Ps2Texture> readPs2List(std::string_view text) {
+    std::vector<Ps2Texture> list;
     std::istringstream lines{std::string(text)};
     std::string line;
     while (std::getline(lines, line)) {
         std::istringstream words(line);
-        PackEntry entry;
+        Ps2Texture texture;
         std::string hash;
         std::string look;
         std::string cutout;
 
-        if (line.starts_with('#') || !(words >> entry.file >> hash >> look)) {
+        if (line.starts_with('#') || !(words >> texture.name >> hash >> look)) {
             continue;
         }
 
         words >> cutout;
-        entry.contentHash = hashInFileName(hash);
-        entry.look = look == "menu" ? Look::kMenu : Look::kScene;
-        entry.cutout = cutout == "cutout";
-        if (entry.contentHash != 0) {
-            list.push_back(std::move(entry));
+        texture.contentHash = hashInFileName(hash);
+        texture.look = look == "menu" ? Look::kMenu : Look::kScene;
+        texture.cutout = cutout == "cutout";
+        if (texture.contentHash != 0) {
+            list.push_back(std::move(texture));
         }
     }
 
     return list;
 }
 
-std::vector<PackEntry> bl4ckh4ndList() {
-    return readPackList({reinterpret_cast<const char*>(bl4ckh4nd_txt), sizeof(bl4ckh4nd_txt)});
+const std::vector<Ps2Texture>& ps2List() {
+    static const std::vector<Ps2Texture> list =
+        readPs2List({reinterpret_cast<const char*>(bl4ckh4nd_txt), sizeof(bl4ckh4nd_txt)});
+    return list;
 }
 
-CompressedTexture convertTexture(const CompressedTexture& original, const PackEntry& entry) {
-    Picture picture{original.width, original.height,
-                    decode(original.blocks, original.width, original.height)};
-    correctBrightness(picture.pixels, entry.look);
-    if (entry.cutout) {
-        colourSeeThroughPixels(picture);
+Pack readPack(const std::filesystem::path& folder, const std::vector<Ps2Texture>& list) {
+    // If two files have the same name, the first by its path counts, so that it is the
+    // same one every time.
+    Pack pack;
+    std::unordered_map<std::string, std::filesystem::path> byName;
+    const auto keepFirst = [](std::filesystem::path& kept, const std::filesystem::path& file) {
+        if (kept.empty() || file < kept) {
+            kept = file;
+        }
+    };
+
+    forEachPicture(folder, [&](const std::filesystem::path& file) {
+        if (const std::uint64_t hash = hashInFileName(file)) {
+            keepFirst(pack[hash].file, file);
+        } else {
+            keepFirst(byName[utf8(file.stem())], file);
+        }
+        return true;
+    });
+
+    for (const Ps2Texture& texture : list) {
+        const auto file = byName.find(texture.name);
+        if (file != byName.end()) {
+            // A picture with the Xbox's name, if there is one, stays.
+            pack.try_emplace(texture.contentHash, PackPicture{file->second, texture});
+        }
+    }
+
+    return pack;
+}
+
+std::vector<std::string> packsIn(const std::filesystem::path& folder) {
+    std::vector<std::string> names;
+    std::error_code error;
+    std::filesystem::directory_iterator folders(folder, error);
+    for (; !error && folders != std::filesystem::directory_iterator(); folders.increment(error)) {
+        std::error_code unreadable;
+        if (folders->is_directory(unreadable) && isPack(folders->path())) {
+            names.push_back(utf8(folders->path().filename()));
+        }
+    }
+
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+std::optional<CompressedTexture> readPicture(const PackPicture& picture, std::uint64_t contentHash,
+                                             const std::filesystem::path& cache,
+                                             const PngReader& readPng) {
+    // Nothing has to be done to a file that was made for the Xbox's game.
+    if (!picture.ps2 && extensionOf(picture.file) == ".dds") {
+        std::optional<CompressedTexture> texture = readTextureFile(picture.file);
+        if (texture && !cardsCanRead(texture->width, texture->height)) {
+            return std::nullopt;
+        }
+        if (!texture || texture->levels > 1) {
+            return texture;
+        }
+    }
+
+    std::error_code missing;
+    const auto saved = std::filesystem::last_write_time(picture.file, missing);
+    if (missing) {
+        return std::nullopt;
+    }
+
+    const std::filesystem::path cached = cache / (hashText(contentHash) + ".dds");
+    if (isFor(cached, saved)) {
+        if (std::optional<CompressedTexture> texture = readTextureFile(cached)) {
+            return texture;
+        }
+    }
+
+    std::optional<Picture> pixels = readPixels(picture.file, readPng);
+    if (!pixels || !cardsCanRead(pixels->width, pixels->height)) {
+        return std::nullopt;
+    }
+    CompressedTexture texture = prepare(std::move(*pixels), picture.ps2);
+    saveInCache(texture, cached, saved);
+    return texture;
+}
+
+CompressedTexture prepare(Picture picture, const std::optional<Ps2Texture>& ps2) {
+    if (ps2) {
+        correctBrightness(picture.pixels, ps2->look);
+        if (ps2->cutout) {
+            colourSeeThroughPixels(picture);
+        }
     }
 
     // The smallest level is a 32nd of the size. That is as small as the game's own
@@ -248,11 +400,11 @@ CompressedTexture convertTexture(const CompressedTexture& original, const PackEn
     return result;
 }
 
-std::string importedFileName(std::uint64_t contentHash) {
+std::string hashText(std::uint64_t contentHash) {
     std::array<char, kHashDigits + 1> digits{};
     std::snprintf(digits.data(), digits.size(), "%016llx",
                   static_cast<unsigned long long>(contentHash));
-    return digits.data() + std::string(kExtension);
+    return digits.data();
 }
 
 std::uint64_t hashInFileName(const std::filesystem::path& file) {
@@ -262,110 +414,6 @@ std::uint64_t hashInFileName(const std::filesystem::path& file) {
         std::from_chars(digits.data(), digits.data() + digits.size(), hash, 16);
     const bool whole = digits.size() == kHashDigits && end == digits.data() + digits.size();
     return error == std::errc() && whole ? hash : 0;
-}
-
-ImportResult importPack(const std::vector<PackEntry>& list, const std::filesystem::path& packFolder,
-                        const std::filesystem::path& importedFolder, ImportProgress& progress) {
-    ImportResult result;
-    const FilesByName files = findFiles(packFolder);
-    std::vector<std::pair<const PackEntry*, std::filesystem::path>> jobs;
-
-    for (const PackEntry& entry : list) {
-        const auto file = files.find(entry.file);
-        if (file != files.end()) {
-            jobs.emplace_back(&entry, file->second);
-        } else {
-            ++result.missing;
-        }
-    }
-
-    if (jobs.empty()) {
-        result.problem = "None of the pack's pictures are in that folder. Choose the folder you "
-                         "unpacked it to.";
-        return result;
-    }
-
-    std::filesystem::path importing = importedFolder;
-    importing += ".importing";
-    std::error_code error;
-    std::filesystem::remove_all(importing, error); // Left from a stopped import.
-    std::filesystem::create_directories(importing, error);
-    if (error) {
-        result.problem = "Could not make the folder " + utf8(importing) + ": " + error.message();
-        return result;
-    }
-    const std::filesystem::space_info space = std::filesystem::space(importing, error);
-    if (!error && space.available < kSpaceNeeded) {
-        result.problem = "There is not enough room on the drive ReTricky is on: the pictures need "
-                         "about 900 MB, and " +
-                         std::to_string(space.available / 1'000'000) + " MB is free.";
-        return result;
-    }
-
-    // Each worker takes the next picture until there are none left.
-    progress.total = jobs.size();
-    std::atomic<std::size_t> next = 0;
-    std::atomic<std::size_t> imported = 0;
-    std::atomic<std::size_t> unreadable = 0;
-    std::atomic<bool> couldNotWrite = false;
-    const auto work = [&] {
-        for (std::size_t job = next++; job < jobs.size(); job = next++) {
-            if (progress.stop || couldNotWrite) {
-                return;
-            }
-
-            const auto& [entry, file] = jobs[job];
-            const std::optional<CompressedTexture> original = readTextureFile(file);
-            if (!original) {
-                ++unreadable;
-            } else if (writeTextureFile(convertTexture(*original, *entry),
-                                        importing / importedFileName(entry->contentHash))) {
-                ++imported;
-            } else {
-                couldNotWrite = true;
-            }
-
-            ++progress.done;
-        }
-    };
-
-    std::vector<std::thread> workers;
-
-    // One processor core is left for the launcher's window.
-    const unsigned int cores = std::max(std::thread::hardware_concurrency(), 2u);
-    for (unsigned int i = 0; i + 1 < cores; ++i) {
-        workers.emplace_back(work);
-    }
-
-    for (std::thread& worker : workers) {
-        worker.join();
-    }
-
-    result.imported = imported;
-    result.unreadable = unreadable;
-    if (couldNotWrite) {
-        result.problem = "The pictures could not be saved. Is the drive full?";
-    } else if (progress.stop) {
-        result.problem = "The import was stopped.";
-    } else if (result.imported == 0) {
-        result.problem = "None of the pack's pictures could be read.";
-    }
-
-    if (result.problem.empty()) {
-        std::filesystem::remove_all(importedFolder, error); // An earlier import.
-        std::filesystem::rename(importing, importedFolder, error);
-        if (error) {
-            result.problem = "Could not finish the import: " + error.message() +
-                             ". Close the game and try again.";
-        }
-    }
-
-    if (!result.problem.empty()) {
-        result.imported = 0;
-        std::filesystem::remove_all(importing, error);
-    }
-
-    return result;
 }
 
 } // namespace retricky::textures

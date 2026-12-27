@@ -52,8 +52,8 @@
                 </div>
                 <!-- The last part has nothing below it to fade out. -->
                 <div id="news-fade" data-if="focus != 'news' + (news_sections.size - 1)"></div>
-                <p id="news-more" data-class-focused="focus == 'full-notes'"
-                   data-event-click="open_notes">{{news_address != '' ? 'Full release notes on GitHub' : 'Full release notes'}}</p>
+                <p id="news-more" data-if="news_address != ''" data-class-focused="focus == 'full-notes'"
+                   data-event-click="open_notes">Full release notes on GitHub</p>
             </div>
         </div>
         <p id="quote" data-if="quote != ''">{{quote}}</p>
@@ -78,8 +78,8 @@
                data-event-click="choose_tab('controls')">Controls</p>
             <p class="tab" data-class-chosen="tab == 'misc'"
                data-event-click="choose_tab('misc')">Misc</p>
-            <p class="tab" data-class-chosen="tab == 'notes'"
-               data-event-click="choose_tab('notes')">Release Notes</p>
+            <p class="tab" data-class-chosen="tab == 'presets'"
+               data-event-click="choose_tab('presets')">Presets</p>
         </div>
         <div id="rows">
             <div data-for="row : rows">
@@ -103,23 +103,6 @@
                         <span class="slider-value">{{row.value}}</span>
                     </p>
                 </div>
-            </div>
-            <!-- On the Graphics tab: import the HD textures from the player's copy of the pack. -->
-            <div id="textures" data-if="tab == 'graphics' &amp;&amp; game_ready">
-                <h3>Texture Pack</h3>
-                <p class="import-message">{{textures_message}}</p>
-                <div class="progress" data-if="textures_working">
-                    <div class="progress-fill" data-style-width="textures_percent + '%'"></div>
-                </div>
-                <p class="progress-text" data-if="textures_working">{{textures_percent}}%</p>
-                <p class="button" data-if="!textures_working" data-class-focused="focus == 'textures'"
-                   data-event-click="choose_textures">Import HD Textures from "Bl4ckH4nd"...</p>
-                <p class="button" data-class-focused="focus == 'texture-site'"
-                   data-event-click="open_texture_site">Get the pack from Bl4ckH4nd</p>
-                <p class="hint">Download the PS2 HD texture pack by Bl4ckH4nd, unpack it, then choose
-                    its folder here. The courses, riders, crowd, rider photos and Trick Book are
-                    covered. That takes a few minutes, once, and 800 MB. After it, ReTricky no longer
-                    needs the pack's own folder.</p>
             </div>
             <!-- On the Misc tab: import the game from the player's own disc image. -->
             <div id="disk" data-if="tab == 'misc'">
@@ -168,14 +151,30 @@
                     used it, the two swap. × leaves it empty. Always the same: F1 settings menu,
                     F2 screenshot, F10 soft shadows.</p>
             </div>
-            <!-- The Release Notes tab: the latest changes. -->
-            <div id="notes" data-if="tab == 'notes'">
-                <p data-for="line : notes" data-class-focused="focus == 'note' + it_index">{{line}}</p>
+            <!-- The Presets tab: three sets of all the settings to keep and go back to. -->
+            <div id="presets" data-if="tab == 'presets'">
+                <div class="row preset" data-for="preset : presets">
+                    <p class="row-name">{{preset.name}}</p>
+                    <p class="preset-state">{{preset.state}}</p>
+                    <p class="preset-button load" data-class-off="preset.empty"
+                       data-class-focused="focus == 'load' + it_index"
+                       data-event-click="load_preset(it_index)">Load</p>
+                    <p class="preset-button save" data-class-asking="preset.replacing"
+                       data-class-focused="focus == 'store' + it_index"
+                       data-event-click="save_preset(it_index)">{{preset.replacing ? 'Replace?' : 'Save'}}</p>
+                    <p class="preset-button" data-class-off="preset.empty"
+                       data-class-asking="preset.deleting"
+                       data-class-focused="focus == 'delete' + it_index"
+                       data-event-click="delete_preset(it_index)">{{preset.deleting ? 'Delete?' : 'Delete'}}</p>
+                </div>
+                <p class="hint">Save keeps all your settings as they are now, from every tab, the
+                    controls too. Load brings them back. Delete empties a preset. Make one for each screen or controller you
+                    play with. The presets are in the F1 menu too, to switch while you play.</p>
             </div>
         </div>
         <p id="note" data-if="note != '' || unsaved">{{note != '' ? note : 'Changes not saved yet.'}}</p>
         <div id="settings-buttons">
-            <p class="button" data-if="tab != 'notes'" data-class-focused="focus == 'defaults'"
+            <p class="button" data-if="tab != 'presets'" data-class-focused="focus == 'defaults'"
                data-event-click="reset">Defaults</p>
             <p class="button" data-class-unsaved="unsaved" data-class-focused="focus == 'save'"
                data-event-click="save">Save</p>

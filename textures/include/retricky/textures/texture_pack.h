@@ -1,22 +1,28 @@
-// Imports an HD texture pack that the player has downloaded.
+// HD texture packs: folders of pictures that take the place of the game's textures.
 //
-// Packs for the PlayStation 2 game have files named after codes that a PS2
-// emulator uses. A list that comes with ReTricky (assets/texture-packs) says
-// which of the Xbox game's textures each file stands for. The import looks for
-// those files, makes them look like the Xbox's (the PS2 keeps its textures
-// darker) and saves them under the hash of the Xbox texture, which is how the
-// game finds them (game/main/hd_textures.h). The pack itself is not changed.
-// See docs/graphics/hd-textures.md.
+// The player puts each pack in a folder of its own in mods/texturepacks. A picture in
+// it, PNG or DDS, is known by its name, which can be of two kinds:
+//
+//   The Xbox's: the hash of the texture's contents (16 digits, see
+//   game/main/content_hash.h). Such a picture is shown as it is.
+//
+//   The PlayStation 2's: the codes a PS2 emulator uses, as in the pack by Bl4ckH4nd. A
+//   list that comes with ReTricky (assets/texture-packs) says which of the Xbox's
+//   textures each stands for. The PS2 keeps its textures darker, so these are made to
+//   look like the Xbox's when they are read.
+//
+// The packs themselves are never changed. See docs/graphics/hd-textures.md.
 #pragma once
 
 #include "retricky/textures/texture_file.h"
 
-#include <atomic>
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace retricky::textures {
@@ -27,9 +33,9 @@ enum class Look {
     kMenu,  // Menus and the race HUD: a little darker.
 };
 
-// One line of a pack's list.
-struct PackEntry {
-    std::string file;              // Its name in the pack, without .dds.
+// One line of the list of PS2 names.
+struct Ps2Texture {
+    std::string name;
     std::uint64_t contentHash = 0; // Of the Xbox texture it stands for.
     Look look = Look::kScene;
     // What is see-through in it is black, and needs the colours beside it.
@@ -37,37 +43,52 @@ struct PackEntry {
 };
 
 // Reads a list. Lines that start with # and lines with mistakes are left out.
-std::vector<PackEntry> readPackList(std::string_view text);
+std::vector<Ps2Texture> readPs2List(std::string_view text);
 
-// The list of the pack by Bl4ckH4nd, which is part of the program.
-std::vector<PackEntry> bl4ckh4ndList();
+// The list that is part of the program.
+const std::vector<Ps2Texture>& ps2List();
 
-// Makes a picture of the pack look like the Xbox's, and gives it mip levels.
-CompressedTexture convertTexture(const CompressedTexture& original, const PackEntry& entry);
+// One picture of a pack.
+struct PackPicture {
+    std::filesystem::path file;
+    std::optional<Ps2Texture> ps2; // Not set: the file has the Xbox's name.
+};
 
-// The name of an imported texture's file, such as 00c1f7a26b3f9d04.dds, and the
-// hash in such a name (0 if it is not one).
-std::string importedFileName(std::uint64_t contentHash);
+// A pack's pictures, by the content hash of the texture each takes the place of. They can
+// be in the pack's folder or in folders in it.
+using Pack = std::unordered_map<std::uint64_t, PackPicture>;
+Pack readPack(const std::filesystem::path& folder, const std::vector<Ps2Texture>& list = ps2List());
+
+// The names of the packs in a folder, from A to Z: the folders in it that have at least
+// one picture that can be used.
+std::vector<std::string> packsIn(const std::filesystem::path& folder);
+
+// A picture's pixels, row by row. Each is 4 bytes: red, green, blue and alpha.
+struct Picture {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::vector<std::uint32_t> pixels;
+};
+
+// Reads a PNG file. The game has a reader for those (SDL's); this library has none.
+using PngReader = std::function<std::optional<Picture>(const std::filesystem::path&)>;
+
+// Reads a picture of a pack, makes it look like the Xbox's if it is a PS2 one, and gives
+// it smaller levels. Nothing if the file is damaged, not in a format that ReTricky reads,
+// or its sides are not multiples of 4, which graphics cards need.
+//
+// That work takes a moment, so its result is kept in a file of the folder cache, and read
+// from there the next time unless the picture has changed.
+std::optional<CompressedTexture> readPicture(const PackPicture& picture, std::uint64_t contentHash,
+                                             const std::filesystem::path& cache,
+                                             const PngReader& readPng);
+
+// Makes a picture look like the Xbox's if it is a PS2 one, and gives it smaller levels.
+CompressedTexture prepare(Picture picture, const std::optional<Ps2Texture>& ps2);
+
+// A content hash as text, such as 00c1f7a26b3f9d04, and the hash in a file's name (0 if
+// it is not one).
+std::string hashText(std::uint64_t contentHash);
 std::uint64_t hashInFileName(const std::filesystem::path& file);
-
-// How far an import is. Can be read on another thread meanwhile.
-struct ImportProgress {
-    std::atomic<std::size_t> done = 0;
-    std::atomic<std::size_t> total = 0;
-    std::atomic<bool> stop = false; // Set to true to give up.
-};
-
-struct ImportResult {
-    std::size_t imported = 0;
-    std::size_t missing = 0;    // On the list but not in the folder.
-    std::size_t unreadable = 0; // Damaged, or not in a format ReTricky reads.
-    std::string problem;        // Why nothing was imported, or "".
-};
-
-// Imports a pack. packFolder is the player's: the pack's files can be in it or
-// in folders in it. The import goes into importedFolder, which takes the place
-// of an earlier import only once it is complete.
-ImportResult importPack(const std::vector<PackEntry>& list, const std::filesystem::path& packFolder,
-                        const std::filesystem::path& importedFolder, ImportProgress& progress);
 
 } // namespace retricky::textures

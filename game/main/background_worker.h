@@ -1,4 +1,4 @@
-// A thread that runs jobs one after another, such as reading picture files.
+// A thread, or several, that run jobs in the order given, such as reading picture files.
 // The threads of texture_decoder.h are not used for those: the game's own
 // textures would have to wait for a large file.
 #pragma once
@@ -12,11 +12,14 @@
 #include <thread>
 #include <utility>
 
-// Never destroy one: its thread runs until the program ends.
+// Never destroy one: its threads run until the program ends.
 class BackgroundWorker {
   public:
-    BackgroundWorker() {
-        std::thread([this] { work(); }).detach();
+    // With more than one thread, a job can be done before an earlier one is.
+    explicit BackgroundWorker(unsigned int threads = 1) {
+        for (unsigned int i = 0; i < threads; ++i) {
+            std::thread([this] { work(); }).detach();
+        }
     }
 
     void add(std::function<void()> job) {

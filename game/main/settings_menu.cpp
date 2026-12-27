@@ -21,7 +21,7 @@ namespace {
 
 // Sizes in the menu's own pixels, which are drawn larger on large windows.
 constexpr float kLetter = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE; // Wide and high.
-constexpr int kWidth = 480;
+constexpr int kWidth = 512;
 constexpr int kHeight = 460;
 // The frame rate on its own, while the menu is closed.
 constexpr int kSignWidth = 72;
@@ -37,6 +37,11 @@ constexpr float kIconWidth = 16;                      // On the Controls tab: th
 constexpr float kControlX = kMargin + kIconWidth + 4; // its name,
 constexpr float kButtonX = 192;                       // its controller button
 constexpr float kKeyX = 366;                          // and its key.
+constexpr float kStateX = 120;                        // On the Presets tab: whether it is saved,
+constexpr float kLoadX = 208;                         // and its three buttons.
+constexpr float kSaveX = 304;
+constexpr float kDeleteX = 400;
+constexpr float kPresetButtonWidth = 88;
 
 // At both ends of the tabs: the buttons that turn them.
 constexpr SDL_FRect kPreviousTabIcon{6, 4, 30, 16};
@@ -123,9 +128,10 @@ std::string forFileName(std::string_view text) {
 
 SettingsMenu::SettingsMenu(std::filesystem::path settingsFile,
                            const std::filesystem::path& gameData)
-    : settingsFile_(std::move(settingsFile)), settings_(settings::describeSettings()),
+    : settingsFile_(std::move(settingsFile)),
       values_(settings::readGameSettings(settingsFile_).settings), saved_(values_),
-      icons_(gameData, retricky::input::iconsFolder()) {
+      presets_(settingsFile_), icons_(gameData, retricky::input::iconsFolder()) {
+    refreshSettings();
     showTab(0);
 }
 
@@ -205,6 +211,8 @@ void SettingsMenu::handleKey(SDL_Keycode key) {
     default:
         if (isSetting(chosen_)) {
             handleSettingsKey(key);
+        } else if (onPresets()) {
+            handlePresetsKey(key);
         } else {
             handleControlsKey(key);
         }
@@ -238,6 +246,19 @@ void SettingsMenu::handleControlsKey(SDL_Keycode key) {
         startCapture();
     } else if (key == SDLK_DELETE) {
         bind("");
+    }
+}
+
+void SettingsMenu::handlePresetsKey(SDL_Keycode key) {
+    if (key == SDLK_LEFT || key == SDLK_RIGHT) {
+        const int next = static_cast<int>(chosenButton_) + (key == SDLK_LEFT ? -1 : 1);
+        chosenButton_ =
+            static_cast<PresetButton>(std::clamp(next, 0, static_cast<int>(PresetButton::kDelete)));
+        stopAsking();
+        message_.clear();
+        changed_ = true;
+    } else if (key == SDLK_SPACE) {
+        pressPresetButton();
     }
 }
 
@@ -285,8 +306,17 @@ void SettingsMenu::handleClick(float x, float y) {
     if (row == rowCount()) {
         return; // A heading, or below the rows.
     }
-    moveTo(row);
-    if (!isSetting(row)) {
+    if (row != chosen_) {
+        moveTo(row);
+    }
+    if (onPresets()) {
+        if (x >= kLoadX) {
+            chosenButton_ = x < kSaveX     ? PresetButton::kLoad
+                            : x < kDeleteX ? PresetButton::kSave
+                                           : PresetButton::kDelete;
+            pressPresetButton();
+        }
+    } else if (!isSetting(row)) {
         if (onProfile()) {
             if (x < kButtonX) {
                 changeProfile(x < kButtonX / 2 ? -1 : 1);
@@ -308,13 +338,25 @@ void SettingsMenu::handleClick(float x, float y) {
 
 void SettingsMenu::setOpen(bool open) {
     open_ = open;
+    if (open) {
+        refreshSettings();
+    }
     capture_.cancel();
+    stopAsking();
     message_.clear();
     changed_ = true;
 }
 
+bool SettingsMenu::isOnTab(std::string_view name) const {
+    return name == settings::kTabs[tab_].name;
+}
+
 bool SettingsMenu::onControls() const {
-    return std::string_view(settings::kTabs[tab_].name) == "controls";
+    return isOnTab("controls");
+}
+
+bool SettingsMenu::onPresets() const {
+    return isOnTab("presets");
 }
 
 void SettingsMenu::turnTab(int steps) {
@@ -324,14 +366,25 @@ void SettingsMenu::turnTab(int steps) {
 
 void SettingsMenu::showTab(std::size_t tab) {
     tab_ = tab;
+    listTab();
+    chosen_ = 0;
+    stopAsking();
+    message_.clear();
+    changed_ = true;
+}
+
+void SettingsMenu::listTab() {
     onTab_.clear();
     for (const settings::Setting& setting : settings_) {
-        if (setting.tab == settings::kTabs[tab].name) {
+        if (setting.tab == settings::kTabs[tab_].name) {
             onTab_.push_back(&setting);
         }
     }
-    chosen_ = 0;
-    message_.clear();
+}
+
+void SettingsMenu::refreshSettings() {
+    settings_ = settings::describeSettings(settings::findPlayersFiles(settingsFile_.parent_path()));
+    listTab();
     changed_ = true;
 }
 
@@ -340,7 +393,11 @@ const settings::Setting& SettingsMenu::settingOn(int row) const {
 }
 
 int SettingsMenu::rowCount() const {
-    return static_cast<int>(onTab_.size() + (onControls() ? 1 + settings::kControlCount : 0));
+    const int settingRows = static_cast<int>(onTab_.size());
+    if (onControls()) {
+        return settingRows + 1 + static_cast<int>(settings::kControlCount);
+    }
+    return onPresets() ? settings::kPresetCount : settingRows;
 }
 
 bool SettingsMenu::isSetting(int row) const {
@@ -371,6 +428,10 @@ float SettingsMenu::topOf(int row) const {
 void SettingsMenu::moveTo(int row) {
     const int rows = rowCount();
     chosen_ = (row + rows) % rows;
+    if (replacing_ >= 0 || deleting_ >= 0) {
+        stopAsking();
+        message_.clear();
+    }
     changed_ = true;
 }
 
@@ -429,6 +490,72 @@ void SettingsMenu::save() {
     } else {
         setMessage("Could not write the settings file");
     }
+}
+
+void SettingsMenu::pressPresetButton() {
+    if (chosenButton_ == PresetButton::kLoad) {
+        loadPreset(chosen_);
+    } else if (chosenButton_ == PresetButton::kSave) {
+        savePreset(chosen_);
+    } else {
+        deletePreset(chosen_);
+    }
+}
+
+void SettingsMenu::stopAsking() {
+    replacing_ = -1;
+    deleting_ = -1;
+}
+
+void SettingsMenu::loadPreset(int preset) {
+    stopAsking();
+    if (!presets_[preset]) {
+        setMessage(settings::presetName(preset) + " is empty: save one first");
+        return;
+    }
+    useValues(*presets_[preset]);
+    setMessage(settings::presetName(preset) + " loaded" +
+               (values_ == saved_ ? "" : ". Enter keeps it for next time"));
+}
+
+void SettingsMenu::savePreset(int preset) {
+    if (preset != replacing_ && presets_.wouldReplace(preset, values_)) {
+        stopAsking();
+        replacing_ = preset;
+        setMessage("Press again to replace " + settings::presetName(preset));
+        return;
+    }
+    stopAsking();
+    setMessage(presets_.save(preset, values_) ? settings::presetName(preset) + " saved"
+                                              : "Could not write the preset's file");
+}
+
+void SettingsMenu::deletePreset(int preset) {
+    if (!presets_[preset]) {
+        setMessage(settings::presetName(preset) + " is empty already");
+        return;
+    }
+    if (preset != deleting_) {
+        stopAsking();
+        deleting_ = preset;
+        setMessage("Press again to delete " + settings::presetName(preset));
+        return;
+    }
+    stopAsking();
+    setMessage(presets_.remove(preset) ? settings::presetName(preset) + " deleted"
+                                       : "Could not delete the preset's file");
+}
+
+std::string SettingsMenu::presetButtonLabel(int preset, PresetButton button) const {
+    switch (button) {
+    case PresetButton::kLoad:
+        return "Load";
+    case PresetButton::kSave:
+        return preset == replacing_ ? "Replace?" : "Save";
+    case PresetButton::kDelete:
+        return preset == deleting_ ? "Delete?" : "Delete";
+    }
+    return "";
 }
 
 bool SettingsMenu::onProfile() const {
@@ -508,7 +635,7 @@ std::string SettingsMenu::chosenSettingForFileName() const {
         return "";
     }
     if (!isSetting(chosen_)) {
-        return "controls";
+        return onPresets() ? "" : "controls";
     }
     const settings::Setting& setting = settingOn(chosen_);
     if (setting.folder) {
@@ -580,6 +707,9 @@ void SettingsMenu::draw() {
     if (onControls()) {
         drawControls();
     }
+    if (onPresets()) {
+        drawPresets();
+    }
     drawHelp();
     if (values_.showFrameRate) {
         const std::string text = frameRateText();
@@ -638,6 +768,15 @@ void SettingsMenu::drawSettings() {
 // The note on what is chosen, below the rows, and the keys at the bottom.
 void SettingsMenu::drawHelp() {
     const float afterRows = topOf(rowCount() - 1) + kRowHeight + 6;
+    if (onPresets()) {
+        drawWrapped(
+            "Save keeps all your settings as they are now, from every tab, the controls "
+            "too. Load brings them back at once. Delete empties a preset. The launcher has the "
+            "same presets.",
+            afterRows);
+        drawPresetsHelp();
+        return;
+    }
     if (!isSetting(chosen_)) {
         drawWrapped("Something already in use swaps places. F1, F2 and F10 stay as they are.",
                     afterRows);
@@ -682,6 +821,52 @@ void SettingsMenu::drawControlsHelp() {
              isHelp ? kQuietText : kChangedText);
     drawText(pen, kMargin, kHelp + kLineHeight, "Delete or X: none   Backspace: undo", kQuietText);
     drawText(pen, kMargin, kHelp + 2 * kLineHeight, "Enter: save   Tab: next tab   F1: close",
+             kQuietText);
+}
+
+void SettingsMenu::drawPresets() {
+    SDL_Renderer* pen = pen_.get();
+    for (int row = 0; row < settings::kPresetCount; ++row) {
+        const float top = topOf(row);
+        const float y = top + (kRowHeight - kLetter) / 2;
+        if (row == chosen_) {
+            fill(pen, {0, top, kWidth, kRowHeight}, kChosenBackground);
+        }
+        drawText(pen, kMargin, y, settings::presetName(row), kText);
+        const std::string state = presets_.stateOf(row, values_);
+        drawText(pen, kStateX, y, state, state == "In use" ? kChangedText : kQuietText);
+        drawPresetButton(row, PresetButton::kLoad);
+        drawPresetButton(row, PresetButton::kSave);
+        drawPresetButton(row, PresetButton::kDelete);
+    }
+}
+
+void SettingsMenu::drawPresetButton(int row, PresetButton button) {
+    SDL_Renderer* pen = pen_.get();
+    const float x = button == PresetButton::kLoad   ? kLoadX
+                    : button == PresetButton::kSave ? kSaveX
+                                                    : kDeleteX;
+    const SDL_FRect area{x, topOf(row) + 1, kPresetButtonWidth, kRowHeight - 2};
+    const bool chosen = row == chosen_ && button == chosenButton_;
+    if (chosen) {
+        fill(pen, area, kTitleBackground);
+    }
+    const std::string label = presetButtonLabel(row, button);
+    const bool usable = button == PresetButton::kSave || presets_[row];
+    drawText(pen, area.x + (area.w - static_cast<float>(label.size()) * kLetter) / 2, area.y + 1,
+             label,
+             chosen   ? kTitleText
+             : usable ? kText
+                      : kGreyedOutText);
+}
+
+void SettingsMenu::drawPresetsHelp() {
+    SDL_Renderer* pen = pen_.get();
+    constexpr float kHelp = kHeight - 2 * kLineHeight - 4;
+    drawText(pen, kMargin, kHelp,
+             message_.empty() ? "Arrows: choose   Space or A: press   Tab: next tab" : message_,
+             message_.empty() ? kQuietText : kChangedText);
+    drawText(pen, kMargin, kHelp + kLineHeight, "Enter: save   Backspace: undo   F1: close",
              kQuietText);
 }
 

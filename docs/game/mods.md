@@ -4,7 +4,8 @@
 
 | Folder | For | Read by ReTricky |
 |---|---|---|
-| `mods\ui\title` | `titlescreen.png`, a title screen of your own (docs/graphics/title-screen-picture.md) | Yes |
+| `mods\ui\title` | A title screen of your own, such as `titlescreen.png` (docs/graphics/title-screen-picture.md) | Yes |
+| `mods\texturepacks` | HD texture packs, each in a folder of its own (docs/graphics/hd-textures.md) | Yes |
 | `mods\maps` | Maps | Later |
 | `mods\skins` | Outfits for the riders | Later |
 | `mods\boards` | Boards | Later |

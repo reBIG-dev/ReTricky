@@ -6,7 +6,7 @@
   <a href="https://discord.gg/TQJJsWuSwu"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
-<p>The Ultimate SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
+<p>The Definitive SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
 
 ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
 in an emulator. The game's own code is translated into a program for your PC and
@@ -16,7 +16,7 @@ launcher.
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
 
 
-<p>Jukebox Editor Coming soon in a future update (No HD Letterpack at the time of these screenshots)</p>
+<p>Jukebox Editor Coming soon in a future update (No HD Letterpack enabled at the time of these screenshots)</p>
 <table>
   <tr>
     <td width="50%" align="center" valign="top">

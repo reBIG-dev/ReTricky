@@ -21,7 +21,7 @@ class RmlSdlRenderer : public Rml::RenderInterface {
     // icons: shown for pictures named "icon:<profile>/<name>", such as
     // "icon:ps2/left_trigger".
     // titlePictures: the folder of those named "title:<file>", the player's own title
-    // pictures. They can be very large, so they are made smaller, and see-through sides
+    // pictures. They can be very large, so they are made smaller, and see-through edges
     // are left out.
     RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
                    std::filesystem::path titlePictures);

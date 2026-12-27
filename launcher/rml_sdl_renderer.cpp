@@ -76,10 +76,10 @@ static SDL_Surface* inIconShape(SDL_Surface* icon) {
     return picture;
 }
 
-// The picture without the see-through columns at its sides, which would make the rest
-// look small. The result is at least 16:9, the shape of the other pictures shown there,
-// and takes the place of the picture it is given.
-static SDL_Surface* withoutClearSides(SDL_Surface* picture) {
+// The picture without its see-through edges, which would make the rest look small. The
+// result is at least 16:9, the shape of the other pictures shown there, and takes the
+// place of the picture it is given.
+static SDL_Surface* withoutClearEdges(SDL_Surface* picture) {
     SDL_Surface* rgba =
         picture != nullptr ? SDL_ConvertSurface(picture, SDL_PIXELFORMAT_RGBA32) : nullptr;
     SDL_DestroySurface(picture);
@@ -90,27 +90,35 @@ static SDL_Surface* withoutClearSides(SDL_Surface* picture) {
     constexpr std::uint8_t kClear = 8; // This much of a colour cannot be seen.
     int left = rgba->w;
     int right = 0; // Just past the last column with something in it.
+    int top = rgba->h;
+    int bottom = 0; // Just past the last such row.
     for (int y = 0; y < rgba->h; ++y) {
         const auto* row = static_cast<const std::uint8_t*>(rgba->pixels) + y * rgba->pitch;
         const auto visible = [row](int x) { return row[x * 4 + 3] > kClear; };
-        for (int x = 0; x < left; ++x) {
-            if (visible(x)) {
-                left = x;
-            }
+        int first = 0;
+        while (first < rgba->w && !visible(first)) {
+            ++first;
         }
-        for (int x = rgba->w; x > right; --x) {
-            if (visible(x - 1)) {
-                right = x;
-            }
+        if (first == rgba->w) {
+            continue; // Nothing in this row.
         }
+
+        int last = rgba->w - 1;
+        while (!visible(last)) {
+            --last;
+        }
+        left = std::min(left, first);
+        right = std::max(right, last + 1);
+        top = std::min(top, y);
+        bottom = y + 1;
     }
     if (left >= right) {
         return rgba; // Nothing in it can be seen.
     }
 
-    const SDL_Rect part{left, 0, right - left, rgba->h};
-    const int width = std::max(part.w, rgba->h * 16 / 9);
-    SDL_Surface* rest = SDL_CreateSurface(width, rgba->h, SDL_PIXELFORMAT_RGBA32);
+    const SDL_Rect part{left, top, right - left, bottom - top};
+    const int width = std::max(part.w, part.h * 16 / 9);
+    SDL_Surface* rest = SDL_CreateSurface(width, part.h, SDL_PIXELFORMAT_RGBA32);
     if (rest != nullptr) {
         const SDL_Rect place{(width - part.w) / 2, 0, part.w, part.h};
         SDL_SetSurfaceBlendMode(rgba, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
@@ -149,7 +157,7 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         const std::u8string path =
             (titlePictures_ / std::u8string(name.begin(), name.end())).u8string();
         SDL_Surface* picture = SDL_LoadSurface(std::string(path.begin(), path.end()).c_str());
-        return noWiderThanShown(withoutClearSides(picture));
+        return noWiderThanShown(withoutClearEdges(picture));
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

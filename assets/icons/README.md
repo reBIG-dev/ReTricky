@@ -57,7 +57,7 @@ The game itself also shows these:
 |------|------|
 | `dpad.png` | The whole D-pad |
 | `controller.png` | The whole controller, for the PS2, GameCube, Xbox 360 and Switch. The game draws lines to its buttons, so a new picture needs them in the same places as the old one. |
-| `basic_controls.png` | The game's whole Basic Controls screen, 512 x 512 |
+| `basic_controls.png` | The game's whole Basic Controls screen, 512 x 512. Not needed: without it, the controller is drawn on the player's own screen |
 
 A picture that is missing in an Alt folder is taken from the other folder for that
 controller. One that is still missing is taken from `xbox/`, and one that is missing there
@@ -65,9 +65,17 @@ from the player's own copy of the game, so a set can be added bit by bit.
 
 ## Pictures that can be shared
 
-`left_shoulder.png` and `select.png` for the GameCube, and `controller.png` for the
-Xbox 360 and the Switch, were drawn for ReTricky, without logos. Those two
-controllers were made from `controller.svg` beside them, at 1216 x 900 pixels.
+Everything in `gamecubeOG/` and `ps2/`, `left_shoulder.png` and `select.png` in
+`gamecubeALT/`, and every `controller.png` were drawn for ReTricky. The controllers
+have no logos. Those of the Xbox 360 and the Switch were made from `controller.svg`
+beside them, at 1216 x 900 pixels. The others are drawn by scripts in
+`tools/controller_icons`, which need Python and Edge or Chrome:
+
+| Script | Draws |
+|------|------|
+| `draw_ps2_buttons.py` | The PS2's buttons |
+| `draw_ps2_controller.py` | `ps2/controller.png` |
+| `draw_gamecube_pictures.py` | The GameCube's buttons and `controller.png`, for `gamecubeOG/` and `gamecubeALT/` |
 
 The button pictures in `xboxOG_alt/`, `xbox360/`, `switch/` and `gamecubeALT/`
 are by Nicolae "Xelu" Berbece, from https://consolemods.org/wiki/Category:Button_Icons
@@ -80,19 +88,13 @@ on its own page.
 
 ## Pictures from the game's discs
 
-`tools/console_pictures/read_console_pictures.py` reads the GameCube's pictures
-and the PS2's Basic Controls screen from your own disc images into `gamecubeOG/` and
-`ps2/`. `buttons/ps2_buttons/` has the PS2's buttons from its disc, which ReTricky
-does not read itself. All of them belong to the game, so `.gitignore` keeps
-`gamecubeOG/` and `buttons/ps2_buttons/` out of the repository and out of a release,
-and also `controller.png` and `basic_controls.png` in `ps2/` and `gamecubeALT/`.
-
-The PS2's buttons in `ps2/` are not from the disc: they are drawn for ReTricky by
-`tools/controller_icons/draw_ps2_buttons.py` and can be shared. Only
-`ps2/controller.png` and `ps2/basic_controls.png` come from the disc and are kept out.
-
-Once a folder has only pictures drawn for ReTricky, take its line out there.
-**Never commit or share the game's own, also not in a `dist` folder.**
+ReTricky does not need any. To see the ones of your own PS2 or GameCube disc,
+`tools/console_pictures/read_console_pictures.py` reads them from your disc images
+into `console-pictures/` in the repository's folder, which Git ignores. Copied into
+`dist\icons\ps2` or `dist\icons\gamecubeOG` they take the place of ReTricky's drawings
+until the next build. They belong to the game: **never commit or share them, also not in
+a `dist` folder.** `buttons/ps2_buttons/` has the PS2's buttons from its disc on the
+computer where ReTricky is made; it is ignored too.
 
 `build-game.bat` copies this folder to
 `dist\icons`, where pictures can be tried without building again. It writes over

@@ -76,7 +76,6 @@ In the lessons, the game puts a mark on the button to press. `markMove` finds
 which button of the Xbox controller that is and moves the mark to the same button
 on the controller shown.
 
-Basic Controls is one picture. The PS2's and the GameCube's are whole screens from
-those versions. For the Xbox 360 and the Switch, `eraseController` paints over the
-Xbox controller in the player's own, and `drawModernBasicControls` puts the other one
-there with its lines.
+Basic Controls is one picture. `eraseController` paints over the Xbox controller in the
+player's own, and `drawBasicControls` puts the chosen one there with its lines. A
+`basic_controls.png` in the profile's folder is shown instead of all that.

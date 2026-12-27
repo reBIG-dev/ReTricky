@@ -881,32 +881,75 @@ void changeBasicControls(Canvas& canvas, const Canvas& controller) {
     drawLinesOnBasicControls(canvas, lines, false);
 }
 
+// Fills pixels with a mix of the nearest ones to the left, right, top and bottom that
+// are not among them; the nearer, the more of it.
+void fillFromTheSides(Canvas& screen, const std::vector<Point>& pixels) {
+    const Canvas before = screen;
+    std::vector<bool> isHidden(screen.pixels.size());
+    const auto indexOf = [&](int x, int y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(screen.width) +
+               static_cast<std::size_t>(x);
+    };
+    for (const Point& pixel : pixels) {
+        isHidden[indexOf(static_cast<int>(pixel.x), static_cast<int>(pixel.y))] = true;
+    }
+    for (const Point& pixel : pixels) {
+        const int x = static_cast<int>(pixel.x);
+        const int y = static_cast<int>(pixel.y);
+        Colour mixed;
+        float total = 0;
+        for (const auto& [right, down] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+            int away = 1;
+            while (isHidden[indexOf(x + right * away, y + down * away)]) {
+                ++away;
+            }
+            const float part = 1 / static_cast<float>(away);
+            mixed = mixed + before.at(x + right * away, y + down * away) * part;
+            total += part;
+        }
+        screen.at(x, y) = mixed * (1 / total);
+    }
+}
+
+// Whether something on the Basic Controls screen is a text or its shadow: lighter or
+// darker than everything behind them.
+bool isText(const Colour& colour) {
+    const float brightness = (colour.red + colour.green + colour.blue) / 3;
+    return brightness < 0.55f || brightness > 0.75f;
+}
+
 // Paints over the Xbox's controller on its Basic Controls screen, in the game's
 // size, with the colours around it running into each other. Another controller
 // goes there, so little of this is seen.
 void eraseController(Canvas& screen, const Canvas& xboxPicture) {
     constexpr int kShadow = 14; // How far the shadow around it reaches.
-    constexpr Area kBetweenTexts = {100, 173, 286, 371};
-    constexpr float kLineReach = 4;
+    constexpr Area kBetweenTexts = {100, 173, 289, 375};
+    constexpr Area kWithTexts = {20, 140, 352, 395};
+    constexpr float kLineReach = 5; // With the shadow under a line.
     constexpr int kRounds = 400;
     const std::vector<Line> lines = {
         {{158, 168}, {141, 198}}, {{204, 168}, {226, 240}},    {{212, 168}, {231, 198}},
         {{248, 263}, {287, 263}}, {{248, 286}, {287, 286}},    {{103, 264}, {119, 264}},
         {{103, 316}, {128, 316}}, {{144, 336}, {144, 370.5f}}, {{227, 326}, {227, 370.5f}},
+        {{158, 168}, {212, 168}},
     };
     Canvas controller(screen.width, screen.height);
     drawPicture(controller, xboxPicture, kBasicControlsPlace);
     std::vector<Point> hidden;
-    for (int y = static_cast<int>(kBetweenTexts.top) - 9;
-         y < static_cast<int>(kBetweenTexts.bottom); ++y) {
-        for (int x = static_cast<int>(kBetweenTexts.left);
-             x < static_cast<int>(kBetweenTexts.right); ++x) {
+    std::vector<Point> texts;
+    for (int y = static_cast<int>(kWithTexts.top); y < static_cast<int>(kWithTexts.bottom); ++y) {
+        for (int x = static_cast<int>(kWithTexts.left); x < static_cast<int>(kWithTexts.right);
+             ++x) {
             const Point pixel = {static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f};
+            const bool isBetweenTexts =
+                pixel.x > kBetweenTexts.left && pixel.x < kBetweenTexts.right &&
+                pixel.y > kBetweenTexts.top - 9 && pixel.y < kBetweenTexts.bottom;
             bool isHidden = std::ranges::any_of(lines, [&](const Line& line) {
                 return squaredDistanceTo(pixel, line[0], line[1]) < kLineReach * kLineReach;
             });
-            for (int down = -kShadow;
-                 down <= kShadow && !isHidden && y >= static_cast<int>(kBetweenTexts.top);
+            isHidden = isHidden && isBetweenTexts;
+            const bool isUnderGrabs = isBetweenTexts && pixel.y > kBetweenTexts.top;
+            for (int down = -kShadow; down <= kShadow && !isHidden && isUnderGrabs;
                  down += kShadow / 2) {
                 for (int right = -kShadow; right <= kShadow; right += kShadow / 2) {
                     isHidden |= controller.at(x + right, y + down).alpha > 0;
@@ -914,9 +957,16 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
             }
             if (isHidden) {
                 hidden.push_back({static_cast<float>(x), static_cast<float>(y)});
+            } else if (isText(screen.at(x, y))) {
+                texts.push_back({static_cast<float>(x), static_cast<float>(y)});
             }
         }
     }
+    // The texts are painted over too and put back at the end, so that their colours do
+    // not run into the hole.
+    const Canvas before = screen;
+    hidden.insert(hidden.end(), texts.begin(), texts.end());
+    fillFromTheSides(screen, hidden);
     for (int round = 0; round < kRounds; ++round) {
         for (const Point& pixel : hidden) {
             const int x = static_cast<int>(pixel.x);
@@ -926,49 +976,119 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
                               0.25f;
         }
     }
+    for (const Point& pixel : texts) {
+        const int x = static_cast<int>(pixel.x);
+        const int y = static_cast<int>(pixel.y);
+        screen.at(x, y) = before.at(x, y);
+    }
 }
 
-// Puts the Xbox 360's or the Switch's controller on that screen, once the Xbox's
-// is gone from it.
-void drawModernBasicControls(Canvas& canvas, const Controller& controller, const Canvas& picture) {
-    constexpr float kWidth = 178;
+// Finds a point beside the middle of a button on that screen, so many times its
+// radius to the right and down.
+struct PlaceOnBasicControls {
+    const Controller& controller;
+    Area place;
+
+    Point operator()(Part part, float right, float down) const {
+        const Spot& spot = controller.spots[part];
+        return {place.left + (spot.x + right * spot.radius) / controller.size.x * place.width(),
+                place.top + (spot.y + down * spot.radius) / controller.size.y * place.height()};
+    }
+};
+
+// The lines that differ between the controllers: for grabs, to the button that boosts
+// and the one that jumps, and for the left stick. The texts are "BOOST" and "JUMP" on
+// the right and "TURNING" on the left.
+constexpr Point kBoostText = {287, 263};
+constexpr Point kJumpText = {287, 286};
+constexpr Point kTurningText = {103, 264};
+
+// Under the text "GRABS".
+constexpr Point kGrabsLeft = {158, 168};
+constexpr Point kGrabsRight = {212, 168};
+
+std::vector<Line> buttonLinesOnPs2(const PlaceOnBasicControls& beside) {
+    // Over Triangle to Square, and round Circle to Cross. The left stick is beyond the
+    // D-pad, and the line to it passes Select on the left.
+    const float pastCircle = beside(kB, 2.6f, 0).x;
+    const Point cross = beside(kA, 1, 0);
+    return {
+        roundTheCorner(kBoostText, beside(kX, 0, -1)),
+        {kJumpText, {pastCircle, kJumpText.y}, {pastCircle, cross.y}, cross},
+        roundTheCorner(kTurningText, beside(kLeftStick, -0.5f, -0.87f)),
+        // Level from the text, then down to all four: L1 and R1 on the outside.
+        {kGrabsLeft, kGrabsRight},
+        roundTheCorner(kGrabsLeft, beside(kWhite, -1.25f, 0)),
+        roundTheCorner(kGrabsLeft, beside(kLeftTrigger, 1, 0)),
+        roundTheCorner(kGrabsRight, beside(kBlack, 0, 0)),
+        roundTheCorner(kGrabsRight, beside(kRightTrigger, 0, 0)),
+    };
+}
+
+std::vector<Line> buttonLinesOnGameCube(const PlaceOnBasicControls& beside) {
+    // To B over the top of X, then between Y and A.
+    return {
+        {kBoostText, beside(kB, 1.2f, -2.1f), beside(kB, -0.4f, -2.1f), beside(kA, 0.45f, -1.1f),
+         beside(kA, -0.55f, -1.05f), beside(kA, -1, -0.5f), beside(kX, 0.6f, -0.8f)},
+        {kJumpText, beside(kA, 0.9f, 0.45f)},
+        {kTurningText, beside(kLeftStick, -1, 0)},
+        // To L, R and Z, beside the letters on them.
+        {kGrabsLeft, kGrabsRight},
+        roundTheCorner(kGrabsLeft, beside(kLeftTrigger, 1.1f, -1.3f)),
+        roundTheCorner(kGrabsRight, beside(kRightTrigger, -0.9f, -0.6f)),
+        roundTheCorner(kGrabsRight, beside(kBlack, 0, 0)),
+    };
+}
+
+// The Xbox 360's and the Switch's.
+std::vector<Line> buttonLinesOnModern(const PlaceOnBasicControls& beside) {
+    // To the left one of the four buttons, between the bottom and the right one.
+    const Point betweenButtons = beside(kB, 0.1f, 2.35f);
+    return {
+        {kBoostText,
+         {268, kBoostText.y},
+         {258, betweenButtons.y},
+         betweenButtons,
+         beside(kY, 0, 2.1f),
+         beside(kX, 1, 0)},
+        {kJumpText, {beside(kA, 1.2f, 0).x, kJumpText.y}, beside(kA, 0.6f, 0.8f)},
+        {kTurningText, beside(kLeftStick, -1, 0)},
+        {kGrabsLeft, kGrabsRight},
+        {kGrabsLeft, beside(kLeftTrigger, 0, 0)},
+        {kGrabsLeft, beside(kWhite, 0, 0)},
+        {kGrabsRight, beside(kRightTrigger, 0, 0)},
+        {kGrabsRight, beside(kBlack, 0, 0)},
+    };
+}
+
+// Puts another controller on that screen, once the Xbox's is gone from it.
+void drawBasicControls(Canvas& canvas, const Controller& controller, const Canvas& picture) {
+    const std::string_view console = controller.console;
+    // As wide as fits between the texts. The GameCube's is higher for its width.
+    const float width = console == "gamecube" ? 160.0f : 178.0f;
     constexpr float kSquareWidth = 0.75f; // The screen is stored square and shown 4:3.
-    const float height = kWidth * controller.size.y / controller.size.x / kSquareWidth;
+    const float height = width * controller.size.y / controller.size.x / kSquareWidth;
     const Point middle = kBasicControlsPlace.middle();
-    const Area place = {middle.x - kWidth / 2, middle.y - height / 2, middle.x + kWidth / 2,
+    const Area place = {middle.x - width / 2, middle.y - height / 2, middle.x + width / 2,
                         middle.y + height / 2};
     drawPicture(canvas, picture, enlarged(place, canvas));
 
-    // A point beside the middle of a button, so many times its radius away.
-    const auto beside = [&](Part part, float right, float down) {
-        const Spot& spot = controller.spots[part];
-        return Point{place.left + (spot.x + right * spot.radius) / controller.size.x * kWidth,
-                     place.top + (spot.y + down * spot.radius) / controller.size.y * height};
-    };
+    const PlaceOnBasicControls beside = {controller, place};
+    std::vector<Line> lines = console == "ps2"        ? buttonLinesOnPs2(beside)
+                              : console == "gamecube" ? buttonLinesOnGameCube(beside)
+                                                      : buttonLinesOnModern(beside);
     const Point stick = beside(kRightStick, 0, 1);
-    const Point dpad = beside(kDpad, 0, 1);
-    // To the left one of the four buttons, between the bottom and the right one.
-    const Point betweenButtons = beside(kB, 0.1f, 2.35f);
-    drawLinesOnBasicControls(canvas,
-                             {
-                                 {{158, 168}, {212, 168}},
-                                 {{158, 168}, beside(kLeftTrigger, 0, 0)},
-                                 {{158, 168}, beside(kWhite, 0, 0)},
-                                 {{212, 168}, beside(kRightTrigger, 0, 0)},
-                                 {{212, 168}, beside(kBlack, 0, 0)},
-                                 {{287, 263},
-                                  {268, 263},
-                                  {258, betweenButtons.y},
-                                  betweenButtons,
-                                  beside(kY, 0, 2.1f),
-                                  beside(kX, 1, 0)},
-                                 {{287, 286}, {beside(kA, 1.2f, 0).x, 286}, beside(kA, 0.6f, 0.8f)},
-                                 {{103, 264}, beside(kLeftStick, -1, 0)},
-                                 {{103, 315.5f}, beside(kDpad, -1, 0)},
-                                 {{144, 370}, {dpad.x, 350}, dpad},
-                                 {{227, 370}, {stick.x, 350}, stick},
-                             },
-                             true);
+    // The PS2's and the GameCube's D-pad are measured by their arrows.
+    const bool byArrows = console == "ps2" || console == "gamecube";
+    const Point dpadLeft = byArrows ? beside(kDpadLeft, -1, 0) : beside(kDpad, -1, 0);
+    const Point dpadBottom = byArrows ? beside(kDpadDown, 0, 1) : beside(kDpad, 0, 1);
+    const std::vector<Line> sameForAll = {
+        {{103, 315.5f}, dpadLeft},
+        {{144, 370}, {dpadBottom.x, 350}, dpadBottom},
+        {{227, 370}, {stick.x, 350}, stick},
+    };
+    lines.insert(lines.end(), sameForAll.begin(), sameForAll.end());
+    drawLinesOnBasicControls(canvas, lines, true);
 }
 
 // ---- What is chosen ----
@@ -1145,13 +1265,13 @@ void redraw(Sheet sheet, game_window::TextureImage& image, std::uint32_t times) 
             if (const std::optional<Canvas> picture = controllerPicture(profile)) {
                 changeBasicControls(canvas, *picture);
             }
-        } else if (controller != nullptr && controller->turnInTheMiddle > 0) {
+        } else if (controller != nullptr) {
             const std::optional<Canvas> picture = controllerPicture(profile);
             if (const std::optional<Canvas> xbox = controllerPicture("xbox"); picture && xbox) {
                 Canvas background = original;
                 eraseController(background, *xbox);
                 canvas = fullSize(background);
-                drawModernBasicControls(canvas, *controller, *picture);
+                drawBasicControls(canvas, *controller, *picture);
             }
         }
     } else {

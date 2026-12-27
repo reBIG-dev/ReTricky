@@ -2,14 +2,14 @@
 """Reads the controller pictures from your own PS2 and GameCube discs.
 
 The PS2 and GameCube versions of SSX Tricky show their own controllers and
-buttons. This takes those pictures from disc images you made yourself, for
-ReTricky to show when that controller is chosen (see assets/icons/README.md):
+buttons. This takes those pictures from disc images you made yourself. ReTricky
+has drawings of its own and does not need them (see assets/icons/README.md):
 
     python tools/console_pictures/read_console_pictures.py "ISO Files/your-disc.iso" ...
 
 A PS2 disc image (.iso) and a GameCube one (.iso or .rvz) are told apart by
-what is in them. The pictures are written to assets/icons/ps2 and
-assets/icons/gamecubeOG. They are the game's own, so they are ignored by Git and
+what is in them. The pictures are written to console-pictures/ps2 and
+console-pictures/gamecubeOG. They are the game's own, so they are ignored by Git and
 must never be committed or shared.
 
 Reading an .rvz needs Python 3.14 or later, or `pip install zstandard`.
@@ -22,7 +22,7 @@ import zlib
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT = REPOSITORY_ROOT / "assets" / "icons"
+DEFAULT_OUTPUT = REPOSITORY_ROOT / "console-pictures"
 
 # Where each picture is in the GameCube's hudtrick.gsh, texture "hud1":
 # x, y, width and height.
@@ -395,7 +395,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("discs", nargs="+", type=Path, help="your disc images (.iso or .rvz)")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
-                        help="the folder to write to (default: assets/icons)")
+                        help="the folder to write to (default: console-pictures)")
     arguments = parser.parse_args()
     failed = False
     for path in arguments.discs:

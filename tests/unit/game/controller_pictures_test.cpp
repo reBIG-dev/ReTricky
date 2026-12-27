@@ -97,18 +97,20 @@ void theXboxControllerIsOnlyDrawnWithNewLines() {
     CHECK(isRedrawn(Sheet::kRace));
 }
 
-// The Switch's controller here is all green. The game's lines and controller are
-// gone, and there are new lines.
+// The controllers here are all green. The game's lines and controller are gone, and
+// there are new lines.
 void aControllerWithoutAScreenOfItsOwnGoesOnTheGames() {
-    setProfile("switch");
-    game_window::TextureImage image;
-    image.width = image.height = 512 * kEnlarged;
-    image.pixels.assign(std::size_t{512} * 512, kRed);
-    redraw(Sheet::kBasicControls, image, kEnlarged);
-    CHECK_EQUAL(pixelAt(image, 110, 330), kGreen);
-    CHECK_EQUAL(pixelAt(image, 185, 168), 0xFFFFFFFF); // The line under "GRABS".
-    CHECK_EQUAL(pixelAt(image, 50, 264), kRed);        // The text "TURNING".
-    CHECK_EQUAL(pixelAt(image, 400, 300), kRed);
+    for (const char* profile : {"ps2", "gamecube_alt", "switch"}) {
+        setProfile(profile);
+        game_window::TextureImage image;
+        image.width = image.height = 512 * kEnlarged;
+        image.pixels.assign(std::size_t{512} * 512, kRed);
+        redraw(Sheet::kBasicControls, image, kEnlarged);
+        CHECK_EQUAL(pixelAt(image, 110, 330), kGreen);
+        CHECK_EQUAL(pixelAt(image, 185, 168), 0xFFFFFFFF); // The line under "GRABS".
+        CHECK_EQUAL(pixelAt(image, 50, 264), kRed);        // The text "TURNING".
+        CHECK_EQUAL(pixelAt(image, 400, 300), kRed);
+    }
 }
 
 void anotherChoiceIsNoticed() {
@@ -207,6 +209,7 @@ int main() {
     std::filesystem::remove_all(kFolder);
     writeGreenIcon("switch", "b"); // Its B is where the Xbox has A.
     writeGreenIcon("ps2", "controller");
+    writeGreenIcon("gamecubeALT", "controller", 944, 664);
     writeGreenIcon("switch", "controller", 1216, 900);
     writeGreenIcon("ps2", "L1", 112, 60);
     writeGreenIcon("ps2", "L2", 112, 128);

@@ -45,6 +45,24 @@ Rml::CompiledGeometryHandle RmlSdlRenderer::CompileGeometry(Rml::Span<const Rml:
     return reinterpret_cast<Rml::CompiledGeometryHandle>(geometry.release());
 }
 
+// The corners of a whole picture drawn upright in its own colours, the way RmlUi draws an
+// img: top left, top right, bottom right, bottom left.
+static bool isWholePicture(const std::vector<SDL_Vertex>& corners) {
+    if (corners.size() != 4) {
+        return false;
+    }
+
+    const auto is = [&](std::size_t corner, float u, float v) {
+        const SDL_Vertex& vertex = corners[corner];
+        const SDL_FColor& colour = vertex.color;
+        return vertex.tex_coord.x == u && vertex.tex_coord.y == v && colour.r == 1 &&
+               colour.g == 1 && colour.b == 1 && colour.a == 1;
+    };
+    return is(0, 0, 0) && is(1, 1, 0) && is(2, 1, 1) && is(3, 0, 1) &&
+           corners[0].position.x == corners[3].position.x &&
+           corners[0].position.y == corners[1].position.y;
+}
+
 void RmlSdlRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vector2f translation,
                                     Rml::TextureHandle texture) {
     const Geometry& geometry = *reinterpret_cast<const Geometry*>(handle);
@@ -53,6 +71,17 @@ void RmlSdlRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vec
         vertex.position.x += translation.x;
         vertex.position.y += translation.y;
     }
+
+    // Without a graphics card, SDL leaves out large pictures drawn as triangles.
+    if (texture && isWholePicture(moved_)) {
+        const SDL_FPoint topLeft = moved_[0].position;
+        const SDL_FPoint bottomRight = moved_[2].position;
+        const SDL_FRect place{topLeft.x, topLeft.y, bottomRight.x - topLeft.x,
+                              bottomRight.y - topLeft.y};
+        SDL_RenderTexture(renderer_, reinterpret_cast<SDL_Texture*>(texture), nullptr, &place);
+        return;
+    }
+
     SDL_RenderGeometry(renderer_, reinterpret_cast<SDL_Texture*>(texture), moved_.data(),
                        static_cast<int>(moved_.size()), geometry.indices.data(),
                        static_cast<int>(geometry.indices.size()));
@@ -130,7 +159,7 @@ static SDL_Surface* withoutClearEdges(SDL_Surface* picture) {
 
 // The picture, or a smaller copy in its place if it is wider than it is ever shown.
 static SDL_Surface* noWiderThanShown(SDL_Surface* picture) {
-    constexpr int kWidest = 1700; // Beside the settings, on a 4K screen.
+    constexpr int kWidest = 2048; // Beside the settings, on a 5120 x 1440 screen.
     // Halved step by step: in one go, pixels would be skipped.
     while (picture != nullptr && picture->w > kWidest) {
         const int width = std::max(kWidest, picture->w / 2);

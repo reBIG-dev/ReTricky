@@ -1,8 +1,7 @@
 # Previews
 
 Pictures that the launcher shows beside its settings, of what a choice looks like in the game.
-They are screenshots of ReTricky, about twice as large as they are shown in a window of
-1280 x 720.
+They are screenshots of ReTricky, large enough for the launcher in a big window.
 
 `race-hud-*.png` are the choices of **Race HUD Shape**, all on a 32:9 screen, so that they can
 be compared.

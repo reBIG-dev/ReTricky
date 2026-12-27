@@ -185,7 +185,8 @@
 
     <!-- Beside the settings: what the choice in the row pointed at looks like in the game, if
          there is a picture of it (launcher/setting_previews.cpp). -->
-    <div id="preview" data-if="page == 'settings' &amp;&amp; preview != ''">
+    <div id="preview" data-if="page == 'settings' &amp;&amp; preview != ''"
+         data-class-above-notices="notices.size > 0 || update_text != ''">
         <img data-attr-src="preview"/>
         <p>{{preview_caption}}</p>
     </div>

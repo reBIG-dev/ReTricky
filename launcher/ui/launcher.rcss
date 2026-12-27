@@ -152,18 +152,26 @@ h2, .button {
     width: 560dp;
 }
 
-/* A picture of what a choice looks like, in what is left beside the card. */
+/* A picture of what a choice looks like. It fills the space beside the card, up to
+   the width at which a 16:9 picture and its caption are as tall as the card is in a
+   wide window. */
 #preview {
     position: absolute;
+    left: 682dp;
     right: 32dp;
     top: 76dp;
-    width: 566dp;
+    max-width: 1020dp;
     box-sizing: border-box;
     padding: 8dp;
     background-color: #17141cdc;
     border: 1dp #ffffff24;
     border-radius: 16dp;
     text-align: center;
+}
+
+/* Leaves room for the notices below it. */
+#preview.above-notices {
+    max-width: 920dp;
 }
 
 #preview img {

@@ -117,29 +117,33 @@ means N bytes of arguments on the stack, removed by the function.
 
 Most of the game draws with triangles, but its video player (the EA logo and
 intro movies, `data\video\*.mpc`) decodes each frame on the CPU: it clears the
-screen, gets the back buffer, locks it with `Surface_LockRect` and writes
-640 x 480 X8R8G8B8 pixels straight into it, then calls Present. ReTricky's back
-buffer is therefore a real surface: a header (Data, Format and Size set as for a
-linear X8R8G8B8 surface with a pitch of 2,560 bytes) and 1.2 MB of contiguous
-memory. When the game has locked it since the last Present, Present shows its
-pixels as a full-screen picture.
+screen, gets the back buffer, locks it with `Surface_LockRect` and writes 640 x
+480 X8R8G8B8 pixels straight into it, then calls Present.
+
+ReTricky's back buffer is therefore a real surface: a header (Data, Format and
+Size set as for a linear X8R8G8B8 surface with a pitch of 2,560 bytes) and 1.2
+MB of contiguous memory. When the game has locked it since the last Present,
+Present shows its pixels as a full-screen picture.
 
 ## Visibility tests
 
 When a race starts, the game draws a small quad where the sun is between
 BeginVisibilityTest and EndVisibilityTest, then asks GetVisibilityTestResult
-how many of its pixels were drawn, to fade the sun's glare. The original
-function read the count from memory the graphics chip writes and returned
-"not finished yet" until it got there, and the game kept asking, so
-loading Snowdream stopped the game. ReTricky replaces all three, and the
-result is always ready at once.
+how many of its pixels were drawn, to fade the sun's glare.
+
+The original function read the count from memory the graphics chip writes
+and returned "not finished yet" until it got there, and the game kept
+asking, so loading Snowdream stopped the game. ReTricky replaces all three,
+and the result is always ready at once.
 
 Each test gets a serial number, and its draws are marked with it. The window
 draws each marked draw a second time, before its normal drawing, into a
 picture of its own (`visibility.frag.hlsl` marks each pixel) against the
 depth buffer as it stands, so pixels behind buildings and mountains are left
-out. It reads back the part of that picture the draw can reach and, once the
-GPU has finished, counts the marked pixels and hands the count back
+out.
+
+It reads back the part of that picture the draw can reach and, once the GPU
+has finished, counts the marked pixels and hands the count back
 (`game_window::visibilityTestPixels`). The GPU draws a few frames behind the
 game, so GetVisibilityTestResult answers with the newest count there is for
 the same light (light_visibility.h).

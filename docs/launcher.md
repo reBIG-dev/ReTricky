@@ -37,16 +37,19 @@ frame). Moving the mouse hides the frame again. This is in
 ## Changing the controls
 
 The Controls tab lists everything on the controller with the controller button
-and the key for it. Click one, then press the new key or button within
-five seconds; all four shoulder buttons, the sticks and extra paddles count.
-If another control already used it, the two swap. The × leaves a control
-without one. While a key is waited for, B on the controller cancels; while a
-button is waited for, Escape does; a click somewhere else ends both. Without a
-controller the launcher says so, and `logs/launcher.log` names those it found.
+and the key for it. Click one, then press the new key or button within five
+seconds; all four shoulder buttons, the sticks and extra paddles count. If
+another control already used it, the two swap.
+
+The × leaves a control without one. While a key is waited for, B on the
+controller cancels; while a button is waited for, Escape does; a click somewhere
+else ends both. Without a controller the launcher says so, and
+`logs/launcher.log` names those it found.
+
 F1, F2 and F10 cannot be used, as they always open the settings menu, take a
 screenshot and switch soft shadows. The game's own settings menu has the same tab
-(docs/game/settings-menu.md), and docs/game/settings.md says how the controls
-are saved.
+(docs/game/settings-menu.md), and docs/game/settings.md says how the controls are
+saved.
 
 At the top of the first column, two arrows choose the controller profile: Xbox,
 Xbox Alt, Xbox 360, PS2, GC, GC Alt or Switch. Each profile has a section of its
@@ -60,30 +63,33 @@ place, whatever letter is on them.
 The names beside the pictures are those on the chosen controller: Cross, Circle,
 Square and Triangle for the PS2 (`shownControls` in `settings/src/controls.cpp`). The
 others are the same for all: Left Bumper, Right Bumper, Left Trigger, Right Trigger,
-Start and Select. The rows are in the order A, B, X, Y for every controller, so on a
-GameCube or Switch controller the row "X" has what is at the place of that
-controller's X. A GameCube controller has no left bumper and no Select, but those rows
-can be given another button or a key.
+Start and Select.
 
-The profile also decides which controller is shown: beside the controls, and in
-the game itself (docs/graphics/controller-pictures.md). The pictures come from
-the profile's folder in `icons` beside the launcher (`assets/icons` in the
-repository, whose README lists the folders and file names), then from `icons\xbox`, and then from the player's
-own copy of the game, which has the Xbox controller's
-(`input/src/button_icons.cpp`). So a profile without pictures of its own shows
-the Xbox's.
+The rows are in the order A, B, X, Y for every controller, so on a GameCube or Switch
+controller the row "X" has what is at the place of that controller's X. A GameCube
+controller has no left bumper and no Select, but those rows can be given another
+button or a key.
 
-The look: the dark top bar and, for the settings, a dark see-through panel on the
-left, over a background picture, with white text and an amber Start Game button. Buttons
-use Bullet SmallCaps; all other text, the top bar's too, uses Eurostile Extended
-Bold. That font is wide, so the top bar's text shrinks when it would reach the
-logo (`launcher/top_bar.cpp`). The bar, its chosen tab and its site buttons take
-their colour from the background picture on show, also from pictures added later
-(`launcher/bar_colours.cpp`): the most common strong colour in its left half, dark
-for the bar and bright for the tab. The window opens 16:9, at most two thirds of the
-screen's height, and can be resized. The screens are laid out in `launcher/ui/launcher.rml` and
-styled in `launcher/ui/launcher.rcss`, so they can be changed without touching
-the code.
+The profile also decides which controller is shown: beside the controls, and in the game itself
+(docs/graphics/controller-pictures.md).
+
+The pictures come from the profile's folder in `icons` beside the launcher (`assets/icons` in the repository,
+whose README lists the folders and file names), then from `icons\xbox`, and then from the player's own copy of
+the game, which has the Xbox controller's (`input/src/button_icons.cpp`). So a profile without pictures of its
+own shows the Xbox's.
+
+The look: the dark top bar and, for the settings, a dark see-through panel on the left, over a
+background picture, with white text and an amber Start Game button. Buttons use Bullet
+SmallCaps; all other text, the top bar's too, uses Eurostile Extended Bold. That font is wide,
+so the top bar's text shrinks when it would reach the logo (`launcher/top_bar.cpp`).
+
+The bar, its chosen tab and its site buttons take their colour from the background picture on
+show, also from pictures added later (`launcher/bar_colours.cpp`): the most common strong
+colour in its left half, dark for the bar and bright for the tab.
+
+The window opens 16:9, at most two thirds of the screen's height, and can be resized. The
+screens are laid out in `launcher/ui/launcher.rml` and styled in `launcher/ui/launcher.rcss`,
+so they can be changed without touching the code.
 
 ## Where things are
 
@@ -106,20 +112,23 @@ game-code.dll           releases only: that code, once it is built
 
 Without game-data (the files from the disc), the Start Game button says Insert
 Disk and leads to the Misc tab of the settings. There, "Import disc image..."
-asks for the image of the player's own disc (.iso or .xiso). It is checked
-to be the supported disc (SSX Tricky, Xbox, USA, by the SHA-256 of its
-default.xbe), then its files are copied into `game-data.importing` with a
-progress bar, and that folder is renamed to `game-data` once every file is in.
-This is the same check and copy as `rtinstall extract` (tools/iso).
+asks for the image of the player's own disc (.iso or .xiso).
+
+It is checked to be the supported disc (SSX Tricky, Xbox, USA, by the SHA-256
+of its default.xbe), then its files are copied into `game-data.importing` with
+a progress bar, and that folder is renamed to `game-data` once every file is
+in. This is the same check and copy as `rtinstall extract` (tools/iso).
 
 In a release the launcher then builds the game's own code from the copied files
 (`launcher/game_builder.cpp`; docs/building/releases.md says how and why).
-Meanwhile the button says Installing and the Misc tab shows how far it is.
-If something goes wrong, the tab says what, with a "Try again" button, and the
-details are in `logs\install.log`. Closing the launcher stops it; the next time
-the launcher opens, it carries on by itself. It also starts by itself when an
-update needs the code built again. A developer build has no `installer` folder
-and skips this, as its code is in `retricky.exe`.
+Meanwhile the button says Installing and the Misc tab shows how far it is. If
+something goes wrong, the tab says what, with a "Try again" button, and the
+details are in `logs\install.log`.
+
+Closing the launcher stops it; the next time the launcher opens, it carries on
+by itself. It also starts by itself when an update needs the code built again.
+A developer build has no `installer` folder and skips this, as its code is in
+`retricky.exe`.
 
 Once the game is installed the home screen shows Start Game, and the Misc tab
 its settings.
@@ -214,13 +223,14 @@ without a new build; its source is `launcher/ui/links.txt`.
 
 ## Icons
 
-The icons are plain PNG pictures in `launcher/ui/icons` (`launcher\icons` in the
-dist folder). The site buttons have the logos of their sites; the others were drawn
-for ReTricky. To change one, put another picture there under the same name, with a
-see-through background, square (a word logo can be wide) and about 40 pixels high,
-as larger ones get rough edges when they are shown this small, and run `build-game.bat`. A
-picture changed only in the dist folder shows at once, but the next build
-replaces it.
+The icons are plain PNG pictures in `launcher/ui/icons` (`launcher\icons` in the dist
+folder). The site buttons have the logos of their sites; the others were drawn for
+ReTricky.
+
+To change one, put another picture there under the same name, with a see-through
+background, square (a word logo can be wide) and about 40 pixels high, as larger ones get
+rough edges when they are shown this small, and run `build-game.bat`. A picture changed
+only in the dist folder shows at once, but the next build replaces it.
 
 | File | Where |
 |------|-------|
@@ -248,7 +258,9 @@ which updates never touch:
 Neither font is shipped, as both are sold fonts. Without them in the theme
 folder, the launcher looks for them among the computer's installed fonts
 (`launcher/launcher_fonts.cpp`), by file name or by the names inside the font
-file. A font is only used if it has ordinary letters and numbers. If Bullet
+file.
+
+A font is only used if it has ordinary letters and numbers. If Bullet
 SmallCaps or Eurostile Extended Bold is not installed, the computer's own
 fonts stand in: Arial on Windows and macOS, Liberation Sans or DejaVu Sans on
 Linux.

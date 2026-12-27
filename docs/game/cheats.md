@@ -36,6 +36,7 @@ While the riders have broken stats, BROKEN STATS ENABLED stands in red at the to
 the screen, from the moment a course has loaded until the race ends, also in the pause
 menu (game/main/cheat_title.cpp). It shows what is really in use, not the switch: a
 change during a race counts after Restart or from the next race, and so does the title.
+
 ReTricky draws it with the game's own large letters, data/fonts/title.ffn, or the
 player's version of them. It is as large as the race HUD is set to be.
 
@@ -98,6 +99,7 @@ switches the byte off while the game sets up a rival.
 **Broken stats** is a slider from 40 to 200 stat points, as the bars count them:
 50 points are 100 percent. It raises the rider's limits to that, at most 100
 percent, while the game sets up a player's rider, and puts them back right after.
+
 A limit that is higher already stays. They must not stay raised, because the game
 also limits the points a player earns by them (0x00074B90), and those are saved.
 A bar longer than 50 runs off its panel, so past that the bars stay as they are
@@ -105,25 +107,30 @@ and only the numbers beside them go on.
 
 What goes past 100 percent does not fit in the stat's byte. So it is added where
 the riding code reads the byte: `RIDER_STAT_READS` in tools/lifter/lift.py lists
-those reads, and the translated code calls `retricky_rider_stat` for them. For a
-player's rider with a stat at 100 percent it answers with up to 1020 instead of
-255, which is 400 percent. Four formulas turn against the rider before that, and
-stop earlier: drag on the snow at 230 percent, how much a crooked landing counts
-at 195, how much of a spin is kept at 200, and the speed lost by carving at 100.
+those reads, and the translated code calls `retricky_rider_stat` for them.
+
+For a player's rider with a stat at 100 percent it answers with up to 1020
+instead of 255, which is 400 percent. Four formulas turn against the rider
+before that, and stop earlier: drag on the snow at 230 percent, how much a
+crooked landing counts at 195, how much of a spin is kept at 200, and the speed
+lost by carving at 100.
 
 Stats alone hardly make a rider faster, because the game holds every rider to the
 same speeds: the speed a rider pushes towards (by kind of snow, read at
 0x00027096), and a highest speed of 100 to 120 km/h, depending on the boost bar
-(0x00036E07) and in the air (0x0003BF1C). `RIDER_SPEEDS` in lift.py sends those
-through `retricky_rider_speed`, which raises them evenly from 50 points on, to 2.5
-times as much at 200. The grip of the edge goes up by the same factor on top.
+(0x00036E07) and in the air (0x0003BF1C).
 
-Neither changes the save. With Max attrib on, the game leaves no points to
-spend on the stats screen; the player's own points are back when it is off. A
-change during a race counts from the next one or after Restart. For that the game only
-puts the riders back at the start (0x00034E80), so ReTricky then has it work out the
-players' stats again (0x00072BD0). The game leaves the cheat out in one of its modes
-(number 6 at 0x001DEC94; not yet known which).
+`RIDER_SPEEDS` in lift.py sends those through `retricky_rider_speed`, which raises
+them evenly from 50 points on, to 2.5 times as much at 200. The grip of the edge
+goes up by the same factor on top.
+
+Neither changes the save. With Max attrib on, the game leaves no points to spend on
+the stats screen; the player's own points are back when it is off. A change during a
+race counts from the next one or after Restart.
+
+For that the game only puts the riders back at the start (0x00034E80), so ReTricky
+then has it work out the players' stats again (0x00072BD0). The game leaves the cheat
+out in one of its modes (number 6 at 0x001DEC94; not yet known which).
 
 The code is in game/main/rider_stats.cpp.
 
@@ -153,6 +160,7 @@ kind of board.
 Measured on the start of Garibaldi (Linux VM, 2026-12-24, Eddie on his first
 board, one run each with the same input and the rivals held still), highest speed
 leaning forward before the first bend: 70 km/h with the cheats off, with full
-stats and at 50 points, 96 at 100 points and 159 at 200. Further down the course
-a rider with 200 points reached 300 km/h, where the game stops at 120. At that
-speed turns are wider, even with the extra grip.
+stats and at 50 points, 96 at 100 points and 159 at 200.
+
+Further down the course a rider with 200 points reached 300 km/h, where the game
+stops at 120. At that speed turns are wider, even with the extra grip.

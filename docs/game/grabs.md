@@ -80,11 +80,12 @@ Found in the Xbox version's code; the PS2's buttons are from its
 - Boost is action 0x1D and tweak 0x20 in those lists.
 - In the tutorial, "show me" plays recorded buttons (`data/tutorial/*.big`), which
   are the Xbox's. The game loads the recording and swaps in the Xbox's list
-  (0x000580F0), and puts the player's back afterwards (0x00056310). ReTricky
-  changes both the list and the recording to the PS2's, so that the marks on
-  the controller are right. The recording is at +0x458 of the lessons: the number
-  of pictures at +0x4, then 0x2C bytes for each, with the buttons held at +0x24
-  and +0x28.
+  (0x000580F0), and puts the player's back afterwards (0x00056310).
+
+  ReTricky changes both the list and the recording to the PS2's, so that the marks
+  on the controller are right. The recording is at +0x458 of the lessons: the
+  number of pictures at +0x4, then 0x2C bytes for each, with the buttons held at
+  +0x24 and +0x28.
 
 ## Checked
 

@@ -59,10 +59,12 @@ instead. Screenshots leave it out.
 ## The intro videos
 
 "Skip intro videos" on the Misc tab goes past EA BIG and the intro when the game starts
-(`game/main/intro_videos.cpp`). The game keeps why it shows its menus at `0x001DF3F4`: 1 when
-it has just started, 2 when the player comes back to them. Its function at `0x0007C970`
-plays the videos for a 1 and goes to the title screen for a 2, so ReTricky turns the 1 into
-a 2 just before. The intro still plays when the title screen is left alone for a while.
+(`game/main/intro_videos.cpp`).
+
+The game keeps why it shows its menus at `0x001DF3F4`: 1 when it has just started, 2 when the
+player comes back to them. Its function at `0x0007C970` plays the videos for a 1 and goes to
+the title screen for a 2, so ReTricky turns the 1 into a 2 just before. The intro still plays
+when the title screen is left alone for a while.
 
 ## Screenshots
 

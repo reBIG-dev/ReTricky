@@ -1,9 +1,14 @@
 # ReTricky — Project status
 
-Last updated: 2026-12-26 · **Version 1.0, planned for 1 January 2027, for Windows**
+Last updated: 2026-12-27 · **Version 1.0, planned for 1 January 2027, for Windows**
 
-Status values: **Not started** · **Designed** (documented, not built) · **In progress** · **Works** (with evidence) · **Tested** (evidence + where/who).
-"Builds on CI" is never listed as "Works".
+What the status words mean:
+
+- **Not started**
+- **Designed:** documented, not built
+- **In progress**
+- **Works:** with evidence. "Builds on CI" is never listed as "Works".
+- **Tested:** with evidence, and where or by whom
 
 ## Summary
 
@@ -18,39 +23,523 @@ Discord come after 1.0.
   two cameras were one cause and are fixed (docs/graphics/3d-drawing.md), but a glitch
   remains. Left for an update after 1.0.
 
-## Subsystems
+## Overview
 
-| Subsystem | Status | What works | What's incomplete | Tested on |
-|---|---|---|---|---|
-| Architecture & decisions | Designed | All decisions D-001–D-010 approved | — | — |
-| Repository & build system | In progress (1.1) | Private repo created; CMake build with presets for Windows (MSVC, clang-cl), Linux (GCC, Clang) and macOS; warnings-as-errors option; style config; CI workflows written | macOS build not yet run (waiting for a GitHub runner) | GitHub CI 2026-12-14: Linux GCC, Linux Clang, Windows MSVC, Windows clang-cl build + unit tests pass |
-| ISO verification & extraction | In progress (1.2) | `retricky_iso` library + `rtinstall` tool: finds the game partition (XISO and Redump layouts), lists files, identifies the USA disc by `default.xbe` SHA-256, rejects other images with a clear message, extracts with a `manifest.sha256`, verifies extracted files | Full extraction of the real disc not yet run; launcher integration (Phase 2) | Unit tests on synthetic discs (GCC, Clang, ASan/UBSan, local). Real disc on Linux: identify OK, 254 files / 3,011,598,392 bytes listed, PS2 image rejected (2026-12-14) |
-| XBE parser | In progress (1.3) | `retricky_xbe` library + `rtinstall xbe`: certificate, sections, library versions, retail/debug entry point, kernel imports | Nothing known missing for 1.3 | Unit tests on synthetic XBEs (GCC, Clang, ASan/UBSan, local). Real disc: title 45410004, 11 sections, 7 libraries, 114 kernel imports, entry 0x154218, matching the spike (2026-12-14) |
-| Lifter (x86 → C) | In progress (1.3) | `tools/lifter/lift.py`: pinned xboxrecomp v0.19.0 (hash-checked), private Python env with capstone 5.0.9, resumable steps, `lift.json` with versions and output hashes. `RETRICKY_BUILD_GAME` CMake option compiles the output into a library | clang-cl not yet tried; ARM; bundled compiler (D-003) | Real disc, Linux VM, 2026-12-14: full run ~3.5 min, resume after interruption works, two runs give identical analysis and identical C output; all 8 generated files compile with gcc -O0 (about 1 min on 4 cores). Owner's Windows PC, 2026-12-14: lift.py + RETRICKY_BUILD_GAME build with MSVC (Build Tools 2026) succeeds; output identical to the Linux run |
-| Install-time toolchain | In progress | `tools/lifter/build_game_code.py` translates and compiles the game's code on the player's PC as `game-code.dll`, which `retricky.exe` loads; the launcher runs it after importing the disc; `pack-release.bat` packs the zip (docs/building/releases.md) | A test on a Windows PC without developer tools | Linux, 2026-12-24: the whole script run on the real game took 4.5 minutes on 4 cores, and a race ran with the result. The packed Windows tools ran under Wine on a small test program, in a folder with an accent in its name; not yet on Windows |
-| Runtime: core / memory | In progress (1.4) | `retricky_core`: build info, SHA-256, logging (console + file + recent lines), crash reports (Windows exceptions, POSIX signals, fatal errors) with the game's registers, 4 GiB guest address space with page commit/decommit | Timing, threads | Unit tests (GCC, Clang, ASan/UBSan, local, 2026-12-14) |
-| Runtime: kernel | In progress (1.4) | `retricky_kernel`: XBE loading, all 114 imports connected; 85 of 105 kernel functions implemented: threads (one game thread runs at a time, as on the Xbox's single CPU, with 2 ms time slices), thread-local storage (same layout as the console), events, waits with timeouts, critical sections (handed to the longest-waiting thread on release, as the Xbox effectively did), handles, virtual/contiguous memory and pool, timers and DPCs, clocks and dates, console settings (USA, English), files, folders, volumes, drive letters, hard-disk partition queries, SHA-1 hashing (save-game signatures). Unimplemented ones stop with the function's name and arguments | Graphics/audio/interrupt functions (the USB driver functions are no longer needed: see input), NtPulseEvent, completion routines (APCs) for file I/O | Unit tests (local, GCC/Clang/ASan). Real game, Linux VM, 2026-12-15: creates its save folders, writes its save icon, picks and formats its cache drive (fresh and existing hard disk), then reaches graphics set-up |
-| Runtime: VFS | In progress (1.4) | Xbox device paths mapped to host folders: disc (`\Device\CdRom0`, D:) to `game-data`, read-only; hard-disk partitions to `user-data/harddisk/partition1..5`, partition 0 (settings and cache table) to a 512 KiB file. Drive letters the game creates (T:, U:, Z:) are followed. Case-insensitive lookup on every host. Cache formatting is accepted without touching the host folder | Mod overrides (Phase 4), reading game files from the disc in practice (the game has not got that far yet) | Unit tests (paths, case, links, wildcards, open/read/write/list through the kernel functions). Real game, Linux VM, 2026-12-15 |
-| Runtime: graphics | In progress (1.5) | Approach decided 2026-12-15: replace the game's Direct3D (not emulate the graphics chip), see docs/graphics/direct3d-replacement.md. Device creation, back buffer and vertex buffer locking replaced; Clear, Present and 2D draws (screen-space vertices, swizzled and DXT textures decoded in game/main/xbox_texture.cpp) are shown in an SDL3 window (its own thread; game paced to the refresh rate, with the game's other threads running while a frame is shown); videos the game writes into the back buffer (Surface_LockRect) are shown full screen; 3D draws run the game's own vertex shader programs on the GPU (game/shaders/program.vert.hlsl; on the processor, game/main/vertex_program.cpp, if there is no GPU) with the matrices the game passes as vertex attributes (SetVertexData4f), then drawn through the SDL3 GPU API with a depth and stencil buffer (game/main/gpu_drawer.cpp; shaders in HLSL compiled by SDL_shadercross, see docs/graphics/3d-drawing.md), with the game's pixel shaders (register combiners, four texture stages) carried out by one shader of ReTricky's own, and its blending, alpha test, depth and stencil settings, or SDL's simple renderer if there is no GPU; wide screens (`--aspect 16:9`, 21:9, 32:9 and so on): the game's own 16:9 TV setting, set to the screen's real shape, widens its view and its culling, the 3D scene is stretched across the screen and menus and the HUD stay 4:3 in the middle; the sun's glare can be switched off (`--no-sun-glare`); the game's gamma ramp (set once at start, a little darker) is applied as the picture is shown, the draw distance can be raised (`--draw-distance far` or `max`), the field of view widened or narrowed (`--field-of-view`), the picture drawn at up to 4x the window's size and shrunk to fit (`--render-scale`), and the window made borderless full screen (`--borderless`, Alt+Enter), textures use their mip levels and the game's own texture settings (edges, filters), and `--sharper-textures` adds 16x anisotropic filtering; `--log-flat-draws` logs where menus and the HUD are drawn; the race HUD can be spread wider than 4:3 (`--hud-aspect 16:9` or `full`), and keeps that shape while the pause and tips menus show, which stay whole in the middle with their bars reaching the screen's sides; menu panels the game parks at the screen's top and bottom edge between screens are hidden, and the menus are shown a little larger, as a TV cropped them, with their panels reaching the screen's edges (the sides of wide screens too; `--full-menus` keeps them whole); 22 more functions that would talk to the chip are accepted and ignored | Textures, shaders, drawing; naming the last 14 functions; macOS needs the window on the main thread | Real game, Linux VM and the user's Windows PC, 2026-12-15: window opens (Direct3D 11 renderer on Windows), the game runs for minutes drawing (not shown yet) and closing the window quits cleanly. Linux VM, 2026-12-16: "Checking hard disk" and "loading..." screens, then the intro videos play. 2026-12-16 later: the title menu ("Start Game", "DVD Content", "Press START button") appears after the intro; its 3D background is not drawn yet. 2026-12-16 night: the title screen's 3D rider and background are drawn, textured, through the game's own vertex shaders (no depth buffer yet). Windows main PC, 2026-12-17: SDL GPU (Direct3D 12), reaches a level, but everything looks yellow. 2026-12-17 later: pixel shaders and render states added; on the Linux VM (software Vulkan) the yellow layer is gone and menus, videos and the title screen draw. Windows main PC, 2026-12-17 evening: the game looks right, but runs at 12 to 14 frames a second in menus and 3 in the lounge and races. Speed work the same evening (vertex programs run 64 vertices at a time, quicker texture checks, frame pacing no longer halves the frame rate, timing in the log): drawing at the title screen about twice as fast on the Linux VM. Then the vertex programs moved to the GPU (game/shaders/program.vert.hlsl; the processor version stays for machines without a GPU): on the Linux VM the game's drawing time fell from about 140 to 9 ms a frame, menus look the same, and the lounge matches the user's screenshot. Windows main PC, 2026-12-17 night: saving works; the game keeps 55 to 59 frames a second, but the window showed about 32 at character select and in races, limited by stepping through the vertex programs on the GPU. Each program now gets a shader of its own, compiled in the background (Windows only for now; see docs/graphics/3d-drawing.md), and the window uses mailbox presentation where available. Measured the same night: all program shaders compiled and were used, but races still showed about 25 frames a second, so the GPU's time goes elsewhere; the pixel shader's registers were then moved out of an array, which GPUs handle slowly. A small-window test showed the cost is per pixel (50 to 60 frames a second in a race at 640 x 480, about 30 at 1280 x 960), so each of the game's pixel shaders now gets a shader of its own as well (Windows only for now). Measured: races at 49 to 57 frames a second with the GPU nearly idle; the rest of the time is the game thread handing over draws (9 to 10 ms a frame) and new vertex shaders taking seconds to compile. Then: vertex shaders written for the draw's input formats, compiled up to four at a time and saved in user-data/shader-cache for later runs, and less processor work per draw (about half on the Linux VM's title screen); the log now shows the longest frame and the time spent making pipelines, to find the occasional short stutter. Not yet measured on Windows. Windows main PC, 2026-12-20: 16:9, 21:9 and 32:9 drawn wide, but riders and scenery vanished at the sides because the game still culled for 4:3; the game's wide-TV setting is now used for that (Linux VM: the 32:9 title screen keeps its proportions). Windows main PC, 2026-12-20 evening: 21:9 and 32:9 look right, riders and scenery stay on screen out to the edges, 59 frames a second. Later the same evening: menu panels reach the screen's edges on Windows too, shown larger as a TV cropped them; faint seams showed at the panels' edges, a darker line through the see-through race menus where the edge areas overlapped them, and the boost bar split from the score with the HUD spread wide (fixed since). The next test showed full-height lines at the old 4:3 edges of menus, where the edge areas overlapped the see-through shade over the menus (fixed). Then: a light line at the edge of solid panels, the dark strips beside the race's pause menu, and the boost bar still splitting when it reached into the middle (fixed since, not yet tested). 2026-12-21: gamma ramp, mip levels and texture settings added; checked with a GPU test program (software Vulkan). Windows main PC, 2026-12-21: 56 to 59 frames a second, about 30% of textures have mip levels, the gamma ramp makes the picture about 13% darker as on the Xbox. Draw distance, field of view, render scale (checked with the GPU test program: 400% shrinks to an even average) and borderless full screen added, not yet tested |
-| Runtime: audio | Working (1.5) | Approach decided 2026-12-15: replace the game's DirectSound (not emulate the audio chip). All 16 DirectSound functions the game calls are replaced (`game/main/replaced_directsound.cpp`). The game mixes its own sound into six looping 16-bit buffers, one per speaker of a 5.1 system; ReTricky reads them as the sound device asks for more, mixes them down to stereo through SDL3 and moves their play position on by what it read (see `docs/game/sound.md`) | Xbox ADPCM sounds (none played so far), surround output, a volume setting; naming 4 buffer methods | Linux VM 2026-12-20: intro videos and title music recorded through SDL's disk output, real sound, no clipping. Windows 2026-12-20: menus, videos and a full Merqury City race sound right and stay in sync; the game played no other kind of sound |
-| Runtime: input | In progress (1.5) | Approach decided 2026-12-15: ReTricky replaces the game's controller functions instead of emulating the Xbox USB chip. `lift.py` leaves the replaced functions out of the translation (REPLACED_FUNCTIONS) and `game/main/replaced_functions.cpp` supplies them. Done: XInitDevices, XGetDevices, XGetDeviceChanges, XInputOpen, XInputClose, XInputGetCapabilities, XInputGetState and XInputSetState (rumble), answered from SDL3 gamepads and the keyboard (`game/main/game_input.cpp`). Port 1 always has the keyboard (arrows: left stick, Enter: Start, Space: A, Escape: B, E: X, R: Y, Q: white, F: black, Left Shift / Left Ctrl: triggers, Tab: Back); the first gamepad also drives port 1, further ones ports 2 to 4. Every key and button can be changed in the launcher and the F1 menu (`input/`, docs/game/settings.md), with a controller profile (Xbox, Xbox Alt, Xbox 360, PS2, GC, GC Alt, Switch) that has its own button names and pictures and keeps its own changes to the buttons (`assets/icons`), also shown in the game (`game/main/controller_pictures.h`). Every profile plays like the PS2 version: L1 and R1 grab, Triangle is the modifier and one button boosts (docs/game/grabs.md) | Memory units, pictures for a Switch controller | Real game, Linux VM, 2026-12-16: the game opens the controller in port 1 and pressing Start/A skips the intro videos. Real gamepads not yet tried on Windows |
-| Game layer: patches | Not started | — | — | — |
-| Game layer: state probes | Not started | — | Needs reverse engineering | — |
-| HD HUD and menus | In progress | `display.hd_hud` (on by default; launcher and F1 menu): the player's own pictures and letters in `user-data/pictures` are shown in the menus and the race HUD in place of the game's (docs/graphics/own-pictures.md). ReTricky's own versions of the three letter sheets (`assets/letters`) are built in and shown where the player has none. `save-original-pictures.bat` saves the game's own to draw from | The other new pictures are still to be drawn. The title screen has a picture of its own; other art in the 3D world stays as it is | Unit test. Linux container (software Vulkan), 2026-12-24; not yet on Windows |
-| HD textures (Bl4ckH4nd's PS2 pack) | In progress | The launcher's Graphics tab imports the player's own copy of the pack (`textures/`, docs/graphics/hd-textures.md); `display.hd_textures` (on by default; launcher and F1 menu) shows it. 1,863 of the game's textures are covered. The pack itself is not part of ReTricky | A test on a real graphics card | Unit test. The whole pack imported on a Linux VM; menus, riders, Trick Book and a Garibaldi race in a Linux container (software Vulkan), 2026-12-24; not yet on Windows |
-| Settings | In progress | `user-data/game.toml`, read when the game starts and written with the defaults if missing, and edited by the launcher (runtime/core settings_file, settings/ game_settings shared by game and launcher, docs/game/settings.md): screen shape, HUD shape, TV-style menus, sun glare, screen-edge pieces, sharper textures, draw distance, unlock everything, full and broken stats, always TRICKY (docs/game/cheats.md), skip intro videos and show frame rate. The launcher and the F1 menu sort them into the same tabs: Display, Graphics, Gameplay, Controls and Misc, where buttons open the folders with screenshots, saved games and logs (docs/game/settings-menu.md). Command-line options win over it. Unknown settings and wrong values are logged with their line number and ignored | One schema for every option, moving to the per-user settings folder | Unit tests (reading, comments, mistakes). Linux VM, 2026-12-21: defaults written on first start; an edited file (32:9, 16:9 HUD) gives a 3.56:1 scene and a HUD moved 107 game pixels; a misspelt value and an unknown setting are logged; `--aspect 16:9` wins over the file. 2026-12-24, Linux VM: full and broken stats checked in the running game, in the rider menu and in a race's riders, broken stats up to 200 points, and always TRICKY in scripted races; not yet on Windows |
-| Launcher | In progress | `retricky-launcher` (launcher/, docs/launcher.md): RmlUi 6.3 and FreeType on SDL3's 2D renderer. A dark bar along the top, in the colour of the background on show, holds the tabs (Home, Community and Mods, both greyed out for now, and Settings), the logo and the site buttons with icons. Home screen (What's New box from launcher/whats-new.txt, Start Game, Quit), notices at the bottom right, and settings screen (Release Notes; Display: screen shape, race HUD shape, menus, sun glare, sharper textures, draw distance, screen-edge pieces; Game: unlock everything) on a dark see-through card over the background, in a window 16:9 and at most two thirds of the screen's height; every change is saved to user-data/game.toml at once; Play starts the game and hides the launcher until it closes. Background from ReTricky's own pictures (assets/backgrounds) or the player's from user-data/theme/backgrounds, a different one each time the launcher opens; the player's own characters, quotes and fonts are used from user-data/theme too. Fonts come from the computer, none are shipped. Without game-data the Start Game button says Insert Disk and leads to the Disk tab, which checks and imports the player's disc image (as rtinstall extract) with a progress bar. Updates: checks ReTricky's latest GitHub release when opening, offers a newer one, and one press of Update downloads it, checks its SHA-256, puts it in place (or everything back if that fails) and restarts; only in releases (RETRICKY_SELF_UPDATE). Also: keys and controller, Save button, sliders, Controls tab, snowflake icon | Controller and keyboard control, other tabs, building the game from the imported disk, the Community and Mods tabs, Discord | Linux container (software Vulkan), 2026-12-21: both screens drawn as intended, clicks change and save the settings; INSERT DISK leads to the Disk tab and a file that is not a disc image is refused with a clear message (a real import not yet run from the launcher); the updater found, checked and installed a test release from local files and left user-data alone. Windows: built and opened by the user 2026-12-21 |
-| GameLink IPC | Designed | — | — | — |
-| Mod core | Designed | — | — | — |
-| Mods: folder | Working | `mods` beside the game, made by the launcher and left alone by updates (docs/game/mods.md); `ui/title/titlescreen.png` replaces the title screen | The other folders are not read yet | — |
-| Mods: textures | Designed | — | Texture format unverified | — |
-| Mods: models | Designed | — | Model format unverified | — |
-| Mods: JUKEBOX | Designed | — | Music hook unverified | — |
-| Mods: maps | Designed | — | Course loading unverified | — |
-| Mods: GameBanana downloads | Planned | — | Browse, download and update mods from GameBanana in the Mod Manager (requested 2026-12-15; see docs/phase0/06 §8) | — |
-| Discord presence | Designed | — | Discord app id; probes | — |
-| CI/CD | In progress | `validate.yml` and `build.yml` running on GitHub; green on Linux ×2 and Windows ×2 | macOS job waiting for a runner | Game-data check verified locally to reject a `.big` file |
-| Packaging | Designed | — | Unsigned/ad-hoc approach (D-009) to document | — |
+| Part | Status |
+|---|---|
+| [Architecture and decisions](#architecture-and-decisions) | Designed |
+| [Repository and build system](#repository-and-build-system) | In progress (1.1) |
+| [Reading the disc image](#reading-the-disc-image) | In progress (1.2) |
+| [XBE parser](#xbe-parser) | In progress (1.3) |
+| [Lifter (x86 to C)](#lifter-x86-to-c) | In progress (1.3) |
+| [Building the game on the player's PC](#building-the-game-on-the-players-pc) | In progress |
+| [Runtime: core and memory](#runtime-core-and-memory) | In progress (1.4) |
+| [Runtime: kernel](#runtime-kernel) | In progress (1.4) |
+| [Runtime: file system](#runtime-file-system) | In progress (1.4) |
+| [Runtime: graphics](#runtime-graphics) | In progress (1.5) |
+| [Runtime: audio](#runtime-audio) | Working (1.5) |
+| [Runtime: input](#runtime-input) | In progress (1.5) |
+| [HD HUD and menus](#hd-hud-and-menus) | In progress |
+| [HD textures](#hd-textures) | In progress |
+| [Settings](#settings) | In progress |
+| [Launcher](#launcher) | In progress |
+| [Mods and Discord](#mods-and-discord) | Folder: working. The rest: designed |
+| [CI/CD and packaging](#cicd-and-packaging) | In progress |
+
+Not started: the game layer's patches and its state probes. The probes need reverse
+engineering first.
+
+## Foundations
+
+### Architecture and decisions
+
+All decisions, D-001 to D-010, are approved. See [docs/decisions.md](docs/decisions.md).
+
+### Repository and build system
+
+**What works**
+
+- The private repository.
+- The CMake build, with presets for Windows (MSVC, clang-cl), Linux (GCC, Clang) and macOS.
+- An option that treats warnings as errors, the style settings, and the CI workflows.
+
+**Still missing:** the macOS build has not run yet. It waits for a GitHub runner.
+
+**Tested:** GitHub CI, 2026-12-14. Linux GCC, Linux Clang, Windows MSVC and Windows
+clang-cl build, and their unit tests pass.
+
+### Reading the disc image
+
+The `retricky_iso` library and the `rtinstall` tool.
+
+**What works**
+
+- Finds the game partition (XISO and Redump layouts) and lists the files.
+- Identifies the USA disc by the SHA-256 of `default.xbe`, and rejects other images with a
+  clear message.
+- Extracts the files with a `manifest.sha256`, and verifies extracted files.
+
+**Still missing:** a full extraction of the real disc, and the launcher integration
+(Phase 2).
+
+**Tested**
+
+- Unit tests on synthetic discs (GCC, Clang, ASan/UBSan, local).
+- The real disc on Linux, 2026-12-14: identified, 254 files (3,011,598,392 bytes) listed,
+  and a PS2 image rejected.
+
+### XBE parser
+
+The `retricky_xbe` library and `rtinstall xbe`.
+
+**What works:** the certificate, sections, library versions, retail or debug entry point,
+and kernel imports. Nothing known is missing for 1.3.
+
+**Tested**
+
+- Unit tests on synthetic XBEs (GCC, Clang, ASan/UBSan, local).
+- The real disc, 2026-12-14: title 45410004, 11 sections, 7 libraries, 114 kernel imports
+  and entry 0x154218, which matches the spike.
+
+### Lifter (x86 to C)
+
+`tools/lifter/lift.py`.
+
+**What works**
+
+- xboxrecomp v0.19.0, pinned and checked by its hash, in a private Python environment with
+  Capstone 5.0.9.
+- Steps that carry on where they stopped, and a `lift.json` with versions and the hashes of
+  the output.
+- The CMake option `RETRICKY_BUILD_GAME`, which compiles the output into a library.
+
+**Still missing:** a try with clang-cl, ARM, and the bundled compiler (D-003).
+
+**Tested with the real disc**
+
+- Linux VM, 2026-12-14: a full run takes about 3.5 minutes, and carrying on after an
+  interruption works. Two runs give the same analysis and the same C code. All 8 generated
+  files compile with `gcc -O0`, in about 1 minute on 4 cores.
+- Owner's Windows PC, 2026-12-14: `lift.py` and the `RETRICKY_BUILD_GAME` build succeed
+  with MSVC (Build Tools 2026). The output is identical to the one from Linux.
+
+### Building the game on the player's PC
+
+**What works**
+
+- `tools/lifter/build_game_code.py` translates and compiles the game's code as
+  `game-code.dll`, which `retricky.exe` loads.
+- The launcher runs it after importing the disc.
+- `pack-release.bat` packs the zip ([docs/building/releases.md](docs/building/releases.md)).
+
+**Still missing:** a test on a Windows PC without developer tools.
+
+**Tested**
+
+- Linux, 2026-12-24: the whole script, run on the real game, took 4.5 minutes on 4 cores,
+  and a race ran with the result.
+- The packed Windows tools ran under Wine on a small test program, in a folder with an
+  accent in its name. Not yet on Windows.
+
+## Runtime
+
+### Runtime: core and memory
+
+**What works**
+
+- Build information, SHA-256, and logging to the console, to a file and to a list of recent
+  lines.
+- Crash reports with the game's registers, for Windows exceptions, POSIX signals and fatal
+  errors.
+- A 4 GiB guest address space, with pages committed and decommitted.
+
+**Still missing:** timing and threads.
+
+**Tested:** unit tests (GCC, Clang, ASan/UBSan, local, 2026-12-14).
+
+### Runtime: kernel
+
+The `retricky_kernel` library loads the XBE and connects all 114 imports. 85 of the 105
+kernel functions are implemented. The others stop the game with the function's name and
+arguments.
+
+**What works**
+
+- **Threads:** one game thread runs at a time, as on the Xbox's single CPU, with time slices
+  of 2 ms. Thread-local storage has the same layout as on the console.
+- **Waiting:** events, waits with timeouts, and critical sections. A critical section goes to
+  the thread that has waited longest, as it effectively did on the Xbox.
+- **Memory:** handles, virtual and contiguous memory, and the pool.
+- **Time:** timers and DPCs, clocks and dates.
+- **Console settings:** USA, English.
+- **Files:** files, folders, volumes, drive letters and questions about the hard disk's
+  partitions.
+- **SHA-1 hashing**, for the signatures of saved games.
+
+**Still missing:** the graphics, audio and interrupt functions, NtPulseEvent, and completion
+routines (APCs) for file access. The USB driver functions are no longer needed: see
+[Runtime: input](#runtime-input).
+
+**Tested**
+
+- Unit tests (local, GCC, Clang, ASan).
+- The real game on the Linux VM, 2026-12-15: it creates its save folders, writes its save
+  icon, picks and formats its cache drive (with a fresh and an existing hard disk), then
+  reaches the graphics set-up.
+
+### Runtime: file system
+
+**What works**
+
+- The disc (`\Device\CdRom0`, D:) is the `game-data` folder, read-only.
+- The hard disk's partitions are `user-data/harddisk/partition1..5`. Partition 0, with the
+  settings and the cache table, is a 512 KiB file.
+- Drive letters the game creates (T:, U:, Z:) are followed.
+- Upper and lower case make no difference on any system.
+- Formatting the cache is accepted without touching the folder on the PC.
+
+**Still missing:** mod overrides (Phase 4), and reading game files from the disc in practice,
+as the game had not got that far yet.
+
+**Tested:** unit tests (paths, case, links, wildcards, and opening, reading, writing and
+listing through the kernel functions), and the real game on the Linux VM, 2026-12-15.
+
+### Runtime: graphics
+
+ReTricky replaces the game's Direct3D; it does not emulate the graphics chip (decided
+2026-12-15, see
+[docs/graphics/direct3d-replacement.md](docs/graphics/direct3d-replacement.md)). How the 3D
+is drawn is in [docs/graphics/3d-drawing.md](docs/graphics/3d-drawing.md).
+
+**What works: drawing**
+
+- Creating the device, the back buffer, locking vertex buffers, Clear and Present.
+- 2D draws (screen-space vertices), with swizzled and DXT textures decoded in
+  `game/main/xbox_texture.cpp`.
+- An SDL3 window on its own thread. The game keeps pace with the refresh rate, and its other
+  threads run while a frame is shown.
+- Videos, which the game writes into the back buffer (`Surface_LockRect`), shown full screen.
+- 3D draws through the SDL3 GPU API (`game/main/gpu_drawer.cpp`), with a depth and stencil
+  buffer. The shaders are HLSL, compiled by SDL_shadercross.
+- The game's own vertex shader programs, run on the GPU (`game/shaders/program.vert.hlsl`)
+  with the matrices the game passes as vertex attributes (`SetVertexData4f`). Without a GPU
+  they run on the processor (`game/main/vertex_program.cpp`).
+- The game's pixel shaders (register combiners, four texture stages), carried out by one
+  shader of ReTricky's own.
+- The game's blending, alpha test, depth and stencil settings.
+- SDL's simple renderer, if there is no GPU.
+- 22 more functions that would talk to the chip are accepted and ignored.
+
+**What works: wide screens**
+
+- `--aspect 16:9`, `21:9`, `32:9` and so on. The game's own 16:9 TV setting, set to the
+  screen's real shape, widens its view and its culling. The 3D scene is stretched across the
+  screen, and menus and the HUD stay 4:3 in the middle.
+- The race HUD can be spread wider than 4:3 (`--hud-aspect 16:9` or `full`). It keeps that
+  shape while the pause and tips menus show. Those stay whole in the middle, with their bars
+  reaching the screen's sides.
+- Menu panels that the game parks at the top and bottom edge between screens are hidden.
+- The menus are shown a little larger, as a TV cropped them, with their panels reaching the
+  screen's edges, the sides of wide screens too. `--full-menus` keeps them whole.
+
+**What works: picture options**
+
+- The game's gamma ramp, set once at the start and a little darker, is applied as the picture
+  is shown.
+- The sun's glare can be switched off (`--sun-glare off`).
+- Draw distance (`--draw-distance far` or `max`) and field of view (`--field-of-view`).
+- Render scale: the picture is drawn larger than the window and shrunk to fit
+  (`--render-scale`).
+- A borderless full screen (`--borderless`, Alt+Enter).
+- Textures use their mip levels and the game's own settings for edges and filters.
+  `--sharper-textures` adds 16x anisotropic filtering.
+- `--log-flat-draws` logs where menus and the HUD are drawn.
+
+**Still missing:** textures, shaders, drawing; naming the last 14 functions; and on macOS the
+window has to be on the main thread.
+
+**Tested, by date**
+
+2026-12-15, Linux VM and the user's Windows PC:
+
+- The window opens (Direct3D 11 renderer on Windows). The game runs for minutes, drawing but
+  not shown yet, and closing the window quits cleanly.
+
+2026-12-16, Linux VM:
+
+- "Checking hard disk" and "loading..." show, then the intro videos play.
+- Later: the title menu ("Start Game", "DVD Content", "Press START button") appears after the
+  intro. Its 3D background is not drawn yet.
+- At night: the title screen's 3D rider and background are drawn, textured, through the game's
+  own vertex shaders. There is no depth buffer yet.
+
+2026-12-17, picture:
+
+- Windows main PC, with the SDL GPU API (Direct3D 12): the game reaches a level, but everything
+  looks yellow.
+- Pixel shaders and render states added. On the Linux VM (software Vulkan) the yellow layer is
+  gone, and menus, videos and the title screen draw.
+- Windows main PC, evening: the game looks right.
+- Windows main PC, night: saving works.
+
+2026-12-17, speed:
+
+- Windows main PC, evening: 12 to 14 frames a second in menus, and 3 in the lounge and races.
+- Vertex programs then ran 64 vertices at a time, texture checks became quicker, frame pacing no
+  longer halved the frame rate, and the log got timings. Drawing the title screen was about twice
+  as fast on the Linux VM.
+- The vertex programs moved to the GPU. On the Linux VM the game's drawing time fell from about
+  140 to 9 ms a frame. Menus look the same, and the lounge matches the user's screenshot.
+- Windows main PC, night: the game keeps 55 to 59 frames a second, but the window showed about 32
+  at character select and in races. Stepping through the vertex programs on the GPU held it back.
+- Each program got a shader of its own, compiled in the background (Windows only for now), and
+  the window uses mailbox presentation where available. All of them compiled and were used, but
+  races still showed about 25 frames a second.
+- The pixel shader's registers moved out of an array, which GPUs handle slowly. A test with a
+  small window showed that the cost is per pixel: 50 to 60 frames a second in a race at 640 x 480,
+  about 30 at 1280 x 960.
+- Each of the game's pixel shaders got a shader of its own as well (Windows only for now). Races
+  then ran at 49 to 57 frames a second, with the GPU nearly idle. The rest of the time went to the
+  game thread handing over draws (9 to 10 ms a frame) and to new vertex shaders, which took
+  seconds to compile.
+- Vertex shaders are now written for the draw's input formats, compiled up to four at a time, and
+  saved in `user-data/shader-cache` for later runs. A draw takes less processor work, about half
+  on the Linux VM's title screen. The log shows the longest frame and the time spent making
+  pipelines, to find the occasional short stutter. Not yet measured on Windows.
+
+2026-12-20, wide screens on the Windows main PC:
+
+- 16:9, 21:9 and 32:9 are drawn wide, but riders and scenery vanished at the sides, because the
+  game still culled for 4:3. The game's wide-TV setting is now used for that. On the Linux VM the
+  32:9 title screen keeps its proportions.
+- Evening: 21:9 and 32:9 look right. Riders and scenery stay on screen out to the edges, at 59
+  frames a second.
+- Later: menu panels reach the screen's edges too, shown larger, as a TV cropped them. Three faults
+  showed: faint seams at the panels' edges, a darker line through the see-through race menus where
+  the edge areas overlapped them, and the boost bar split from the score with the HUD spread wide.
+  All are fixed since.
+- The next test showed full-height lines at the old 4:3 edges of menus, where the edge areas
+  overlapped the see-through shade over the menus. Fixed.
+- Then: a light line at the edge of solid panels, the dark strips beside the race's pause menu, and
+  the boost bar still splitting when it reached into the middle. Fixed since, not yet tested.
+
+2026-12-21:
+
+- Gamma ramp, mip levels and texture settings added, and checked with a GPU test program (software
+  Vulkan).
+- Windows main PC: 56 to 59 frames a second. About 30% of the textures have mip levels, and the
+  gamma ramp makes the picture about 13% darker, as on the Xbox.
+- Draw distance, field of view, render scale and borderless full screen added, not yet tested. In
+  the GPU test program, a render scale of 400% shrinks to an even average.
+
+### Runtime: audio
+
+ReTricky replaces the game's DirectSound; it does not emulate the audio chip (decided
+2026-12-15). See [docs/game/sound.md](docs/game/sound.md).
+
+**What works**
+
+- All 16 DirectSound functions the game calls are replaced
+  (`game/main/replaced_directsound.cpp`).
+- The game mixes its own sound into six looping 16-bit buffers, one per speaker of a 5.1 system.
+  ReTricky reads them as the sound device asks for more, mixes them down to stereo through SDL3,
+  and moves their play position on by what it read.
+
+**Still missing:** Xbox ADPCM sounds (none played so far), surround output, a volume setting, and
+names for 4 buffer methods.
+
+**Tested**
+
+- Linux VM, 2026-12-20: the intro videos and the title music, recorded through SDL's disk output,
+  are real sound without clipping.
+- Windows, 2026-12-20: menus, videos and a full Merqury City race sound right and stay in sync. The
+  game played no other kind of sound.
+
+### Runtime: input
+
+ReTricky replaces the game's controller functions instead of emulating the Xbox's USB chip
+(decided 2026-12-15). `lift.py` leaves the replaced functions out of the translation
+(`REPLACED_FUNCTIONS`), and `game/main/replaced_functions.cpp` supplies them.
+
+**What works**
+
+- XInitDevices, XGetDevices, XGetDeviceChanges, XInputOpen, XInputClose, XInputGetCapabilities,
+  XInputGetState and XInputSetState (rumble), answered from SDL3 gamepads and the keyboard
+  (`game/main/game_input.cpp`).
+- Port 1 always has the keyboard. The first gamepad also drives port 1, further ones ports 2 to 4.
+- Every key and button can be changed in the launcher and the F1 menu (`input/`,
+  [docs/game/settings.md](docs/game/settings.md)).
+- Controller profiles: Xbox, Xbox Alt, Xbox 360, PS2, GC, GC Alt and Switch. Each has its own button
+  names and pictures (`assets/icons`), also shown in the game
+  (`game/main/controller_pictures.h`), and keeps its own changes to the buttons.
+- Every profile plays like the PS2 version: L1 and R1 grab, Triangle is the modifier and one button
+  boosts ([docs/game/grabs.md](docs/game/grabs.md)).
+
+The keyboard's first layout:
+
+| Key | Xbox controller |
+|---|---|
+| Arrow keys | Left stick |
+| Enter | Start |
+| Tab | Back |
+| Space | A |
+| Escape | B |
+| E | X |
+| R | Y |
+| Q | White |
+| F | Black |
+| Left Shift, Left Ctrl | Triggers |
+
+**Still missing:** memory units, and pictures for a Switch controller.
+
+**Tested:** the real game on the Linux VM, 2026-12-16: it opens the controller in port 1, and
+pressing Start or A skips the intro videos. Real gamepads have not been tried on Windows yet.
+
+## Pictures
+
+### HD HUD and menus
+
+**What works**
+
+- With `display.hd_hud` (on by default; launcher and F1 menu), the player's own pictures and
+  letters in `user-data/pictures` are shown in the menus and the race HUD in place of the game's
+  ([docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)).
+- ReTricky's own versions of the three letter sheets (`assets/letters`) are built in, and shown
+  where the player has none.
+- `save-original-pictures.bat` saves the game's own pictures to draw from.
+
+**Still missing:** the other new pictures are still to be drawn. The title screen has a picture of
+its own; other art in the 3D world stays as it is.
+
+**Tested:** unit test, and a Linux container (software Vulkan), 2026-12-24. Not yet on Windows.
+
+### HD textures
+
+Bl4ckH4nd's PS2 pack. The pack itself is not part of ReTricky.
+
+**What works**
+
+- The launcher's Graphics tab imports the player's own copy of the pack (`textures/`,
+  [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)).
+- `display.hd_textures` (on by default; launcher and F1 menu) shows it. 1,863 of the game's
+  textures are covered.
+
+**Still missing:** a test on a real graphics card.
+
+**Tested:** unit test, and the whole pack imported on a Linux VM. Menus, riders, the Trick Book and
+a Garibaldi race were looked at in a Linux container (software Vulkan), 2026-12-24. Not yet on
+Windows.
+
+## Settings and launcher
+
+### Settings
+
+The settings file is `user-data/game.toml`
+([docs/game/settings.md](docs/game/settings.md)). The game and the launcher share the code for it
+(`settings_file` in `runtime/core`, `game_settings` in `settings/`).
+
+**What works**
+
+- The game reads the file when it starts, and writes it with the defaults if it is missing. The
+  launcher edits it.
+- **Picture:** screen shape, HUD shape, TV-style menus, sun glare, screen-edge pieces, sharper
+  textures and draw distance.
+- **Cheats:** unlock everything, full and broken stats, and always TRICKY
+  ([docs/game/cheats.md](docs/game/cheats.md)).
+- **Other:** skip the intro videos, and show the frame rate.
+- The launcher and the F1 menu sort them into the same tabs: Display, Graphics, Gameplay, Controls
+  and Misc, where buttons open the folders with screenshots, saved games and logs
+  ([docs/game/settings-menu.md](docs/game/settings-menu.md)).
+- Command-line options win over the file. Unknown settings and wrong values are logged with their
+  line number and ignored.
+
+**Still missing:** one schema for every option, and the move to the settings folder of each user.
+
+**Tested**
+
+- Unit tests (reading, comments, mistakes).
+- Linux VM, 2026-12-21: the defaults are written on the first start. An edited file (32:9, 16:9 HUD)
+  gives a 3.56:1 scene and a HUD moved by 107 game pixels. A misspelt value and an unknown setting
+  are logged. `--aspect 16:9` wins over the file.
+- Linux VM, 2026-12-24: full and broken stats, up to 200 points, checked in the running game, in the
+  rider menu and on a race's riders, and always TRICKY in scripted races. Not yet on Windows.
+
+### Launcher
+
+`retricky-launcher` (`launcher/`, [docs/launcher.md](docs/launcher.md)), made with RmlUi 6.3 and
+FreeType on SDL3's 2D renderer.
+
+**What works: the screens**
+
+- A window of 16:9, at most two thirds of the screen's height.
+- A dark bar along the top, in the colour of the background on show. It holds the tabs (Home,
+  Community and Mods, both greyed out for now, and Settings), the logo, and the site buttons with
+  icons.
+- The home screen, with the What's New box (from `launcher/whats-new.txt`), Start Game and Quit.
+- The settings screen, on a dark see-through card over the background, with sliders, a Save button
+  and a Controls tab for keys and controller. Its last tab is Release Notes.
+- Notices at the bottom right, and the snowflake icon.
+
+**What works: starting and installing**
+
+- Start Game starts the game and hides the launcher until it closes.
+- Without `game-data` that button says Insert Disk, and leads to where the player's disc image is
+  checked and imported, with a progress bar (as `rtinstall extract` does).
+
+**What works: looks**
+
+- The background comes from ReTricky's own pictures (`assets/backgrounds`) or the player's, in
+  `user-data/theme/backgrounds`: a different one each time the launcher opens.
+- The player's own characters, quotes and fonts are used from `user-data/theme` too. Fonts come from
+  the computer; none are shipped.
+
+**What works: updates** (only in releases, `RETRICKY_SELF_UPDATE`)
+
+- When it opens, the launcher looks for ReTricky's latest GitHub release, and offers a newer one.
+- One press of Update downloads it, checks its SHA-256, puts it in place and restarts. If that fails,
+  everything is put back.
+
+**Still missing:** the Community and Mods tabs, and Discord.
+
+**Tested**
+
+- Linux container (software Vulkan), 2026-12-21: both screens are drawn as intended, and clicks
+  change and save the settings. A file that is not a disc image is refused with a clear message. A
+  real import has not been run from the launcher yet.
+- The updater found, checked and installed a test release from local files, and left `user-data`
+  alone.
+- Windows, 2026-12-21: built and opened by the user.
+
+## Mods and Discord
+
+| Part | Status | Notes |
+|---|---|---|
+| Mods folder | Working | See below |
+| Mod core | Designed | — |
+| Textures | Designed | Texture format unverified |
+| Models | Designed | Model format unverified |
+| JUKEBOX | Designed | Music hook unverified |
+| Maps | Designed | Course loading unverified |
+| GameBanana downloads | Planned | See below |
+| GameLink IPC | Designed | — |
+| Discord presence | Designed | Needs the Discord app id, and probes |
+
+**Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
+([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen.
+The other folders are not read yet.
+
+**GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
+(requested 2026-12-15; see
+[docs/phase0/06-modding-architecture.md](docs/phase0/06-modding-architecture.md), section 8).
+
+## CI/CD and packaging
+
+**CI/CD, in progress:** `validate.yml` and `build.yml` run on GitHub, and are green on two Linux and
+two Windows builds. The macOS job waits for a runner. The check for game data was verified locally: it
+rejects a `.big` file.
+
+**Packaging, designed:** the approach without signing, or with ad-hoc signing (D-009), is still to be
+documented.
 
 ## Platforms
 

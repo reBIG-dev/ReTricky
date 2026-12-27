@@ -57,17 +57,24 @@ ReTricky is a game project first, a launcher second and a modding platform third
 ## 3. How the pieces communicate
 
 ### 3.1 Launcher → game: files at start-up
-The launcher never patches the game while it runs. Before launch it writes:
+
+The launcher never patches the game while it runs.
+
+Before launch it writes:
 
 * `settings/game.toml`: every game setting, validated against the schema.
 * `mods/loadplan.json`: the resolved list of active mods, in load order, with each file override it causes. The game does not resolve dependencies or conflicts; it only applies the plan.
 
 It then starts the game with `--settings <path> --loadplan <path> --gamelink <endpoint>`.
+
 The game can also be run without the launcher: it falls back to defaults and an empty load plan, and logs that it did so.
 
-For now (2026-12-21), before the per-user settings folder exists, the game reads `user-data/game.toml` itself, written with the defaults if missing (docs/game/settings.md); command-line options win over it. The first launcher, `retricky-launcher` beside the game `retricky` (the names above come later), edits that same file through the shared `settings/` library and starts the game with `--game-data` and `--user-data` (docs/launcher.md).
+For now (2026-12-21), before the per-user settings folder exists, the game reads `user-data/game.toml` itself, written with the defaults if missing (docs/game/settings.md); command-line options win over it.
+
+The first launcher, `retricky-launcher` beside the game `retricky` (the names above come later), edits that same file through the shared `settings/` library and starts the game with `--game-data` and `--user-data` (docs/launcher.md).
 
 ### 3.2 Game ↔ launcher: GameLink IPC
+
 A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON. Full spec: `docs/phase0/07-discord-rich-presence.md` §3.
 
 * **Game → launcher:** `hello` (protocol and build version), `state` (menu / mode / course / character / players), `log` (warnings the launcher should surface), `bye`.
@@ -75,9 +82,11 @@ A small, versioned protocol over a local socket (named pipe on Windows, Unix dom
 * The game sends state **only when it changes**, from a background thread, through a lock-free queue. The game thread never waits on IPC. If the launcher is not listening, messages are dropped and the game carries on.
 
 ### 3.3 Launcher → Discord
+
 The launcher's presence service is the only code that talks to Discord. It turns GameLink `state` messages into Rich Presence activity, using Discord's local IPC socket. When the GameLink connection closes (the game exits or crashes), the activity is cleared. The game process never loads Discord code. Details: `docs/phase0/07-discord-rich-presence.md`.
 
 ### 3.4 Game → files: the virtual file system and mod loader
+
 Every file the game opens goes through the runtime's virtual file system (VFS):
 
 1. The VFS checks the load plan's override table for that path.
@@ -108,14 +117,56 @@ A **portable mode** (a `portable.txt` next to the launcher) keeps everything bes
 | Language | C++20 for runtime, launcher and mod core; C for lifted game code; Python 3 for the offline lifting tools | One systems language across all shipped parts; generated C compiles everywhere |
 | Build | CMake + Ninja, `CMakePresets.json` per platform | Standard, cross-platform, works with every IDE |
 | Window, input, audio, GPU | SDL3 (zlib licence), including SDL_GPU | One dependency covers Windows, Linux and macOS; native D3D12, Vulkan and Metal; wide controller support |
-| HD HUD and menus | The player's own PNG files in `user-data/pictures` take the place of the game's letters and 2D pictures, by names ReTricky gives them (`game/main/game_pictures.cpp`, `own_pictures.cpp`; docs/graphics/own-pictures.md). ReTricky's own letters come with it, in `pictures` beside the program. Without a file the game's own is shown (chosen 2026-12-24) | Pictures enlarged by a small neural network were tried first and taken out: photos looked smeared, and letters no better. Nothing from the game's disc ships: the originals are saved from the player's own copy, on their PC |
-| HD textures | A PS2 texture pack is imported by the launcher from the player's copy into `user-data/textures`, by a list that pairs its files with the Xbox's textures (`textures/`, `assets/texture-packs/`, `game/main/hd_textures.cpp`; docs/graphics/hd-textures.md; chosen 2026-12-24). Kept as BC7, with ReTricky's own code to read and write it | The pack is someone else's work, so ReTricky ships only the list. BC7 takes a quarter of the graphics card's memory, and the game's textures and the PS2's are in the same order, so they could be paired without guessing |
-| Game vertex programs | Run on the GPU by one shader of ReTricky's own that steps through the game's program for each vertex (`game/shaders/program.vert.hlsl`); the processor version (`game/main/vertex_program.cpp`) is kept for machines without a GPU and for checking (chosen 2026-12-17). On Windows each program, and each of the game's pixel shaders, also gets a shader of its own, written from its instructions or settings and compiled in the background with the shader compiler that is part of Windows and saved in `user-data/shader-cache` for later runs (`game/main/program_shader.cpp`, `combiner_shader.cpp`, `program_shader_cache.cpp`; chosen 2026-12-17) | The processor could not keep up with the lounge and races; then stepping through instructions on the GPU limited the window to about 32 frames a second in races |
-| Shaders | HLSL, compiled by SDL_shadercross (zlib; uses DXC and SPIRV-Cross) into SPIR-V, DXIL and MSL with `tools/shaders/compile_shaders.py`; the compiled files are kept in `game/shaders/compiled/` (chosen 2026-12-16) | Written once for every GPU interface; normal builds need no shader tools |
+| HD HUD and menus | The player's own PNG files, and ReTricky's own letters | See [5.1](#51-hd-hud-and-menus) |
+| HD textures | Imported from the player's copy of a PS2 texture pack, kept as BC7 | See [5.2](#52-hd-textures) |
+| Game vertex programs | Run on the GPU | See [5.3](#53-the-games-vertex-programs) |
+| Shaders | HLSL, compiled by SDL_shadercross into SPIR-V, DXIL and MSL | See [5.4](#54-shaders) |
 | Launcher UI | RmlUi (MIT) on SDL3, fully custom skin | HTML/CSS-like layouts make the orange SSX-style look easy to iterate; small and portable |
 | Settings, manifests | TOML (toml++, MIT) | Human-editable, supports comments |
 | IPC, load plan | JSON (one small JSON library, to be chosen) | Easy to debug, easy for other tools to read |
 | Recompiler | **Decision needed**, see `docs/decisions.md` D-001 | Largest single choice in the project |
+
+### 5.1 HD HUD and menus
+
+Chosen 2026-12-24.
+
+The player's own PNG files in `user-data/pictures` take the place of the game's letters and 2D pictures, by names ReTricky gives them (`game/main/game_pictures.cpp`, `own_pictures.cpp`; see [docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)). ReTricky's own letters come with it, in `pictures` beside the program. Without a file the game's own is shown.
+
+**Why:** pictures enlarged by a small neural network were tried first and taken out: photos looked smeared, and letters no better.
+
+Nothing from the game's disc ships: the originals are saved from the player's own copy, on their PC.
+
+### 5.2 HD textures
+
+Chosen 2026-12-24.
+
+The launcher imports a PS2 texture pack from the player's copy into `user-data/textures`. A list pairs its files with the Xbox's textures (`textures/`, `assets/texture-packs/`, `game/main/hd_textures.cpp`; see [docs/graphics/hd-textures.md](docs/graphics/hd-textures.md)). The textures are kept as BC7, with ReTricky's own code to read and write it.
+
+**Why:** the pack is someone else's work, so ReTricky ships only the list. BC7 takes a quarter of the graphics card's memory.
+
+The game's textures and the PS2's are in the same order, so they could be paired without guessing.
+
+### 5.3 The game's vertex programs
+
+Chosen 2026-12-17.
+
+One shader of ReTricky's own runs them on the GPU: it steps through the game's program for each vertex (`game/shaders/program.vert.hlsl`). The processor version (`game/main/vertex_program.cpp`) is kept for machines without a GPU and for checking.
+
+On Windows each program, and each of the game's pixel shaders, also gets a shader of its own:
+
+* It is written from the program's instructions or the pixel shader's settings (`game/main/program_shader.cpp`, `combiner_shader.cpp`).
+* It is compiled in the background with the shader compiler that is part of Windows.
+* It is saved in `user-data/shader-cache` for later runs (`program_shader_cache.cpp`).
+
+**Why:** the processor could not keep up with the lounge and races. Then stepping through instructions on the GPU limited the window to about 32 frames a second in races.
+
+### 5.4 Shaders
+
+Chosen 2026-12-16.
+
+They are written in HLSL. `tools/shaders/compile_shaders.py` compiles them with SDL_shadercross (zlib; it uses DXC and SPIRV-Cross) into SPIR-V, DXIL and MSL. The compiled files are kept in `game/shaders/compiled/`.
+
+**Why:** they are written once for every GPU interface, and normal builds need no shader tools.
 
 ## 6. What is deliberately not in the design
 

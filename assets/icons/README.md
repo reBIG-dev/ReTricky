@@ -89,12 +89,13 @@ on its own page.
 ## Pictures from the game's discs
 
 ReTricky does not need any. To see the ones of your own PS2 or GameCube disc,
-`tools/console_pictures/read_console_pictures.py` reads them from your disc images
-into `console-pictures/` in the repository's folder, which Git ignores. Copied into
-`dist\icons\ps2` or `dist\icons\gamecubeOG` they take the place of ReTricky's drawings
-until the next build. They belong to the game: **never commit or share them, also not in
-a `dist` folder.** `buttons/ps2_buttons/` has the PS2's buttons from its disc on the
-computer where ReTricky is made; it is ignored too.
+`tools/console_pictures/read_console_pictures.py` reads them from your disc images into
+`console-pictures/` in the repository's folder, which Git ignores.
+
+Copied into `dist\icons\ps2` or `dist\icons\gamecubeOG` they take the place of
+ReTricky's drawings until the next build. They belong to the game: **never commit or
+share them, also not in a `dist` folder.** `buttons/ps2_buttons/` has the PS2's buttons
+from its disc on the computer where ReTricky is made; it is ignored too.
 
 `build-game.bat` copies this folder to
 `dist\icons`, where pictures can be tried without building again. It writes over

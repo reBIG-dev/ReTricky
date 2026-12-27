@@ -10,11 +10,12 @@ and plays the sound through SDL3.
 The game mixes all of its sound itself: music, speech, effects and the sound of
 its videos. At start-up it creates six buffers of 16-bit, 48 kHz mono samples,
 each 4800 bytes long (50 ms), and gives each one speaker of a 5.1 system with
-SetMixBinVolumes (0 dB on that speaker, silent on the others). In the order it
-creates them they go to the centre, front right, back right, back left, front
-left and low-frequency speakers. It starts all six looping and then keeps
-asking the first one where it is (GetCurrentPosition, write position only) and
-writes its new mix into all six just behind that point.
+SetMixBinVolumes (0 dB on that speaker, silent on the others).
+
+In the order it creates them they go to the centre, front right, back right,
+back left, front left and low-frequency speakers. It starts all six looping and
+then keeps asking the first one where it is (GetCurrentPosition, write position
+only) and writes its new mix into all six just behind that point.
 
 It also creates about 250 Xbox ADPCM buffers (format 0x0069) through
 DirectSoundCreateBuffer. None of them was played in the menus or the intro.

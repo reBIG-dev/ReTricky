@@ -20,15 +20,17 @@ All these pictures come from six textures, each a sheet with small pictures.
 
 Such a sheet is drawn anew at eight times the size when it is first used, or when
 another controller is chosen: the game's picture, enlarged, with the chosen
-controller's buttons over the Xbox's. This takes up to a second or more on a
-thread of its own (`game/main/controller_sheets.cpp`). Until it is done, one of four
-times the size is shown (`TextureImage::meanwhile`), which is drawn at once. The large
-one goes to the graphics card in parts, so the screen never stands still for it. Both
-are kept until another controller is chosen, as the game loads its sheets anew for each
-race. Basic Controls shows for half a
-second only, right before the EA BIG video, so it is drawn as soon as ReTricky
-starts. The game's files do not change. The new sheet is marked as
-`TextureImage::redrawn`.
+controller's buttons over the Xbox's. This takes up to a second or more on a thread of
+its own (`game/main/controller_sheets.cpp`).
+
+Until it is done, one of four times the size is shown (`TextureImage::meanwhile`),
+which is drawn at once. The large one goes to the graphics card in parts, so the screen
+never stands still for it. Both are kept until another controller is chosen, as the
+game loads its sheets anew for each race.
+
+Basic Controls shows for half a second only, right before the EA BIG video, so it is
+drawn as soon as ReTricky starts. The game's files do not change. The new sheet is
+marked as `TextureImage::redrawn`.
 
 A sheet of the player's own (docs/graphics/own-pictures.md) comes before this one, so it
 shows the buttons that are drawn on it, whatever controller is chosen.
@@ -41,21 +43,26 @@ profile changes the buttons and keeps the game's picture of the whole controller
 
 The game shows which buttons to press as a row of loose pictures and letters, such
 as "R1 + Square" for an uber trick, and leaves as much room as the Xbox's buttons
-need. White and Black are small ovals there, but L1 and R1 are wide. So for a
-profile with pictures of its own, `game/main/button_prompts.cpp` spaces every such
-row anew at the end of the frame: its buttons are equally large whatever their
-shape, with the same gap everywhere, and the row keeps its middle. In a line of
-text, the text after the button moves along instead. All of it goes by the shapes
-of the pictures, so new ones need no changes in the code. On a sheet of the
-player's own, what is drawn in the button's place counts. An empty border around a
-picture is cut off, so that it does not make the button smaller.
+need.
 
-The menus have a line of text with one button beside it, as in "select", "back"
-or "Are you sure?". The game draws these buttons about two pixels too high, and those of a
-list not quite below each other. `button_prompts.cpp` puts each one level with the
-small letters of its text, always as far from it, and the buttons of a list in one
-column. The texts and the sizes stay. This goes for the Xbox's own buttons as well.
-Which buttons they are is in docs/game/menu-buttons.md.
+White and Black are small ovals there, but L1 and R1 are wide. So for a profile
+with pictures of its own, `game/main/button_prompts.cpp` spaces every such row
+anew at the end of the frame: its buttons are equally large whatever their shape,
+with the same gap everywhere, and the row keeps its middle.
+
+In a line of text, the text after the button moves along instead. All of it goes
+by the shapes of the pictures, so new ones need no changes in the code. On a sheet
+of the player's own, what is drawn in the button's place counts. An empty border
+around a picture is cut off, so that it does not make the button smaller.
+
+The menus have a line of text with one button beside it, as in "select", "back" or "Are
+you sure?". The game draws these buttons about two pixels too high, and those of a list
+not quite below each other.
+
+`button_prompts.cpp` puts each one level with the small letters of its text, always as far
+from it, and the buttons of a list in one column. The texts and the sizes stay. This goes
+for the Xbox's own buttons as well. Which buttons they are is in
+docs/game/menu-buttons.md.
 
 ## The whole controller
 
@@ -66,11 +73,12 @@ its own. `kControllers` has the place of every button on these controllers;
 say how each line runs.
 
 Every profile has the PS2 version's controls (docs/game/grabs.md): White and Black
-grab, Y is the modifier and only X boosts. The game's lines for the Xbox controller
-lead elsewhere, so on Configure Controller, the loading screen before the lessons and
-Basic Controls the Xbox controller is drawn again too (`kXboxController`,
-`linesToXbox` and `changeBasicControls`). Its picture without lines is the player's
-own, from `hudtrick.xsh`.
+grab, Y is the modifier and only X boosts.
+
+The game's lines for the Xbox controller lead elsewhere, so on Configure Controller,
+the loading screen before the lessons and Basic Controls the Xbox controller is drawn
+again too (`kXboxController`, `linesToXbox` and `changeBasicControls`). Its picture
+without lines is the player's own, from `hudtrick.xsh`.
 
 In the lessons, the game puts a mark on the button to press. `markMove` finds
 which button of the Xbox controller that is and moves the mark to the same button

@@ -20,7 +20,9 @@ Any third-party code must have its licence and obligations listed here before it
 | Independence | The lifter and runtime are not ours; the game layer, renderer backend, launcher and modding are | Fully ours |
 | Risk | Its D3D8 layer targets D3D11 / OpenGL 3.3, not our SDL_GPU plan; it is a young project (v0.17, Nov 2026). Unknown whether lifted code assumes host pointers (matters for 64-bit / ARM macOS) | Very large scope; we would re-solve problems already solved |
 
-**Recommendation: a hybrid.** Use xboxrecomp's **lifter only** (as a pinned, unmodified external tool, invoked by `rtinstall`), and write ReTricky's **own runtime** (kernel layer, Direct3D 8 translation, renderer, audio, input, VFS). The runtime is where nearly all of ReTricky's features, platform support and mod hooks live, so owning it is what makes ReTricky independent. Keep the lifter behind a `tools/lifter` interface so it can be replaced with our own later without touching the runtime.
+**Recommendation: a hybrid.** Use xboxrecomp's **lifter only** (as a pinned, unmodified external tool, invoked by `rtinstall`), and write ReTricky's **own runtime** (kernel layer, Direct3D 8 translation, renderer, audio, input, VFS).
+
+The runtime is where nearly all of ReTricky's features, platform support and mod hooks live, so owning it is what makes ReTricky independent. Keep the lifter behind a `tools/lifter` interface so it can be replaced with our own later without touching the runtime.
 
 **Owner chose the hybrid on 2026-12-14, subject to the Phase 0.5 spike. Must be verified in the spike:**
 1. Does the lifter's output depend on its runtime's ABI, or can it target ours? (Read its output format; do not copy its runtime.)
@@ -33,7 +35,9 @@ OpenTricky is GPL-3.0. Its code is not used in either option.
 
 ## D-002 No game content in the repository or releases — Approved (2026-12-14)
 
-Nothing from the original disc ships: not code (original or recompiled), not art, audio, video, models, text or quotes. CI never has access to a disc image. Builds that contain recompiled game code are produced on the user's machine and must not be shared. The launcher's character art and quotes are loaded at runtime from the user's extracted game data or from user-supplied files (see `docs/phase0/05-launcher-architecture.md`).
+Nothing from the original disc ships: not code (original or recompiled), not art, audio, video, models, text or quotes. CI never has access to a disc image. Builds that contain recompiled game code are produced on the user's machine and must not be shared.
+
+The launcher's character art and quotes are loaded at runtime from the user's extracted game data or from user-supplied files (see `docs/phase0/05-launcher-architecture.md`).
 
 Consequence: the game executable is built at install time on the user's machine. See D-003.
 
@@ -53,6 +57,7 @@ Spike (docs/phase0/11): ~895k lines of C; -O0 full build 58 s on 4 cores; -O2 ne
 ## D-004 SDL3 for platform, input, audio and GPU — Approved (2026-12-14)
 
 SDL3 (zlib licence). SDL_GPU gives D3D12 on Windows, Vulkan on Linux and Metal on macOS from one renderer. Shaders for translated Xbox fixed-function and register-combiner state are generated at runtime and compiled per backend (SDL_shadercross, zlib, or our own SPIR-V path; to be decided in Phase 3).
+
 Alternative considered: separate D3D11 / Vulkan / Metal backends. Rejected for now: three times the renderer work for a single maintainer.
 
 ---
@@ -62,6 +67,7 @@ Alternative considered: separate D3D11 / Vulkan / Metal backends. Rejected for n
 Owner approved (2026-12-14) that the repo ships only ReTricky's own art; character art, background and quotes load at runtime from the theme folder or extracted disc.
 
 RmlUi (MIT) renders HTML/CSS-like documents. The SSX-style look lives in our own `.rml` / `.rcss` files and art, so it can be changed without recompiling.
+
 Alternatives considered: Dear ImGui (hard to make look like the mockups), Qt (large, LGPL obligations), Avalonia/.NET or Tauri/web (adds a second language and runtime).
 Note: OpenTricky's launcher also uses RmlUi. Using the same library does not make the launchers alike; layout, art, code and behaviour are all ours.
 

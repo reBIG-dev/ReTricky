@@ -55,11 +55,12 @@ The import (`textures/`) reads the pack's DDS files, which hold BC7 blocks, and
 The files go to `user-data/textures/bl4ckh4nd`, each named after the Xbox texture's hash.
 
 In the game, `hd_textures.cpp` looks for a file with the hash of each texture that is drawn, and
-reads it on a thread of its own. Until it is there the game's own is shown, so the game never
-waits. Only 4 MB of new textures are sent to the graphics card in a frame. The card
-reads BC7 blocks as they are, which takes a quarter of the memory of plain pixels. If more than
-512 MB is in use, textures not drawn for 5 seconds are forgotten. Without a graphics card that reads
-BC7, the game's own textures are shown.
+reads it on a thread of its own. Until it is there the game's own is shown, so the game never waits.
+Only 4 MB of new textures are sent to the graphics card in a frame.
+
+The card reads BC7 blocks as they are, which takes a quarter of the memory of plain pixels. If more
+than 512 MB is in use, textures not drawn for 5 seconds are forgotten. Without a graphics card that
+reads BC7, the game's own textures are shown.
 
 ## How the list was made
 

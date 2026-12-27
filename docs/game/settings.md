@@ -77,8 +77,10 @@ left_stick_up = "-lefty"
   (`a` is the lowest), `leftshoulder` and `rightshoulder` (L1 and R1),
   `lefttrigger` and `righttrigger` (L2 and R2), `back`, `start`, `leftstick`
   and `rightstick` (pressing a stick in), `dpup` and so on, and `paddle1` to
-  `paddle4`. A stick needs a direction: `-leftx` left, `+leftx` right, `-lefty`
-  up, `+lefty` down, and the same with `rightx` and `righty`.
+  `paddle4`.
+
+  A stick needs a direction: `-leftx` left, `+leftx` right, `-lefty` up,
+  `+lefty` down, and the same with `rightx` and `righty`.
 - `""` is none. A name the game does not know is noted in the log, and that
   control does nothing.
 - `game.controls_version` is 2 since all profiles have the same defaults. In a file

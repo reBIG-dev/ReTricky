@@ -169,6 +169,11 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
     const auto hud = [&under](Setting setting) {
         return under("HUD Settings", std::move(setting));
     };
+    // The rows that do nothing while the whole race HUD is off.
+    const auto partOfHud = [&hud](Setting setting) {
+        setting.matters = [](const GameSettings& values) { return values.raceHud; };
+        return hud(std::move(setting));
+    };
     const auto other = [&under](Setting setting) { return under("Other", std::move(setting)); };
 
     list.push_back(window(textSetting(
@@ -181,7 +186,7 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
         "display", "Screen Shape",
         "The shape of your screen. Wider shapes show more of the mountain at the sides; "
         "the menus stay 4:3 in the middle.",
-        {{"4:3", "4:3"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
+        {{"4:3", "4:3"}, {"16:10", "16:10"}, {"16:9", "16:9"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
         &GameSettings::aspect)));
 
     list.push_back(window(onOffSetting("display", "Vertical Sync",
@@ -221,23 +226,43 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
                                          kLowestFieldOfView, kHighestFieldOfView, 5,
                                          &GameSettings::fieldOfView)));
 
-    list.push_back(hud(
+    list.push_back(hud(onOffSetting(
+        "display", "Race HUD",
+        "Everything the game shows over a race: your place, speed, time, score, tricks and the "
+        "boost bar. Off: only the race. The pause menu and the tips still show.",
+        &GameSettings::raceHud)));
+
+    list.push_back(partOfHud(
         textSetting("display", "Race HUD Shape",
                     "How far out the race HUD spreads. 4:3 keeps it in the middle as on the Xbox; "
                     "Whole screen puts it at the screen's edges.",
                     {{"4:3", "4:3"},
-                     {"16:9", "16:9"},
                      {"16:10", "16:10"},
+                     {"16:9", "16:9"},
                      {"21:9", "21:9"},
                      {"32:9", "32:9"},
                      {"full", "Whole screen"}},
                     &GameSettings::hudAspect)));
 
-    list.push_back(hud(experimental(percentSetting(
+    list.push_back(partOfHud(experimental(percentSetting(
         "display", "Race HUD Size",
         "The size of the race HUD (times, tricks, the boost bar), compared with the game's own "
         "(100%).",
         kLowestHudSize, kHighestHudSize, 5, &GameSettings::hudSize))));
+
+    list.push_back(partOfHud(
+        onOffSetting("display", "Countdown",
+                     "The green numbers and GO in the middle of the screen at the start of a race.",
+                     &GameSettings::hudCountdown)));
+
+    list.push_back(partOfHud(onOffSetting(
+        "display", "Score", "Your score at the top right, and the points of each trick.",
+        &GameSettings::hudScore)));
+
+    list.push_back(partOfHud(onOffSetting(
+        "display", "Timer",
+        "The time of your race at the bottom left, and the differences at the checkpoints.",
+        &GameSettings::hudTimer)));
 
     list.push_back(other(onOffSetting("display", "Cinematic Black Bars",
                                       "The black bars above and below the picture during the look "

@@ -22,8 +22,25 @@ std::filesystem::path replacedName(std::filesystem::path path) {
     return path;
 }
 
-// True for paths inside the player's own folders.
+// ReTricky's own letters, the only thing in the mods folder that comes with it.
+const std::filesystem::path& ownLetters() {
+    static const std::filesystem::path kLetters = "mods/ui/letters/ReTricky";
+    return kLetters;
+}
+
+// True if one of the two is the other, or a folder it is in.
+bool onTheSameWay(const std::filesystem::path& one, const std::filesystem::path& other) {
+    const auto [inOne, inOther] = std::mismatch(one.begin(), one.end(), other.begin(), other.end());
+    return inOne == one.end() || inOther == other.end();
+}
+
+// True for paths inside the player's own folders. Those that lead to ReTricky's own
+// letters are not the player's.
 bool belongsToThePlayer(const std::filesystem::path& relative) {
+    if (onTheSameWay(relative, ownLetters())) {
+        return false;
+    }
+
     static const std::array<std::filesystem::path, 4> kFolders = {"game-data", "user-data", "mods",
                                                                   "logs"};
     return !relative.empty() &&

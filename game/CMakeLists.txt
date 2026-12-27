@@ -77,6 +77,7 @@ add_executable(retricky
     main/program_shader_cache.cpp
     main/light_visibility.cpp
     main/race_hud.cpp
+    main/hud_parts.cpp
     main/intro_videos.cpp
     main/race_menus.cpp
     main/race_riders.cpp

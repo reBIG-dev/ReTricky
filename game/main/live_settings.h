@@ -3,6 +3,7 @@
 #pragma once
 
 #include "game_cheats.h"
+#include "hud_parts.h"
 
 #include "retricky/settings/game_settings.h"
 
@@ -17,6 +18,9 @@ bool parseConsole(std::string_view text, bool& likePs2);        // xbox or ps2.
 bool parseSnowfall(std::string_view text,
                    game_cheats::Snowfall& snowfall);                     // chance, always, never.
 bool parseSunGlare(std::string_view text, game_cheats::SunGlare& glare); // xbox, ps2, off.
+
+// The parts of the race HUD that the settings show.
+hud_parts::Shown hudPartsShown(const retricky::settings::GameSettings& settings);
 
 // Makes the running game go by the new settings where they differ from the
 // ones before. What was set on the command line stays until its setting is

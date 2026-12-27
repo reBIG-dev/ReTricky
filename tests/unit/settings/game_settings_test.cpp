@@ -19,6 +19,10 @@ void theWrittenFileReadsBackTheSame() {
     settings.hudSize = 80;
     settings.aspect = "32:9";
     settings.hudAspect = "full";
+    settings.raceHud = false;
+    settings.hudCountdown = false;
+    settings.hudScore = false;
+    settings.hudTimer = false;
     settings.newMenus = false;
     settings.sunGlare = "ps2";
     settings.titleArtwork = "my title.png";

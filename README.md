@@ -81,6 +81,8 @@ and a program made from them. Share the link to this page instead.
 - **Your own title screen:** save a picture as `mods\ui\title\titlescreen.png` (see
   [how to make one](docs/graphics/title-screen-picture.md)). The other `mods` folders are
   for later updates
+- **Your race HUD:** choose its shape and size, or switch it off, all of it or only the
+  countdown, the score or the timer
 - **PS2 grabs:** L1 and R1 grab as they do there, so all 15 grabs can be reached
 - **Your controls:** change every key and button, with the right button pictures in the game
   for Xbox, Xbox 360, PS2, GameCube and Switch controllers

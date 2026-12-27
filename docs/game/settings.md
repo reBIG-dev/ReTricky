@@ -22,8 +22,12 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.vsync` | `true` or `false` (`false` shows frames at once; can tear) | `true` | `--no-vsync` |
 | `display.field_of_view` | 75 to 150 (percent of the game's own) | 100 | `--field-of-view` |
 | `display.hud_size` | 50 to 150 (percent of the game's own race HUD) | 100 | `--hud-size` |
-| `display.aspect` | `"4:3"`, `"16:9"`, `"21:9"`, `"32:9"` or any `"W:H"` | `"4:3"` | `--aspect` |
+| `display.aspect` | `"4:3"`, `"16:10"`, `"16:9"`, `"21:9"`, `"32:9"` or any `"W:H"` | `"4:3"` | `--aspect` |
 | `display.hud_aspect` | `"W:H"` or `"full"` | `"4:3"` | `--hud-aspect` |
+| `display.race_hud` | `true` or `false` (`false` shows none of the race HUD) | `true` | `--no-race-hud` |
+| `display.hud_countdown` | `true` or `false` (the numbers and GO at the start; only with `race_hud`) | `true` | `--no-hud-countdown` |
+| `display.hud_score` | `true` or `false` (the score, with the points of each trick; only with `race_hud`) | `true` | `--no-hud-score` |
+| `display.hud_timer` | `true` or `false` (the time of the race; only with `race_hud`) | `true` | `--no-hud-timer` |
 | `display.menus` | `"tv"` ("ReTricky" on the settings screen: larger menus, and your own pictures where there are any; see docs/graphics/own-pictures.md) or `"full"` ("Off") | `"tv"` | `--full-menus` |
 | `display.sun_glare` | `"xbox"`, `"ps2"` (half as strong) or `"off"` | `"xbox"` | `--sun-glare` |
 | `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), or the name of a picture in `mods/ui/title`. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |

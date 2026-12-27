@@ -43,6 +43,9 @@
 //                    as far) or max (four times)
 //   --first-person  See races from the rider's eyes (the game's own view while a button
 //                   is held; holding it then shows the view from behind)
+//   --no-race-hud  Races without the race HUD
+//   --no-hud-countdown, --no-hud-score, --no-hud-timer
+//                  The race HUD without that part
 //   --no-cinematic-bars  No black bars during the look at the course before a race
 //   --skip-intro-videos  Go straight to the title screen
 //
@@ -158,6 +161,7 @@ struct Options {
     bool saveTitleTemplate = false;
     bool savePictures = false;
 
+    hud_parts::Shown raceHud;
     bool cinematicBars = true;
     bool sharperTextures = false;
     bool hdText = settings::GameSettings{}.hdText;
@@ -251,6 +255,14 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.saveTitleTemplate = true;
         } else if (argument == "--save-pictures") {
             options.savePictures = true;
+        } else if (argument == "--no-race-hud") {
+            options.raceHud.any = false;
+        } else if (argument == "--no-hud-countdown") {
+            options.raceHud.countdown = false;
+        } else if (argument == "--no-hud-score") {
+            options.raceHud.score = false;
+        } else if (argument == "--no-hud-timer") {
+            options.raceHud.timer = false;
         } else if (argument == "--no-cinematic-bars") {
             options.cinematicBars = false;
         } else if (argument == "--draw-distance" && i + 1 < argc &&
@@ -320,6 +332,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
                          "[--hud-aspect <width:height>|full] [--sun-glare xbox|ps2|off] "
                          "[--title-artwork off|retricky|<picture>] "
                          "[--save-title-template] [--save-pictures] [--skip-intro-videos] "
+                         "[--no-race-hud] [--no-hud-countdown] [--no-hud-score] [--no-hud-timer] "
                          "[--no-cinematic-bars] [--draw-distance "
                          "original|far|max] "
                          "[--field-of-view <75-150>] [--hud-size <50-150>] "
@@ -371,6 +384,7 @@ void readSettings(Options& options) {
     options.fullMenus = !values.newMenus;
     parseSunGlare(values.sunGlare, options.sunGlare);
     options.titleArtwork = values.titleArtwork;
+    options.raceHud = hudPartsShown(values);
     options.cinematicBars = values.cinematicBars;
     options.showScreenEdge = values.showScreenEdge;
     options.unlockEverything = values.unlockEverything;
@@ -452,6 +466,7 @@ void logSettingsInUse(const Options& options) {
     std::snprintf(
         line, sizeof(line),
         "Settings in use: %s; screen shape %.2f:1; race HUD shape %s; race HUD size %d%%; "
+        "race HUD %s (countdown %s, score %s, timer %s); "
         "menus %s; sun glare %s; sharper textures %s; "
         "HD text %s; texture pack %s; draw distance %.0fx; field of view %d%%; render scale %d%%; "
         "%s; "
@@ -460,8 +475,9 @@ void logSettingsInUse(const Options& options) {
         "cinematic bars %s; unlock everything %s; stats %s; always TRICKY %s; always boost %s",
         options.borderless ? "borderless full screen" : "in a window",
         static_cast<double>(options.aspectRatio), hudShape, options.hudSize,
-        options.fullMenus ? "original" : "ReTricky", glareName(options.sunGlare),
-        onOff(options.sharperTextures), onOff(options.hdText),
+        onOff(options.raceHud.any), onOff(options.raceHud.countdown), onOff(options.raceHud.score),
+        onOff(options.raceHud.timer), options.fullMenus ? "original" : "ReTricky",
+        glareName(options.sunGlare), onOff(options.sharperTextures), onOff(options.hdText),
         options.texturePack.empty() ? "off" : options.texturePack.c_str(),
         static_cast<double>(options.drawDistance), options.fieldOfView, options.renderScale,
         frameRate.c_str(), onOff(options.steadyFrameRate), onOff(options.verticalSync),
@@ -584,8 +600,10 @@ int run(const Options& options) {
     }
 
     game_window::setShaderCacheFolder(options.userData / "shader-cache");
+    // ReTricky's letters come with the program, in its mods folder.
+    const std::filesystem::path programFolder = retricky::input::iconsFolder().parent_path();
     own_pictures::setFolders(options.gameData, options.userData / "pictures",
-                             retricky::input::iconsFolder().parent_path() / "pictures");
+                             programFolder / "mods" / "ui" / "letters" / "ReTricky");
     cheat_title::setGameData(options.gameData);
     hd_textures::setFolders(settings::texturePacksFolder(options.userData),
                             options.userData / "texture-cache");
@@ -610,6 +628,7 @@ int run(const Options& options) {
 
     game_cheats::setSunGlare(options.sunGlare);
     game_window::setTitleFiller(options.titleArtwork != settings::kTitleArtworkOff);
+    hud_parts::setShown(options.raceHud);
     game_window::setCinematicBars(options.cinematicBars);
     game_window::setScreenEdgeHidden(!options.showScreenEdge);
     game_window::setMenusCroppedLikeTv(!options.fullMenus);

@@ -23,7 +23,7 @@ const std::filesystem::path kFolder =
     std::filesystem::temp_directory_path() / "retricky_own_pictures_test";
 const std::filesystem::path kGameData = kFolder / "game-data";
 const std::filesystem::path kPictures = kFolder / "pictures";
-const std::filesystem::path kIncluded = kFolder / "included";
+const std::filesystem::path kLetters = kFolder / "mods/ui/letters/ReTricky";
 
 void add(std::vector<std::uint8_t>& bytes, std::uint32_t value, int size) {
     for (int i = 0; i < size; ++i) {
@@ -58,6 +58,24 @@ void writeGameFile() {
                static_cast<std::streamsize>(bytes.size()));
 }
 
+// A game file with the large letters: none in its list, and a picture of 4 x 4 pixels.
+void writeFontFile() {
+    std::vector<std::uint8_t> bytes = {'F', 'N', 'T', 'F'};
+    add(bytes, 0, 24);
+    add(bytes, 32, 4);   // Where the picture is.
+    add(bytes, 0x7A, 4); // Four bits a pixel.
+    add(bytes, 4, 2);
+    add(bytes, 4, 2);
+    add(bytes, 0, 8);
+    add(bytes, 0xFFFFFFFFu, 4);
+    add(bytes, 0xFFFFFFFFu, 4);
+
+    std::filesystem::create_directories(kGameData / "data/fonts");
+    std::ofstream file(kGameData / "data/fonts/title.ffn", std::ios::binary);
+    file.write(reinterpret_cast<const char*>(bytes.data()),
+               static_cast<std::streamsize>(bytes.size()));
+}
+
 // A picture with a left half of one colour and a wholly see-through right half.
 void writePicture(const std::filesystem::path& file, int size, Uint8 green) {
     std::filesystem::create_directories(file.parent_path());
@@ -69,14 +87,18 @@ void writePicture(const std::filesystem::path& file, int size, Uint8 green) {
     SDL_DestroySurface(picture);
 }
 
-std::optional<game_pictures::Picture> readMac() {
+std::optional<game_pictures::Picture> readPicture(const std::string& name) {
     game_pictures::Reader reader(kGameData);
     for (const game_pictures::Source& source : game_pictures::all()) {
-        if (source.name == "rider-profiles/mac-1") {
+        if (source.name == name) {
             return reader.read(source);
         }
     }
     return std::nullopt;
+}
+
+std::optional<game_pictures::Picture> readMac() {
+    return readPicture("rider-profiles/mac-1");
 }
 
 // Asks for the replacement until it is as wanted, for a few seconds at most.
@@ -141,7 +163,7 @@ void onlyTheOriginalsNotThereAreSaved() {
 
 void aFileReplacesThePictureWithItsName() {
     const std::uint64_t hash = readMac()->contentHash;
-    own_pictures::setFolders(kGameData, kPictures, kIncluded);
+    own_pictures::setFolders(kGameData, kPictures, kLetters);
     own_pictures::setShown(true, true);
     const std::filesystem::path file = kPictures / "rider-profiles/mac-1.png";
 
@@ -172,21 +194,22 @@ void aFileReplacesThePictureWithItsName() {
 }
 
 // Uses the folders set by the test before.
-void thePlayersFileComesBeforeTheIncludedOne() {
-    const std::uint64_t hash = readMac()->contentHash;
-    const std::filesystem::path players = kPictures / "rider-profiles/mac-1.png";
+void thePlayersLettersComeBeforeReTrickys() {
+    const std::uint64_t hash = readPicture("letters/large")->contentHash;
+    const std::filesystem::path players = kPictures / "letters/large.png";
     const auto waitForWidth = [hash](std::uint32_t width) {
         const auto picture = waitFor(
             hash, [width](const auto& shown) { return shown != nullptr && shown->width == width; });
         return picture != nullptr && picture->width == width;
     };
 
-    writePicture(kIncluded / "rider-profiles/mac-1.png", 16, 200);
+    own_pictures::setShown(false, true);
+    writePicture(kLetters / "large.png", 16, 200);
     CHECK(waitForWidth(16));
     writePicture(players, 32, 200);
     CHECK(waitForWidth(32));
 
-    // Without the player's, the included one is back.
+    // Without the player's, ReTricky's are back.
     std::filesystem::remove(players);
     CHECK(waitForWidth(16));
 }
@@ -194,13 +217,14 @@ void thePlayersFileComesBeforeTheIncludedOne() {
 int main() {
     std::filesystem::remove_all(kFolder);
     writeGameFile();
+    writeFontFile();
     RUN_TEST(everyPictureHasANameOfItsOwn);
     RUN_TEST(aGamePictureIsRead);
     RUN_TEST(smallerLevelsStopAtTheGamesSize);
     RUN_TEST(seeThroughPixelsTakeTheColourBesideThem);
     RUN_TEST(onlyTheOriginalsNotThereAreSaved);
     RUN_TEST(aFileReplacesThePictureWithItsName);
-    RUN_TEST(thePlayersFileComesBeforeTheIncludedOne);
+    RUN_TEST(thePlayersLettersComeBeforeReTrickys);
     std::filesystem::remove_all(kFolder);
     return simple_test::finish();
 }

@@ -31,6 +31,7 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 [While you play]
 - F1 opens the settings without leaving the game
 - Three presets keep all your settings, one for each screen or controller you play with
+- Switch the race HUD off, all of it or only the countdown, the score or the timer
 - F2 saves a screenshot
 - Cheats: unlock everything, full stats, broken stats, always TRICKY and always boost
 - Go straight to the title screen by skipping the intro videos

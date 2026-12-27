@@ -22,6 +22,10 @@ ui/title       Your own title screen: put a PNG picture here, such as
                such as 1920 x 1080 on a 16:9 screen. If there are several, choose
                one under Graphics, Title Screen Artwork.
 
+ui/letters     ReTricky's own letters for the menus and the race HUD, in the folder
+               ReTricky. Updates replace them. To show others, put your large.png,
+               medium.png and small.png in user-data/pictures/letters instead.
+
 These are for later versions of ReTricky, which does not read them yet:
 
 maps           Maps
@@ -29,7 +33,7 @@ skins          Outfits for the riders
 boards         Boards
 music          Music
 
-Updates of ReTricky leave your mods alone.
+Updates of ReTricky leave your own mods alone.
 )";
 
 } // namespace

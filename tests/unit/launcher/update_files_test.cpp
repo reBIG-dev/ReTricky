@@ -78,6 +78,23 @@ void leavesThePlayersFilesAlone() {
     CHECK_EQUAL(read(kFolder / "user-data" / "saves" / "mine.before-update"), "the player's own");
 }
 
+// They are in the mods folder, but come with ReTricky.
+void replacesReTrickysLettersOnly() {
+    prepare();
+    const std::filesystem::path letters = std::filesystem::path("mods") / "ui" / "letters";
+    write(kUpdate / letters / "ReTricky" / "large.png", "new letters");
+    write(kUpdate / letters / "Mine" / "large.png", "not the player's");
+    write(kFolder / letters / "ReTricky" / "large.png", "old letters");
+    write(kFolder / letters / "Mine" / "large.png", "the player's letters");
+    write(kFolder / letters / "Mine" / "small.before-update", "the player's own");
+    CHECK_EQUAL(putUpdateInPlace(kUpdate, kFolder), "");
+    CHECK(removeReplacedFiles(kFolder));
+    CHECK_EQUAL(read(kFolder / letters / "ReTricky" / "large.png"), "new letters");
+    CHECK(!std::filesystem::exists(kFolder / letters / "ReTricky" / "large.png.before-update"));
+    CHECK_EQUAL(read(kFolder / letters / "Mine" / "large.png"), "the player's letters");
+    CHECK_EQUAL(read(kFolder / letters / "Mine" / "small.before-update"), "the player's own");
+}
+
 void putsEverythingBackAfterAProblem() {
     prepare();
     // A folder with something in it, where the launcher's old file has to go. The
@@ -100,6 +117,7 @@ void refusesAnUpdateWithoutLauncher() {
 int main() {
     RUN_TEST(replacesTheFiles);
     RUN_TEST(leavesThePlayersFilesAlone);
+    RUN_TEST(replacesReTrickysLettersOnly);
     RUN_TEST(putsEverythingBackAfterAProblem);
     RUN_TEST(refusesAnUpdateWithoutLauncher);
     std::filesystem::remove_all(kWork);

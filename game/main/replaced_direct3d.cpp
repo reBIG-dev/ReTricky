@@ -26,6 +26,7 @@
 #include "game_input.h"
 #include "game_window.h"
 #include "hd_textures.h"
+#include "hud_parts.h"
 #include "light_visibility.h"
 #include "own_pictures.h"
 #include "race_hud.h"
@@ -4242,6 +4243,7 @@ void replaced_Present(void) {
     rider_stats::applyEachFrame();
     always_tricky::applyEachFrame();
     always_boost::applyEachFrame();
+    hud_parts::applyEachFrame();
     shoulder_grabs::applyEachFrame();
     keepScreenShape();
     startFrameTiming();

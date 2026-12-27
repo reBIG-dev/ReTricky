@@ -5,7 +5,7 @@ tabs:
 
 | Tab | What is on it |
 |-----|---------------|
-| Display | Window Settings: the window, the screen's shape and the frame rate. HUD Settings: the race HUD. Other: the cinematic black bars |
+| Display | Window Settings: the window, the screen's shape and the frame rate. HUD Settings: the race HUD, on or off, its shape and size, and its countdown, score and timer. Other: the cinematic black bars |
 | Graphics | Performance, Texture Replacement (menus, text, texture pack and title screen), Visuals/Environment (sun, snow and weather), and Other: sharper textures and soft shadows |
 | Gameplay | The cheats |
 | Controls | The button that goes back in the menus, and every key and button |
@@ -36,8 +36,8 @@ everything has been let go of.
 
 The mouse works too: click a tab or a setting's arrows, or turn the wheel. Changes
 that are not saved last until the game closes. A setting that does nothing
-with the others as they are, such as Shadow Softness without Soft Shadows, is
-greyed out.
+with the others as they are, such as Shadow Softness without Soft Shadows or Timer
+without the Race HUD, is greyed out.
 
 ## The Controls tab
 

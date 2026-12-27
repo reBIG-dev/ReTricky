@@ -76,7 +76,7 @@ Before it writes the zip, the script stops if
 
 Controller pictures that Git ignores, as they come from a game disc, are left out.
 
-The three sheets of letters in `assets\letters` are packed in `pictures\letters`.
+The three sheets of letters in `assets\letters` are packed in `mods\ui\letters\ReTricky`.
 
 ## Before publishing
 

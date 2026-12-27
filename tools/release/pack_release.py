@@ -244,10 +244,11 @@ def add_programs(build: Path, target: Path) -> None:
             copy(ROOT / name, target / "icons" / (ROOT / name).relative_to(icons))
 
     # ReTricky's own versions of the game's letters. By name, so that nothing else
-    # that is put in that folder gets packed.
+    # that is put in that folder gets packed. The mods folder is the player's, but an
+    # update may replace this one folder in it (launcher/update_files.cpp).
     for size in ("large", "medium", "small"):
         copy(ROOT / "assets" / "letters" / f"{size}.png",
-             target / "pictures" / "letters" / f"{size}.png")
+             target / "mods" / "ui" / "letters" / "ReTricky" / f"{size}.png")
 
     (target / "README.txt").write_text(LINUX_README if ON_LINUX else WINDOWS_README,
                                        encoding="utf-8", newline="\n" if ON_LINUX else "\r\n")

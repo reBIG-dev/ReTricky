@@ -25,6 +25,10 @@ const std::vector<std::string> kKnownNames = {
     "display.hud_size",
     "display.aspect",
     "display.hud_aspect",
+    "display.race_hud",
+    "display.hud_countdown",
+    "display.hud_score",
+    "display.hud_timer",
     "display.menus",
     "display.sun_glare",
     "display.title_artwork",
@@ -279,6 +283,15 @@ std::string GameSettings::fileText() const {
     text += "# or \"full\" (out to the edges of the screen).\n";
     text += "hud_aspect = \"" + hudAspect + "\"\n";
 
+    text += "# Show the race HUD. false: none of it, whatever the three below say.\n";
+    text += "race_hud = " + trueOrFalse(raceHud) + "\n";
+
+    text += "# Show these parts of the race HUD: the countdown to the start, the score (with\n";
+    text += "# the points of each trick) and the time.\n";
+    text += "hud_countdown = " + trueOrFalse(hudCountdown) + "\n";
+    text += "hud_score = " + trueOrFalse(hudScore) + "\n";
+    text += "hud_timer = " + trueOrFalse(hudTimer) + "\n";
+
     text += "# \"tv\": the menus a little larger, with the border round their panels off the\n";
     text += "# screen, as a TV showed them. \"full\": the menus whole, border filled in.\n";
     text += std::string("menus = \"") + (newMenus ? "tv" : "full") + "\"\n";
@@ -503,6 +516,10 @@ ReadResult gameSettingsFromText(std::string_view text) {
     readFileName(file, "display.title_artwork", settings.titleArtwork, result.messages);
     readFileName(file, "display.texture_pack", settings.texturePack, result.messages);
 
+    settings.raceHud = file.yesOrNo("display.race_hud").value_or(settings.raceHud);
+    settings.hudCountdown = file.yesOrNo("display.hud_countdown").value_or(settings.hudCountdown);
+    settings.hudScore = file.yesOrNo("display.hud_score").value_or(settings.hudScore);
+    settings.hudTimer = file.yesOrNo("display.hud_timer").value_or(settings.hudTimer);
     settings.cinematicBars =
         file.yesOrNo("display.cinematic_bars").value_or(settings.cinematicBars);
     settings.sharperTextures =

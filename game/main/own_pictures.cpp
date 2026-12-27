@@ -155,7 +155,7 @@ std::atomic<bool> lettersShown = false;
 // Set once, before the game starts.
 std::filesystem::path gameDataFolder;
 std::filesystem::path playersFolder;
-std::filesystem::path includedFolder;
+std::filesystem::path reTrickysLetters;
 
 // Finds the picture files and which of the game's pictures they stand for.
 // Only used on the worker thread.
@@ -163,9 +163,9 @@ class Finder {
   public:
     FilesByHash find() {
         FilesByHash found;
-        addFrom(includedFolder, found);
+        addFrom(reTrickysLetters, kLetters, found);
         // Last, so that the player's take the place of the included ones.
-        addFrom(playersFolder, found);
+        addFrom(playersFolder, "", found);
         return found;
     }
 
@@ -176,7 +176,9 @@ class Finder {
         std::uint32_t width = 0;
     };
 
-    void addFrom(const std::filesystem::path& folder, FilesByHash& found) {
+    // start: what the names of the game's pictures have before that of a file in the folder.
+    void addFrom(const std::filesystem::path& folder, const std::string& start,
+                 FilesByHash& found) {
         std::error_code error;
         std::filesystem::recursive_directory_iterator files(folder, error);
         for (; !error && files != std::filesystem::recursive_directory_iterator();
@@ -194,7 +196,8 @@ class Finder {
             std::filesystem::path name = path.lexically_relative(folder);
             name.replace_extension();
             const std::u8string text = name.generic_u8string();
-            const std::string originalName = lowerCase(std::string(text.begin(), text.end()));
+            const std::string originalName =
+                start + lowerCase(std::string(text.begin(), text.end()));
             const std::optional<Original> original = originalNamed(originalName);
             std::error_code gone;
 
@@ -298,10 +301,10 @@ void readInto(std::uint64_t contentHash, const FileVersion& version) {
 } // namespace
 
 void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& players,
-                const std::filesystem::path& included) {
+                const std::filesystem::path& letters) {
     gameDataFolder = gameData;
     playersFolder = players;
-    includedFolder = included;
+    reTrickysLetters = letters;
 }
 
 std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_t smallestWidth) {

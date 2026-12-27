@@ -79,6 +79,10 @@ bool parseSunGlare(std::string_view text, game_cheats::SunGlare& glare) {
     return true;
 }
 
+hud_parts::Shown hudPartsShown(const GameSettings& settings) {
+    return {settings.raceHud, settings.hudCountdown, settings.hudScore, settings.hudTimer};
+}
+
 namespace {
 
 // The settings that say how the picture is made and shown.
@@ -143,6 +147,10 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
 
     if (now.hudSize != before.hudSize) {
         game_window::setHudSize(static_cast<float>(now.hudSize) / 100.0f);
+    }
+
+    if (hudPartsShown(now) != hudPartsShown(before)) {
+        hud_parts::setShown(hudPartsShown(now));
     }
 
     if (now.fieldOfView != before.fieldOfView) {

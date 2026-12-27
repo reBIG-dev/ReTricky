@@ -162,7 +162,8 @@ it. Then the launcher, without asking anything else,
 If the new version needs the game's code built again, the new launcher does that by
 itself, from the disc files already copied (see "Importing the disk").
 
-`game-data`, `user-data`, `mods` and `logs` are never touched. If anything goes wrong, or the
+`game-data`, `user-data`, `mods` and `logs` are never touched, except for ReTricky's own
+letters in `mods\ui\letters\ReTricky`. If anything goes wrong, or the
 launcher is closed during the download, ReTricky is as it was, and the box offers to
 try again. If files could not be replaced, `logs\update.log` says why. Replaced files
 are kept as `*.before-update` until the new launcher has started. Files that a new

@@ -17,10 +17,10 @@
 
 namespace own_pictures {
 
-// Where the game's files, the player's pictures and those that come with
-// ReTricky are. Call before the game starts.
+// Where the game's files, the player's pictures and ReTricky's own letters
+// (large.png, medium.png and small.png) are. Call before the game starts.
 void setFolders(const std::filesystem::path& gameData, const std::filesystem::path& players,
-                const std::filesystem::path& included);
+                const std::filesystem::path& letters);
 
 // Which are shown: pictures, letters or both. Can be changed at any time.
 void setShown(bool pictures, bool letters);

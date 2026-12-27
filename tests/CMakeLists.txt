@@ -236,6 +236,12 @@ target_sources(game_race_menus_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/rac
 target_include_directories(game_race_menus_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+retricky_add_unit_test(game_hud_parts_test unit/game/hud_parts_test.cpp
+    LIBRARIES retricky::core retricky::xbe)
+target_sources(game_hud_parts_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/hud_parts.cpp")
+target_include_directories(game_hud_parts_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main"
+    "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
 retricky_add_unit_test(game_always_boost_test unit/game/always_boost_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_always_boost_test PRIVATE

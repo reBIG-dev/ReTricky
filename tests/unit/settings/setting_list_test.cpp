@@ -83,6 +83,28 @@ Setting settingNamed(const std::vector<Setting>& list, const std::string& name) 
     return *found;
 }
 
+void theHudsRowsNeedTheHud() {
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
+    GameSettings settings;
+    settings.raceHud = false;
+    CHECK(settingNamed(list, "Race HUD").canBeChanged(settings));
+    for (const char* name : {"Race HUD Shape", "Race HUD Size", "Countdown", "Score", "Timer"}) {
+        CHECK(!settingNamed(list, name).canBeChanged(settings));
+        CHECK(settingNamed(list, name).canBeChanged(GameSettings{}));
+    }
+}
+
+void theScreenShapesGetWider() {
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
+    const std::vector<std::string> shapes = {"4:3", "16:10", "16:9", "21:9", "32:9"};
+    for (const char* name : {"Screen Shape", "Race HUD Shape"}) {
+        const Setting setting = settingNamed(list, name);
+        for (std::size_t i = 0; i < shapes.size(); ++i) {
+            CHECK_EQUAL(setting.choices[i].value, shapes[i]);
+        }
+    }
+}
+
 void statsCheatsNeedUnlockEverything() {
     const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
     const Setting full = settingNamed(list, "Unlock full stats");
@@ -232,6 +254,8 @@ int main() {
     RUN_TEST(everyChoiceReadsBackTheSame);
     RUN_TEST(everyRowIsComplete);
     RUN_TEST(shadowSoftnessNeedsSoftShadows);
+    RUN_TEST(theHudsRowsNeedTheHud);
+    RUN_TEST(theScreenShapesGetWider);
     RUN_TEST(statsCheatsNeedUnlockEverything);
     RUN_TEST(alwaysTrickyAndAlwaysBoostWorkByThemselves);
     RUN_TEST(discordCannotBeChangedYet);

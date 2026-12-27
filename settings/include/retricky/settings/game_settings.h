@@ -60,6 +60,13 @@ struct GameSettings {
     // width of the screen.
     std::string hudAspect = "4:3";
 
+    // Whether the race HUD is shown, and of its parts the numbers that count down to
+    // the start, the score and the time. Without the race HUD none of them are.
+    bool raceHud = true;
+    bool hudCountdown = true;
+    bool hudScore = true;
+    bool hudTimer = true;
+
     // ReTricky's menus: a little larger, with the border round their panels off the
     // screen, as a TV showed them, and with the player's own pictures (in the race HUD
     // too) where there are any. Off: the game's menus and pictures, border filled in.

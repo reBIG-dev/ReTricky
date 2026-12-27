@@ -239,6 +239,8 @@ is drawn is in [docs/graphics/3d-drawing.md](docs/graphics/3d-drawing.md).
 - The race HUD can be spread wider than 4:3 (`--hud-aspect 16:9` or `full`). It keeps that
   shape while the pause and tips menus show. Those stay whole in the middle, with their bars
   reaching the screen's sides.
+- The race HUD can be switched off, as a whole or only its countdown, score or timer (Display,
+  HUD Settings).
 - Menu panels that the game parks at the top and bottom edge between screens are hidden.
 - The menus are shown a little larger, as a TV cropped them, with their panels reaching the
   screen's edges, the sides of wide screens too. `--full-menus` keeps them whole.
@@ -406,8 +408,8 @@ pressing Start or A skips the intro videos. Real gamepads have not been tried on
   and F1 menu), the player's own pictures and letters in `user-data/pictures` are shown in the
   menus and the race HUD in place of the game's
   ([docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)).
-- ReTricky's own versions of the three letter sheets (`assets/letters`) are built in, and shown
-  where the player has none.
+- ReTricky's own versions of the three letter sheets (`assets/letters`) come with it, in
+  `mods/ui/letters/ReTricky`, and are shown where the player has none.
 - `save-original-pictures.bat` saves the game's own pictures to draw from.
 
 **Still missing:** the other new pictures are still to be drawn. The title screen has a picture of
@@ -530,7 +532,8 @@ FreeType on SDL3's 2D renderer.
 | Discord presence | Designed | Needs the Discord app id, and probes |
 
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
-([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen.
+([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,
+and `ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace.
 The other folders are not read yet.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager

@@ -88,11 +88,14 @@ rem game discs, so do not share the dist folder (see assets\icons\README.md).
 robocopy assets\icons dist\icons /E /NFL /NDL /NJH /NJS /NP >nul
 
 rem ReTricky's own versions of the game's letters (assets\letters\README.md).
-robocopy assets\letters dist\pictures\letters *.png /NFL /NDL /NJH /NJS /NP >nul
+robocopy assets\letters dist\mods\ui\letters\ReTricky *.png /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying the letters into dist failed.
     goto failed
 )
+rem Where older builds had them.
+if exist dist\pictures\letters rmdir /s /q dist\pictures\letters
+if exist dist\pictures rmdir dist\pictures 2>nul
 
 if not exist dist\licences mkdir dist\licences
 copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\RmlUi.txt >nul

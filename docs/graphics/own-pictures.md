@@ -63,8 +63,9 @@ the hash of the texture the game makes of each: its pixels in the order the Xbox
 chip keeps them (compressed ones as they are, fonts with 4 bits a channel).
 
 `replaced_direct3d.cpp` sees which draws come from the game's own letter and picture functions, and `useOwnPicture` asks
-`own_pictures.cpp` for the player's version by the texture's hash. It looks in the folder `pictures` beside the program, with what
-comes with ReTricky, and then in `user-data/pictures`, whose files win.
+`own_pictures.cpp` for the player's version by the texture's hash. It looks
+for ReTricky's letters in `mods/ui/letters/ReTricky` beside the program, and then for all
+pictures in `user-data/pictures`, whose files win.
 
 It looks for new or changed files once a second and reads them on a thread of its own; until one is read, the game's own is shown. The
 size of a texture does not matter to the game, as places on it go from 0 to 1.

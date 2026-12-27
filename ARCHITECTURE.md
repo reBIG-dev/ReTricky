@@ -130,7 +130,7 @@ A **portable mode** (a `portable.txt` next to the launcher) keeps everything bes
 
 Chosen 2026-12-24.
 
-The player's own PNG files in `user-data/pictures` take the place of the game's letters and 2D pictures, by names ReTricky gives them (`game/main/game_pictures.cpp`, `own_pictures.cpp`; see [docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)). ReTricky's own letters come with it, in `pictures` beside the program. Without a file the game's own is shown.
+The player's own PNG files in `user-data/pictures` take the place of the game's letters and 2D pictures, by names ReTricky gives them (`game/main/game_pictures.cpp`, `own_pictures.cpp`; see [docs/graphics/own-pictures.md](docs/graphics/own-pictures.md)). ReTricky's own letters come with it, in `mods/ui/letters/ReTricky` beside the program. Without a file the game's own is shown.
 
 **Why:** pictures enlarged by a small neural network were tried first and taken out: photos looked smeared, and letters no better.
 

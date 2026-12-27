@@ -6,7 +6,6 @@
   <a href="https://discord.gg/TQJJsWuSwu"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
-
 <p>The Ultimate SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
 
 ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
@@ -16,6 +15,8 @@ launcher.
 
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
 
+
+<p>Jukebox Editor Coming soon in a future update (No HD Letterpack at the time of these screenshots)</p>
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
@@ -23,24 +24,18 @@ launcher.
       <br><b>Jukebox Editor</b><br>Native in the menu
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true"><img width="100%" alt="Boards in 3D" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true" /></a>
+      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true" /></a>
       <br><b>Jukebox Editor</b><br>Music Track Selection
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="https://github.com/user-attachments/assets/ee07d8ba-231b-45a9-b6ce-3f515ea7a0a9"><img width="100%" alt="Wireframe" src="https://github.com/user-attachments/assets/ee07d8ba-231b-45a9-b6ce-3f515ea7a0a9" /></a>
-      <br><b>Wireframe</b><br>The model's triangles drawn over it
+      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%203.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%203.png?raw=true" /></a>
+      <br><b>Jukebox Editor</b><br>Jukebox Editor in-game Settings
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="https://github.com/user-attachments/assets/29bc26f9-4e1b-4d82-b32e-974547f18f34"><img width="100%" alt="Split View" src="https://github.com/user-attachments/assets/29bc26f9-4e1b-4d82-b32e-974547f18f34" /></a>
-      <br><b>Split View</b><br>Two views of the same board
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center" valign="top">
-      <a href="https://github.com/user-attachments/assets/7510d13d-22c1-4691-9411-32bbb970a7b2"><img width="70%" alt="UI textures" src="https://github.com/user-attachments/assets/7510d13d-22c1-4691-9411-32bbb970a7b2" /></a>
-      <br><b>UI textures</b><br>Menus, HUD and loading pictures in 2D
+      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%204.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%204.png?raw=true" /></a>
+      <br><b>Jukebox Editor</b><br>Now Playing Overlay in-game
     </td>
   </tr>
 </table>

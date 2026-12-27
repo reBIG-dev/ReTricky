@@ -72,30 +72,6 @@ launcher.
   </tr>
 </table>
 
-<p>Jukebox Editor Coming soon in a future update (No HD Letterpack enabled at the time of these screenshots)</p>
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%201.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%201.png?raw=true" /></a>
-      <br><b>Jukebox Editor</b><br>Native in the menu
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%202.png?raw=true" /></a>
-      <br><b>Jukebox Editor</b><br>Music Track Selection
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%203.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%203.png?raw=true" /></a>
-      <br><b>Jukebox Editor</b><br>Jukebox Editor in-game Settings
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%204.png?raw=true"><img width="100%" alt="Jukebox Editor" src="https://github.com/reBIG-dev/ReTricky/blob/main/previews/Jukebox%20Editor%20Menu%204.png?raw=true" /></a>
-      <br><b>Jukebox Editor</b><br>Now Playing Overlay in-game
-    </td>
-  </tr>
-</table>
-
 ## What you need
 
 - **Your own copy of the game:** a disc image (`.iso`) of the USA Xbox version of SSX

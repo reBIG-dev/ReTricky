@@ -46,28 +46,8 @@ launcher.
       <br><b>Original or ReTricky menus</b><br>ReTricky's are a little larger
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="previews/rider-select.jpg"><img width="100%" alt="Menus for wide screens" src="previews/rider-select.jpg"></a>
-      <br><b>Menus for wide screens</b><br>They fill the screen, from 16:9 to 32:9
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/f1-menu.jpg"><img width="100%" alt="Settings while you play" src="previews/f1-menu.jpg"></a>
-      <br><b>Settings while you play</b><br>Press F1 and see each change at once
-    </td>
-    <td width="50%" align="center" valign="top">
       <a href="previews/button-pictures.jpg"><img width="100%" alt="The buttons of your controller" src="previews/button-pictures.jpg"></a>
       <br><b>The buttons of your controller</b><br>Xbox, Xbox 360, PS2, GameCube and Switch
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/launcher-presets.jpg"><img width="100%" alt="Three presets" src="previews/launcher-presets.jpg"></a>
-      <br><b>Three presets</b><br>One for each screen or controller
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/launcher-race-hud-shape.jpg"><img width="100%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
-      <br><b>See it before you choose it</b><br>The launcher shows what the choices look like
     </td>
   </tr>
 </table>

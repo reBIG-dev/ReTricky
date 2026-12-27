@@ -66,6 +66,14 @@ retricky_add_unit_test(launcher_whats_new_test unit/launcher/whats_new_test.cpp
 target_sources(launcher_whats_new_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/whats_new.cpp")
 target_include_directories(launcher_whats_new_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
+retricky_add_unit_test(launcher_setting_previews_test unit/launcher/setting_previews_test.cpp
+    LIBRARIES retricky::settings)
+target_sources(launcher_setting_previews_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/setting_previews.cpp")
+target_include_directories(launcher_setting_previews_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+target_compile_definitions(launcher_setting_previews_test PRIVATE
+    PREVIEWS_FOLDER="${PROJECT_SOURCE_DIR}/assets/previews")
+
 retricky_add_unit_test(launcher_release_info_test unit/launcher/release_info_test.cpp
     LIBRARIES retricky::core)
 target_sources(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp")

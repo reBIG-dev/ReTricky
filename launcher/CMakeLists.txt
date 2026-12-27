@@ -21,6 +21,7 @@ add_executable(retricky-launcher
     release_info.cpp
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
+    setting_previews.cpp
     site_links.cpp
     top_bar.cpp
     whats_new.cpp)
@@ -55,7 +56,7 @@ target_link_libraries(retricky-launcher PRIVATE
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 
-# The screens, their icons, the backgrounds and the logo go in a "launcher" folder beside the program. This
+# The screens, their pictures and the logo go in a "launcher" folder beside the program. This
 # runs on every build, so a change to the screens alone is copied too.
 add_custom_target(retricky-launcher-screens ALL
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:retricky-launcher>/launcher"
@@ -72,5 +73,8 @@ add_custom_target(retricky-launcher-screens ALL
         "$<TARGET_FILE_DIR:retricky-launcher>/launcher/icons"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${PROJECT_SOURCE_DIR}/assets/backgrounds"
-        "$<TARGET_FILE_DIR:retricky-launcher>/launcher/backgrounds")
+        "$<TARGET_FILE_DIR:retricky-launcher>/launcher/backgrounds"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${PROJECT_SOURCE_DIR}/assets/previews"
+        "$<TARGET_FILE_DIR:retricky-launcher>/launcher/previews")
 add_dependencies(retricky-launcher retricky-launcher-screens)

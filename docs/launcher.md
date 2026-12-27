@@ -241,6 +241,15 @@ only in the dist folder shows at once, but the next build replaces it.
 | `home.png`, `community.png`, `mods.png`, `settings.png` | The tabs. Draw them in white: the launcher colours them |
 | `done.png`, `note.png` | The notices |
 
+## Pictures of the choices
+
+Beside the settings, the launcher shows what a choice looks like in the game, for those it has
+a picture of. For now that is **Race HUD Shape**: point at its row or change it, and the
+picture on the right goes with the choice.
+
+The pictures are in `assets/previews`, which the build copies to `launcher\previews`. Its
+README says how to add one.
+
 ## The player's own art and quotes
 
 Nothing from the game is shipped. The background is one of ReTricky's own pictures
@@ -280,6 +289,7 @@ holds the name and version shown in the file's Properties) and
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
+- `launcher/setting_previews.cpp`: which picture goes with which choice.
 - `settings/src/setting_list.cpp`: each setting's name, note and choices. The
   settings menu in the game (docs/game/settings-menu.md) shows the same list.
 - `launcher/game_starter.cpp`: starts the game and notices when it closes.

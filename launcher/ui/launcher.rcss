@@ -152,6 +152,32 @@ h2, .button {
     width: 560dp;
 }
 
+/* A picture of what a choice looks like, in what is left beside the card. */
+#preview {
+    position: absolute;
+    right: 32dp;
+    top: 76dp;
+    width: 566dp;
+    box-sizing: border-box;
+    padding: 8dp;
+    background-color: #17141cdc;
+    border: 1dp #ffffff24;
+    border-radius: 16dp;
+    text-align: center;
+}
+
+#preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+#preview p {
+    padding: 8dp 0 2dp 0;
+    font-size: 14dp;
+    font-weight: bold;
+}
+
 /* Bottom right: the notices, in one dark strip, under an update offer. */
 #corner {
     position: absolute;

@@ -1,6 +1,7 @@
 #include "launcher_screens.h"
 
 #include "launcher_input.h"
+#include "setting_previews.h"
 
 #include "retricky/input/input_names.h"
 #include "retricky/input/open_folder.h"
@@ -157,6 +158,8 @@ bool LauncherScreens::connect(Rml::Context& context) {
     constructor.Bind("waiting", &waitingCell_);
     constructor.Bind("seconds_left", &secondsLeft_);
     constructor.Bind("note", &note_);
+    constructor.Bind("preview", &preview_);
+    constructor.Bind("preview_caption", &previewCaption_);
     constructor.Bind("notices", &notices_);
     constructor.Bind("quote", &quote_);
     constructor.Bind("play_label", &playLabel_);
@@ -369,6 +372,8 @@ void LauncherScreens::showPage(const std::string& page) {
     }
     page_ = page;
     note_.clear();
+    pointedAt_.clear();
+    showPreview();
     stopAsking();
     if (!focus_.empty()) {
         focus_ = page_ == "home" ? "play" : "tabs";
@@ -459,6 +464,8 @@ void LauncherScreens::chooseTab(const std::string& tab) {
     tab_ = tab;
     tabChanged_ = true;
     note_.clear();
+    pointedAt_.clear();
+    showPreview();
     lookForFiles();
     fillControls(); // The disk may have been imported since: it has the icons.
     replacing_ = -1;
@@ -470,6 +477,7 @@ void LauncherScreens::chooseTab(const std::string& tab) {
 void LauncherScreens::showChanges() {
     unsaved_ = !(values_ == saved_);
     fillRows();
+    showPreview();
     fillControls();
     replacing_ = -1;
     deleting_ = -1;
@@ -719,11 +727,38 @@ void LauncherScreens::openFullNotes() {
 
 void LauncherScreens::pointAt(int rowIndex) {
     const std::vector<const Setting*> shown = settingsOnTab();
-    if (rowIndex >= 0 && rowIndex < static_cast<int>(shown.size()) &&
-        note_ != shown[static_cast<std::size_t>(rowIndex)]->note) {
-        note_ = shown[static_cast<std::size_t>(rowIndex)]->note;
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(shown.size())) {
+        return;
+    }
+
+    const Setting& setting = *shown[static_cast<std::size_t>(rowIndex)];
+    if (note_ != setting.note) {
+        note_ = setting.note;
         model_.DirtyVariable("note");
     }
+
+    if (pointedAt_ != setting.name) {
+        pointedAt_ = setting.name;
+        showPreview();
+    }
+}
+
+void LauncherScreens::showPreview() {
+    preview_.clear();
+    previewCaption_.clear();
+    for (const Setting* setting : settingsOnTab()) {
+        if (setting->name != pointedAt_ || !setting->canBeChanged(values_)) {
+            continue;
+        }
+
+        if (const SettingPreview* preview = previewFor(setting->name, setting->read(values_))) {
+            preview_ = "previews/" + std::string(preview->picture);
+            previewCaption_ = preview->caption;
+        }
+    }
+
+    model_.DirtyVariable("preview");
+    model_.DirtyVariable("preview_caption");
 }
 
 std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {

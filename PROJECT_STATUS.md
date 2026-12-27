@@ -497,6 +497,7 @@ FreeType on SDL3's 2D renderer.
 
 - The background comes from ReTricky's own pictures (`assets/backgrounds`) or the player's, in
   `user-data/theme/backgrounds`: a different one each time the launcher opens.
+- Beside the settings it shows a picture of the chosen Race HUD Shape (`assets/previews`).
 - The player's own characters, quotes and fonts are used from `user-data/theme` too. Fonts come from
   the computer; none are shipped.
 

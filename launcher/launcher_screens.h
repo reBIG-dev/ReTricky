@@ -211,6 +211,8 @@ class LauncherScreens {
     void play();
     void openFullNotes();
     void pointAt(int rowIndex);
+    // The picture beside the settings goes with the row pointed at and its choice.
+    void showPreview();
 
     // Moving round the screen with keys: the buttons on the current screen,
     // as lines from top to bottom, each with its buttons from left to right.
@@ -240,6 +242,9 @@ class LauncherScreens {
     std::string waitingCell_; // The cell a key or button is waited for, or "".
     int secondsLeft_ = 0;     // Of that wait.
     std::string note_;
+    std::string pointedAt_;      // The name of the setting pointed at last on this tab, or "".
+    std::string preview_;        // The picture beside the settings, or "",
+    std::string previewCaption_; // and the text below it.
     std::string status_;
 
     // When the notices go away, by SDL_GetTicks; 0 for a status that stays and

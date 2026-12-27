@@ -42,8 +42,8 @@ launcher.
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="previews/menus.gif"><img width="100%" alt="Original or ReTricky menus" src="previews/menus.gif"></a>
-      <br><b>Original or ReTricky menus</b><br>ReTricky's are a little larger
+      <a href="previews/menus.gif"><img width="100%" alt="Menus for wide screens" src="previews/menus.gif"></a>
+      <br><b>Menus for wide screens</b><br>They fill the screen, from 16:9 to 32:9
     </td>
     <td width="50%" align="center" valign="top">
       <a href="previews/button-pictures.jpg"><img width="100%" alt="The buttons of your controller" src="previews/button-pictures.jpg"></a>

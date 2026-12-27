@@ -247,7 +247,7 @@ Beside the settings, the launcher shows what a choice looks like in the game, fo
 a picture of: point at a row or change it, and the picture on the right goes with the choice.
 
 - **Race HUD Shape**, **Menus**, **Text**, **Sun Glare**, **Snow Look**, **Weather**,
-  **Sharper Textures** and **Soft Shadows** have a picture of every choice.
+  **Sharper Textures**, **Soft Shadows** and **Draw Distance** have a picture of every choice.
 - **Shadow Softness** and **Render Quality** show the picture closest to the percentage.
 - **Title Screen Artwork** shows the player's own picture, straight from `mods\ui\title`.
 

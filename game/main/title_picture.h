@@ -1,11 +1,10 @@
 // A picture file to show on the title screen, in place of the game's own title
 // picture and the artwork around it.
 //
-// It is one PNG file, title-screen.png, for the whole view: the logo and riders
-// in the middle and the sides of a wide screen (see
-// docs/graphics/title-screen-picture.md). The player's own, in user-data/title,
-// comes before the one that comes with ReTricky, in the title folder beside the
-// program. Without either, title_filler paints the sides itself.
+// It is one PNG file, mods/ui/title/titlescreen.png, for the whole view: the
+// logo and riders in the middle and the sides of a wide screen (see
+// docs/graphics/title-screen-picture.md). Without it, title_filler paints the
+// sides itself.
 #pragma once
 
 #include "game_window.h"
@@ -16,7 +15,7 @@
 
 namespace title_picture {
 
-constexpr const char* kFileName = "title-screen.png";
+constexpr const char* kFileName = "titlescreen.png";
 
 // The part of the title screen's doors that the picture covers, in the
 // coordinates title_filler uses: (0, 0) is the top left corner of the closed
@@ -33,15 +32,17 @@ struct Halves {
     std::shared_ptr<game_window::TextureImage> right;
 };
 
-// The folders to look in, the first one first. Call before the game starts.
-void setFolders(const std::filesystem::path& players, const std::filesystem::path& included);
+// The folder to look in. Call before the game starts.
+void setFolder(const std::filesystem::path& folder);
 
 // The picture to show, or nothing while there is none. Looks at the files at
 // most once a second and reads them on a thread of its own, so a picture that
 // is saved again while the title screen shows appears there a moment later.
 std::optional<Halves> current();
 
-// Reads a picture file. Nothing if it cannot be used; the log says why.
+// Reads a picture file. One in the shape of the template covers all of the part
+// above. Any other keeps its own shape and is placed so that it fills a screen of
+// that shape. Nothing if the file cannot be used; the log says why.
 std::optional<Halves> read(const std::filesystem::path& file);
 
 } // namespace title_picture

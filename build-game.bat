@@ -78,13 +78,6 @@ robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL
 rem The pictures of controllers and their buttons. Some can come from your own
 rem game discs, so do not share the dist folder (see assets\icons\README.md).
 robocopy assets\icons dist\icons /E /NFL /NDL /NJH /NJS /NP >nul
-rem ReTricky's own title picture, once there is one (docs\graphics\title-screen-picture.md).
-if not exist dist\title mkdir dist\title
-if exist assets\title\title-screen.png (
-    copy /y assets\title\title-screen.png dist\title\ >nul
-) else (
-    if exist dist\title\title-screen.png del dist\title\title-screen.png
-)
 rem ReTricky's own versions of the game's letters (assets\letters\README.md).
 robocopy assets\letters dist\pictures\letters *.png /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (

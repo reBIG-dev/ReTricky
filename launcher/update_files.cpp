@@ -24,7 +24,8 @@ std::filesystem::path replacedName(std::filesystem::path path) {
 
 // True for paths inside the player's own folders.
 bool belongsToThePlayer(const std::filesystem::path& relative) {
-    static const std::array<std::filesystem::path, 3> kFolders = {"game-data", "user-data", "logs"};
+    static const std::array<std::filesystem::path, 4> kFolders = {"game-data", "user-data", "mods",
+                                                                  "logs"};
     return !relative.empty() &&
            std::find(kFolders.begin(), kFolders.end(), *relative.begin()) != kFolders.end();
 }

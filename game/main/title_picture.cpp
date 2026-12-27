@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -104,6 +105,69 @@ std::shared_ptr<TextureImage> cutOut(const SDL_Surface& picture, int left, int w
     return image;
 }
 
+using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+
+constexpr float kShape = kWidth / kHeight;
+
+bool hasTemplateShape(const SDL_Surface& picture) {
+    constexpr float kCloseEnough = 0.01f;
+    const float shape = static_cast<float>(picture.w) / static_cast<float>(picture.h);
+    return std::abs(shape / kShape - 1) <= kCloseEnough;
+}
+
+// Makes the space around a picture black, as solid as the picture's nearest edge:
+// a see-through logo gets no black box around it. Pixels are RGBA, a byte each.
+void fillAround(SDL_Surface& canvas, const SDL_Rect& picture) {
+    const auto alphaAt = [&canvas](int x, int y) -> std::uint8_t& {
+        return static_cast<std::uint8_t*>(
+            canvas.pixels)[static_cast<std::ptrdiff_t>(y) * canvas.pitch +
+                           static_cast<std::ptrdiff_t>(x) * 4 + 3];
+    };
+    const int left = std::max(picture.x, 0);
+    const int right = std::min(picture.x + picture.w, canvas.w) - 1;
+    const int top = std::max(picture.y, 0);
+    const int bottom = std::min(picture.y + picture.h, canvas.h) - 1;
+    for (int y = 0; y < canvas.h; ++y) {
+        for (int x = 0; x < canvas.w; ++x) {
+            const int nearestX = std::clamp(x, left, right);
+            const int nearestY = std::clamp(y, top, bottom);
+            if (nearestX != x || nearestY != y) {
+                alphaAt(x, y) = alphaAt(nearestX, nearestY);
+            }
+        }
+    }
+}
+
+// Puts a picture of any other shape on a canvas in the template's shape, in the
+// middle and as high as a screen shows, so that a 16:9 picture fills a 16:9 screen.
+Surface onTemplateShape(SDL_Surface& picture) {
+    // How much of kHeight the picture takes. A little more than a screen shows, as
+    // the doors lean and are wider at the bottom of the screen than at the top.
+    constexpr float kPictureHeight = 520.0f / kHeight;
+    constexpr float kMostHeight = kHeight * 4; // The template's.
+    const float height =
+        std::min(std::round(static_cast<float>(picture.h) / kPictureHeight), kMostHeight);
+    Surface canvas(SDL_CreateSurface(static_cast<int>(std::round(height * kShape)),
+                                     static_cast<int>(height), SDL_PIXELFORMAT_RGBA32),
+                   SDL_DestroySurface);
+    if (!canvas) {
+        return canvas;
+    }
+    SDL_Rect place;
+    place.h = std::max(1, static_cast<int>(std::round(height * kPictureHeight)));
+    place.w = std::max(
+        1, static_cast<int>(std::round(static_cast<float>(place.h) * static_cast<float>(picture.w) /
+                                       static_cast<float>(picture.h))));
+    place.x = (canvas->w - place.w) / 2;
+    place.y = (canvas->h - place.h) / 2;
+    SDL_SetSurfaceBlendMode(&picture, SDL_BLENDMODE_NONE);
+    if (!SDL_BlitSurfaceScaled(&picture, nullptr, canvas.get(), &place, SDL_SCALEMODE_LINEAR)) {
+        return {nullptr, SDL_DestroySurface};
+    }
+    fillAround(*canvas, place);
+    return canvas;
+}
+
 // A file as it was when it was looked at.
 struct FileVersion {
     std::filesystem::path path;
@@ -112,22 +176,20 @@ struct FileVersion {
     bool operator==(const FileVersion&) const = default;
 };
 
-std::vector<std::filesystem::path> folders;
+std::filesystem::path pictureFolder;
 std::optional<FileVersion> newest; // The last version whose reading was started.
 std::future<std::optional<Halves>> reading;
 std::optional<Halves> shown;
 std::chrono::steady_clock::time_point nextLook;
 
 std::optional<FileVersion> findFile() {
-    for (const std::filesystem::path& folder : folders) {
-        const std::filesystem::path path = folder / kFileName;
-        std::error_code missing;
-        const auto saved = std::filesystem::last_write_time(path, missing);
-        if (!missing) {
-            return FileVersion{path, saved};
-        }
+    const std::filesystem::path path = pictureFolder / kFileName;
+    std::error_code missing;
+    const auto saved = std::filesystem::last_write_time(path, missing);
+    if (missing) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    return FileVersion{path, saved};
 }
 
 void startReading(const std::filesystem::path& file) {
@@ -138,8 +200,8 @@ void startReading(const std::filesystem::path& file) {
 
 } // namespace
 
-void setFolders(const std::filesystem::path& players, const std::filesystem::path& included) {
-    folders = {players, included};
+void setFolder(const std::filesystem::path& folder) {
+    pictureFolder = folder;
 }
 
 std::optional<Halves> read(const std::filesystem::path& file) {
@@ -147,11 +209,9 @@ std::optional<Halves> read(const std::filesystem::path& file) {
         retricky::core::logWarning("title", "Not using " + utf8(file) + ": " + why);
         return std::nullopt;
     };
-    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
     const Surface loaded(SDL_LoadPNG(utf8(file).c_str()), SDL_DestroySurface);
-    const Surface picture(loaded ? SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32)
-                                 : nullptr,
-                          SDL_DestroySurface);
+    Surface picture(loaded ? SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32) : nullptr,
+                    SDL_DestroySurface);
     if (!picture) {
         return notUsed(SDL_GetError());
     }
@@ -162,15 +222,14 @@ std::optional<Halves> read(const std::filesystem::path& file) {
                        std::to_string(2 * kLargestTexture) + " x " +
                        std::to_string(kLargestTexture));
     }
-    constexpr float kShape = kWidth / kHeight;
-    constexpr float kCloseEnough = 0.01f;
-    const float shape = static_cast<float>(picture->w) / static_cast<float>(picture->h);
-    if (std::abs(shape / kShape - 1) > kCloseEnough) {
-        retricky::core::logWarning("title", utf8(file) + " is " + size +
-                                                " pixels, another shape than the template: it "
-                                                "will look stretched");
+    if (!hasTemplateShape(*picture)) {
+        picture = onTemplateShape(*picture);
+        if (!picture) {
+            return notUsed(SDL_GetError());
+        }
     }
-    Halves halves{cutOut(*picture, 0, half), cutOut(*picture, half, picture->w - half)};
+    const int middle = picture->w / 2;
+    Halves halves{cutOut(*picture, 0, middle), cutOut(*picture, middle, picture->w - middle)};
     retricky::core::logInfo("title", "Title picture: " + utf8(file) + ", " + size);
     return halves;
 }

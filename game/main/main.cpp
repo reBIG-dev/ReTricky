@@ -606,8 +606,8 @@ int run(const Options& options) {
     controller_pictures::setFolders(retricky::input::iconsFolder(), options.gameData);
     controller_pictures::setProfile(options.controllerProfile);
     controller_sheets::prepareFirstScreen(options.gameData);
-    title_picture::setFolders(options.userData / "title",
-                              retricky::input::iconsFolder().parent_path() / "title");
+    // The mods folder is beside the user-data folder.
+    title_picture::setFolder(options.userData.parent_path() / "mods" / "ui" / "title");
     title_filler::prepare(options.gameData);
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 

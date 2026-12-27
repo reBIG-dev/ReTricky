@@ -65,6 +65,10 @@ retricky_add_unit_test(launcher_release_info_test unit/launcher/release_info_tes
 target_sources(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp")
 target_include_directories(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
+retricky_add_unit_test(launcher_mod_folders_test unit/launcher/mod_folders_test.cpp)
+target_sources(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_folders.cpp")
+target_include_directories(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
 retricky_add_unit_test(launcher_update_files_test unit/launcher/update_files_test.cpp)
 target_sources(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/update_files.cpp")
 target_include_directories(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")

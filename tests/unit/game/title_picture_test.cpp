@@ -67,10 +67,32 @@ void aMissingFileIsNotAPicture() {
     CHECK(!read(kFolder / "nowhere" / kFileName));
 }
 
-void thePlayersPictureComesFirst() {
-    writePicture("included", 64, 20, 10, 255);
-    writePicture("players", 64, 20, 20, 255);
-    setFolders(kFolder / "players", kFolder / "included");
+// 208 lines are 520 of the 640 units, so the whole is 256 lines high.
+void anOrdinaryPictureKeepsItsShape() {
+    writePicture("wide", 370, 208, 200, 255);
+    const std::optional<Halves> halves = read(kFolder / "wide" / kFileName);
+    CHECK(halves.has_value());
+    CHECK_EQUAL(halves->left->width, 407u);
+    CHECK_EQUAL(halves->left->height, 256u);
+    const auto pixel = [&halves](std::size_t x, std::size_t y) {
+        return halves->left->pixels[y * halves->left->width + x];
+    };
+    CHECK_EQUAL(pixel(406, 128), 0xFF0000C8u);
+    CHECK_EQUAL(pixel(225, 128), 0xFF0000C8u); // 222 is the first column of the picture,
+    CHECK_EQUAL(pixel(218, 128), 0xFF000000u); // with black beside it
+    CHECK_EQUAL(pixel(300, 20), 0xFF000000u);  // and above it.
+}
+
+void nothingIsPutAroundASeeThroughEdge() {
+    writePicture("logo", 370, 208, 200, 0);
+    const std::optional<Halves> halves = read(kFolder / "logo" / kFileName);
+    CHECK(halves.has_value());
+    CHECK_EQUAL(halves->right->pixels.back(), 0u);
+}
+
+void thePictureInTheFolderIsShown() {
+    writePicture("mods", 64, 20, 20, 255);
+    setFolder(kFolder / "mods");
     const std::optional<Halves> picture = waitForCurrent();
     CHECK(picture.has_value());
     CHECK_EQUAL(picture->left->pixels.front(), 0xFF000014u);
@@ -82,7 +104,9 @@ int main() {
     RUN_TEST(coloursAreMultipliedByAlpha);
     RUN_TEST(itHasSmallerLevels);
     RUN_TEST(aMissingFileIsNotAPicture);
-    RUN_TEST(thePlayersPictureComesFirst);
+    RUN_TEST(anOrdinaryPictureKeepsItsShape);
+    RUN_TEST(nothingIsPutAroundASeeThroughEdge);
+    RUN_TEST(thePictureInTheFolderIsShown);
     std::filesystem::remove_all(kFolder);
     return simple_test::finish();
 }

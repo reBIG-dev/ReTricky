@@ -7,6 +7,8 @@ game-data/
 game/recomp/
 # The game's hard disk (saves and cache) when running from the repository
 user-data/
+# Your own mods
+/mods/
 # Controller pictures that come from the game's PS2 and GameCube discs (see
 # assets/icons/README.md). ReTricky's own drawings have taken their place, so
 # these are only there if you put them back yourself.

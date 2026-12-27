@@ -59,9 +59,6 @@ Before it writes the zip, the script stops if
 
 Controller pictures that Git ignores, as they come from a game disc, are left out.
 
-A title picture in `assets\title\title-screen.png` is packed. The script cannot see what is
-drawn on it, so check that yourself (docs/graphics/title-screen-picture.md).
-
 The three sheets of letters in `assets\letters` are packed in `pictures\letters`.
 
 ## Before publishing

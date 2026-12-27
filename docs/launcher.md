@@ -94,6 +94,7 @@ retricky-launcher.exe   the launcher
 retricky.exe            the game
 launcher\               the launcher's screens, icons and backgrounds, the ReTricky logo, links.txt and whats-new.txt
 game-data\              the files from your disc
+mods\                   the player's own mods (docs/game/mods.md)
 user-data\              saves, game.toml, and the theme folder
 release-notes.txt       shown on the Release Notes tab (latest changes)
 licences\               licences of the libraries the launcher is built with
@@ -150,7 +151,7 @@ it. Then the launcher, without asking anything else,
 If the new version needs the game's code built again, the new launcher does that by
 itself, from the disc files already copied (see "Importing the disk").
 
-`game-data`, `user-data` and `logs` are never touched. If anything goes wrong, or the
+`game-data`, `user-data`, `mods` and `logs` are never touched. If anything goes wrong, or the
 launcher is closed during the download, ReTricky is as it was, and the box offers to
 try again. If files could not be replaced, `logs\update.log` says why. Replaced files
 are kept as `*.before-update` until the new launcher has started. Files that a new

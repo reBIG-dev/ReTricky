@@ -37,11 +37,11 @@ if not errorlevel 1 (
 )
 
 rem    Never commit files from the game disc or made from it.
-git diff --cached --name-only | findstr /r /i "^game-data/ ^game/recomp/ ^build/ ^logs/ ^user-data/ \.iso$ \.xbe$" >nul
+git diff --cached --name-only | findstr /r /i "^game-data/ ^game/recomp/ ^build/ ^logs/ ^user-data/ ^mods/ \.iso$ \.xbe$" >nul
 if not errorlevel 1 (
     echo.
     echo These files come from the game disc and must never be committed:
-    git diff --cached --name-only | findstr /r /i "^game-data/ ^game/recomp/ ^build/ ^logs/ ^user-data/ \.iso$ \.xbe$"
+    git diff --cached --name-only | findstr /r /i "^game-data/ ^game/recomp/ ^build/ ^logs/ ^user-data/ ^mods/ \.iso$ \.xbe$"
     git reset -q
     echo Nothing was committed. Check .gitignore.
     goto finished_with_error

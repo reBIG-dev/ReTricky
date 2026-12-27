@@ -66,11 +66,15 @@ void leavesThePlayersFilesAlone() {
     prepare();
     write(kUpdate / "user-data" / "game.toml", "not the player's");
     write(kUpdate / "game-data" / "default.xbe", "not the player's");
+    write(kUpdate / "mods" / "ui" / "title" / "titlescreen.png", "not the player's");
+    write(kFolder / "mods" / "ui" / "title" / "titlescreen.png", "the player's picture");
     write(kFolder / "user-data" / "saves" / "mine.before-update", "the player's own");
     CHECK_EQUAL(putUpdateInPlace(kUpdate, kFolder), "");
     CHECK(removeReplacedFiles(kFolder));
     CHECK_EQUAL(read(kFolder / "user-data" / "game.toml"), "the player's settings");
     CHECK_EQUAL(read(kFolder / "game-data" / "default.xbe"), "the player's disc");
+    CHECK_EQUAL(read(kFolder / "mods" / "ui" / "title" / "titlescreen.png"),
+                "the player's picture");
     CHECK_EQUAL(read(kFolder / "user-data" / "saves" / "mine.before-update"), "the player's own");
 }
 

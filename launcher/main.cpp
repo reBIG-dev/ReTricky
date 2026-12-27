@@ -17,6 +17,7 @@
 #include "launcher_fonts.h"
 #include "launcher_input.h"
 #include "launcher_screens.h"
+#include "mod_folders.h"
 #include "release_info.h"
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
@@ -268,6 +269,7 @@ int main(int argc, char** argv) {
     const std::filesystem::path folder = SDL_GetBasePath();
     const std::filesystem::path userData = folder / "user-data";
     const std::filesystem::path themeFolder = userData / "theme";
+    makeModFolders(folder / "mods");
 
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;

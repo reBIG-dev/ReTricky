@@ -93,10 +93,11 @@ README = """ReTricky
 4. Press Start Game.
 
 Unpack the whole zip into a folder of your own first, not into Program Files.
-Saves and settings go into the user-data folder, logs into logs.
+Saves and settings go into the user-data folder, logs into logs. Your mods go into
+the mods folder, which the launcher makes: its README says what goes where.
 
 When a new version is out, the launcher says so. Press Update to install it:
-your saves, settings and installed game stay as they are.
+your saves, settings, mods and installed game stay as they are.
 
 Don't share the folder once the game is installed: game-data and
 game-code.dll are made from your own disc. Share the zip instead.
@@ -180,13 +181,6 @@ def add_programs(build: Path, target: Path) -> None:
             continue
         if name.endswith(".png") and (ROOT / name).is_file():
             copy(ROOT / name, target / "icons" / (ROOT / name).relative_to(icons))
-
-    # ReTricky's own title picture, once there is one. It must be drawn for ReTricky
-    # altogether: see docs/graphics/title-screen-picture.md.
-    title_picture = ROOT / "assets" / "title" / "title-screen.png"
-    if title_picture.is_file():
-        copy(title_picture, target / "title" / title_picture.name)
-        print(f"Packed the title picture {title_picture}. It must hold nothing from the game.")
 
     # ReTricky's own versions of the game's letters. By name, so that nothing else
     # that is put in that folder gets packed.

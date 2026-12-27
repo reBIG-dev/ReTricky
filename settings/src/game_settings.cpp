@@ -247,7 +247,7 @@ std::string GameSettings::fileText() const {
     text += "# The sun's glare when looking towards the sun: \"xbox\", \"ps2\" (half as strong)\n";
     text += "# or \"off\".\n";
     text += "sun_glare = \"" + sunGlare + "\"\n";
-    text += "# Your own title picture (user-data/title/title-screen.png) if there is one,\n";
+    text += "# Your own title picture (mods/ui/title/titlescreen.png) if there is one,\n";
     text += "# or else artwork that fills the black around the game's on wide screens.\n";
     text += "title_filler = " + trueOrFalse(titleFiller) + "\n";
     text += "# The black bars above and below the picture during the look at the course\n";

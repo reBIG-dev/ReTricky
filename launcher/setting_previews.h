@@ -12,7 +12,8 @@ struct SettingPreview {
     std::string_view caption; // Shown below the picture.
 };
 
-// The preview for a choice of a setting, or null if it has none.
+// The preview for a choice of a setting, or null if it has none. A slider has pictures of
+// a few of its percentages only, and shows the closest one.
 const SettingPreview* previewFor(std::string_view setting, std::string_view choice);
 
 } // namespace retricky::launcher

@@ -1,7 +1,10 @@
 #include "setting_previews.h"
 
-#include <algorithm>
 #include <array>
+#include <charconv>
+#include <cstdlib>
+#include <optional>
+#include <system_error>
 
 namespace retricky::launcher {
 
@@ -21,11 +24,39 @@ constexpr std::array kPreviews = {
 
 } // namespace
 
+namespace {
+
+std::optional<int> wholeNumber(std::string_view text) {
+    int number = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
+    const bool all = error == std::errc() && end == text.data() + text.size();
+    return all ? std::optional(number) : std::nullopt;
+}
+
+} // namespace
+
 const SettingPreview* previewFor(std::string_view setting, std::string_view choice) {
-    const auto found = std::ranges::find_if(kPreviews, [&](const SettingPreview& preview) {
-        return preview.setting == setting && preview.choice == choice;
-    });
-    return found != kPreviews.end() ? &*found : nullptr;
+    const std::optional<int> percent = wholeNumber(choice);
+    const SettingPreview* closest = nullptr;
+    int smallestGap = 0;
+    for (const SettingPreview& preview : kPreviews) {
+        if (preview.setting != setting) {
+            continue;
+        }
+        if (preview.choice == choice) {
+            return &preview;
+        }
+
+        const std::optional<int> pictured = wholeNumber(preview.choice);
+        if (percent && pictured) {
+            const int gap = std::abs(*percent - *pictured);
+            if (closest == nullptr || gap < smallestGap) {
+                closest = &preview;
+                smallestGap = gap;
+            }
+        }
+    }
+    return closest;
 }
 
 } // namespace retricky::launcher

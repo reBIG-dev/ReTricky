@@ -8,11 +8,13 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace retricky::launcher {
 
-RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons)
-    : renderer_(renderer), icons_(icons),
+RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
+                               std::filesystem::path titlePictures)
+    : renderer_(renderer), icons_(icons), titlePictures_(std::move(titlePictures)),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -74,6 +76,20 @@ static SDL_Surface* inIconShape(SDL_Surface* icon) {
     return picture;
 }
 
+// The picture, or a smaller copy in its place if it is wider than it is ever shown.
+static SDL_Surface* noWiderThanShown(SDL_Surface* picture) {
+    constexpr int kWidest = 1700; // Beside the settings, on a 4K screen.
+    // Halved step by step: in one go, pixels would be skipped.
+    while (picture != nullptr && picture->w > kWidest) {
+        const int width = std::max(kWidest, picture->w / 2);
+        const int height = std::max(1, picture->h * width / picture->w);
+        SDL_Surface* smaller = SDL_ScaleSurface(picture, width, height, SDL_SCALEMODE_LINEAR);
+        SDL_DestroySurface(picture);
+        picture = smaller;
+    }
+    return picture;
+}
+
 SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
     constexpr std::string_view kIcon = "icon:";
     const std::size_t slash = source.find('/');
@@ -81,6 +97,14 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         SDL_Surface* icon = icons_.picture(source.substr(kIcon.size(), slash - kIcon.size()),
                                            source.substr(slash + 1));
         return icon != nullptr ? inIconShape(icon) : nullptr;
+    }
+
+    constexpr std::string_view kTitle = "title:";
+    if (source.rfind(kTitle, 0) == 0) {
+        const std::string name = source.substr(kTitle.size());
+        const std::u8string path =
+            (titlePictures_ / std::u8string(name.begin(), name.end())).u8string();
+        return noWiderThanShown(SDL_LoadSurface(std::string(path.begin(), path.end()).c_str()));
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

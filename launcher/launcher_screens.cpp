@@ -751,7 +751,12 @@ void LauncherScreens::showPreview() {
             continue;
         }
 
-        if (const SettingPreview* preview = previewFor(setting->name, setting->read(values_))) {
+        const std::string choice = setting->read(values_);
+        if (setting->name == "Title Screen Artwork" && choice != settings::kTitleArtworkOff &&
+            choice != settings::kTitleArtworkReTricky) {
+            preview_ = "title:" + choice; // One of the player's own pictures.
+            previewCaption_ = choice;
+        } else if (const SettingPreview* preview = previewFor(setting->name, choice)) {
             preview_ = "previews/" + std::string(preview->picture);
             previewCaption_ = preview->caption;
         }

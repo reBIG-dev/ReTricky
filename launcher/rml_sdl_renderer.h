@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <filesystem>
 #include <vector>
 
 namespace retricky::launcher {
@@ -19,7 +20,10 @@ class RmlSdlRenderer : public Rml::RenderInterface {
   public:
     // icons: shown for pictures named "icon:<profile>/<name>", such as
     // "icon:ps2/left_trigger".
-    RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons);
+    // titlePictures: the folder of those named "title:<file>", the player's own title
+    // pictures. They can be very large, so they are made smaller.
+    RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
+                   std::filesystem::path titlePictures);
 
     // Called before and after RmlUi draws a frame.
     void beginFrame();
@@ -52,6 +56,7 @@ class RmlSdlRenderer : public Rml::RenderInterface {
 
     SDL_Renderer* renderer_;
     input::ButtonIcons& icons_;
+    std::filesystem::path titlePictures_;
     // RmlUi's colours have their alpha already multiplied in.
     SDL_BlendMode premultipliedBlend_;
     std::vector<SDL_Vertex> moved_; // Vertices of the draw being made, moved into place.

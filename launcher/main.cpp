@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
     }
 
     input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
-    RmlSdlRenderer rmlRenderer(renderer, icons);
+    RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData));
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);

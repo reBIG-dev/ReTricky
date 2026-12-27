@@ -12,10 +12,8 @@
 
 ReTricky is a definitive version of SSX Tricky, built from the ground up for Windows, Mac &
 Linux using the Xbox USA Disk. This is how our team envisioned SSX Tricky should be played
-and modded as a computer game.
-
-Not affiliated with any other projects or EA BIG. No original assets from EA are used in our
-launcher.
+and modded as a computer game. Not affiliated with any other projects or EA BIG. No original
+assets from EA are used in our launcher.
 
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
 

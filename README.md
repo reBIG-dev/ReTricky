@@ -6,6 +6,11 @@
   <a href="https://discord.gg/TQJJsWuSwu"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
+<p align="center">
+  <a href="previews/32x9-menus.jpg"><img width="100%" alt="The menus of SSX Tricky across a 32:9 screen" src="previews/32x9-menus.jpg"></a>
+  <br><b>The menus on a 32:9 screen</b>
+</p>
+
 <p>The Definitive SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
 
 ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
@@ -15,6 +20,58 @@ launcher.
 
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**
 
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/ps2-snow.jpg"><img width="100%" alt="PS2 snow" src="previews/ps2-snow.jpg"></a>
+      <br><b>PS2 snow</b><br>Smooth PS2 snow and clear PS2 weather, with snowfall in every race if you like
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/xbox-or-ps2-weather.jpg"><img width="100%" alt="Xbox or PS2 weather" src="previews/xbox-or-ps2-weather.jpg"></a>
+      <br><b>Xbox or PS2 weather</b><br>The same moment, side by side
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/letters.jpg"><img width="100%" alt="Redrawn letters" src="previews/letters.jpg"></a>
+      <br><b>Redrawn letters</b><br>Sharp in the menus and in the race
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/rider-select.jpg"><img width="100%" alt="Menus for wide screens" src="previews/rider-select.jpg"></a>
+      <br><b>Menus for wide screens</b><br>They fill the screen, from 16:9 to 32:9
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/f1-menu.jpg"><img width="100%" alt="Settings while you play" src="previews/f1-menu.jpg"></a>
+      <br><b>Settings while you play</b><br>Press F1 and see each change at once
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/launcher-race-hud-shape.jpg"><img width="100%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
+      <br><b>See it before you choose it</b><br>The launcher shows what the choices look like
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/button-pictures.jpg"><img width="100%" alt="The buttons of your controller" src="previews/button-pictures.jpg"></a>
+      <br><b>The buttons of your controller</b><br>Xbox, Xbox 360, PS2, GameCube and Switch
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/launcher-presets.jpg"><img width="100%" alt="Three presets" src="previews/launcher-presets.jpg"></a>
+      <br><b>Three presets</b><br>One for each screen or controller
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/always-tricky.jpg"><img width="100%" alt="Always TRICKY" src="previews/always-tricky.jpg"></a>
+      <br><b>Always TRICKY</b><br>One of the cheats, next to always boost, full stats and broken stats
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/launcher-home.jpg"><img width="100%" alt="A launcher of its own" src="previews/launcher-home.jpg"></a>
+      <br><b>A launcher of its own</b><br>Installs from your disc image and updates with one press
+    </td>
+  </tr>
+</table>
 
 <p>Jukebox Editor Coming soon in a future update (No HD Letterpack enabled at the time of these screenshots)</p>
 <table>
@@ -73,6 +130,8 @@ and a program made from them. Share the link to this page instead.
 - **Smooth and sharp:** up to 240 frames a second or no limit, and up to 200% render quality
 - **Xbox or PS2 look** for the snow, the weather and the sun's glare, plus soft shadows and
   a longer draw distance
+- **Your race HUD:** choose its shape and size, hide the countdown, the score or the timer,
+  or switch all of it off
 - **HD menus:** redrawn letters, and room for HD pictures of your own
 - **HD texture packs:** put a pack's folder in `mods\texturepacks` and choose it in the
   settings, such as the

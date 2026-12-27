@@ -7,8 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="previews/32x9-menus.jpg"><img width="100%" alt="The menus of SSX Tricky across a 32:9 screen" src="previews/32x9-menus.jpg"></a>
-  <br><b>The menus on a 32:9 screen</b>
+  <a href="previews/banner.jpg"><img width="100%" alt="The start of a race on a 32:9 screen" src="previews/banner.jpg"></a>
 </p>
 
 <p>The Definitive SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
@@ -23,37 +22,51 @@ launcher.
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="previews/xbox-or-ps2-weather.jpg"><img width="100%" alt="Xbox or PS2 weather" src="previews/xbox-or-ps2-weather.jpg"></a>
-      <br><b>Xbox or PS2 weather</b><br>The same moment, side by side
+      <a href="previews/xbox-or-ps2-weather.gif"><img width="100%" alt="Xbox or PS2 weather" src="previews/xbox-or-ps2-weather.gif"></a>
+      <br><b>Xbox or PS2 weather</b><br>The same moment with each
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="previews/letters.jpg"><img width="100%" alt="Redrawn letters" src="previews/letters.jpg"></a>
+      <a href="previews/snow-look.gif"><img width="100%" alt="Xbox or PS2 snow" src="previews/snow-look.gif"></a>
+      <br><b>Xbox or PS2 snow</b><br>Choose how the slopes look
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/sun-glare.jpg"><img width="100%" alt="Sun glare" src="previews/sun-glare.jpg"></a>
+      <br><b>Sun glare</b><br>Off, as on the PS2 or as on the Xbox
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/letters.gif"><img width="100%" alt="Redrawn letters" src="previews/letters.gif"></a>
       <br><b>Redrawn letters</b><br>Sharp in the menus and in the race
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
+      <a href="previews/menus.gif"><img width="100%" alt="Original or ReTricky menus" src="previews/menus.gif"></a>
+      <br><b>Original or ReTricky menus</b><br>ReTricky's are a little larger
+    </td>
+    <td width="50%" align="center" valign="top">
       <a href="previews/rider-select.jpg"><img width="100%" alt="Menus for wide screens" src="previews/rider-select.jpg"></a>
       <br><b>Menus for wide screens</b><br>They fill the screen, from 16:9 to 32:9
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/f1-menu.jpg"><img width="100%" alt="Settings while you play" src="previews/f1-menu.jpg"></a>
       <br><b>Settings while you play</b><br>Press F1 and see each change at once
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/button-pictures.jpg"><img width="100%" alt="The buttons of your controller" src="previews/button-pictures.jpg"></a>
       <br><b>The buttons of your controller</b><br>Xbox, Xbox 360, PS2, GameCube and Switch
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/launcher-presets.jpg"><img width="100%" alt="Three presets" src="previews/launcher-presets.jpg"></a>
       <br><b>Three presets</b><br>One for each screen or controller
     </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center" valign="top">
-      <a href="previews/launcher-race-hud-shape.jpg"><img width="50%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
+    <td width="50%" align="center" valign="top">
+      <a href="previews/launcher-race-hud-shape.jpg"><img width="100%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
       <br><b>See it before you choose it</b><br>The launcher shows what the choices look like
     </td>
   </tr>

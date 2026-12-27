@@ -21,6 +21,7 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - Import your copy of the PS2 HD textures by Bl4ckH4nd
 - Redrawn HD letters in the menus and the race HUD
 - Put your own HD pictures in the menus and the race HUD
+- Your own title screen: put titlescreen.png in the mods folder, under ui, title
 
 [Controls]
 - L1 and R1 grab as on the PS2, so all 15 grabs can be reached

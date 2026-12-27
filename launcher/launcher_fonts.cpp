@@ -36,15 +36,27 @@ std::vector<std::filesystem::path> fontFolders() {
         folders.push_back(std::filesystem::path(home) / "Library" / "Fonts");
     }
 #else
-    folders.push_back("/usr/share/fonts/truetype/liberation");
-    folders.push_back("/usr/share/fonts/truetype/liberation2");
-    folders.push_back("/usr/share/fonts/liberation-sans");
-    folders.push_back("/usr/share/fonts/truetype/dejavu");
-    folders.push_back("/usr/share/fonts/TTF");
-
+    // Every Linux system sorts its fonts into folders in its own way, so all of
+    // the folders inside these are used too.
+    std::vector<std::filesystem::path> roots = {"/usr/share/fonts", "/usr/local/share/fonts"};
     if (const char* home = SDL_getenv("HOME")) {
-        folders.push_back(std::filesystem::path(home) / ".local" / "share" / "fonts");
-        folders.push_back(std::filesystem::path(home) / ".fonts");
+        roots.push_back(std::filesystem::path(home) / ".local" / "share" / "fonts");
+        roots.push_back(std::filesystem::path(home) / ".fonts");
+    }
+
+    for (const std::filesystem::path& root : roots) {
+        folders.push_back(root);
+
+        std::error_code problem;
+        std::filesystem::recursive_directory_iterator entry(
+            root, std::filesystem::directory_options::skip_permission_denied, problem);
+        for (; !problem && entry != std::filesystem::recursive_directory_iterator();
+             entry.increment(problem)) {
+            std::error_code ignored;
+            if (entry->is_directory(ignored)) {
+                folders.push_back(entry->path());
+            }
+        }
     }
 #endif
     return folders;
@@ -162,15 +174,29 @@ std::filesystem::path findFont(const std::filesystem::path& themeFolder,
     return {};
 }
 
-// The first of the computer's own fonts that exists.
+// The first of these fonts that the computer has, or else any bold font.
 std::filesystem::path findStandIn(const std::vector<std::string>& files) {
-    for (const std::filesystem::path& folder : fontFolders()) {
-        for (const std::string& file : files) {
+    const std::vector<std::filesystem::path> folders = fontFolders();
+
+    for (const std::string& file : files) {
+        for (const std::filesystem::path& folder : folders) {
             if (std::filesystem::exists(folder / file)) {
                 return folder / file;
             }
         }
     }
+
+    for (const std::filesystem::path& folder : folders) {
+        std::error_code problem;
+        for (const auto& entry : std::filesystem::directory_iterator(folder, problem)) {
+            const bool bold =
+                squashed(entry.path().stem().string()).find("bold") != std::string::npos;
+            if (bold && isFontFile(entry.path()) && namesIfReadable(entry.path())) {
+                return entry.path();
+            }
+        }
+    }
+
     return {};
 }
 
@@ -193,16 +219,17 @@ bool loadAsFamily(const std::filesystem::path& path, const std::string& family) 
 std::string loadFonts(const std::filesystem::path& themeFolder) {
     std::filesystem::path display = findFont(themeFolder, "display", {{"bullet"}, {"smallcaps"}});
     if (display.empty()) {
-        display = findStandIn({"arialbi.ttf", "Arial Bold Italic.ttf",
-                               "LiberationSans-BoldItalic.ttf", "DejaVuSans-BoldOblique.ttf"});
+        display =
+            findStandIn({"arialbi.ttf", "Arial Bold Italic.ttf", "LiberationSans-BoldItalic.ttf",
+                         "NotoSans-BoldItalic.ttf", "DejaVuSans-BoldOblique.ttf"});
     }
 
     std::filesystem::path body =
         findFont(themeFolder, "body",
                  {{"eurostile"}, {"extended", "ex2", "boldex", "bdex"}, {"bold", "bd"}});
     if (body.empty()) {
-        body = findStandIn(
-            {"arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf"});
+        body = findStandIn({"arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf",
+                            "NotoSans-Bold.ttf", "DejaVuSans-Bold.ttf"});
     }
 
     if (!loadAsFamily(display, "ReTricky Display") || !loadAsFamily(body, "ReTricky Body")) {

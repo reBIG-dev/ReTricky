@@ -1,0 +1,37 @@
+# Packs the Linux release. Started by hand: Actions, "Linux release", "Run workflow".
+# The zip is then at the bottom of the finished run's page, under Artifacts. GitHub
+# puts it in a zip of its own: unpack that one, and publish the zip inside it.
+#
+# The build runs in Ubuntu 22.04, so that the programs also start on Linux systems
+# from 2022 (see docs/building/releases.md).
+name: Linux release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - name: Install the build tools and SDL's libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates g++-12 git make ninja-build pkg-config python3-pip xz-utils \
+            libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl-dev libgbm-dev \
+            libgl-dev libgles-dev libibus-1.0-dev libpipewire-0.3-dev libpulse-dev \
+            libudev-dev liburing-dev libwayland-dev libx11-dev libxcursor-dev libxext-dev \
+            libxfixes-dev libxi-dev libxkbcommon-dev libxrandr-dev libxss-dev libxtst-dev \
+            wayland-protocols
+          pip3 install "cmake==3.31.*"
+      - uses: actions/checkout@v4
+      - name: Build and pack
+        run: |
+          git config --global --add safe.directory "$PWD"
+          ./pack-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReTricky-linux
+          path: build/release/*-linux-x64.zip
+          if-no-files-found: error

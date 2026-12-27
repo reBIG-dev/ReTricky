@@ -14,6 +14,7 @@ Every dependency is listed here with its licence and obligations before it is us
 | [toml++](#toml) | MIT | Approved (D-007) |
 | [JSON library](#json-library) | to be chosen | Pending choice |
 | [llvm-mingw](#llvm-mingw) | Apache-2.0 with LLVM exception | Approved (D-012) |
+| [Zig](#zig) | MIT | Approved (D-013) |
 | [Python](#python) | PSF licence | Approved (D-012) |
 | [SMAA](#smaa) | MIT | Approved 2026-12-21, in use |
 | [Controller and key prompts](#controller-and-key-prompts) | CC0 1.0 | Chosen 2026-12-24, in use |
@@ -85,6 +86,15 @@ llvm-mingw 20261215 (Clang, LLD, mingw-w64 headers and libraries).
 - **Licence:** Apache-2.0 with LLVM exception; mingw-w64: public domain, ZPL and similar.
 - **Obligations:** Keep notices: its licence files are copied into the release's licences folder.
 - **Status:** Approved (D-012).
+
+## Zig
+
+Zig 0.17.1 (with Clang, LLVM and the headers of glibc and Linux).
+
+- **Used for:** The C compiler in the Linux release, which builds the game's code on the player's PC. Official package from PyPI, hash-checked by tools/release/pack_release.py. It is not part of the repository.
+- **Licence:** MIT; Clang and LLVM: Apache-2.0 with LLVM exception; glibc: LGPL-2.1-or-later.
+- **Obligations:** Keep notices: its licence files are copied into the release's licences folder.
+- **Status:** Approved (D-013).
 
 ## Python
 

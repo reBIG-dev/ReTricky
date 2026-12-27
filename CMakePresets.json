@@ -73,6 +73,24 @@
       "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
     },
     {
+      "name": "linux-release",
+      "displayName": "Linux, GCC, for a release",
+      "description": "The programs of a release, without any code from the disc. pack-release.sh uses this one. The C++ library is built in, so players need not install it.",
+      "inherits": "linux-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "gcc-12",
+        "CMAKE_CXX_COMPILER": "g++-12",
+        "CMAKE_C_FLAGS_RELEASE": "-O2 -DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O2 -DNDEBUG",
+        "CMAKE_EXE_LINKER_FLAGS": "-static-libstdc++ -static-libgcc -s",
+        "RETRICKY_BUILD_TESTS": "OFF",
+        "RETRICKY_BUILD_RELEASE_GAME": "ON",
+        "RETRICKY_BUILD_LAUNCHER": "ON",
+        "RETRICKY_SELF_UPDATE": "ON"
+      }
+    },
+    {
       "name": "macos",
       "displayName": "macOS, Apple Clang",
       "inherits": "base",
@@ -87,6 +105,7 @@
     { "name": "windows-clang", "configurePreset": "windows-clang" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang", "configurePreset": "linux-clang" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "macos", "configurePreset": "macos" }
   ],
   "testPresets": [

@@ -8,8 +8,16 @@ pack-release.bat
 ```
 
 makes `build\release\ReTricky-<version>-windows-x64.zip` and the same folder unpacked
-beside it. The version is the one at the top of `CMakeLists.txt`. Only Windows is packed
-so far.
+beside it. The version is the one at the top of `CMakeLists.txt`.
+
+The Linux zip is packed on GitHub: open **Actions**, choose **Linux release** and press
+**Run workflow**. When the run is done, `ReTricky-linux` is at the bottom of its page. That
+download holds the zip to publish, `ReTricky-<version>-linux-x64.zip`.
+
+On a Linux PC, `./pack-release.sh` makes the same zip in `build/release`. It needs GCC 12,
+CMake 3.24, Ninja, Python and the packages listed in `.github/workflows/linux-release.yml`.
+Programs only start on a Linux as new as the one they were built on, or newer, so build
+what you publish on Ubuntu 22.04, as the workflow does.
 
 ## Why the game is finished on the player's PC
 
@@ -40,6 +48,9 @@ This is done once. `game-code-version.txt` holds a hash of the scripts and heade
 decide what the library is. When an update changes one of them, the launcher builds the
 library again by itself, from the files already copied.
 
+On Linux the library is `game-code.so`, and the script runs with the system's own Python
+(3.10 or newer).
+
 It needs about 4 GB of free space, and 700 MB of free memory for each file compiled at the
 same time (with less memory it compiles fewer at once).
 
@@ -49,6 +60,12 @@ same time (with less memory it compiles fewer at once).
 official downloads, pinned by address and SHA-256 at the top of that script and kept in
 `build\release-downloads`; only the parts the installer uses go in. Their licences are in
 the `licences` folder. THIRD_PARTY.md lists them.
+
+| | Windows | Linux |
+|---|---|---|
+| Compiler | Clang from llvm-mingw | Zig, started as a C compiler by `installer/compiler/bin/clang` |
+| Python | In the zip | The system's own |
+| Disassembler | In `installer\python` | In `installer/lifter`, beside the tools that use it |
 
 Before it writes the zip, the script stops if
 
@@ -78,6 +95,8 @@ Players' launchers find a release by themselves once it is on GitHub.
 2. Run `pack-release.bat`.
 3. On GitHub, make a release with the tag `v` and that same version, such as `v1.1`, and
    attach the zip without changing its name. Do not mark it as a pre-release.
+   The Linux zip goes with the same release. It can be added later too: until then,
+   launchers on Linux offer no update.
 
 The tag and the version in `CMakeLists.txt` must be the same. With an older version in
 the programs, the launcher would offer the same update again and again.
@@ -109,5 +128,8 @@ code and the compiler's messages in `game-code.building`:
 installer\python\python.exe installer\tools\lifter\build_game_code.py build --xbe game-data\default.xbe --output . --work game-code.building --lifter-dir installer\lifter --compiler installer\compiler\bin\clang.exe --keep-work
 ```
 
-On Linux the same script works with the system's Python (with capstone 5.0.9) and C
-compiler, and makes `game-code.so`.
+On Linux:
+
+```
+python3 installer/tools/lifter/build_game_code.py build --xbe game-data/default.xbe --output . --work game-code.building --lifter-dir installer/lifter --compiler installer/compiler/bin/clang --keep-work
+```

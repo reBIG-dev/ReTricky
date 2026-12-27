@@ -31,7 +31,8 @@ std::string readFirstLine(const std::filesystem::path& path) {
 }
 
 // A program that comes with the release, or the PC's own one if it does not.
-// Windows has neither, so its releases always have both.
+// Windows has neither, so its releases always have both. Linux always has Python,
+// so its releases have only the compiler.
 std::string program(const std::filesystem::path& bundled, const char* otherwise) {
 #if defined(_WIN32)
     (void)otherwise;
@@ -170,8 +171,13 @@ void GameBuilder::run() {
 
     SDL_Process* script = startScript();
     if (script == nullptr) {
+#ifdef __linux__
+        problem_ = "Python 3 could not be started. Install python3 with your system's software "
+                   "manager";
+#else
         problem_ = std::string("a part of ReTricky's installer folder could not be started (") +
                    SDL_GetError() + "). Download ReTricky again";
+#endif
     } else {
         follow(script, log);
         SDL_DestroyProcess(script);

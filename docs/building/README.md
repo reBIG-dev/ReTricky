@@ -28,6 +28,8 @@ so the compiler is found.
 
 Build output goes to `build/<preset>/`, which Git ignores.
 
+To pack a release for players, see [releases.md](releases.md).
+
 **windows-clang:** use the clang-cl that comes with Visual Studio (the "C++ Clang tools"
 component). A separately installed LLVM is often older than Visual Studio's C++ library
 accepts, which fails with `error STL1000: Unexpected compiler version`. In a Developer

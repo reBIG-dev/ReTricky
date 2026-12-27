@@ -135,3 +135,15 @@ D-003 said a C compiler comes with the launcher, but not which one. The translat
 Chosen: Clang from llvm-mingw, with Python 3.14.11 (PSF licence) from Python's own NuGet package and the Capstone 5.0.9 package D-001 already uses. All are official downloads, pinned by SHA-256 in `tools/release/pack_release.py`. The whole zip is about 70 MB.
 
 The translated code is built as a library of its own, so the `retricky.exe` in a release never changes on the player's PC and holds nothing from the disc. See docs/building/releases.md.
+
+## D-013 The compiler that comes with the Linux release — Approved (2026-12-27)
+
+Linux needs a compiler of its own in the zip: many systems, such as the Steam Deck, have none.
+
+| | Zig 0.17.1 | Clang from LLVM |
+|---|---|---|
+| Part of the zip | about 75 MB, only the files that are used | more, with the system's headers and libraries added |
+| Works on | every 64-bit Linux: one program that needs nothing else | needs libraries that differ between systems |
+| Licence | MIT; the parts of Clang, LLVM and glibc in it: Apache-2.0 with LLVM exception, LGPL-2.1 and similar | Apache-2.0 with LLVM exception; glibc LGPL-2.1 |
+
+Chosen: Zig, from its official package on PyPI, pinned by SHA-256 in `tools/release/pack_release.py`. Python is not packed, because Linux systems have it.

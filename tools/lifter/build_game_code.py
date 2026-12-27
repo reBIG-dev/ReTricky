@@ -135,7 +135,9 @@ class BundledLift(lift.Lift):
         pass  # check_tools has seen that it is there.
 
     def set_up_python(self) -> None:
-        if importlib.util.find_spec("capstone") is None:
+        # In a Linux release it is beside the lifter's tools, which run from there.
+        if (importlib.util.find_spec("capstone") is None
+                and not (self.lifter_dir / "capstone").is_dir()):
             raise lift.LiftError("The disassembler (capstone) is missing from this copy of "
                                  "ReTricky. Download ReTricky again.")
 
@@ -159,6 +161,13 @@ def free_memory() -> int:
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
             return status.available
         return 0
+    # Linux keeps files it has read in memory, and gives that memory up when a program
+    # needs it. MemAvailable counts it; the numbers of sysconf below do not.
+    memory_file = Path("/proc/meminfo")
+    if memory_file.exists():
+        for line in memory_file.read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
     try:
         return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
     except (ValueError, OSError):
@@ -177,11 +186,17 @@ def compilers_at_once() -> int:
 
 def run_tool(command: list, log: Path) -> None:
     """Runs the compiler or the linker. Its output goes to a log file."""
+    # The compiler in a Linux release (Zig) keeps files for its next run. They go
+    # beside the log, in the work folder, which is removed at the end.
+    cache = str(log.parent / "compiler-cache")
+    environment = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": cache, "ZIG_LOCAL_CACHE_DIR": cache}
+
     # No console window for each of them on Windows.
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with log.open("wb") as output:
         result = subprocess.run([str(part) for part in command], stdin=subprocess.DEVNULL,
-                                stdout=output, stderr=subprocess.STDOUT, creationflags=flags)
+                                stdout=output, stderr=subprocess.STDOUT, creationflags=flags,
+                                env=environment)
     if result.returncode != 0:
         raise lift.LiftError(f"The compiler failed (exit code {result.returncode}). See {log}")
 

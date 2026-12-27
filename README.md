@@ -10,11 +10,11 @@
   <a href="previews/banner.jpg"><img width="100%" alt="The start of a race on a 32:9 screen" src="previews/banner.jpg"></a>
 </p>
 
-<p>The Definitive SSX Tricky Single Player Experience, kept true to the original, mod support built into the menus taken care of by the community.</p> 
+ReTricky is a definitive version of SSX Tricky, built from the ground up for Windows, Mac &
+Linux using the Xbox USA Disk. This is how our team envisioned SSX Tricky should be played
+and modded as a computer game.
 
-ReTricky runs the original Xbox version of SSX Tricky (USA) as a real PC program, not
-in an emulator. The game's own code is translated into a program for your PC and
-everything around it is new: the graphics, the sound, the controls, the settings and a
+Not affiliated with any other projects or EA BIG. No original assets from EA are used in our
 launcher.
 
 **[Download ReTricky for Windows](https://github.com/reBIG-dev/ReTricky/releases/latest)**

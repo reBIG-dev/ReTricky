@@ -39,6 +39,7 @@ bool startHostThread(std::function<void()> body) {
         delete parameter;
         return false;
     }
+
     CloseHandle(thread);
     return true;
 #else
@@ -49,9 +50,11 @@ bool startHostThread(std::function<void()> body) {
     pthread_t thread;
     const bool started = pthread_create(&thread, &attributes, threadEntry, parameter) == 0;
     pthread_attr_destroy(&attributes);
+
     if (!started) {
         delete parameter;
     }
+
     return started;
 #endif
 }

@@ -36,26 +36,32 @@ class Bytes {
     void add8(std::uint32_t value) {
         data.push_back(static_cast<std::uint8_t>(value));
     }
+
     void add16(std::uint32_t value) {
         add8(value >> 8);
         add8(value);
     }
+
     void add16(int value) {
         add16(static_cast<std::uint32_t>(value) & 0xFFFF);
     }
+
     void add32(std::uint32_t value) {
         add16(value >> 16);
         add16(value & 0xFFFF);
     }
+
     void add64(std::uint64_t value) {
         add32(static_cast<std::uint32_t>(value >> 32));
         add32(static_cast<std::uint32_t>(value));
     }
+
     void padTo4() {
         while (data.size() % 4 != 0) {
             data.push_back(0);
         }
     }
+
     void set32(std::size_t at, std::uint32_t value) {
         for (int i = 0; i < 4; ++i) {
             data[at + static_cast<std::size_t>(i)] =
@@ -122,18 +128,22 @@ std::vector<Box> boxesOf(const BitmapLetter& letter, const Line& line) {
                 return letter.pixels[static_cast<std::size_t>(row * letter.width + x)] >=
                        kDrawnFrom;
             };
+
             if (!drawn(column)) {
                 ++column;
                 continue;
             }
+
             const int start = column;
             while (column < letter.width && drawn(column)) {
                 ++column;
             }
+
             boxes.push_back({(letter.left + start) * kUnitsPerPixel, top - kUnitsPerPixel,
                              (letter.left + column) * kUnitsPerPixel, top});
         }
     }
+
     return boxes;
 }
 
@@ -168,13 +178,16 @@ Outline outlineOf(const std::vector<Box>& boxes) {
     out.add16(bounds.bottom);
     out.add16(bounds.right);
     out.add16(bounds.top);
+
     for (int contour = 0; contour < outline.contours; ++contour) {
         out.add16(contour * 4 + 3); // Its last point.
     }
+
     out.add16(0); // No instructions.
     for (int point = 0; point < outline.points; ++point) {
         out.add8(1); // On the curve; both coordinates as 16-bit steps.
     }
+
     // Corners: bottom left, top left, top right, bottom right (clockwise).
     std::vector<std::pair<int, int>> corners;
     for (const Box& box : boxes) {
@@ -183,17 +196,20 @@ Outline outlineOf(const std::vector<Box>& boxes) {
         corners.push_back({box.right, box.top});
         corners.push_back({box.right, box.bottom});
     }
+
     // Each coordinate is written as the step from the one before.
     int previous = 0;
     for (const auto& corner : corners) {
         out.add16(corner.first - previous);
         previous = corner.first;
     }
+
     previous = 0;
     for (const auto& corner : corners) {
         out.add16(corner.second - previous);
         previous = corner.second;
     }
+
     out.padTo4();
     return outline;
 }
@@ -208,6 +224,7 @@ Bytes characterMap(const std::vector<char32_t>& characters) {
             ranges.push_back({characters[i], static_cast<int>(i) + 1});
         }
     }
+
     std::sort(ranges.begin(), ranges.end());
     ranges.push_back({0xFFFF, 0});
     const int count = static_cast<int>(ranges.size());
@@ -232,20 +249,25 @@ Bytes characterMap(const std::vector<char32_t>& characters) {
     table.add16(searchRange);
     table.add16(entrySelector);
     table.add16(count * 2 - searchRange);
+
     for (const auto& range : ranges) {
         table.add16(range.first); // End.
     }
+
     table.add16(0);
     for (const auto& range : ranges) {
         table.add16(range.first); // Start.
     }
+
     for (const auto& range : ranges) {
         // The step from the character to its glyph number (0xFFFF maps to 0).
         table.add16(range.second == 0 ? 1 : range.second - static_cast<int>(range.first));
     }
+
     for (int i = 0; i < count; ++i) {
         table.add16(0);
     }
+
     return table;
 }
 
@@ -258,6 +280,7 @@ Bytes names(const std::string& familyName) {
     table.add16(static_cast<int>(entries.size()));
     table.add16(6 + 12 * static_cast<int>(entries.size()));
     Bytes text;
+
     for (const auto& [id, name] : entries) {
         table.add16(3);
         table.add16(1);
@@ -265,10 +288,12 @@ Bytes names(const std::string& familyName) {
         table.add16(id);
         table.add16(static_cast<int>(name.size() * 2));
         table.add16(static_cast<int>(text.data.size()));
+
         for (const char c : name) {
             text.add16(static_cast<std::uint32_t>(static_cast<unsigned char>(c)));
         }
     }
+
     table.data.insert(table.data.end(), text.data.begin(), text.data.end());
     return table;
 }
@@ -279,6 +304,7 @@ std::optional<BitmapFont> gameFontFromBytes(const std::vector<std::uint8_t>& byt
     if (bytes.size() < 0x20 || std::memcmp(bytes.data(), "FNTF", 4) != 0) {
         return std::nullopt;
     }
+
     const std::size_t count = read16(bytes, 0x0A);
     const std::size_t listStart = read32(bytes, 0x14);
     const std::size_t pictureStart = read32(bytes, 0x1C);
@@ -286,12 +312,14 @@ std::optional<BitmapFont> gameFontFromBytes(const std::vector<std::uint8_t>& byt
         pictureStart + kPictureHeaderSize > bytes.size()) {
         return std::nullopt;
     }
+
     const int pictureWidth = static_cast<int>(read16(bytes, pictureStart + 4));
     const int pictureHeight = static_cast<int>(read16(bytes, pictureStart + 6));
     const std::size_t pixelStart = pictureStart + kPictureHeaderSize;
     if (pixelStart + static_cast<std::size_t>(pictureWidth * pictureHeight) / 2 > bytes.size()) {
         return std::nullopt;
     }
+
     auto pixel = [&](int x, int y) -> std::uint8_t {
         const auto index = static_cast<std::size_t>(y * pictureWidth + x);
         const std::uint8_t pair = bytes[pixelStart + index / 2];
@@ -311,21 +339,26 @@ std::optional<BitmapFont> gameFontFromBytes(const std::vector<std::uint8_t>& byt
         letter.advance = bytes[at + 8];
         letter.left = bytes[at + 9];
         letter.top = static_cast<std::int8_t>(bytes[at + 10]);
+
         // Control characters are the game's own markers, not letters.
         if (letter.character < U' ' || x + letter.width > pictureWidth ||
             y + letter.height > pictureHeight) {
             continue;
         }
+
         for (int row = 0; row < letter.height; ++row) {
             for (int column = 0; column < letter.width; ++column) {
                 letter.pixels.push_back(pixel(x + column, y + row));
             }
         }
+
         font.letters.push_back(std::move(letter));
     }
+
     if (font.letters.empty()) {
         return std::nullopt;
     }
+
     return font;
 }
 
@@ -347,6 +380,7 @@ std::vector<std::uint8_t> trueTypeFromBitmapFont(const BitmapFont& font,
     // Glyph 0 is the empty "missing letter"; the letters follow in order.
     std::vector<Outline> outlines(1);
     std::vector<char32_t> characters;
+
     Box fontBounds{0, 0, 0, 0};
     int mostPoints = 0;
     int mostContours = 0;
@@ -363,6 +397,7 @@ std::vector<std::uint8_t> trueTypeFromBitmapFont(const BitmapFont& font,
         mostContours = std::max(mostContours, outline.contours);
         widestAdvance = std::max(widestAdvance, letter.advance * kUnitsPerPixel);
     }
+
     const int glyphCount = static_cast<int>(outlines.size());
 
     // Outlines, and where each starts.
@@ -459,31 +494,38 @@ std::vector<std::uint8_t> trueTypeFromBitmapFont(const BitmapFont& font,
         searchRange *= 2;
         ++entrySelector;
     }
+
     Bytes file;
     file.add32(0x00010000);
     file.add16(tableCount);
     file.add16(searchRange * 16);
     file.add16(entrySelector);
     file.add16(tableCount * 16 - searchRange * 16);
+
     std::size_t offset = 12 + 16 * tables.size();
     std::size_t headOffset = 0;
     for (auto& [tag, table] : tables) {
         const std::size_t length = table.data.size();
         table.padTo4();
+
         for (const char c : tag) {
             file.add8(static_cast<std::uint32_t>(c));
         }
+
         file.add32(checksum(table.data));
         file.add32(static_cast<std::uint32_t>(offset));
         file.add32(static_cast<std::uint32_t>(length));
         if (tag == "head") {
             headOffset = offset;
         }
+
         offset += table.data.size();
     }
+
     for (const auto& entry : tables) {
         file.data.insert(file.data.end(), entry.second.data.begin(), entry.second.data.end());
     }
+
     // The whole file's checksum comes out as 0xB1B0AFBA.
     file.set32(headOffset + 8, 0xB1B0AFBAu - checksum(file.data));
     return file.data;

@@ -49,9 +49,11 @@ void GpuTimer::watch() {
     std::unique_lock<std::mutex> lock(mutex_);
     while (true) {
         wake_.wait(lock, [this] { return stopping_ || !pictures_.empty(); });
+
         if (stopping_) {
             return;
         }
+
         const Picture picture = std::move(pictures_.front());
         pictures_.pop_front();
         while (!stopping_ && !SDL_QueryGPUFence(device_, picture.fence.get())) {
@@ -59,6 +61,7 @@ void GpuTimer::watch() {
             SDL_DelayNS(kLookEvery);
             lock.lock();
         }
+
         const Clock::time_point finished = Clock::now();
         const Clock::time_point started = std::max(picture.handedOver, lastFinished);
         workingMilliseconds_ +=

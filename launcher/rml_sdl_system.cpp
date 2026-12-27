@@ -47,6 +47,7 @@ void passMouseEvent(Rml::Context& context, const SDL_Event& event, float pixelsP
     auto pixels = [pixelsPerPoint](float value) {
         return static_cast<int>(value * pixelsPerPoint);
     };
+
     switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
         context.ProcessMouseMove(pixels(event.motion.x), pixels(event.motion.y), 0);
@@ -55,11 +56,13 @@ void passMouseEvent(Rml::Context& context, const SDL_Event& event, float pixelsP
     case SDL_EVENT_MOUSE_BUTTON_UP: {
         // RmlUi numbers the buttons 0 (left), 1 (right), 2 (middle).
         int button = 0;
+
         if (event.button.button == SDL_BUTTON_RIGHT) {
             button = 1;
         } else if (event.button.button == SDL_BUTTON_MIDDLE) {
             button = 2;
         }
+
         context.ProcessMouseMove(pixels(event.button.x), pixels(event.button.y), 0);
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             context.ProcessMouseButtonDown(button, 0);

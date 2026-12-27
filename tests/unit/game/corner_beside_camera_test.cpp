@@ -80,6 +80,7 @@ SDL_GPUShader* makeShader(SDL_GPUDevice* device, const std::string& source, bool
                                               : "The shader was not compiled");
         return nullptr;
     }
+
     SDL_GPUShaderCreateInfo info{};
     info.code = static_cast<const Uint8*>(code->GetBufferPointer());
     info.code_size = code->GetBufferSize();
@@ -109,9 +110,11 @@ class Drawer {
         info.rasterizer_state.enable_depth_clip = true;
         info.target_info.color_target_descriptions = &colour;
         info.target_info.num_color_targets = 1;
+
         if (vertexShader != nullptr && pixelShader != nullptr) {
             pipeline_ = SDL_CreateGPUGraphicsPipeline(device, &info);
         }
+
         SDL_ReleaseGPUShader(device, vertexShader);
         SDL_ReleaseGPUShader(device, pixelShader);
 
@@ -233,6 +236,7 @@ void looksTheSameAHairFurther(Drawer& drawer, float ahead, float stretch) {
         return std::array{groundCorner(-3000, 5000), groundCorner(3000, 5000),
                           groundCorner(40, nearest)};
     };
+
     const std::vector<std::uint32_t> exactly = drawer.draw(ground(ahead), stretch);
     const std::vector<std::uint32_t> further = drawer.draw(ground(ahead + kHair), stretch);
     CHECK(!exactly.empty() && !further.empty());
@@ -240,6 +244,7 @@ void looksTheSameAHairFurther(Drawer& drawer, float ahead, float stretch) {
         std::printf("Could not draw: %s\n", SDL_GetError());
         return;
     }
+
     const std::size_t drawn = pixelsDrawn(further);
     const std::size_t differ = pixelsThatDiffer(exactly, further);
     std::printf("Corner %g ahead, stretched %g times: %zu pixels of ground, %zu differ\n", ahead,
@@ -260,18 +265,21 @@ int main() {
         std::printf("Not tested, there is no graphics card: %s\n", SDL_GetError());
         return 0;
     }
+
     std::printf("Drawn by %s\n",
                 SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device),
                                       SDL_PROP_GPU_DEVICE_NAME_STRING, "an unknown card"));
     {
         constexpr float kWideScreen = 8.0f / 3.0f; // 32:9
         Drawer drawer(device);
+
         for (const float stretch : {1.0f, kWideScreen}) {
             looksTheSameAHairFurther(drawer, 0.0f, stretch);
             looksTheSameAHairFurther(drawer, -0.0f, stretch);
             looksTheSameAHairFurther(drawer, 1.0f, stretch); // As menus have it.
         }
     }
+
     SDL_DestroyGPUDevice(device);
     return simple_test::finish();
 }

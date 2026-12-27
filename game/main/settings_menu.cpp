@@ -137,15 +137,19 @@ bool SettingsMenu::handleEvent(const SDL_Event& event, SDL_Window* window) {
             return true;
         }
     }
+
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
         if (!event.key.repeat) {
             setOpen(!open_);
         }
+
         return true;
     }
+
     if (!open_) {
         return false;
     }
+
     switch (event.type) {
     case SDL_EVENT_KEY_DOWN:
         if (event.key.key == SDLK_TAB) {
@@ -153,6 +157,7 @@ bool SettingsMenu::handleEvent(const SDL_Event& event, SDL_Window* window) {
         } else {
             handleKey(event.key.key);
         }
+
         return true;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         handleKey(keyFor(event.gbutton.button));
@@ -161,6 +166,7 @@ bool SettingsMenu::handleEvent(const SDL_Event& event, SDL_Window* window) {
         if (!capture_.waiting()) {
             moveTo(chosen_ - (event.wheel.y > 0 ? 1 : event.wheel.y < 0 ? -1 : 0));
         }
+
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         const float density = SDL_GetWindowPixelDensity(window);
@@ -240,17 +246,20 @@ void SettingsMenu::handleClick(float x, float y) {
     if (scale_ == 0) {
         return;
     }
+
     x /= static_cast<float>(scale_);
     y /= static_cast<float>(scale_);
     if (x < 0 || x >= kWidth) {
         return;
     }
+
     if (y >= 0 && y < kTitleHeight) {
         if (x < kTabsX) {
             turnTab(-1);
         } else if (x >= kNextTabIcon.x) {
             turnTab(1);
         }
+
         float right = kTabsX;
         for (std::size_t tab = 0; tab < settings::kTabs.size(); ++tab) {
             const float left = right;
@@ -260,11 +269,14 @@ void SettingsMenu::handleClick(float x, float y) {
                 break;
             }
         }
+
         return;
     }
+
     if (y < kFirstRow) {
         return;
     }
+
     const int line = static_cast<int>((y - kFirstRow) / kRowHeight);
     int row = 0;
     while (row < rowCount() && lineOf(row) != line) {
@@ -510,6 +522,7 @@ const SDL_Surface* SettingsMenu::picture(int windowHeight) {
     if (!canDraw_ || (!open_ && !values_.showFrameRate)) {
         return nullptr;
     }
+
     updateCapture();
     const int scale = std::max(1, windowHeight / kHeight);
     const SDL_Point size = open_ ? SDL_Point{kWidth, kHeight} : SDL_Point{kSignWidth, kSignHeight};
@@ -518,15 +531,18 @@ const SDL_Surface* SettingsMenu::picture(int windowHeight) {
     if (!fits && !makeCanvas(size, scale)) {
         return nullptr;
     }
+
     if (changed_) {
         if (open_) {
             draw();
         } else {
             drawFrameRateSign();
         }
+
         changed_ = false;
         ++pictureNumber_;
     }
+
     return canvas_.get();
 }
 
@@ -570,11 +586,13 @@ void SettingsMenu::draw() {
         drawText(pen, kWidth - kMargin - static_cast<float>(text.size()) * kLetter,
                  kHeight - 2 * kLineHeight - 4, text, kChangedText);
     }
+
     if (!(values_ == saved_)) {
         const std::string unsaved = "not saved";
         drawText(pen, kWidth - kMargin - static_cast<float>(unsaved.size()) * kLetter,
                  kHeight - kLineHeight - 4, unsaved, kChangedText);
     }
+
     SDL_RenderPresent(pen);
 }
 
@@ -626,6 +644,7 @@ void SettingsMenu::drawHelp() {
         drawControlsHelp();
         return;
     }
+
     const settings::Setting& chosen = settingOn(chosen_);
     drawWrapped((chosen.experimental ? "(Experimental) " : "") + chosen.note, afterRows);
     SDL_Renderer* pen = pen_.get();
@@ -657,6 +676,7 @@ void SettingsMenu::drawControlsHelp() {
                    : "Waiting: " + std::to_string(capture_.secondsLeft()) + " seconds";
         line += chosenDevice_ == Device::kKeyboard ? "   B: cancel" : "   Escape: cancel";
     }
+
     const bool isHelp = message_.empty() && !capture_.waiting();
     drawText(pen, kMargin, kHelp, message_.empty() ? line : message_,
              isHelp ? kQuietText : kChangedText);
@@ -670,9 +690,11 @@ void SettingsMenu::drawProfileRow() {
     SDL_Renderer* pen = pen_.get();
     const float top = topOf(profileRow());
     const float y = top + (kRowHeight - kLetter) / 2;
+
     if (onProfile()) {
         fill(pen, {0, top, kButtonX - kLetter / 2, kRowHeight}, kChosenBackground);
     }
+
     const std::string label = settings::profileLabel(values_.controllerProfile);
     const bool changed = values_.controllerProfile != saved_.controllerProfile;
     constexpr float kNextX = kButtonX - 2 * kLetter;
@@ -759,17 +781,20 @@ void SettingsMenu::drawRow(int row) {
     const std::string& label = setting.choices[static_cast<std::size_t>(place)].label;
     const bool changed = setting.read(values_) != setting.read(saved_);
     const float middle = (kValueX + kNextArrowX + kLetter) / 2;
+
     const float labelX = middle - static_cast<float>(label.size()) * kLetter / 2;
     if (!usable) {
         drawText(pen, labelX, y, label, kGreyedOutText);
         return;
     }
+
     if (setting.folder) {
         const float width = static_cast<float>(label.size() + 4) * kLetter;
         fill(pen, {middle - width / 2, top + 1, width, kRowHeight - 2}, kTitleBackground);
         drawText(pen, labelX, y, label, kTitleText);
         return;
     }
+
     drawText(pen, kValueX, y, "<", kQuietText);
     drawText(pen, labelX, y, label, changed ? kChangedText : kText);
     drawText(pen, kNextArrowX, y, ">", kQuietText);
@@ -787,10 +812,12 @@ void SettingsMenu::drawWrapped(const std::string& text, float y) {
         std::size_t end = text.size();
         if (end - start > kLettersOnALine) {
             end = text.rfind(' ', start + kLettersOnALine);
+
             if (end == std::string::npos || end <= start) {
                 end = start + kLettersOnALine; // A word longer than the line.
             }
         }
+
         drawText(pen_.get(), kMargin, y, text.substr(start, end - start), kText);
         y += kLineHeight;
         start = end;

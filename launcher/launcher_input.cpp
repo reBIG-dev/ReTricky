@@ -74,6 +74,7 @@ bool openControllers() {
             anyOpen = true;
             continue;
         }
+
         const char* name = SDL_GetGamepadNameForID(pads[i]);
         const char* shownName = name != nullptr ? name : "A controller";
         if (SDL_OpenGamepad(pads[i]) != nullptr) {
@@ -84,6 +85,7 @@ bool openControllers() {
                               SDL_GetError());
         }
     }
+
     SDL_free(pads);
     return anyOpen;
 }
@@ -103,6 +105,7 @@ bool LauncherInput::handle(const SDL_Event& event, LauncherScreens& screens) {
     if (screens.captureEvent(event)) {
         return true;
     }
+
     switch (event.type) {
     case SDL_EVENT_GAMEPAD_ADDED:
         // Gamepads already plugged in arrive as "added" events too.
@@ -113,12 +116,14 @@ bool LauncherInput::handle(const SDL_Event& event, LauncherScreens& screens) {
             screens.press(*move);
             return true;
         }
+
         return false;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (const std::optional<Move> move = moveForButton(event.gbutton.button)) {
             screens.press(*move);
             return true;
         }
+
         return false;
     case SDL_EVENT_MOUSE_MOTION:
         screens.mouseMoved();
@@ -137,6 +142,7 @@ std::optional<Move> LauncherInput::heldDirection() const {
         if (pad == nullptr) {
             continue;
         }
+
         const Sint16 across = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
         const Sint16 down = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
         if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || down < -kStickPushed) {
@@ -151,6 +157,7 @@ std::optional<Move> LauncherInput::heldDirection() const {
             direction = Move::kRight;
         }
     }
+
     SDL_free(pads);
     return direction;
 }
@@ -164,11 +171,13 @@ bool LauncherInput::update(LauncherScreens& screens) {
         // until it has been let go of.
         waitForRelease_ = true;
     }
+
     if (waitForRelease_) {
         waitForRelease_ = screens.capturing() || direction.has_value();
         held_ = direction;
         return false;
     }
+
     if (direction != held_) {
         // Newly pushed: move straight away.
         if (direction) {
@@ -181,6 +190,7 @@ bool LauncherInput::update(LauncherScreens& screens) {
         nextRepeat_ = now + kRepeatEvery;
         moved = true;
     }
+
     held_ = direction;
     return moved;
 }

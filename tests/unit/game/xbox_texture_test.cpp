@@ -72,6 +72,7 @@ void linearTexturesHaveOneLevel() {
 void decodesEachLevelFromItsOwnPlace() {
     xbox_texture::Description texture;
     CHECK(xbox_texture::describe(formatWord(kA8R8G8B8, 1, 1, 2), 0, texture));
+
     // Level 0 is 2 x 2 of one colour, level 1 is 1 x 1 of another.
     std::vector<std::uint8_t> data;
     auto addPixel = [&](std::uint32_t argb) {
@@ -79,9 +80,11 @@ void decodesEachLevelFromItsOwnPlace() {
             data.push_back(static_cast<std::uint8_t>(argb >> (8 * byte)));
         }
     };
+
     for (int i = 0; i < 4; ++i) {
         addPixel(0xFF102030);
     }
+
     addPixel(0x80405060);
     const std::vector<std::uint32_t> top = xbox_texture::decodeLevel(texture, data, 0);
     const std::vector<std::uint32_t> smaller = xbox_texture::decodeLevel(texture, data, 1);

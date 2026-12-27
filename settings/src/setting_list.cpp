@@ -27,6 +27,7 @@ std::vector<Setting> describeSettings() {
         for (int value = lowest; value <= highest; value += step) {
             choices.push_back({std::to_string(value), std::to_string(value) + "%"});
         }
+
         Setting setting{
             std::move(tab),
             std::move(name),
@@ -75,6 +76,7 @@ std::vector<Setting> describeSettings() {
                 {{"windowed", "Windowed"}, {"borderless", "Borderless"}},
                 [](const GameSettings& values) { return values.windowMode; },
                 [](GameSettings& values, const std::string& value) { values.windowMode = value; }});
+
     list.push_back(Setting{
         "display",
         "Screen shape",
@@ -83,15 +85,18 @@ std::vector<Setting> describeSettings() {
         {{"4:3", "4:3"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}, {"32:9", "32:9"}},
         [](const GameSettings& values) { return values.aspect; },
         [](GameSettings& values, const std::string& value) { values.aspect = value; }});
+
     list.push_back(onOffSetting("display", "Cinematic black bars",
                                 "The black bars above and below the picture during the look at "
                                 "the course before a race. Off shows the whole picture.",
                                 &GameSettings::cinematicBars));
+
     list.push_back(onOffSetting("display", "VSync",
                                 "On: each frame is shown whole, in step with your screen. Off: "
                                 "shown the moment it is ready. The controls feel a little "
                                 "quicker, but the picture can tear.",
                                 &GameSettings::verticalSync));
+
     list.push_back(
         Setting{"display",
                 "Frame rate limit",
@@ -109,16 +114,19 @@ std::vector<Setting> describeSettings() {
                 [](GameSettings& values, const std::string& value) {
                     values.frameRate = std::stoi(value);
                 }});
+
     list.push_back(onOffSetting("display", "Steady frame rate",
                                 "On: when your graphics card can't keep up with the frame rate, "
                                 "the render scale goes down by itself, to 75% at the lowest. Off: "
                                 "it always stays at your choice, even if the game slows down.",
                                 &GameSettings::steadyFrameRate));
+
     list.push_back(percentSetting("display", "Field of view",
                                   "How wide the camera sees, compared with the game's own "
                                   "(100%). Higher shows more around you.",
                                   kLowestFieldOfView, kHighestFieldOfView, 5,
                                   &GameSettings::fieldOfView));
+
     list.push_back(Setting{
         "display",
         "Menus",
@@ -129,6 +137,7 @@ std::vector<Setting> describeSettings() {
         [](GameSettings& values, const std::string& value) {
             values.menusLikeTv = value == "tv";
         }});
+
     list.push_back(under(
         "HUD",
         Setting{"display",
@@ -143,6 +152,7 @@ std::vector<Setting> describeSettings() {
                  {"full", "Whole screen"}},
                 [](const GameSettings& values) { return values.hudAspect; },
                 [](GameSettings& values, const std::string& value) { values.hudAspect = value; }}));
+
     list.push_back(
         under("HUD", experimental(percentSetting(
                          "display", "Race HUD size",
@@ -157,6 +167,7 @@ std::vector<Setting> describeSettings() {
         "it twice as wide and tall and shrinks it for smoother edges, which asks four times as "
         "much of your graphics card.",
         kLowestRenderScale, kHighestRenderScale, 25, &GameSettings::renderScale));
+
     list.push_back(Setting{
         "graphics",
         "Draw distance",
@@ -166,6 +177,7 @@ std::vector<Setting> describeSettings() {
         {{"original", "Original"}, {"far", "Far"}, {"max", "Max"}},
         [](const GameSettings& values) { return values.drawDistance; },
         [](GameSettings& values, const std::string& value) { values.drawDistance = value; }});
+
     list.push_back(Setting{
         "graphics",
         "Texture Pack",
@@ -176,15 +188,18 @@ std::vector<Setting> describeSettings() {
             return std::string(values.hdTextures ? "hd" : "original");
         },
         [](GameSettings& values, const std::string& value) { values.hdTextures = value == "hd"; }});
+
     list.push_back(onOffSetting("graphics", "Sharper textures",
                                 "16x anisotropic filtering: the ground and walls stay sharp into "
                                 "the distance. Off is the Xbox's own filtering.",
                                 &GameSettings::sharperTextures));
+
     list.push_back(onOffSetting(
         "graphics", "HD HUD and menus",
         "Sharp new letters in the menus and the race HUD, and your own pictures and letters from "
         "the folder user-data, pictures, where you have any. Off always shows the game's own.",
         &GameSettings::hdHud));
+
     list.push_back(experimental(
         onOffSetting("graphics", "Soft shadows",
                      "Softens the edges of shadows. Off gives hard edges, like the original game.",
@@ -194,21 +209,26 @@ std::vector<Setting> describeSettings() {
         "How soft the soft shadows are. Turn on Soft shadows to use it.", kLowestShadowSoftness,
         kHighestShadowSoftness, 5, &GameSettings::shadowSoftness));
     softness.matters = [](const GameSettings& values) { return values.softShadows; };
+
     list.push_back(std::move(softness));
+
     list.push_back(textSetting(
         "graphics", "Sun glare",
         "The glare when looking towards the sun. Xbox: as strong as on the Xbox. PS2: the same "
         "glare at half the strength, as in the PS2 version. Off: none.",
         {{"xbox", "Xbox"}, {"ps2", "PS2"}, {"off", "Off"}}, &GameSettings::sunGlare));
+
     list.push_back(textSetting(
         "graphics", "Snow look",
         "Xbox: the original bumpy, grainy snow. PS2: smooth, soft snow, as in the PS2 version.",
         {{"xbox", "Xbox"}, {"ps2", "PS2"}}, &GameSettings::snowLook));
+
     list.push_back(textSetting(
         "graphics", "Weather",
         "How a race looks while it snows. Xbox: thick fog. PS2: clear, with the sky in view. "
         "Only shows when it snows: see Snowfall.",
         {{"xbox", "Xbox"}, {"ps2", "PS2"}}, &GameSettings::weather));
+
     list.push_back(textSetting(
         "graphics", "Snowfall",
         "When it snows in a race. By chance: now and then on a few courses, as in the game. "
@@ -225,6 +245,7 @@ std::vector<Setting> describeSettings() {
             "races are seen from your rider's eyes.",
             {{"third", "Third person"}, {"first", "First person"}}, &GameSettings::camera)));
     }
+
     list.push_back(onOffSetting("gameplay", "Title screen artwork",
                                 "Shows your own title picture, if you made one, or else fills the "
                                 "black around the game's on wide screens. Off shows the title "
@@ -232,6 +253,7 @@ std::vector<Setting> describeSettings() {
                                 &GameSettings::titleFiller));
     // The cheats go last, so nothing else seems to be one.
     auto cheat = [&under](Setting setting) { return under("Cheats", std::move(setting)); };
+
     list.push_back(
         cheat(onOffSetting("gameplay", "Unlock everything",
                            "Every track, rider, outfit and board can be picked. Your save "
@@ -247,7 +269,9 @@ std::vector<Setting> describeSettings() {
     fullStats.read = [](const GameSettings& values) {
         return std::string(usesFullStats(values) ? "on" : "off");
     };
+
     fullStats.matters = [](const GameSettings& values) { return values.unlockEverything; };
+
     list.push_back(std::move(fullStats));
     Setting brokenStats = cheat(experimental(
         percentSetting("gameplay", "Unlock broken stats",
@@ -258,13 +282,17 @@ std::vector<Setting> describeSettings() {
     for (Choice& choice : brokenStats.choices) {
         choice.label = choice.value; // Points, not percent.
     }
+
     brokenStats.choices.insert(brokenStats.choices.begin(),
                                {std::to_string(kBrokenStatsOff), "Off"});
     brokenStats.read = [](const GameSettings& values) {
         return std::to_string(brokenStatsInUse(values));
     };
+
     brokenStats.matters = usesFullStats;
+
     list.push_back(std::move(brokenStats));
+
     list.push_back(cheat(experimental(onOffSetting(
         "gameplay", "Always TRICKY",
         "All six TRICKY letters are lit from the start: boost all the way down and do uber "
@@ -282,6 +310,7 @@ std::vector<Setting> describeSettings() {
     swapBack.button = [](const GameSettings& values) {
         return menuButtons(values.controllerProfile, values.swapMenuBack).back;
     };
+
     list.push_back(std::move(swapBack));
 
     // Misc: whatever fits nowhere else.
@@ -290,10 +319,12 @@ std::vector<Setting> describeSettings() {
                            onOff, [](const GameSettings&) { return std::string("off"); },
                            [](GameSettings&, const std::string&) {}});
     list.back().matters = [](const GameSettings&) { return false; };
+
     list.push_back(onOffSetting("misc", "Skip intro videos",
                                 "On: the game goes straight to the title screen. Counts from the "
                                 "next start.",
                                 &GameSettings::skipIntroVideos));
+
     list.push_back(onOffSetting("misc", "Show frame rate",
                                 "How many pictures a second you see, in the top left corner while "
                                 "you play and at the bottom of the F1 menu. Screenshots leave it "
@@ -309,11 +340,14 @@ std::vector<Setting> describeSettings() {
         setting.folder = folder;
         return under("Folders", std::move(setting));
     };
+
     list.push_back(
         folderButton("Screenshots", "The pictures you took with F2.", Folder::kScreenshots));
+
     list.push_back(folderButton("Saved games",
                                 "The game's own saves. Copy this folder to keep them safe.",
                                 Folder::kSavedGames));
+
     list.push_back(folderButton("Logs",
                                 "What the game and the launcher noted down. If something goes "
                                 "wrong, retricky.log says the most.",

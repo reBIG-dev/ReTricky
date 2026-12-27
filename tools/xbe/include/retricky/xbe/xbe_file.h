@@ -64,41 +64,52 @@ class XbeFile {
     std::uint32_t baseAddress() const {
         return baseAddress_;
     }
+
     // Size of the headers, which are loaded at baseAddress() along with the sections.
     std::uint32_t headerSize() const {
         return headerSize_;
     }
+
     // Size of the loaded image, from the base address to the end of the last section.
     std::uint32_t imageSize() const {
         return imageSize_;
     }
+
     // Virtual address of the thread-local storage directory, or 0 if the game has none.
     std::uint32_t tlsDirectoryAddress() const {
         return tlsDirectoryAddress_;
     }
+
     // The whole file, for loading the headers and section data into memory.
     const std::vector<char>& bytes() const {
         return bytes_;
     }
+
     std::uint32_t entryPoint() const {
         return entryPoint_;
     }
+
     BuildKind buildKind() const {
         return buildKind_;
     }
+
     const Certificate& certificate() const {
         return certificate_;
     }
+
     const std::vector<Section>& sections() const {
         return sections_;
     }
+
     const std::vector<LibraryVersion>& libraries() const {
         return libraries_;
     }
+
     // Kernel functions the game imports, by ordinal number, in table order.
     const std::vector<std::uint32_t>& kernelImports() const {
         return kernelImports_;
     }
+
     // Virtual address of the kernel import table. Before the game starts, each
     // entry is replaced with the address of the matching kernel function or variable.
     std::uint32_t kernelImportTableAddress() const {

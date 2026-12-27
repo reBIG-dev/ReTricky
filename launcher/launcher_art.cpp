@@ -22,18 +22,22 @@ SDL_Texture* loadPicture(SDL_Renderer* renderer, const std::filesystem::path& pa
     if (path.empty() || !std::filesystem::exists(path)) {
         return nullptr;
     }
+
     SDL_Surface* surface = SDL_LoadSurface(path.string().c_str());
     if (!surface) {
         return nullptr;
     }
+
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
     if (texture && mainColour) {
         *mainColour = mainColourOf(surface);
     }
+
     SDL_DestroySurface(surface);
     if (texture) {
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
     }
+
     return texture;
 }
 
@@ -93,6 +97,7 @@ void LauncherArt::draw(float width, float height) {
         drawSnowflake(width * 0.08f, height * 0.30f, 30 * unit, 0.10f);
         drawSnowflake(width * 0.92f, height * 0.62f, 55 * unit, 0.10f);
     }
+
     if (characters_) {
         // Standing on the bottom edge, three quarters of the window high.
         float pictureWidth = 0;
@@ -126,6 +131,7 @@ void LauncherArt::drawStreaks(float width, float height) {
         float wide;  // How wide it is, as a share of the width.
         float alpha;
     };
+
     const Streak streaks[] = {{0.05f, 0.10f, 0.10f},
                               {0.30f, 0.05f, 0.12f},
                               {0.52f, 0.16f, 0.08f},
@@ -138,6 +144,7 @@ void LauncherArt::drawStreaks(float width, float height) {
         const float half = width * streak.wide / 2;
         const SDL_FColor clear = colour(255, 240, 200, 0.0f);
         const SDL_FColor bright = colour(255, 240, 200, streak.alpha);
+
         // Three columns of corners: clear edge, bright middle, clear edge.
         const SDL_Vertex corners[6] = {{{top, 0}, clear, {0, 0}},
                                        {{top + half, 0}, bright, {0, 0}},
@@ -160,11 +167,13 @@ void LauncherArt::drawSnowflake(float x, float y, float size, float alpha) {
             SDL_RenderLine(renderer_, x1, y1 + shift, x2, y2 + shift);
         }
     };
+
     for (int arm = 0; arm < 6; ++arm) {
         const float angle = static_cast<float>(arm) * std::numbers::pi_v<float> / 3;
         const float dx = std::cos(angle);
         const float dy = std::sin(angle);
         line(x, y, x + dx * size, y + dy * size);
+
         for (float along : {0.45f, 0.75f}) {
             const float bx = x + dx * size * along;
             const float by = y + dy * size * along;

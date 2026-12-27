@@ -164,6 +164,7 @@ class RvzImage:
             if at < len(self.disc_header):
                 result += self.disc_header[at:at + size - len(result)]
                 continue
+
             for start, length, first_group, _ in self.areas:
                 area = start - start % self.SECTOR
                 if area <= at < start + length:
@@ -176,6 +177,7 @@ class RvzImage:
             if not part:
                 raise DiscError(f"the image is damaged at {at:#x}")
             result += part[:size - len(result)]
+
         return result
 
 
@@ -199,6 +201,7 @@ def gamecube_files(image):
             folders.append((size, path + "/"))
         else:
             files[path] = (place, size)
+
     return files
 
 
@@ -216,11 +219,13 @@ def ps2_files(image):
             if length == 0:  # The rest of this sector is empty.
                 at = (at // sector + 1) * sector
                 continue
+
             entry = table[at:at + length]
             at += length
             name = entry[33:33 + entry[32]].decode("latin-1").split(";")[0].lower()
             if name in ("\0", "\1"):  # The folder itself and the one above it.
                 continue
+
             entry_place = struct.unpack_from("<I", entry, 2)[0] * sector
             entry_size = struct.unpack_from("<I", entry, 10)[0]
             if entry[25] & 2:
@@ -324,6 +329,7 @@ def gamecube_texture(file, name):
                                     colours[choices >> (30 - 2 * pixel) & 3])
     else:
         raise DiscError(f"texture kind {kind:#x} is not known")
+
     return picture
 
 

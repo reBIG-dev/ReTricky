@@ -82,31 +82,39 @@ void applyPictureChanges(const GameSettings& before, const GameSettings& now) {
     if (now.windowMode != before.windowMode) {
         game_window::setBorderlessFullScreen(now.windowMode == "borderless");
     }
+
     if (now.renderScale != before.renderScale) {
         game_window::setRenderScale(now.renderScale);
     }
+
     if (now.frameRate != before.frameRate) {
         game_window::setFrameRateLimit(now.frameRate == retricky::settings::kUnlimitedFrameRate
                                            ? game_window::kNoFrameRateLimit
                                            : now.frameRate);
     }
+
     if (now.steadyFrameRate != before.steadyFrameRate) {
         game_window::setSteadyFrameRate(now.steadyFrameRate);
     }
+
     if (now.verticalSync != before.verticalSync) {
         game_window::setVerticalSync(now.verticalSync);
     }
+
     if (now.sharperTextures != before.sharperTextures) {
         game_window::setTextureFiltering(now.sharperTextures
                                              ? game_window::TextureFiltering::kSharper
                                              : game_window::TextureFiltering::kAsTheGame);
     }
+
     if (now.hdHud != before.hdHud) {
         game_window::setHdHud(now.hdHud);
     }
+
     if (now.hdTextures != before.hdTextures) {
         game_window::setHdTextures(now.hdTextures);
     }
+
     if (now.softShadows != before.softShadows || now.shadowSoftness != before.shadowSoftness) {
         game_window::setSoftShadows(now.softShadows, now.shadowSoftness);
     }
@@ -120,33 +128,41 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
             game_window::setAspectRatio(shape);
         }
     }
+
     if (now.hudAspect != before.hudAspect) {
         float shape = 0.0f;
         if (parseHudRatio(now.hudAspect, shape)) {
             game_window::setHudAspectRatio(shape);
         }
     }
+
     if (now.hudSize != before.hudSize) {
         game_window::setHudSize(static_cast<float>(now.hudSize) / 100.0f);
     }
+
     if (now.fieldOfView != before.fieldOfView) {
         game_window::setFieldOfView(static_cast<float>(now.fieldOfView) / 100.0f);
     }
+
     if (now.drawDistance != before.drawDistance) {
         float multiple = 1.0f;
         if (parseDrawDistance(now.drawDistance, multiple)) {
             game_window::setDrawDistance(multiple);
         }
     }
+
     if (now.menusLikeTv != before.menusLikeTv) {
         game_window::setMenusCroppedLikeTv(now.menusLikeTv);
     }
+
     if (now.showScreenEdge != before.showScreenEdge) {
         game_window::setScreenEdgeHidden(!now.showScreenEdge);
     }
+
     if (now.cinematicBars != before.cinematicBars) {
         game_window::setCinematicBars(now.cinematicBars);
     }
+
     if (now.camera != before.camera) {
         game_window::setFirstPerson(retricky::settings::usesFirstPerson(now));
     }
@@ -160,30 +176,38 @@ void applyWorldChanges(const GameSettings& before, const GameSettings& now) {
             game_cheats::setSunGlare(glare);
         }
     }
+
     if (now.titleFiller != before.titleFiller) {
         game_window::setTitleFiller(now.titleFiller);
     }
+
     if (now.snowLook != before.snowLook) {
         game_window::setSmoothSnow(now.snowLook == "ps2");
     }
+
     if (now.weather != before.weather) {
         game_cheats::setClearWeather(now.weather == "ps2");
     }
+
     if (now.snowfall != before.snowfall) {
         game_cheats::Snowfall snowfall = game_cheats::Snowfall::kByChance;
         if (parseSnowfall(now.snowfall, snowfall)) {
             game_cheats::setSnowfall(snowfall);
         }
     }
+
     if (now.unlockEverything != before.unlockEverything) {
         game_cheats::setUnlockEverything(now.unlockEverything);
     }
+
     if (retricky::settings::usesFullStats(now) != retricky::settings::usesFullStats(before)) {
         rider_stats::setFullStats(retricky::settings::usesFullStats(now));
     }
+
     if (retricky::settings::brokenStatsInUse(now) != retricky::settings::brokenStatsInUse(before)) {
         rider_stats::setBrokenStats(retricky::settings::brokenStatsInUse(now));
     }
+
     if (now.alwaysTricky != before.alwaysTricky) {
         always_tricky::setOn(now.alwaysTricky);
     }

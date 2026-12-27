@@ -159,6 +159,7 @@ SDL_GPUBlendFactor blendFactor(std::uint32_t chipFactor) {
         return SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR;
     case 0x0308:
         return SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE;
+
     // SDL has one constant colour factor; the constant alpha ones use it too.
     case 0x8001:
     case 0x8003:
@@ -275,10 +276,12 @@ SamplerKey samplerKey(const TextureSampling& sampling) {
     if (sampling.minifyFilter == TextureSampling::kAnisotropic) {
         anisotropy = static_cast<float>(sampling.maxAnisotropy);
     }
+
     if (textureFiltering() == TextureFiltering::kSharper &&
         sampling.mipFilter != TextureSampling::kNoFilter) {
         anisotropy = kSharperAnisotropy;
     }
+
     return {sampling.addressU,
             sampling.addressV,
             sampling.addressW,
@@ -300,6 +303,7 @@ void leaveOutNeedlessBlending(RenderStates& states) {
     if (!states.blend || states.blendEquation != kAdd) {
         return;
     }
+
     if (states.blendSource == kOne && states.blendDestination == kZero) {
         states.blend = false; // The new colour takes the old one's place.
     } else if (states.blendSource == kZero && states.blendDestination == kOne) {
@@ -318,15 +322,18 @@ RenderStates pipelineKey(RenderStates states) {
     states.stencilReference = 0;
     states.blendColour = 0;
     leaveOutNeedlessBlending(states);
+
     if (!states.blend) {
         states.blendSource = 0;
         states.blendDestination = 0;
         states.blendEquation = 0;
     }
+
     if (!states.depthTest) {
         states.depthWrite = false;
         states.depthFunction = 0;
     }
+
     if (!states.stencilTest) {
         states.stencilFunction = 0;
         states.stencilReadMask = 0;
@@ -335,6 +342,7 @@ RenderStates pipelineKey(RenderStates states) {
         states.stencilDepthFail = 0;
         states.stencilPass = 0;
     }
+
     return states;
 }
 
@@ -437,16 +445,19 @@ CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderSt
     uniforms.fogRange[1] = fog.end;
     uniforms.fogRange[2] = fog.density;
     uniforms.fogRange[3] = fog.end != fog.start ? 1.0f / (fog.end - fog.start) : kSharpFogScale;
+
     if (states.alphaTest) {
         // 1 (never) to 8 (always), as SDL numbers them; 0 is no test.
         uniforms.alphaFunction = compareOperation(states.alphaFunction);
         uniforms.alphaReference = states.alphaReference & 0xFF;
     }
+
     if (pixelShader == nullptr) {
         uniforms.noPixelShader = 1;
         uniforms.textureModes = kTextureMode2D;
         return uniforms;
     }
+
     const auto& words = pixelShader->definition;
     for (std::size_t stage = 0; stage < 8; ++stage) {
         uniforms.rgbInputs[stage] = words[kRgbInputs + stage];
@@ -456,6 +467,7 @@ CombinerUniforms combinerUniforms(const PixelShader* pixelShader, const RenderSt
         colourToFloats(words[kConstant0 + stage], uniforms.constant0[stage]);
         colourToFloats(words[kConstant1 + stage], uniforms.constant1[stage]);
     }
+
     uniforms.finalInputsAToD = words[kFinalInputsAToD];
     uniforms.finalInputsEToG = words[kFinalInputsEToG];
     uniforms.combinerCount = words[kCombinerCount];
@@ -504,6 +516,7 @@ class GpuDrawer final : public FrameDrawer {
         for (auto& entry : textures_) {
             SDL_ReleaseGPUTexture(device_, entry.second.texture);
         }
+
         SDL_ReleaseGPUTexture(device_, fullScreen_);
         SDL_ReleaseGPUTexture(device_, white_);
         SDL_ReleaseGPUTexture(device_, black_);
@@ -511,16 +524,19 @@ class GpuDrawer final : public FrameDrawer {
         SDL_ReleaseGPUTexture(device_, picture_);
         SDL_ReleaseGPUTexture(device_, wholePicture_);
         SDL_ReleaseGPUTexture(device_, depth_);
+
         for (FrameBuffer* buffer : {&vertexBuffer_, &frameDataBuffer_, &indexBuffer_}) {
             SDL_ReleaseGPUBuffer(device_, buffer->buffer);
             SDL_ReleaseGPUTransferBuffer(device_, buffer->upload);
         }
+
         SDL_ReleaseGPUTransferBuffer(device_, textureUpload_);
         SDL_ReleaseGPUSampler(device_, sampler_);
         SDL_ReleaseGPUSampler(device_, pictureSampler_);
         for (auto& entry : samplers_) {
             SDL_ReleaseGPUSampler(device_, entry.second);
         }
+
         SDL_ReleaseGPUGraphicsPipeline(device_, windowPipeline_);
         SDL_ReleaseGPUGraphicsPipeline(device_, shrinkPipeline_);
         SDL_ReleaseGPUShader(device_, windowVertexShader_);
@@ -529,34 +545,41 @@ class GpuDrawer final : public FrameDrawer {
         releaseSmaaTextures();
         SDL_ReleaseGPUTexture(device_, smaaArea_);
         SDL_ReleaseGPUTexture(device_, smaaSearch_);
+
         for (SmaaStep& step : smaaSteps_) {
             SDL_ReleaseGPUGraphicsPipeline(device_, step.pipeline);
             SDL_ReleaseGPUShader(device_, step.vertexShader);
             SDL_ReleaseGPUShader(device_, step.pixelShader);
         }
+
         for (ShadowStep& step : shadowSteps_) {
             SDL_ReleaseGPUGraphicsPipeline(device_, step.pipeline);
             SDL_ReleaseGPUShader(device_, step.shader);
         }
+
         for (auto* pipelines :
              {&pipelines_, &programPipelines_, &maskPipelines_, &programMaskPipelines_}) {
             for (auto& entry : *pipelines) {
                 SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
             }
         }
+
         for (auto& entry : ownShaderPipelines_) {
             SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
         }
+
         gpuTimer_.reset(); // Stops watching the fences.
         SDL_WaitForGPUIdle(device_);
         for (PendingDownloads& pending : pendingDownloads_) {
             releaseDownloads(pending.downloads);
         }
+
         pendingDownloads_.clear(); // Releases their fences while there is a device.
         releaseDownloads(recordedDownloads_);
         for (auto& entry : visibilityPipelines_) {
             SDL_ReleaseGPUGraphicsPipeline(device_, entry.second);
         }
+
         SDL_ReleaseGPUTexture(device_, visibility_);
         SDL_ReleaseGPUTexture(device_, menuTexture_);
         SDL_ReleaseGPUShader(device_, visibilityShader_);
@@ -576,20 +599,24 @@ class GpuDrawer final : public FrameDrawer {
             pipelineFor(RenderStates{}, false) == nullptr) {
             return false;
         }
+
         white_ = makeTexture(1, 1, SDL_GPU_TEXTUREUSAGE_SAMPLER);
         black_ = makeTexture(1, 1, SDL_GPU_TEXTUREUSAGE_SAMPLER);
         if (white_ == nullptr || black_ == nullptr) {
             return false;
         }
+
         // Setting RETRICKY_NO_PROGRAM_SHADERS keeps every draw on the general
         // shaders, to compare the two.
         if (programVertexShader_ != nullptr &&
             SDL_getenv("RETRICKY_NO_PROGRAM_SHADERS") == nullptr) {
             programShaders_ = std::make_unique<ProgramShaderCache>(device_, shaderCacheFolder());
+
             if (!programShaders_->start()) {
                 programShaders_.reset();
             }
         }
+
         textureUpload_ = makeUploadBuffer(kTextureUploadRoom); // Null: each texture makes its own.
         const std::uint32_t whitePixel = 0xFFFFFFFF;
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device_);
@@ -607,9 +634,11 @@ class GpuDrawer final : public FrameDrawer {
         if (gpuName != nullptr) {
             description_ += std::string(", ") + gpuName;
         }
+
         if (std::strcmp(SDL_GetGPUDeviceDriver(device_), "direct3d12") == 0) {
             cardMemory_ = CardMemory::forCard(gpuName);
         }
+
         description_ += std::string(", ") + presentModeName_ + ")";
         const bool hdTextures = SDL_GPUTextureSupportsFormat(
             device_, kHdTextureFormat, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
@@ -617,6 +646,7 @@ class GpuDrawer final : public FrameDrawer {
         if (!hdTextures) {
             retricky::core::logInfo("window", "The graphics card cannot show HD textures");
         }
+
         return true;
     }
 
@@ -658,6 +688,7 @@ class GpuDrawer final : public FrameDrawer {
     // Chooses how finished pictures reach the screen.
     void choosePresentMode() {
         presentModeIsFor_ = {verticalSyncOn(), showsPicturesInBetween()};
+
         // For pictures in between the game's, vsync: the time each is drawn for
         // must keep step with the screen, which only vsync waits for.
         // Otherwise mailbox: it shows the newest finished frame at each screen refresh, without
@@ -667,6 +698,7 @@ class GpuDrawer final : public FrameDrawer {
         // With vertical sync off, frames are shown at once, where the PC can.
         SDL_GPUPresentMode presentMode = SDL_GPU_PRESENTMODE_VSYNC;
         presentModeName_ = "vsync";
+
         if (!verticalSyncOn() &&
             SDL_WindowSupportsGPUPresentMode(device_, window_, SDL_GPU_PRESENTMODE_IMMEDIATE)) {
             presentMode = SDL_GPU_PRESENTMODE_IMMEDIATE;
@@ -677,6 +709,7 @@ class GpuDrawer final : public FrameDrawer {
             presentMode = SDL_GPU_PRESENTMODE_MAILBOX;
             presentModeName_ = "mailbox";
         }
+
         SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
                                       presentMode);
     }
@@ -689,14 +722,17 @@ class GpuDrawer final : public FrameDrawer {
             choosePresentMode();
             retricky::core::logInfo("window", std::string("Now shown with ") + presentModeName_);
         }
+
         if (steadyFrameRate_.chosenScale() != renderScale() || !steadyFrameRateOn()) {
             steadyFrameRate_ = SteadyFrameRate(renderScale()); // Starts again from there.
         }
+
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device_);
         if (commands == nullptr) {
             logGpuError("Could not start a frame");
             return;
         }
+
         // Waits for the screen's refresh, so the game runs at its rate.
         SDL_GPUTexture* window = nullptr;
         Uint32 windowWidth = 0;
@@ -705,12 +741,15 @@ class GpuDrawer final : public FrameDrawer {
                                                    &windowHeight)) {
             logGpuError("Could not get the window's picture");
         }
+
         if (window != nullptr) {
             makePictureFor(windowWidth, windowHeight);
         }
+
         if (programShaders_) {
             programShaders_->collectFinished();
         }
+
         newOwnShaderPipelines_ = 0;
         countFinishedDownloads();
 
@@ -720,10 +759,12 @@ class GpuDrawer final : public FrameDrawer {
         if (!moved || !prepareMoved(commands, frame)) {
             prepare(commands, frame, frameNumber);
         }
+
         const Clock::time_point recordStart = Clock::now();
         if (picture_ != nullptr) {
             for (const PicturePart& part : parts_) {
                 part_ = part;
+
                 // The game reads each visibility test once, so they are
                 // counted only the first time a frame is drawn.
                 drawBatches(commands, frame, !moved);
@@ -731,6 +772,7 @@ class GpuDrawer final : public FrameDrawer {
                     putPartInPlace(commands);
                 }
             }
+
             shown_ = wholePicture_ != nullptr
                          ? Shown{wholePicture_, pictureShownAt_.first, pictureShownAt_.second}
                          : Shown{picture_, pictureWidthPixels_, pictureHeightPixels_};
@@ -739,10 +781,12 @@ class GpuDrawer final : public FrameDrawer {
                 smoothShownPicture(commands);
             }
         }
+
         if (window != nullptr && picture_ != nullptr) {
             copyPictureToWindow(commands, window, windowWidth, windowHeight, frame.gammaRamp.get());
             copyMenuToWindow(commands, window, windowWidth, windowHeight);
         }
+
         const Clock::time_point recordEnd = Clock::now();
 
         if (screenshotFile != nullptr && picture_ != nullptr) {
@@ -787,9 +831,11 @@ class GpuDrawer final : public FrameDrawer {
     void logIfSlow(const WindowStatistics& before) {
         constexpr double kSlow = 20; // Milliseconds.
         constexpr int kMostLogged = 5;
+
         if (lastTimes_.drawing < kSlow || statistics_.slowPicturesLogged >= kMostLogged) {
             return;
         }
+
         const WindowStatistics& now = statistics_;
         ++statistics_.slowPicturesLogged;
         char text[320];
@@ -845,10 +891,12 @@ class GpuDrawer final : public FrameDrawer {
             LargePictureCheck::kSmallPart) {
             return; // It is one part either way.
         }
+
         if (!largePictureCheck_.pictureShown(millisecondsBetween(lastPictureShown_, now),
                                              cardWorking)) {
             return;
         }
+
         if (largePictureCheck_.smallerIsFaster()) {
             retricky::core::logInfo("window", "Smaller parts are much faster: kept");
         } else if (largePictureCheck_.wantsSmaller()) {
@@ -930,9 +978,11 @@ class GpuDrawer final : public FrameDrawer {
                 if (!hasStencil_) {
                     retricky::core::logInfo("window", "The GPU has no stencil buffer: no shadows");
                 }
+
                 return true;
             }
         }
+
         retricky::core::logError("window", "The GPU has no depth buffer format SDL can use");
         return false;
     }
@@ -943,6 +993,7 @@ class GpuDrawer final : public FrameDrawer {
         SDL_GPUShaderCreateInfo info{};
         info.stage = stage;
         info.entrypoint = "main";
+
         if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
             info.format = SDL_GPU_SHADERFORMAT_SPIRV;
             info.code = code.spirv;
@@ -960,6 +1011,7 @@ class GpuDrawer final : public FrameDrawer {
             retricky::core::logError("window", "The GPU takes no shader format ReTricky has");
             return nullptr;
         }
+
         info.num_uniform_buffers = 1;
         info.num_samplers = samplers;
         info.num_storage_buffers = storageBuffers;
@@ -967,6 +1019,7 @@ class GpuDrawer final : public FrameDrawer {
         if (shader == nullptr) {
             logGpuError("Could not make a shader");
         }
+
         return shader;
     }
 
@@ -977,14 +1030,17 @@ class GpuDrawer final : public FrameDrawer {
         fragmentShader_ = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT,
                                      shaderCode(screen_frag_spv, screen_frag_dxil, screen_frag_msl),
                                      kTextureStages, 0);
+
         // Without this one, the game's vertex programs run on the processor.
         programVertexShader_ =
             makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
                        shaderCode(program_vert_spv, program_vert_dxil, program_vert_msl), 0, 1);
+
         // Without this one, visibility tests are worked out on the processor.
         visibilityShader_ = makeShader(
             SDL_GPU_SHADERSTAGE_FRAGMENT,
             shaderCode(visibility_frag_spv, visibility_frag_dxil, visibility_frag_msl), 0, 0);
+
         // Without these, the game's gamma ramp is not applied.
         windowVertexShader_ =
             makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
@@ -992,6 +1048,7 @@ class GpuDrawer final : public FrameDrawer {
         windowPixelShader_ =
             makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT,
                        shaderCode(window_frag_spv, window_frag_dxil, window_frag_msl), 1, 0);
+
         // Without these, shadows keep their hard edges.
         shadowSteps_[kShadowBlur].shader = makeShader(
             SDL_GPU_SHADERSTAGE_FRAGMENT,
@@ -999,13 +1056,16 @@ class GpuDrawer final : public FrameDrawer {
         shadowSteps_[kShadowApply].shader = makeShader(
             SDL_GPU_SHADERSTAGE_FRAGMENT,
             shaderCode(shadow_apply_frag_spv, shadow_apply_frag_dxil, shadow_apply_frag_msl), 1, 0);
+
         // Without these, edges are not smoothed.
         auto vertex = [this](const ShaderCode& code) {
             return makeShader(SDL_GPU_SHADERSTAGE_VERTEX, code, 0, 0);
         };
+
         auto pixel = [this](const ShaderCode& code, Uint32 textures) {
             return makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, code, textures, 0);
         };
+
         smaaSteps_[kSmaaEdges] = {
             vertex(shaderCode(smaa_edges_vert_spv, smaa_edges_vert_dxil, smaa_edges_vert_msl)),
             pixel(shaderCode(smaa_edges_frag_spv, smaa_edges_frag_dxil, smaa_edges_frag_msl), 1),
@@ -1034,10 +1094,12 @@ class GpuDrawer final : public FrameDrawer {
                               ? (runsProgram ? programMaskPipelines_ : maskPipelines_)
                               : (runsProgram ? programPipelines_ : pipelines_);
         const RenderStates key = pipelineKey(states);
+
         auto found = pipelines.find(key);
         if (found != pipelines.end()) {
             return found->second;
         }
+
         SDL_GPUGraphicsPipeline* pipeline = timedMakePipeline(key, runsProgram, target);
         pipelines.emplace(key, pipeline);
         return pipeline;
@@ -1050,14 +1112,18 @@ class GpuDrawer final : public FrameDrawer {
                                                   SDL_GPUShader* pixelShader,
                                                   SDL_GPUTextureFormat target) {
         const OwnShaderPipelineKey key{vertexShader, pixelShader, pipelineKey(states), target};
+
         auto found = ownShaderPipelines_.find(key);
         if (found != ownShaderPipelines_.end()) {
             return found->second;
         }
+
         if (newOwnShaderPipelines_ >= kNewOwnShaderPipelinesPerFrame) {
             return nullptr;
         }
+
         ++newOwnShaderPipelines_;
+
         // Kept even if null, so that it is not tried again.
         SDL_GPUGraphicsPipeline* pipeline =
             timedMakePipeline(key.states, runsProgram, target, vertexShader, pixelShader);
@@ -1131,8 +1197,10 @@ class GpuDrawer final : public FrameDrawer {
             info.vertex_input_state.vertex_attributes = attributes;
             info.vertex_input_state.num_vertex_attributes = kAttributeCount;
         }
+
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+
         // Triangles whose corners go round the culled way are back faces.
         info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
         if (states.cullMode == RenderStates::kCullClockwise) {
@@ -1218,6 +1286,7 @@ class GpuDrawer final : public FrameDrawer {
         if (found != samplers_.end()) {
             return found->second != nullptr ? found->second : sampler_;
         }
+
         const auto& [addressU, addressV, addressW, minify, magnify, mipFilter, bias, anisotropy] =
             key;
         SDL_GPUSamplerCreateInfo info{};
@@ -1230,22 +1299,26 @@ class GpuDrawer final : public FrameDrawer {
         info.address_mode_w = addressMode(addressW);
         info.mip_lod_bias = bias;
         info.min_lod = 0.0f;
+
         // Without a mip filter only the full-size picture is read.
         info.max_lod = mipFilter == TextureSampling::kNoFilter ? 0.0f : kAllMipLevels;
         info.enable_anisotropy = anisotropy > 1.0f;
         info.max_anisotropy = anisotropy;
+
         SDL_GPUSampler* sampler = SDL_CreateGPUSampler(device_, &info);
         if (sampler == nullptr && info.enable_anisotropy) {
             info.enable_anisotropy = false;
             info.max_anisotropy = 1.0f;
             sampler = SDL_CreateGPUSampler(device_, &info);
         }
+
         // Kept even if null, so that it is not tried again.
         samplers_.emplace(key, sampler);
         if (sampler == nullptr) {
             logGpuError("Could not make a texture sampler");
             return sampler_;
         }
+
         return sampler;
     }
 
@@ -1299,11 +1372,14 @@ class GpuDrawer final : public FrameDrawer {
         const Uint32 size = roundedUp(paddedRow * rows.count, 512);
         const bool shared =
             textureUpload_ != nullptr && size <= kTextureUploadRoom - textureUploadUsed_;
+
         SDL_GPUTransferBuffer* transfer = shared ? textureUpload_ : makeUploadBuffer(size);
         if (transfer == nullptr) {
             return;
         }
+
         const Uint32 start = shared ? textureUploadUsed_ : 0;
+
         // The first texture of a picture asks for a copy of the buffer that the
         // graphics card is not reading any more.
         const bool cycle = shared && start == 0;
@@ -1314,6 +1390,7 @@ class GpuDrawer final : public FrameDrawer {
                 std::memcpy(mapped + start + std::size_t{row} * paddedRow,
                             from + std::size_t{row} * rows.bytes, rows.bytes);
             }
+
             SDL_UnmapGPUTransferBuffer(device_, transfer);
 
             SDL_GPUTextureTransferInfo source{};
@@ -1330,6 +1407,7 @@ class GpuDrawer final : public FrameDrawer {
             destination.d = 1;
             SDL_UploadToGPUTexture(copy, &source, &destination, false);
         }
+
         if (shared) {
             textureUploadUsed_ += size;
         } else {
@@ -1359,10 +1437,12 @@ class GpuDrawer final : public FrameDrawer {
         for (Uint32 level = 0; level < image.levels; ++level) {
             const Uint32 width = retricky::textures::levelSide(image.width, level);
             const Uint32 height = retricky::textures::levelSide(image.height, level);
+
             const std::size_t size = retricky::textures::compressedSize(width, height);
             if (image.compressed.size() - start < size) {
                 return;
             }
+
             // The format stores blocks of 4 x 4 pixels in 16 bytes each.
             const Uint32 blocksAcross = (width + 3) / 4;
             uploadRows(copy, texture, image.compressed.data() + start,
@@ -1379,10 +1459,12 @@ class GpuDrawer final : public FrameDrawer {
         if (!image || image->width == 0 || image->height == 0) {
             return white_;
         }
+
         if (image->meanwhile) {
             SDL_GPUTexture* texture = textureSentInParts(copy, image, frameNumber);
             return texture != nullptr ? texture : textureFor(copy, image->meanwhile, frameNumber);
         }
+
         auto found = textures_.find(image.get());
         if (found == textures_.end()) {
             const Clock::time_point start = Clock::now();
@@ -1393,6 +1475,7 @@ class GpuDrawer final : public FrameDrawer {
             if (texture == nullptr) {
                 return white_;
             }
+
             ++statistics_.textureUploads;
             if (hd) {
                 uploadHdTexture(copy, texture, *image);
@@ -1401,6 +1484,7 @@ class GpuDrawer final : public FrameDrawer {
                 uploadPixels(copy, texture, image->pixels.data(), image->width, image->height);
                 statistics_.textureBytes += std::uint64_t{image->width} * image->height * 4;
             }
+
             // Its mip levels, each half the size of the one before.
             for (std::size_t i = 0; i < image->smallerLevels.size(); ++i) {
                 const auto level = static_cast<Uint32>(i + 1);
@@ -1410,12 +1494,15 @@ class GpuDrawer final : public FrameDrawer {
                     image->smallerLevels[i].size() != std::size_t{width} * height) {
                     break;
                 }
+
                 uploadPixels(copy, texture, image->smallerLevels[i].data(), width, height, level);
                 statistics_.textureBytes += std::uint64_t{width} * height * 4;
             }
+
             found = textures_.emplace(image.get(), UploadedTexture{image, texture, 0}).first;
             statistics_.sendingTextures += millisecondsBetween(start, Clock::now());
         }
+
         found->second.lastUsedFrame = frameNumber;
         return found->second.texture;
     }
@@ -1430,6 +1517,7 @@ class GpuDrawer final : public FrameDrawer {
         if (!image->isDecoded()) {
             return nullptr;
         }
+
         const Clock::time_point start = Clock::now();
         auto found = textures_.find(image.get());
         if (found == textures_.end()) {
@@ -1439,9 +1527,11 @@ class GpuDrawer final : public FrameDrawer {
             if (texture == nullptr) {
                 return nullptr;
             }
+
             ++statistics_.textureUploads;
             found = textures_.emplace(image.get(), UploadedTexture{image, texture}).first;
         }
+
         UploadedTexture& sent = found->second;
         sent.lastUsedFrame = frameNumber;
         while (sent.nextLevel < image->levels) {
@@ -1451,10 +1541,12 @@ class GpuDrawer final : public FrameDrawer {
                 sent.nextLevel == 0 ? image->pixels : image->smallerLevels.at(sent.nextLevel - 1);
             const Uint32 room =
                 kTextureUploadPart - std::min(kTextureUploadPart, textureUploadUsed_);
+
             const Uint32 rows = std::min(height - sent.nextRow, room / roundedUp(width * 4, 256));
             if (rows == 0) {
                 break; // The rest in later frames.
             }
+
             uploadRows(copy, sent.texture, &pixels.at(std::size_t{sent.nextRow} * width),
                        {width * 4, rows, width}, {width, rows, sent.nextLevel, sent.nextRow});
             statistics_.textureBytes += std::uint64_t{width} * rows * 4;
@@ -1464,6 +1556,7 @@ class GpuDrawer final : public FrameDrawer {
                 sent.nextRow = 0;
             }
         }
+
         statistics_.sendingTextures += millisecondsBetween(start, Clock::now());
         return sent.nextLevel == image->levels ? sent.texture : nullptr;
     }
@@ -1475,6 +1568,7 @@ class GpuDrawer final : public FrameDrawer {
         if (!picture || picture->width == 0 || picture->height == 0) {
             return white_;
         }
+
         if (fullScreen_ == nullptr || fullScreenWidth_ != picture->width ||
             fullScreenHeight_ != picture->height) {
             SDL_ReleaseGPUTexture(device_, fullScreen_);
@@ -1483,10 +1577,12 @@ class GpuDrawer final : public FrameDrawer {
             fullScreenWidth_ = picture->width;
             fullScreenHeight_ = picture->height;
             fullScreenImage_ = nullptr;
+
             if (fullScreen_ == nullptr) {
                 return white_;
             }
         }
+
         if (fullScreenImage_ != picture) {
             picture->waitUntilDecoded();
             uploadPixels(copy, fullScreen_, picture->pixels.data(), picture->width,
@@ -1495,6 +1591,7 @@ class GpuDrawer final : public FrameDrawer {
             statistics_.textureBytes += std::uint64_t{picture->width} * picture->height * 4;
             fullScreenImage_ = picture;
         }
+
         return fullScreen_;
     }
 
@@ -1512,12 +1609,14 @@ class GpuDrawer final : public FrameDrawer {
         constexpr auto kGamePictureHeight = static_cast<Uint32>(kGameHeight);
         float scale = static_cast<float>(std::max(wantedHeight, kGamePictureHeight)) /
                       static_cast<float>(kGameHeight);
+
         bool limited = false;
         const auto gameWidth = static_cast<float>(pictureWidth());
         if (gameWidth * scale > static_cast<float>(kLargestPicture)) {
             scale = static_cast<float>(kLargestPicture) / gameWidth;
             limited = true;
         }
+
         const auto width = static_cast<Uint32>(gameWidth * scale + 0.5f);
         const auto height = static_cast<Uint32>(static_cast<float>(kGameHeight) * scale + 0.5f);
         const std::uint64_t mostPixels = largePictureCheck_.mostPixels();
@@ -1525,11 +1624,13 @@ class GpuDrawer final : public FrameDrawer {
             canShrink
                 ? static_cast<Uint32>((std::uint64_t{width} * height + mostPixels - 1) / mostPixels)
                 : Uint32{1};
+
         const std::pair shownSize{shownWidth, shownHeight};
         if (picture_ != nullptr && width == pictureWidthPixels_ && height == pictureHeightPixels_ &&
             shownSize == pictureShownAt_ && partCount == parts_.size()) {
             return;
         }
+
         SDL_ReleaseGPUTexture(device_, picture_);
         SDL_ReleaseGPUTexture(device_, wholePicture_);
         wholePicture_ = nullptr;
@@ -1549,10 +1650,12 @@ class GpuDrawer final : public FrameDrawer {
         picture_ = makeTexture(partWidth_, height, kDrawnAndRead);
         depth_ = makeTexture(partWidth_, height, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
                              depthFormat_);
+
         const bool putTogether = height > shownHeight || partCount > 1;
         if (putTogether) {
             wholePicture_ = makeTexture(shownWidth, shownHeight, kDrawnAndRead);
         }
+
         if (picture_ == nullptr || depth_ == nullptr || (putTogether && wholePicture_ == nullptr)) {
             SDL_ReleaseGPUTexture(device_, picture_);
             SDL_ReleaseGPUTexture(device_, depth_);
@@ -1560,6 +1663,7 @@ class GpuDrawer final : public FrameDrawer {
             depth_ = nullptr;
             return;
         }
+
         // The render scale drawn can differ from the one asked for: the
         // picture is never smaller than the game's own, nor wider than the
         // GPU allows.
@@ -1637,13 +1741,16 @@ class GpuDrawer final : public FrameDrawer {
         colour.texture = wholePicture_;
         colour.load_op = part_.shownLeft == 0 ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_LOAD;
         colour.store_op = SDL_GPU_STOREOP_STORE;
+
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
         if (pass == nullptr) {
             logGpuError("Could not put the picture together");
             return;
         }
+
         const auto [width, height] = pictureShownAt_;
         const float shrink = static_cast<float>(width) / static_cast<float>(pictureWidthPixels_);
+
         // The whole texture goes where it would be in the picture, and all but
         // the part's own columns is cut off.
         const SDL_GPUViewport viewport{static_cast<float>(part_.left) * shrink,
@@ -1675,12 +1782,14 @@ class GpuDrawer final : public FrameDrawer {
         frameData_.clear();
         frameInstructions_.clear();
         frameConstants_.clear();
+
         for (const Batch& batch : frame.batches) {
             PreparedBatch& prepared = prepared_.emplace_back();
             prepared.firstVertex = static_cast<Uint32>(vertices_.size());
             for (SDL_GPUTextureSamplerBinding& texture : prepared.textures) {
                 texture = {white_, sampler_};
             }
+
             if (batch.kind == Batch::Kind::kFullScreen) {
                 prepared.textures[0] = {fullScreenTextureFor(copy, batch.settings.textures[0]),
                                         pictureSampler_};
@@ -1689,6 +1798,7 @@ class GpuDrawer final : public FrameDrawer {
                 }
             } else if (batch.kind == Batch::Kind::kTriangles) {
                 prepareTextures(copy, batch.settings, frameNumber, prepared);
+
                 for (const Vertex& vertex : batch.triangles) {
                     vertices_.push_back(toGpuVertex(vertex));
                 }
@@ -1697,14 +1807,17 @@ class GpuDrawer final : public FrameDrawer {
                 prepareProgramDraw(frame.programDraws[batch.programDraw], prepared);
                 ++statistics_.programDraws;
             }
+
             prepared.vertexCount = static_cast<Uint32>(vertices_.size()) - prepared.firstVertex;
         }
+
         const std::span<const std::byte> vertexBytes = std::as_bytes(std::span(vertices_));
         statistics_.batches += frame.batches.size();
         statistics_.corners += vertices_.size() + frame.programDrawData.indices.size();
         if (!upload(copy, vertexBuffer_, SDL_GPU_BUFFERUSAGE_VERTEX, vertexBytes)) {
             vertices_.clear();
         }
+
         programDrawsReady_ =
             !frame.programDrawData.indices.empty() && sendProgramDraws(copy, frame);
         SDL_EndGPUCopyPass(copy);
@@ -1720,6 +1833,7 @@ class GpuDrawer final : public FrameDrawer {
             (previousPictureWanted_ && previousPicture_ != preparedWithPrevious_)) {
             return false;
         }
+
         for (std::size_t i = 0; i < prepared_.size(); ++i) {
             const Batch& batch = frame.batches[i];
             if (batch.kind == Batch::Kind::kProgram) {
@@ -1727,9 +1841,11 @@ class GpuDrawer final : public FrameDrawer {
                 ++statistics_.programDraws;
             }
         }
+
         for (const auto& [constants, start] : frameConstants_) {
             std::memcpy(&frameData_[start - kKeptVertexBytes], constants, sizeof(*constants));
         }
+
         statistics_.batches += frame.batches.size();
         statistics_.corners += vertices_.size() + frame.programDrawData.indices.size();
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
@@ -1773,6 +1889,7 @@ class GpuDrawer final : public FrameDrawer {
         if (!previousPictureWanted_) {
             return;
         }
+
         // After the picture changes size, the old one is read once more: it is
         // only made anew here.
         if (previousPicture_ == nullptr || previousPictureWidth_ != shown_.width ||
@@ -1782,10 +1899,12 @@ class GpuDrawer final : public FrameDrawer {
                 makeTexture(shown_.width, shown_.height, SDL_GPU_TEXTUREUSAGE_SAMPLER);
             previousPictureWidth_ = shown_.width;
             previousPictureHeight_ = shown_.height;
+
             if (previousPicture_ == nullptr) {
                 return;
             }
         }
+
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
         SDL_GPUTextureLocation source{};
         source.texture = shown_.texture;
@@ -1856,6 +1975,7 @@ class GpuDrawer final : public FrameDrawer {
     // false if it could not.
     bool sendProgramDraws(SDL_GPUCopyPass* copy, const Frame& frame) {
         frameData_.resize(wholeWords(frameData_.size()));
+
         const Uint32 changingStart = kKeptVertexBytes + static_cast<Uint32>(frameData_.size());
         while (true) {
             vertexStore_.startPicture(changingStart);
@@ -1865,11 +1985,13 @@ class GpuDrawer final : public FrameDrawer {
                                      frame.programDrawData, prepared_[i]);
                 }
             }
+
             const std::size_t vertexEnd = changingStart + vertexStore_.changingVertices().size();
             const std::size_t indexEnd = kKeptIndexBytes + vertexStore_.changingIndices().size();
             if (vertexEnd <= frameDataBuffer_.capacity && indexEnd <= indexBuffer_.capacity) {
                 break;
             }
+
             // A new buffer is empty, so nothing is kept any more, and more is
             // to be sent. That may in turn need a larger buffer.
             vertexStore_.forget();
@@ -1879,6 +2001,7 @@ class GpuDrawer final : public FrameDrawer {
                 return false;
             }
         }
+
         std::vector<VertexStore::Piece> pieces = vertexStore_.newVertices();
         pieces.push_back({kKeptVertexBytes, frameData_});
         pieces.push_back({changingStart, vertexStore_.changingVertices()});
@@ -1911,19 +2034,23 @@ class GpuDrawer final : public FrameDrawer {
         if (wanted <= target.capacity) {
             return true;
         }
+
         Uint32 changing = 1024 * 1024;
         while (kept + changing < wanted) {
             changing *= 2;
         }
+
         SDL_ReleaseGPUBuffer(device_, target.buffer);
         SDL_GPUBufferCreateInfo info{};
         info.usage = usage;
         info.size = kept + changing;
         target.buffer = SDL_CreateGPUBuffer(device_, &info);
         target.capacity = target.buffer != nullptr ? info.size : 0;
+
         if (target.buffer == nullptr) {
             logGpuError("Could not make room for the frame's drawing data");
         }
+
         return target.buffer != nullptr;
     }
 
@@ -1933,32 +2060,39 @@ class GpuDrawer final : public FrameDrawer {
     bool send(SDL_GPUCopyPass* copy, FrameBuffer& target,
               std::span<const VertexStore::Piece> pieces) {
         Uint32 bytes = 0;
+
         for (const VertexStore::Piece& piece : pieces) {
             bytes += static_cast<Uint32>(piece.bytes.size());
         }
+
         statistics_.dataBytes += bytes;
         if (bytes == 0) {
             return true;
         }
+
         std::byte* mapped = mapUpload(target, bytes);
         if (mapped == nullptr) {
             return false;
         }
+
         for (Uint32 at = 0; const VertexStore::Piece& piece : pieces) {
             std::ranges::copy(piece.bytes, mapped + at);
             at += static_cast<Uint32>(piece.bytes.size());
         }
+
         SDL_UnmapGPUTransferBuffer(device_, target.upload);
         for (Uint32 at = 0; const VertexStore::Piece& piece : pieces) {
             const auto size = static_cast<Uint32>(piece.bytes.size());
             if (size == 0) {
                 continue;
             }
+
             const SDL_GPUTransferBufferLocation source{target.upload, at};
             const SDL_GPUBufferRegion destination{target.buffer, piece.start, size};
             SDL_UploadToGPUBuffer(copy, &source, &destination, false);
             at += size;
         }
+
         return true;
     }
 
@@ -1968,20 +2102,24 @@ class GpuDrawer final : public FrameDrawer {
         if (bytes > target.uploadCapacity) {
             // Grow to the next power of two, so this rarely happens.
             Uint32 capacity = 64 * 1024;
+
             while (capacity < bytes) {
                 capacity *= 2;
             }
+
             SDL_ReleaseGPUTransferBuffer(device_, target.upload);
             SDL_GPUTransferBufferCreateInfo info{};
             info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
             info.size = capacity;
             target.upload = SDL_CreateGPUTransferBuffer(device_, &info);
             target.uploadCapacity = target.upload != nullptr ? capacity : 0;
+
             if (target.upload == nullptr) {
                 logGpuError("Could not make room to send the frame's drawing data");
                 return nullptr;
             }
         }
+
         // Cycling lets the GPU finish the last frame while this one is filled.
         return static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device_, target.upload, true));
     }
@@ -2038,11 +2176,13 @@ class GpuDrawer final : public FrameDrawer {
         if (pass == nullptr) {
             return;
         }
+
         // The whole picture, moved left so that this part is in the texture.
         const SDL_GPUViewport viewport{
             -static_cast<float>(part_.left),          0.0f, static_cast<float>(pictureWidthPixels_),
             static_cast<float>(pictureHeightPixels_), 0.0f, 1.0f};
         SDL_SetGPUViewport(pass, &viewport);
+
         if (programDrawsReady_) {
             SDL_BindGPUVertexStorageBuffers(pass, 0, &frameDataBuffer_.buffer, 1);
             SDL_GPUBufferBinding binding{indexBuffer_.buffer, 0};
@@ -2067,14 +2207,17 @@ class GpuDrawer final : public FrameDrawer {
             !(last.batch->settings.states == batch.settings.states)) {
             return false;
         }
+
         if (batch.kind != Batch::Kind::kProgram) {
             return true;
         }
+
         const ProgramDraw& a = frame.programDraws[last.batch->programDraw];
         const ProgramDraw& b = frame.programDraws[batch.programDraw];
         auto readTheSameWay = [](const ProgramDraw::Attribute& x, const ProgramDraw::Attribute& y) {
             return x.type == y.type && x.components == y.components;
         };
+
         return a.instructions == b.instructions &&
                std::equal(a.attributes.begin(), a.attributes.end(), b.attributes.begin(),
                           readTheSameWay);
@@ -2096,6 +2239,7 @@ class GpuDrawer final : public FrameDrawer {
         const bool runsProgram = batch.kind == Batch::Kind::kProgram;
         const RenderStates& states = batch.settings.states;
         ownShaders = false;
+
         if (programShaders_) {
             // Both are asked for, so both get queued if they are new.
             SDL_GPUShader* vertexShader = programShaders_->screenVertexShader();
@@ -2103,6 +2247,7 @@ class GpuDrawer final : public FrameDrawer {
                 const ProgramDraw& draw = frame.programDraws[batch.programDraw];
                 vertexShader = programShaders_->vertexShaderFor(draw.instructions, draw.attributes);
             }
+
             SDL_GPUShader* pixelShader =
                 programShaders_->pixelShaderFor(batch.settings.pixelShader, states.alphaTest);
             if (vertexShader != nullptr && pixelShader != nullptr) {
@@ -2114,6 +2259,7 @@ class GpuDrawer final : public FrameDrawer {
                 }
             }
         }
+
         return pipelineFor(states, runsProgram, target);
     }
 
@@ -2126,11 +2272,13 @@ class GpuDrawer final : public FrameDrawer {
         const SDL_FColor clearColour{static_cast<float>((argb >> 16) & 0xFF) / 255.0f,
                                      static_cast<float>((argb >> 8) & 0xFF) / 255.0f,
                                      static_cast<float>(argb & 0xFF) / 255.0f, 1.0f};
+
         SDL_GPURenderPass* pass = beginPicturePass(commands, &clearColour);
         if (pass == nullptr) {
             logGpuError("Could not start drawing");
             return;
         }
+
         LastDrawn last; // Emptied whenever a new pass starts.
         for (std::size_t i = 0; i < frame.batches.size(); ++i) {
             const Batch& batch = frame.batches[i];
@@ -2139,55 +2287,69 @@ class GpuDrawer final : public FrameDrawer {
                 // A new pass that keeps the picture and clears the depth.
                 SDL_EndGPURenderPass(pass);
                 pass = beginPicturePass(commands, nullptr);
+
                 if (pass == nullptr) {
                     return;
                 }
+
                 last = {};
                 continue;
             }
+
             const bool runsProgram = batch.kind == Batch::Kind::kProgram;
             if (runsProgram ? (prepared.indexCount == 0 || !programDrawsReady_)
                             : (prepared.vertexCount == 0 || vertices_.empty())) {
                 continue;
             }
+
             if (countVisibilityTests && runsProgram && batch.settings.visibilityTest.active) {
                 pass = countVisiblePixels(commands, pass, batch, prepared);
                 if (pass == nullptr) {
                     return;
                 }
+
                 screenUniformsSet = false; // The count's draw set the program's.
                 last = {};
             }
+
             const RenderStates& states = batch.settings.states;
+
             // A shadow layer to soften is drawn into the shadow mask instead
             // of the picture (see softenShadowLayer).
             const bool softened = softShadows() && isShadowLayer(states) && shadowStepsReady();
             if (softened) {
                 SDL_EndGPURenderPass(pass);
                 pass = beginShadowMaskPass(commands);
+
                 if (pass == nullptr) {
                     return;
                 }
+
                 last = {};
             }
+
             const bool pipelineBound = samePipeline(last, batch, frame);
             LastDrawn now = last;
             if (!pipelineBound) {
                 now.pipeline = pipelineForBatch(
                     batch, frame, softened ? kMaskFormat : kPictureFormat, now.ownShaders);
             }
+
             now.batch = &batch;
             now.prepared = &prepared;
             if (now.pipeline == nullptr) {
                 if (softened) { // Back to the picture, without this layer.
                     SDL_EndGPURenderPass(pass);
                     pass = beginPicturePass(commands, nullptr, false);
+
                     if (pass == nullptr) {
                         return;
                     }
                 }
+
                 continue;
             }
+
             // Each batch counts once, however many parts there are.
             statistics_.ownShaderDraws += now.ownShaders && part_.shownLeft == 0 ? 1 : 0;
             if (last.batch == nullptr || !pipelineBound) {
@@ -2195,6 +2357,7 @@ class GpuDrawer final : public FrameDrawer {
                 if (states.stencilTest) {
                     SDL_SetGPUStencilReference(pass, static_cast<Uint8>(states.stencilReference));
                 }
+
                 if (states.blend) {
                     float constant[4];
                     colourToFloats(states.blendColour, constant);
@@ -2202,15 +2365,18 @@ class GpuDrawer final : public FrameDrawer {
                         pass, SDL_FColor{constant[0], constant[1], constant[2], constant[3]});
                 }
             }
+
             if (last.batch == nullptr || !sameTextures(*last.prepared, prepared)) {
                 SDL_BindGPUFragmentSamplers(pass, 0, prepared.textures, kTextureStages);
             }
+
             if (last.batch == nullptr || !pipelineBound ||
                 !(last.batch->settings.fog == batch.settings.fog)) {
                 const CombinerUniforms combiners =
                     combinerUniforms(batch.settings.pixelShader.get(), states, batch.settings.fog);
                 SDL_PushGPUFragmentUniformData(commands, 0, &combiners, sizeof(combiners));
             }
+
             last = now;
             if (runsProgram) {
                 SDL_PushGPUVertexUniformData(commands, 0, &prepared.program,
@@ -2224,8 +2390,10 @@ class GpuDrawer final : public FrameDrawer {
                                                  sizeof(screenUniforms));
                     screenUniformsSet = true;
                 }
+
                 drawReadyMadeVertices(pass, prepared);
             }
+
             if (softened) {
                 SDL_EndGPURenderPass(pass);
                 softenShadowLayer(commands);
@@ -2233,9 +2401,11 @@ class GpuDrawer final : public FrameDrawer {
                 if (pass == nullptr) {
                     return;
                 }
+
                 last = {};
             }
         }
+
         SDL_EndGPURenderPass(pass);
     }
 
@@ -2275,20 +2445,24 @@ class GpuDrawer final : public FrameDrawer {
         if (smaaFailed_) {
             return false;
         }
+
         auto fail = [this](const char* what) {
             smaaFailed_ = true;
             retricky::core::logError("window", std::string("Smooth edges are off: ") + what);
             return false;
         };
+
         for (SmaaStep& step : smaaSteps_) {
             if (step.pipeline == nullptr) {
                 step.pipeline =
                     fullScreenPipeline(step.pixelShader, step.vertexShader, step.target);
             }
+
             if (step.pipeline == nullptr) {
                 return fail("could not make its pipelines");
             }
         }
+
         if (smaaArea_ == nullptr) {
             // SMAA's lookup textures, in the formats SMAA gives them in.
             smaaArea_ = makeTexture(kSmaaAreaWidth, kSmaaAreaHeight, SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -2298,6 +2472,7 @@ class GpuDrawer final : public FrameDrawer {
             if (smaaArea_ == nullptr || smaaSearch_ == nullptr) {
                 return fail("could not make its lookup textures");
             }
+
             static_assert(sizeof(smaa_area_bin) == kSmaaAreaWidth * kSmaaAreaHeight * 2);
             static_assert(sizeof(smaa_search_bin) == kSmaaSearchWidth * kSmaaSearchHeight);
             SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
@@ -2307,6 +2482,7 @@ class GpuDrawer final : public FrameDrawer {
             SDL_EndGPUCopyPass(copy);
             retricky::core::logInfo("window", "Smooth edges (SMAA) are on");
         }
+
         if (smaaEdges_ == nullptr) {
             const SDL_GPUTextureUsageFlags usage =
                 SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
@@ -2314,11 +2490,13 @@ class GpuDrawer final : public FrameDrawer {
                 makeTexture(shown_.width, shown_.height, usage, SDL_GPU_TEXTUREFORMAT_R8G8_UNORM);
             smaaWeights_ = makeTexture(shown_.width, shown_.height, usage);
             smaaOutput_ = makeTexture(shown_.width, shown_.height, usage);
+
             if (smaaEdges_ == nullptr || smaaWeights_ == nullptr || smaaOutput_ == nullptr) {
                 releaseSmaaTextures();
                 return fail("could not make its textures");
             }
         }
+
         return true;
     }
 
@@ -2338,17 +2516,20 @@ class GpuDrawer final : public FrameDrawer {
         colour.load_op = SDL_GPU_LOADOP_CLEAR;
         colour.clear_color = SDL_FColor{0, 0, 0, 0};
         colour.store_op = SDL_GPU_STOREOP_STORE;
+
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
         if (pass == nullptr) {
             logGpuError("Could not smooth the edges");
             return;
         }
+
         SDL_BindGPUGraphicsPipeline(pass, smaaSteps_[kind].pipeline);
         SDL_GPUTextureSamplerBinding bindings[3]{};
         Uint32 count = 0;
         for (SDL_GPUTexture* source : sources) {
             bindings[count++] = {source, pictureSampler_};
         }
+
         SDL_BindGPUFragmentSamplers(pass, 0, bindings, count);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
@@ -2404,18 +2585,21 @@ class GpuDrawer final : public FrameDrawer {
         if (shadowStepsFailed_) {
             return false;
         }
+
         for (ShadowStep& step : shadowSteps_) {
             if (step.pipeline == nullptr && step.shader != nullptr) {
                 step.pipeline = &step == &shadowSteps_[kShadowApply]
                                     ? fullScreenPipeline(step.shader, nullptr, kPictureFormat, true)
                                     : fullScreenPipeline(step.shader, nullptr, kMaskFormat);
             }
+
             if (step.pipeline == nullptr) {
                 shadowStepsFailed_ = true;
                 retricky::core::logError("window", "Soft shadows could not be set up");
                 return false;
             }
         }
+
         if (shadowMask_ == nullptr) {
             const SDL_GPUTextureUsageFlags usage =
                 SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
@@ -2423,6 +2607,7 @@ class GpuDrawer final : public FrameDrawer {
             for (SDL_GPUTexture*& factors : shadowFactors_) {
                 factors = makeTexture(partWidthInGamePixels(), kGameHeight, usage, kMaskFormat);
             }
+
             if (shadowMask_ == nullptr || shadowFactors_[0] == nullptr ||
                 shadowFactors_[1] == nullptr) {
                 releaseShadowTextures();
@@ -2430,6 +2615,7 @@ class GpuDrawer final : public FrameDrawer {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -2453,9 +2639,11 @@ class GpuDrawer final : public FrameDrawer {
         if (vertexShader == nullptr) {
             vertexShader = windowVertexShader_;
         }
+
         if (vertexShader == nullptr || pixelShader == nullptr) {
             return nullptr;
         }
+
         SDL_GPUColorTargetDescription target{};
         target.format = format;
         if (darkens) {
@@ -2467,6 +2655,7 @@ class GpuDrawer final : public FrameDrawer {
             target.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
             target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
         }
+
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vertexShader;
         info.fragment_shader = pixelShader;
@@ -2475,10 +2664,12 @@ class GpuDrawer final : public FrameDrawer {
         info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
         info.target_info.color_target_descriptions = &target;
         info.target_info.num_color_targets = 1;
+
         SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device_, &info);
         if (pipeline == nullptr) {
             logGpuError("Could not make a full-screen pipeline");
         }
+
         return pipeline;
     }
 
@@ -2501,11 +2692,13 @@ class GpuDrawer final : public FrameDrawer {
         colour.texture = target;
         colour.load_op = keepTarget ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_DONT_CARE;
         colour.store_op = SDL_GPU_STOREOP_STORE;
+
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
         if (pass == nullptr) {
             logGpuError("Could not soften the shadows");
             return;
         }
+
         SDL_BindGPUGraphicsPipeline(pass, shadowSteps_[kind].pipeline);
         const SDL_GPUTextureSamplerBinding binding{source, pictureSampler_};
         SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
@@ -2586,16 +2779,19 @@ class GpuDrawer final : public FrameDrawer {
         SDL_GPUGraphicsPipeline* pipeline =
             visibilityShader_ != nullptr ? visibilityPipelineFor(batch.settings.states) : nullptr;
         const Uint32 width = pictureWidthPixels_;
+
         const Uint32 height = pictureHeightPixels_;
         if (visibility_ == nullptr) {
             visibility_ = makeTexture(partWidth_, height, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
         }
+
         if (pipeline == nullptr || visibility_ == nullptr) {
             if (part_.shownLeft == 0) { // Can't count: as if nothing is in front.
                 reportVisibilityTestPixels(test.number,
                                            static_cast<std::uint64_t>(test.right - test.left) *
                                                static_cast<std::uint64_t>(test.bottom - test.top));
             }
+
             return pass;
         }
 
@@ -2606,10 +2802,12 @@ class GpuDrawer final : public FrameDrawer {
             return static_cast<Uint32>(
                 std::clamp(gamePixels * scale, 0.0f, static_cast<float>(limit)));
         };
+
         auto stretched = [](float x) {
             return (x - kGameWidth / 2.0f) * sceneStretch() +
                    static_cast<float>(pictureWidth()) / 2.0f;
         };
+
         Uint32 left = toPicture(std::floor(stretched(test.left)), width);
         const Uint32 top = toPicture(std::floor(test.top), height);
         Uint32 right = toPicture(std::ceil(stretched(test.right)), width);
@@ -2618,6 +2816,7 @@ class GpuDrawer final : public FrameDrawer {
             reportVisibilityTestPixels(test.number, 0); // Off the screen.
             return pass;
         }
+
         // Parts overlap, so each counts only its own columns.
         left = std::max(left, pictureColumn(part_.shownLeft));
         right = std::min(right, pictureColumn(part_.shownRight));
@@ -2637,6 +2836,7 @@ class GpuDrawer final : public FrameDrawer {
         depth.store_op = SDL_GPU_STOREOP_STORE;
         depth.stencil_load_op = hasStencil_ ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_DONT_CARE;
         depth.stencil_store_op = hasStencil_ ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+
         SDL_GPURenderPass* testPass = SDL_BeginGPURenderPass(commands, &colour, 1, &depth);
         if (testPass != nullptr) {
             startDrawingPart(testPass);
@@ -2654,6 +2854,7 @@ class GpuDrawer final : public FrameDrawer {
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
         info.size = download.pixelCount * 4;
         download.transfer = SDL_CreateGPUTransferBuffer(device_, &info);
+
         if (download.transfer != nullptr) {
             SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
             SDL_GPUTextureRegion source{};
@@ -2669,6 +2870,7 @@ class GpuDrawer final : public FrameDrawer {
             SDL_EndGPUCopyPass(copy);
             recordedDownloads_.push_back(download);
         }
+
         return beginPicturePass(commands, nullptr, false);
     }
 
@@ -2685,15 +2887,18 @@ class GpuDrawer final : public FrameDrawer {
             if (pixels == nullptr) {
                 continue;
             }
+
             std::uint64_t marked = 0;
             for (Uint32 i = 0; i < download.pixelCount; ++i) {
                 marked += pixels[i * 4] != 0 ? 1 : 0; // Red is 1 where marked.
             }
+
             SDL_UnmapGPUTransferBuffer(device_, download.transfer);
             const double gamePixels = static_cast<double>(marked) / picturePixelsPerGamePixel;
             reportVisibilityTestPixels(download.number,
                                        static_cast<std::uint64_t>(std::llround(gamePixels)));
         }
+
         releaseDownloads(downloads);
     }
 
@@ -2757,11 +2962,13 @@ class GpuDrawer final : public FrameDrawer {
         colour.load_op = SDL_GPU_LOADOP_CLEAR; // Black bars.
         colour.clear_color = SDL_FColor{0, 0, 0, 1};
         colour.store_op = SDL_GPU_STOREOP_STORE;
+
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
         if (pass == nullptr) {
             logGpuError("Could not show the picture");
             return;
         }
+
         const SDL_GPUViewport viewport{static_cast<float>(left),
                                        static_cast<float>(top),
                                        static_cast<float>(width),
@@ -2803,10 +3010,12 @@ class GpuDrawer final : public FrameDrawer {
         if (windowPipeline_ != nullptr && format == windowFormat_) {
             return windowPipeline_;
         }
+
         if (windowVertexShader_ == nullptr || windowPixelShader_ == nullptr ||
             (windowFormat_ == format && windowPipeline_ == nullptr)) {
             return nullptr; // Tried already, or no shaders.
         }
+
         SDL_ReleaseGPUGraphicsPipeline(device_, windowPipeline_);
         windowFormat_ = format;
         SDL_GPUColorTargetDescription target{};
@@ -2820,9 +3029,11 @@ class GpuDrawer final : public FrameDrawer {
         info.target_info.color_target_descriptions = &target;
         info.target_info.num_color_targets = 1;
         windowPipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
+
         if (windowPipeline_ == nullptr) {
             logGpuError("Could not make the pipeline for the gamma ramp");
         }
+
         return windowPipeline_;
     }
 
@@ -2832,6 +3043,7 @@ class GpuDrawer final : public FrameDrawer {
         if (menu_ == nullptr) {
             return;
         }
+
         const auto width = static_cast<Uint32>(menu_->w);
         const auto height = static_cast<Uint32>(menu_->h);
         if (menuTexture_ == nullptr || width != menuWidth_ || height != menuHeight_) {
@@ -2842,9 +3054,11 @@ class GpuDrawer final : public FrameDrawer {
             menuHeight_ = height;
             menuChanged_ = true;
         }
+
         if (menuTexture_ == nullptr) {
             return;
         }
+
         if (menuChanged_) {
             // One row after another: a surface's rows can be further apart.
             std::vector<std::uint32_t> pixels(static_cast<std::size_t>(width) * height);
@@ -2854,11 +3068,13 @@ class GpuDrawer final : public FrameDrawer {
                                 row * static_cast<std::size_t>(menu_->pitch),
                             static_cast<std::size_t>(width) * 4);
             }
+
             SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
             uploadPixels(copy, menuTexture_, pixels.data(), width, height);
             SDL_EndGPUCopyPass(copy);
             menuChanged_ = false;
         }
+
         SDL_GPUBlitInfo blit{};
         blit.source.texture = menuTexture_;
         blit.source.w = std::min(width, windowWidth);
@@ -2877,6 +3093,7 @@ class GpuDrawer final : public FrameDrawer {
                                  const GammaRamp* gammaRamp, std::pair<Uint32, Uint32> size) {
         const auto [width, height] = size;
         const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
+
         // The last byte of a pixel is left out: it means nothing here.
         const SDL_PixelFormat pixelFormat = format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
                                                 ? SDL_PIXELFORMAT_BGRX32
@@ -2895,6 +3112,7 @@ class GpuDrawer final : public FrameDrawer {
             SDL_SubmitGPUCommandBuffer(commands);
             return;
         }
+
         copyPictureToWindow(commands, shown, width, height, gammaRamp);
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
         SDL_GPUTextureRegion source{};
@@ -2912,6 +3130,7 @@ class GpuDrawer final : public FrameDrawer {
         if (fence != nullptr) {
             SDL_WaitForGPUFences(device_, true, &fence, 1);
             SDL_ReleaseGPUFence(device_, fence);
+
             if (void* pixels = SDL_MapGPUTransferBuffer(device_, transfer, false)) {
                 SDL_Surface* surface =
                     SDL_CreateSurfaceFrom(static_cast<int>(width), static_cast<int>(height),
@@ -2921,11 +3140,13 @@ class GpuDrawer final : public FrameDrawer {
                 SDL_UnmapGPUTransferBuffer(device_, transfer);
             }
         }
+
         if (saved) {
             retricky::core::logInfo("window", std::string("Saved the screenshot ") + fileName);
         } else {
             logGpuError("Could not save a screenshot");
         }
+
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
         SDL_ReleaseGPUTexture(device_, shown);
     }
@@ -2937,6 +3158,7 @@ class GpuDrawer final : public FrameDrawer {
         if (now - s.intervalStart < kStatisticsInterval || s.frames == 0) {
             return;
         }
+
         const double seconds = std::chrono::duration<double>(now - s.intervalStart).count();
         const auto frames = static_cast<double>(s.frames);
         char text[640];
@@ -2957,9 +3179,11 @@ class GpuDrawer final : public FrameDrawer {
             static_cast<double>(s.textureBytes) / frames / 1024.0, textures_.size(), s.slowestFrame,
             static_cast<unsigned long long>(s.newPipelines), s.makingPipelines);
         retricky::core::logInfo("window", text);
+
         if (cardMemory_) {
             retricky::core::logInfo("window", cardMemory_->describe());
         }
+
         s = WindowStatistics{};
     }
 
@@ -2969,9 +3193,11 @@ class GpuDrawer final : public FrameDrawer {
         if (!cardMemory_) {
             return;
         }
+
         // What is drawn into: colours (4 bytes a pixel), depth and stencil (up
         // to 8) and the shadow mask (1).
         constexpr std::uint64_t kBytesDrawn = 4 + 8 + 1;
+
         // At the size shown: the picture put together (4), the one before it (4)
         // and what SMAA draws into (edges 2, weights 4 and result 4).
         constexpr std::uint64_t kBytesShown = 4 + 4 + 10;
@@ -2980,6 +3206,7 @@ class GpuDrawer final : public FrameDrawer {
             std::uint64_t{partWidth_} * pictureHeightPixels_ * kBytesDrawn +
             std::uint64_t{pictureShownAt_.first} * pictureShownAt_.second * kBytesShown +
             kForTheRest;
+
         const std::uint64_t reserved = cardMemory_->reserve(wanted);
         if (reserved < wanted) {
             retricky::core::logWarning("window", "The graphics card's memory is nearly full: " +
@@ -3027,9 +3254,11 @@ class GpuDrawer final : public FrameDrawer {
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> pipelines_;
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> visibilityPipelines_;
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> programPipelines_;
+
     // The same two for drawing into the shadow mask.
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> maskPipelines_;
     std::map<RenderStates, SDL_GPUGraphicsPipeline*, PipelineKeyLess> programMaskPipelines_;
+
     // The vertex programs' own shaders, if this PC can compile them.
     std::unique_ptr<ProgramShaderCache> programShaders_;
     std::map<OwnShaderPipelineKey, SDL_GPUGraphicsPipeline*, OwnShaderPipelineKeyLess>
@@ -3037,6 +3266,7 @@ class GpuDrawer final : public FrameDrawer {
     int newOwnShaderPipelines_ = 0;            // Made this frame.
     SDL_GPUSampler* sampler_ = nullptr;        // Untextured draws: anything will do.
     SDL_GPUSampler* pictureSampler_ = nullptr; // Full-screen pictures: clamp.
+
     // Game textures, by the way the game reads them (see samplerFor).
     std::map<SamplerKey, SDL_GPUSampler*> samplers_;
     SamplerKey lastSamplerKey_; // The one asked for last, and its key.
@@ -3075,19 +3305,23 @@ class GpuDrawer final : public FrameDrawer {
     std::vector<PicturePart> parts_; // At least one once there is a picture.
     PicturePart part_;               // The one being drawn.
     Uint32 partWidth_ = 0;           // picture_'s width in pixels. Its height is the picture's.
+
     // The picture at the size it is shown, if it is drawn larger or in parts.
     SDL_GPUTexture* wholePicture_ = nullptr;
     SDL_GPUGraphicsPipeline* shrinkPipeline_ = nullptr;
     bool shrinkPipelineFailed_ = false;
+
     // What the window shows: one of these two, or that with smooth edges.
     struct Shown {
         SDL_GPUTexture* texture = nullptr;
         Uint32 width = 0;
         Uint32 height = 0;
     };
+
     Shown shown_;
     SDL_GPUTexture* depth_ = nullptr;      // Its depth buffer.
     SDL_GPUTexture* visibility_ = nullptr; // Visibility test draws mark their pixels here.
+
     // Picture pixels per game pixel, and the whole picture's size in pixels.
     float pictureScale_ = 0;
     Uint32 pictureWidthPixels_ = 0;
@@ -3167,16 +3401,19 @@ std::unique_ptr<FrameDrawer> createGpuDrawer(SDL_Window* window) {
         retricky::core::logInfo("window", std::string("No GPU device: ") + SDL_GetError());
         return nullptr;
     }
+
     if (!SDL_ClaimWindowForGPUDevice(device, window)) {
         retricky::core::logInfo("window", std::string("The GPU cannot draw in the window: ") +
                                               SDL_GetError());
         SDL_DestroyGPUDevice(device);
         return nullptr;
     }
+
     auto drawer = std::make_unique<GpuDrawer>(device, window);
     if (!drawer->start()) {
         return nullptr; // The destructor releases what was made.
     }
+
     return drawer;
 }
 

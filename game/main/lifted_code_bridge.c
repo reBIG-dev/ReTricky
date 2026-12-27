@@ -202,10 +202,12 @@ uint32_t retricky_call_guest_function(uint32_t address, const uint32_t* argument
         retricky_report_bad_call(address, 1);
         return 0;
     }
+
     for (i = count - 1; i >= 0; --i) {
         g_esp -= 4;
         MEM32(g_esp) = arguments[i];
     }
+
     g_esp -= 4;
     MEM32(g_esp) = 0; /* Return address */
     function();
@@ -244,6 +246,7 @@ void retricky_describe_cpu(char* text, size_t size) {
                            (unsigned)g_esi, (unsigned)g_edi, (unsigned)g_ebp, (unsigned)g_esp,
                            (unsigned)g_fs_base);
     uint32_t i;
+
     for (i = 0; i < ICALL_TRACE_SIZE && written > 0 && (size_t)written < size; ++i) {
         uint32_t index = (g_icall_trace_idx + i) & (ICALL_TRACE_SIZE - 1);
         written += snprintf(text + written, size - (size_t)written, " %08X",

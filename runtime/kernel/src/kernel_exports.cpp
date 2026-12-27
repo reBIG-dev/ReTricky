@@ -43,17 +43,21 @@ const std::array kExports = {
     function(  2, "AvSendTVEncoderOption", CallingConvention::Stdcall, 4),
     function(  3, "AvSetDisplayMode", CallingConvention::Stdcall, 6),
     function(  4, "AvSetSavedDataAddress", CallingConvention::Stdcall, 1),
+
     function(  8, "DbgPrint", CallingConvention::Cdecl, 1, DbgPrint),
+
     function( 14, "ExAllocatePool", CallingConvention::Stdcall, 1, ExAllocatePool),
     function( 15, "ExAllocatePoolWithTag", CallingConvention::Stdcall, 2, ExAllocatePoolWithTag),
     variable( 16, "ExEventObjectType", 64, 0), // Object type descriptor
     function( 17, "ExFreePool", CallingConvention::Stdcall, 1, ExFreePool),
     function( 23, "ExQueryPoolBlockSize", CallingConvention::Stdcall, 1, ExQueryPoolBlockSize),
     function( 24, "ExQueryNonVolatileSetting", CallingConvention::Stdcall, 5, ExQueryNonVolatileSetting),
+
     variable( 40, "HalDiskCachePartitionCount", 4, 3), // The console has 3 hard-disk cache partitions
     function( 44, "HalGetInterruptVector", CallingConvention::Stdcall, 2),
     function( 47, "HalRegisterShutdownNotification", CallingConvention::Stdcall, 2, HalRegisterShutdownNotification),
     function( 49, "HalReturnToFirmware", CallingConvention::Stdcall, 1, HalReturnToFirmware),
+
     function( 65, "IoCreateDevice", CallingConvention::Stdcall, 6),
     function( 67, "IoCreateSymbolicLink", CallingConvention::Stdcall, 2, IoCreateSymbolicLink),
     function( 69, "IoDeleteSymbolicLink", CallingConvention::Stdcall, 1, IoDeleteSymbolicLink),
@@ -62,6 +66,7 @@ const std::array kExports = {
     function( 83, "IoStartPacket", CallingConvention::Stdcall, 3),
     function( 87, "IofCompleteRequest", CallingConvention::Fastcall, 2),
     function( 91, "IoDismountVolumeByName", CallingConvention::Stdcall, 1, IoDismountVolumeByName),
+
     function( 95, "KeBugCheck", CallingConvention::Stdcall, 1, KeBugCheck),
     function( 97, "KeCancelTimer", CallingConvention::Stdcall, 1, KeCancelTimer),
     function( 98, "KeConnectInterrupt", CallingConvention::Stdcall, 1),
@@ -88,7 +93,9 @@ const std::array kExports = {
     function(159, "KeWaitForSingleObject", CallingConvention::Stdcall, 5, KeWaitForSingleObject),
     function(160, "KfRaiseIrql", CallingConvention::Fastcall, 1, KfRaiseIrql),
     function(161, "KfLowerIrql", CallingConvention::Fastcall, 1, KfLowerIrql),
+
     variable(164, "LaunchDataPage", 4, 0), // No launch data: the game was started normally
+
     function(165, "MmAllocateContiguousMemory", CallingConvention::Stdcall, 1, MmAllocateContiguousMemory),
     function(166, "MmAllocateContiguousMemoryEx", CallingConvention::Stdcall, 5, MmAllocateContiguousMemoryEx),
     function(168, "MmClaimGpuInstanceMemory", CallingConvention::Stdcall, 2, MmClaimGpuInstanceMemory),
@@ -100,6 +107,7 @@ const std::array kExports = {
     function(179, "MmQueryAddressProtect", CallingConvention::Stdcall, 1, MmQueryAddressProtect),
     function(180, "MmQueryAllocationSize", CallingConvention::Stdcall, 1, MmQueryAllocationSize),
     function(182, "MmSetAddressProtect", CallingConvention::Stdcall, 3, MmSetAddressProtect),
+
     function(184, "NtAllocateVirtualMemory", CallingConvention::Stdcall, 5, NtAllocateVirtualMemory),
     function(186, "NtClearEvent", CallingConvention::Stdcall, 1, NtClearEvent),
     function(187, "NtClose", CallingConvention::Stdcall, 1, NtClose),
@@ -125,11 +133,14 @@ const std::array kExports = {
     function(234, "NtWaitForSingleObjectEx", CallingConvention::Stdcall, 4, NtWaitForSingleObjectEx),
     function(235, "NtWaitForMultipleObjectsEx", CallingConvention::Stdcall, 6, NtWaitForMultipleObjectsEx),
     function(236, "NtWriteFile", CallingConvention::Stdcall, 8, NtWriteFile),
+
     function(246, "ObReferenceObjectByHandle", CallingConvention::Stdcall, 3, ObReferenceObjectByHandle),
     function(250, "ObfDereferenceObject", CallingConvention::Fastcall, 1, ObfDereferenceObject),
+
     function(255, "PsCreateSystemThreadEx", CallingConvention::Stdcall, 10, PsCreateSystemThreadEx),
     function(258, "PsTerminateSystemThread", CallingConvention::Stdcall, 1, PsTerminateSystemThread),
     variable(259, "PsThreadObjectType", 64, 0), // Object type descriptor
+
     function(269, "RtlCompareMemoryUlong", CallingConvention::Stdcall, 3, RtlCompareMemoryUlong),
     function(277, "RtlEnterCriticalSection", CallingConvention::Stdcall, 1, RtlEnterCriticalSection),
     function(279, "RtlEqualString", CallingConvention::Stdcall, 3, RtlEqualString),
@@ -141,17 +152,23 @@ const std::array kExports = {
     function(304, "RtlTimeFieldsToTime", CallingConvention::Stdcall, 2, RtlTimeFieldsToTime),
     function(305, "RtlTimeToTimeFields", CallingConvention::Stdcall, 2, RtlTimeToTimeFields),
     function(312, "RtlUnwind", CallingConvention::Stdcall, 4),
+
     variable(322, "XboxHardwareInfo", 8, 0), // Hardware flags and chip revisions
     variable(323, "XboxHDKey", 16, 0), // Per-console hard-disk key
     variable(325, "XboxSignatureKey", 16, 0), // Per-console signature key
+
     function(327, "XeLoadSection", CallingConvention::Stdcall, 1, XeLoadSection),
     function(328, "XeUnloadSection", CallingConvention::Stdcall, 1, XeUnloadSection),
+
     function(335, "XcSHAInit", CallingConvention::Stdcall, 1, XcSHAInit),
     function(336, "XcSHAUpdate", CallingConvention::Stdcall, 3, XcSHAUpdate),
     function(337, "XcSHAFinal", CallingConvention::Stdcall, 2, XcSHAFinal),
+
     variable(356, "HalBootSMCVideoMode", 4, 0), // Video mode the console booted in
     function(358, "HalIsResetOrShutdownPending", CallingConvention::Stdcall, 0, HalIsResetOrShutdownPending),
+
     function(359, "IoMarkIrpMustComplete", CallingConvention::Stdcall, 1),
+
     function(360, "HalInitiateShutdown", CallingConvention::Stdcall, 0, HalInitiateShutdown),
 };
 // clang-format on

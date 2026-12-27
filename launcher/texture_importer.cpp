@@ -80,13 +80,16 @@ void TextureImporter::run(const std::filesystem::path& packFolder) {
             setMessage(result.problem);
             return;
         }
+
         std::string message = importedMessage(result.imported);
         if (result.missing != 0) {
             message += " " + std::to_string(result.missing) + " are not in that folder.";
         }
+
         if (result.unreadable != 0) {
             message += " " + std::to_string(result.unreadable) + " could not be read.";
         }
+
         setMessage(message);
     } catch (const std::exception& problem) {
         setMessage(std::string("The HD textures could not be imported: ") + problem.what());

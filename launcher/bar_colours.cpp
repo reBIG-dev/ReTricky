@@ -67,6 +67,7 @@ MainColour mainColourOf(SDL_Surface* picture) {
     if (small == nullptr) {
         return {};
     }
+
     // The colour wheel in 24 parts: how much of the picture is in each.
     constexpr int kParts = 24;
     std::array<float, kParts> amount = {};
@@ -76,18 +77,21 @@ MainColour mainColourOf(SDL_Surface* picture) {
         for (int x = 0; x < kSize / 2; ++x) {
             Rgb pixel;
             SDL_ReadSurfacePixelFloat(small, x, y, &pixel.red, &pixel.green, &pixel.blue, nullptr);
+
             const float highest = std::max({pixel.red, pixel.green, pixel.blue});
             const float range = highest - std::min({pixel.red, pixel.green, pixel.blue});
             if (range <= 0) {
                 weights += highest;
                 continue;
             }
+
             const int part = static_cast<int>(hueOf(pixel, highest, range) / 360 * kParts);
             amount[static_cast<std::size_t>(part % kParts)] += range;
             saturations += range; // The saturation times how bright the pixel is.
             weights += highest;
         }
     }
+
     SDL_DestroySurface(small);
     if (weights <= 0 || saturations <= 0) {
         return {};

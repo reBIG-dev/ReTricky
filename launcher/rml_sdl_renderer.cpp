@@ -131,6 +131,7 @@ Rml::TextureHandle RmlSdlRenderer::LoadTexture(Rml::Vector2i& size, const Rml::S
             out[x * 4 + 3] = static_cast<Rml::byte>(alpha);
         }
     }
+
     size = {rgba->w, rgba->h};
     SDL_DestroySurface(rgba);
     return reinterpret_cast<Rml::TextureHandle>(textureFromPixels(pixels.data(), size));

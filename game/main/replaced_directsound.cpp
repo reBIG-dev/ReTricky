@@ -156,10 +156,12 @@ void moveOn(SoundBuffer& buffer, double frames) {
     if (!buffer.playing || length <= 0) {
         return;
     }
+
     buffer.position += frames;
     if (buffer.position < length) {
         return;
     }
+
     if (buffer.looping) {
         buffer.position = std::fmod(buffer.position, length);
     } else {
@@ -217,9 +219,11 @@ void mix(float* output, int frameCount) {
                 output[i * 2] += sampleAt(buffer, frame, 0) * toLeft;
                 output[i * 2 + 1] += sampleAt(buffer, frame, 1) * toRight;
             }
+
             moveOn(buffer, step);
         }
     }
+
     // Several speakers land on each side, so the mix is turned down a little
     // to keep loud moments (the intro video) from clipping.
     constexpr float kDownmixLevel = 0.7f;
@@ -248,6 +252,7 @@ void openSoundDevice() {
         retricky::core::logWarning("sound", std::string("No sound: ") + SDL_GetError());
         return;
     }
+
     // Ask for small pieces (about 10 ms), as the game's buffers are short.
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "512");
     SDL_AudioSpec spec{};
@@ -260,6 +265,7 @@ void openSoundDevice() {
         retricky::core::logWarning("sound", std::string("No sound device: ") + SDL_GetError());
         return;
     }
+
     SDL_ResumeAudioStreamDevice(soundDevice);
     retricky::core::logInfo("sound",
                             std::string("Playing sound through ") + SDL_GetCurrentAudioDriver());
@@ -299,10 +305,12 @@ SoundFormat readFormat(std::uint32_t address) {
 // The format is copied: the game keeps it on its stack.
 std::uint32_t createBuffer(std::uint32_t description) {
     auto& memory = GameCall::memory();
+
     const std::uint32_t object = newObject();
     if (object == 0) {
         return 0;
     }
+
     SoundBuffer buffer;
     if (description != 0) {
         const std::uint32_t format = memory.read32(description + 0x0C);
@@ -310,6 +318,7 @@ std::uint32_t createBuffer(std::uint32_t description) {
             buffer.format = readFormat(format);
         }
     }
+
     buffers[object] = buffer;
     return object;
 }
@@ -443,17 +452,21 @@ void replaced_SoundBuffer_GetCurrentPosition(void) {
     {
         std::lock_guard lock(soundMutex);
         moveOnWithClock();
+
         if (SoundBuffer* buffer = findBuffer(call.argument(0))) {
             position = static_cast<std::uint32_t>(buffer->position) * buffer->frameBytes();
         }
     }
+
     auto& memory = GameCall::memory();
     if (call.argument(1) != 0) {
         memory.write32(call.argument(1), position);
     }
+
     if (call.argument(2) != 0) {
         memory.write32(call.argument(2), position);
     }
+
     call.finish(3, kOk);
 }
 
@@ -473,6 +486,7 @@ void replaced_SoundBuffer_SetMixBinVolumes(void) {
     GameCall call;
     auto& memory = GameCall::memory();
     std::lock_guard lock(soundMutex);
+
     if (SoundBuffer* buffer = findBuffer(call.argument(0))) {
         const std::uint32_t mask = call.argument(1);
         std::uint32_t volume = call.argument(2);
@@ -483,6 +497,7 @@ void replaced_SoundBuffer_SetMixBinVolumes(void) {
             }
         }
     }
+
     call.finish(3, kOk);
 }
 

@@ -22,12 +22,15 @@ bool plugInAController() {
     description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     const SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
     joystick = id != 0 ? SDL_OpenJoystick(id) : nullptr;
+
     if (joystick == nullptr) {
         return false;
     }
+
     for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis) {
         SDL_SetJoystickVirtualAxis(joystick, axis, 0);
     }
+
     SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
     SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
     return true;
@@ -106,8 +109,10 @@ void otherButtonsAnswerInTheMenus() {
                 pressed += name;
             }
         }
+
         return pressed;
     };
+
     game_input::setBindings(Bindings(Device::kKeyboard), Bindings(Device::kController));
     hold(SDL_GAMEPAD_BUTTON_SOUTH, false);
     read();

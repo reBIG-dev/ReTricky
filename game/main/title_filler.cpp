@@ -101,6 +101,7 @@ struct Layout {
         constexpr float kTitleView = 0.859f;
         constexpr float kDesignShape = 32.0f / 9.0f;
         Layout layout;
+
         // How many times more of the doors' plane is seen up and down.
         const float more =
             std::max(1.0f, std::tan(fieldOfView * kTitleView / 2) / std::tan(kTitleView / 2));
@@ -110,6 +111,7 @@ struct Layout {
         const float across =
             (kMiddle + kDesignReach) * more * widthOverHeight / kDesignShape - kMiddle;
         layout.reach = std::max(kDesignReach, across);
+
         // Between growing as much as the space beside the doors, which grows
         // most, and as much as the view.
         const float space = layout.reach / kDesignReach;
@@ -207,20 +209,24 @@ float drops(Point p, float spacing, float amount, std::uint32_t seed) {
             if (random(column, row, seed) >= amount) {
                 continue; // No drop in this square.
             }
+
             const Point centre = {static_cast<float>(column) + random(column, row, seed + 1),
                                   static_cast<float>(row) + random(column, row, seed + 2)};
             const float size = random(column, row, seed + 3);
+
             const float radius = spacing * (0.06f + 0.36f * size * size * size * size);
             const Point from = (cell - centre) * spacing;
             if (dot(from, from) > 2 * radius * radius + 1) {
                 continue; // Too far away, whatever its shape.
             }
+
             // Not quite round.
             const float wobble = 0.75f + 0.5f * smoothNoise(p * (2.2f / spacing), seed + 4);
             const float distance = length(from) * wobble;
             covered = std::max(covered, step(radius + 0.4f, radius - 0.4f, distance));
         }
     }
+
     return covered;
 }
 
@@ -296,6 +302,7 @@ std::vector<PenPoint> smoothCurve(std::initializer_list<PenPoint> given) {
         return knots[static_cast<std::size_t>(
             std::clamp<std::ptrdiff_t>(i, 0, std::ssize(knots) - 1))];
     };
+
     for (std::ptrdiff_t i = 0; i + 1 < std::ssize(knots); ++i) {
         const PenPoint a = knot(i - 1);
         const PenPoint b = knot(i);
@@ -313,6 +320,7 @@ std::vector<PenPoint> smoothCurve(std::initializer_list<PenPoint> given) {
             points.push_back({at, std::lerp(b.radius, c.radius, t)});
         }
     }
+
     points.push_back(knots.back());
     return points;
 }
@@ -324,10 +332,12 @@ float snowboarder(Point p) {
     const auto add = [&](Point from, Point to, float fromRadius, float toRadius) {
         d = std::min(d, bar(p, from, to, fromRadius, toRadius));
     };
+
     // The board, tips turned up.
     add({-70, 74}, {58, 12}, 8.5f, 8.5f);
     add({-70, 74}, {-88, 78}, 8.5f, 6.5f);
     add({58, 12}, {75, -2}, 8.5f, 6.5f);
+
     // Boots and legs, knees bent.
     add({-44, 54}, {-36, 44}, 10, 9);
     add({-40, 46}, {-46, 8}, 10, 12);
@@ -335,12 +345,15 @@ float snowboarder(Point p) {
     add({30, 18}, {28, 6}, 10, 9);
     add({28, 8}, {34, -28}, 10, 12);
     add({34, -28}, {-4, -16}, 12.5f, 14);
+
     // Body, leaning forward, and the jacket's hem.
     add({-4, -16}, {-14, -52}, 16, 17);
     add({-14, -52}, {-16, -60}, 18, 14);
+
     // Head and hood.
     add({-20, -80}, {-24, -84}, 12, 11);
     add({-16, -66}, {-19, -76}, 9, 9);
+
     // The front arm down to the board, the other one out behind.
     add({-24, -56}, {-42, -26}, 8.5f, 7.5f);
     add({-42, -26}, {-22, 34}, 7.5f, 6);
@@ -419,6 +432,7 @@ class TitlePicture {
             Colour left;
             Colour right;
             Colour top;
+
             float topCount = 0;
             for (int b = -kBlur; b <= kBlur; ++b) {
                 const int row = std::clamp(i + b, kFirstRow, kLastRow);
@@ -427,8 +441,10 @@ class TitlePicture {
                 const auto add = [](Colour& sum, Colour c) {
                     sum = {sum.r + c.r * kShare, sum.g + c.g * kShare, sum.b + c.b * kShare};
                 };
+
                 add(left, pixel(kIn, row));
                 add(right, pixel(kPictureSize - 1 - kIn, row));
+
                 // The logo reaches the top edge: only its surroundings count.
                 const Colour above = pixel(column, kFirstRow);
                 if (above.b < 0.5f * above.r) {
@@ -436,9 +452,11 @@ class TitlePicture {
                     topCount += kShare;
                 }
             }
+
             if (topCount > 0) {
                 top = {top.r / topCount, top.g / topCount, top.b / topCount};
             }
+
             const auto index = static_cast<std::size_t>(i);
             leftEdge_[index] = left;
             rightEdge_[index] = right;
@@ -459,7 +477,9 @@ class TitlePicture {
                 white[index(x, y)] = step(0.62f, 0.92f, std::min(c.r, c.b));
             }
         }
+
         letters_ = blurred(white, 1);
+
         // Grown: the most of any pixel nearby.
         constexpr int kGrow = 13;
         Mask grown(kPictureSize * kPictureSize, 0.0f);
@@ -474,9 +494,11 @@ class TitlePicture {
                         }
                     }
                 }
+
                 grown[index(x, y)] = most;
             }
         }
+
         outline_ = blurred(grown, 1);
     }
 
@@ -684,6 +706,7 @@ class Painter {
             const Point normal = {line.y, -line.x};
             return dot(p - from, normal) / length(normal);
         };
+
         // The distance outside the tip's two sides.
         const float outside = std::max(beside(kLeftFoot, kTip), beside(kTip, kRightFoot));
         const Colour glow = {1.0f, 0.86f, 0.58f};
@@ -747,10 +770,12 @@ void paint(game_window::TextureImage& image, const Painter& painter, const Layou
             }
         }
     };
+
     std::vector<std::thread> threads;
     for (int i = 1; i < threadCount; ++i) {
         threads.emplace_back(paintRows, i);
     }
+
     paintRows(0);
     for (std::thread& thread : threads) {
         thread.join();
@@ -785,15 +810,19 @@ Artwork makeArtwork(const Images& panels) {
         image->pixels.resize(static_cast<std::size_t>(image->width) * image->height);
         return image;
     };
+
     Artwork artwork{layout, make(), make()};
+
     // Made once and kept until the game is closed (the job and the images
     // hold each other).
     const std::shared_future<void> done =
         texture_decoder::runLater([panels, layout, left = artwork.left, right = artwork.right] {
             const auto start = std::chrono::steady_clock::now();
+
             for (const auto& panel : panels) {
                 panel->waitUntilDecoded();
             }
+
             const Painter painter(panels, layout);
             paint(*left, painter, layout, -layout.reach);
             paint(*right, painter, layout, kMiddle);
@@ -850,6 +879,7 @@ Images findPanels(std::span<const std::uint8_t> file) {
             littleEndian(file, start + 6, 2) != kPanelSize) {
             continue;
         }
+
         const auto content = file.subspan(start + kTextureHeaderSize, panelBytes);
         if (const std::optional<Panel> panel = panelWithHash(hashOfContents(content))) {
             auto image = std::make_shared<game_window::TextureImage>();
@@ -859,6 +889,7 @@ Images findPanels(std::span<const std::uint8_t> file) {
             panels[*panel] = std::move(image);
         }
     }
+
     return panels;
 }
 
@@ -902,6 +933,7 @@ Colour colourAt(const game_window::TextureImage& image, float across, float down
         return std::clamp(place * static_cast<float>(size) - 0.5f, 0.0f,
                           static_cast<float>(size) - 1.001f);
     };
+
     const float x = position(across, image.width);
     const float y = position(down, image.height);
     const auto left = static_cast<std::size_t>(x);
@@ -911,8 +943,10 @@ Colour colourAt(const game_window::TextureImage& image, float across, float down
         const auto channel = [rgba](int shift) {
             return static_cast<float>((rgba >> shift) & 0xFF) / 255.0f;
         };
+
         return Colour{channel(0), channel(8), channel(16)};
     };
+
     const float right = x - static_cast<float>(left);
     const float below = y - static_cast<float>(top);
     return mix(mix(pixel(left, top), pixel(left + 1, top), right),
@@ -943,6 +977,7 @@ game_window::TextureImage paintTemplate(const Images& panels) {
             const auto channel = [rgba](int shift) {
                 return static_cast<float>((rgba >> shift) & 0xFF) / 255.0f;
             };
+
             Colour colour = {channel(0), channel(8), channel(16)};
             if (cover < 1) {
                 const float across = (title_picture::kLeft +
@@ -950,9 +985,11 @@ game_window::TextureImage paintTemplate(const Images& panels) {
                                      kDoorsWidth;
                 colour = mix(colourAt(behind, across, down), colour, cover);
             }
+
             rgba = packed({colour, 1});
         }
     }
+
     return image;
 }
 
@@ -1003,16 +1040,19 @@ class DoorPlane {
         if (topLeft == nullptr || topRight == nullptr || bottomLeft == nullptr) {
             return std::nullopt;
         }
+
         DoorPlane plane;
         plane.origin_ = unprojected(*topLeft);
         plane.across_ = perUnit(*topLeft, *topRight, topRight->u - topLeft->u);
         plane.down_ = perUnit(*topLeft, *bottomLeft, bottomLeft->v - topLeft->v);
         const float facing = (topRight->x - topLeft->x) * (bottomLeft->y - topLeft->y) -
                              (topRight->y - topLeft->y) * (bottomLeft->x - topLeft->x);
+
         const bool inFront = topLeft->w > 0 && topRight->w > 0 && bottomLeft->w > 0;
         if (!inFront || facing <= 0) {
             return std::nullopt;
         }
+
         return plane;
     }
 
@@ -1032,11 +1072,14 @@ class DoorPlane {
                 return &corner;
             }
         }
+
         return nullptr;
     }
+
     static Unprojected unprojected(const Corner& corner) {
         return {corner.x * corner.w, corner.y * corner.w, corner.depth * corner.w, corner.w};
     }
+
     static Unprojected perUnit(const Corner& from, const Corner& to, float units) {
         const Unprojected a = unprojected(from);
         const Unprojected b = unprojected(to);
@@ -1109,11 +1152,13 @@ void drawArtwork(const DoorPlane& door, const Layout& layout, bool left,
         vertex.texture[0] = {corner.u, corner.v, 0, 1};
         triangles.push_back(vertex);
     };
+
     for (std::size_t i = 1; i + 1 < shape.size(); ++i) {
         add(shape[0]);
         add(shape[i]);
         add(shape[i + 1]);
     }
+
     if (triangles.empty()) {
         return;
     }
@@ -1124,9 +1169,11 @@ void drawArtwork(const DoorPlane& door, const Layout& layout, bool left,
     settings.sampling[0].addressV = game_window::TextureSampling::kMirror;
     settings.states.blend = true;
     settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
+
     // One, or source alpha.
     settings.states.blendSource = alpha == Alpha::kMultiplied ? 1 : 0x302;
     settings.states.blendDestination = 0x303; // One minus source alpha.
+
     // The doors are the nearest thing on the title screen, so the artwork
     // goes over all that is drawn. It writes its depth, so the smoke in the
     // lounge, drawn later, stays behind it.
@@ -1196,6 +1243,7 @@ bool saveTemplate(const std::filesystem::path& gameData, const std::filesystem::
         retricky::core::logError("title", "The title picture was not found in the game's files");
         return false;
     }
+
     game_window::TextureImage image = paintTemplate(panels);
     std::error_code ignored; // Saving says so if the folder is not there.
     std::filesystem::create_directories(file.parent_path(), ignored);
@@ -1207,10 +1255,12 @@ bool saveTemplate(const std::filesystem::path& gameData, const std::filesystem::
     const bool saved =
         surface != nullptr && SDL_SavePNG(surface, std::string(path.begin(), path.end()).c_str());
     SDL_DestroySurface(surface);
+
     if (!saved) {
         retricky::core::logError("title",
                                  std::string("Could not save the template: ") + SDL_GetError());
     }
+
     return saved;
 }
 
@@ -1218,25 +1268,30 @@ void drawAroundDoors() {
     if (!leftDoor && !rightDoor) {
         return;
     }
+
     const auto drawBoth = [](const Layout& layout, const auto& left, const auto& right, Alpha alpha,
                              float opacity) {
         if (leftDoor) {
             drawArtwork(*leftDoor, layout, true, left, alpha, opacity);
         }
+
         if (rightDoor) {
             drawArtwork(*rightDoor, layout, false, right, alpha, opacity);
         }
     };
+
     // Nothing beside the doors shows at 4:3.
     if (game_window::sceneStretch() != 1.0f) {
         if (!artwork.started() && allFound(images)) {
             artwork = makeArtwork(images);
         }
+
         if (artwork.ready()) {
             const auto now = std::chrono::steady_clock::now();
             if (!firstShown) {
                 firstShown = now;
             }
+
             const std::chrono::duration<float> shownFor = now - *firstShown;
             const float opacity = shownWithout ? std::min(shownFor / kFadeIn, 1.0f) : 1.0f;
             drawBoth(artwork.layout, artwork.left, artwork.right, Alpha::kSeparate, opacity);
@@ -1244,10 +1299,12 @@ void drawAroundDoors() {
             shownWithout = true;
         }
     }
+
     // Over all of that, so it shows through where the picture is transparent.
     if (const std::optional<title_picture::Halves> picture = title_picture::current()) {
         drawBoth(Layout{}, picture->left, picture->right, Alpha::kMultiplied, 1.0f);
     }
+
     // Once a frame.
     leftDoor.reset();
     rightDoor.reset();

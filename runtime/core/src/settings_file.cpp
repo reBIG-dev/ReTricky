@@ -55,6 +55,7 @@ SettingsFile SettingsFile::fromText(std::string_view text) {
         if (line.empty() || line.front() == '#') {
             continue;
         }
+
         if (line.front() == '[') {
             const std::size_t close = line.find(']');
             const std::string_view rest =
@@ -67,6 +68,7 @@ SettingsFile SettingsFile::fromText(std::string_view text) {
             } else {
                 section = name;
             }
+
             continue;
         }
 
@@ -92,18 +94,22 @@ SettingsFile SettingsFile::fromText(std::string_view text) {
                 file.problems_.push_back(problemAt(lineNumber, "text not closed with \""));
                 continue;
             }
+
             value.text = valueText.substr(1, close - 1);
             value.quoted = true;
         } else {
             // A comment may follow a true, false or number.
             const std::size_t hash = valueText.find('#');
+
             if (hash != std::string_view::npos) {
                 valueText = trimmed(valueText.substr(0, hash));
             }
+
             if (valueText.empty()) {
                 file.problems_.push_back(problemAt(lineNumber, "no value"));
                 continue;
             }
+
             value.text = valueText;
         }
 

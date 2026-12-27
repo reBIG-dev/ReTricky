@@ -82,19 +82,23 @@ std::string load() {
     if (!SDL_GetPathInfo(path.c_str(), nullptr)) {
         return problem("The game's code has not been built yet: " + path + " is missing.");
     }
+
     // It stays loaded until the program ends.
     SDL_SharedObject* library = SDL_LoadObject(path.c_str());
     if (library == nullptr) {
         return problem("The game's code could not be loaded: " + std::string(SDL_GetError()) + ".");
     }
+
     const auto connect = reinterpret_cast<RetrickyConnectGameCode>(
         SDL_LoadFunction(library, RETRICKY_CONNECT_GAME_CODE));
     if (connect != nullptr) {
         g_gameCode = connect(RETRICKY_GAME_CODE_VERSION, &kHostFunctions);
     }
+
     if (g_gameCode == nullptr) {
         return problem("The game's code was built for another version of ReTricky.");
     }
+
     retricky::core::logInfo("main", "Loaded the game's code from " + path);
     return "";
 }

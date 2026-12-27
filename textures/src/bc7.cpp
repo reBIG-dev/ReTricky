@@ -49,6 +49,7 @@ constexpr std::array<std::uint16_t, 64> kTwoGroups = {
     0xF0F0, 0x5A5A, 0x33CC, 0x3C3C, 0x55AA, 0x9696, 0xA55A, 0x73CE, 0x13C8, 0x324C, 0x3BDC,
     0x6996, 0xC33C, 0x9966, 0x0660, 0x0272, 0x04E4, 0x4E40, 0x2720, 0xC936, 0x936C, 0x39C6,
     0x639C, 0x9336, 0x9CC6, 0x817E, 0xE718, 0xCCF0, 0x0FCC, 0x7744, 0xEE22};
+
 // Into three groups: two bits for each pixel.
 constexpr std::array<std::uint32_t, 64> kThreeGroups = {
     0xAA685050, 0x6A5A5040, 0x5A5A4200, 0x5450A0A8, 0xA5A50000, 0xA0A05050, 0x5555A0A0, 0x5A5A5050,
@@ -59,6 +60,7 @@ constexpr std::array<std::uint32_t, 64> kThreeGroups = {
     0x500AA550, 0xAAAA4444, 0x66660000, 0xA5A0A5A0, 0x50A050A0, 0x69286928, 0x44AAAA44, 0x66666600,
     0xAA444444, 0x54A854A8, 0x95809580, 0x96969600, 0xA85454A8, 0x80959580, 0xAA141414, 0x96960000,
     0xAAAA1414, 0xA05050A0, 0xA0A5A5A0, 0x96000000, 0x40804080, 0xA9A8A9A8, 0xAAAAAA44, 0x2A4A5254};
+
 // One pixel of each group is stored with a bit less, as that bit is always 0.
 // In the first group it is pixel 0. For the others it is given here: the
 // second of two groups, and the second and third of three.
@@ -181,6 +183,7 @@ Ends endsAlongPixels(const std::array<Vector, kPixels>& pixels) {
             middle[i] += pixel[i] / kPixels;
         }
     }
+
     std::array<Vector, kChannels> spread{}; // How much each two channels differ together.
     for (const Vector& pixel : pixels) {
         for (std::size_t i = 0; i < kChannels; ++i) {
@@ -189,25 +192,30 @@ Ends endsAlongPixels(const std::array<Vector, kPixels>& pixels) {
             }
         }
     }
+
     // Multiplying by it again and again turns any direction towards that one.
     std::size_t widest = 0;
     for (std::size_t i = 1; i < kChannels; ++i) {
         widest = spread[i][i] > spread[widest][widest] ? i : widest;
     }
+
     Vector direction = spread[widest];
     for (int round = 0; round < 4; ++round) {
         Vector next{};
         for (std::size_t i = 0; i < kChannels; ++i) {
             next[i] = dot(spread[i], direction);
         }
+
         const float length = std::sqrt(dot(next, next));
         if (length < 1e-6f) {
             return {middle, middle}; // All of one colour.
         }
+
         for (std::size_t i = 0; i < kChannels; ++i) {
             direction[i] = next[i] / length;
         }
     }
+
     float lowest = std::numeric_limits<float>::max();
     float highest = std::numeric_limits<float>::lowest();
     for (const Vector& pixel : pixels) {
@@ -215,11 +223,13 @@ Ends endsAlongPixels(const std::array<Vector, kPixels>& pixels) {
         lowest = std::min(lowest, place);
         highest = std::max(highest, place);
     }
+
     Ends ends;
     for (std::size_t i = 0; i < kChannels; ++i) {
         ends.first[i] = middle[i] + lowest * direction[i];
         ends.second[i] = middle[i] + highest * direction[i];
     }
+
     return ends;
 }
 
@@ -244,6 +254,7 @@ StoredEnd nearestStored(const Vector& wanted) {
     for (int shared = 0; shared < 2; ++shared) {
         StoredEnd stored;
         stored.shared = shared;
+
         float miss = 0;
         for (std::size_t i = 0; i < kChannels; ++i) {
             const float high = (wanted[i] - static_cast<float>(shared)) / 2;
@@ -251,11 +262,13 @@ StoredEnd nearestStored(const Vector& wanted) {
             const float off = static_cast<float>(stored.high[i] * 2 + shared) - wanted[i];
             miss += off * off;
         }
+
         if (miss < bestMiss) {
             bestMiss = miss;
             best = stored;
         }
     }
+
     return best;
 }
 
@@ -272,16 +285,19 @@ Attempt withEnds(const std::array<Vector, kPixels>& pixels, const Ends& ends) {
     attempt.first = nearestStored(ends.first);
     attempt.second = nearestStored(ends.second);
     attempt.miss = 0;
+
     const Colour first = attempt.first.colour();
     const Colour second = attempt.second.colour();
     std::array<Vector, kWeights4.size()> steps{};
     Vector along{};
     for (std::size_t i = 0; i < kChannels; ++i) {
         along[i] = static_cast<float>(second[i] - first[i]);
+
         for (std::size_t step = 0; step < steps.size(); ++step) {
             steps[step][i] = static_cast<float>(between(first[i], second[i], kWeights4[step]));
         }
     }
+
     const float length = dot(along, along);
     constexpr int kLast = static_cast<int>(kWeights4.size()) - 1;
     for (std::size_t pixel = 0; pixel < kPixels; ++pixel) {
@@ -289,6 +305,7 @@ Attempt withEnds(const std::array<Vector, kPixels>& pixels, const Ends& ends) {
         for (std::size_t i = 0; i < kChannels; ++i) {
             offset[i] = pixels[pixel][i] - steps[0][i];
         }
+
         // The steps are nearly even, so the best is this one or beside it.
         const float place = length > 0 ? dot(offset, along) / length : 0;
         const int guess = static_cast<int>(std::lround(std::clamp(place, 0.0f, 1.0f) * kLast));
@@ -300,13 +317,16 @@ Attempt withEnds(const std::array<Vector, kPixels>& pixels, const Ends& ends) {
                 const float off = steps[step][i] - pixels[pixel][i];
                 miss += off * off;
             }
+
             if (miss < least) {
                 least = miss;
                 attempt.indices[pixel] = step;
             }
         }
+
         attempt.miss += least;
     }
+
     return attempt;
 }
 
@@ -324,19 +344,23 @@ Ends endsForIndices(const std::array<Vector, kPixels>& pixels, const Attempt& at
         firstFirst += first * first;
         firstSecond += first * second;
         secondSecond += second * second;
+
         for (std::size_t i = 0; i < kChannels; ++i) {
             firstPixels[i] += first * pixels[pixel][i];
             secondPixels[i] += second * pixels[pixel][i];
         }
     }
+
     const float scale = firstFirst * secondSecond - firstSecond * firstSecond;
     if (scale < 1e-4f) { // All pixels have the same index.
         Ends same;
         for (std::size_t i = 0; i < kChannels; ++i) {
             same.first[i] = same.second[i] = (firstPixels[i] + secondPixels[i]) / kPixels;
         }
+
         return same;
     }
+
     Ends ends;
     for (std::size_t i = 0; i < kChannels; ++i) {
         ends.first[i] = std::clamp(
@@ -344,6 +368,7 @@ Ends endsForIndices(const std::array<Vector, kPixels>& pixels, const Attempt& at
         ends.second[i] = std::clamp(
             (secondPixels[i] * firstFirst - firstPixels[i] * firstSecond) / scale, 0.0f, 255.0f);
     }
+
     return ends;
 }
 
@@ -374,12 +399,14 @@ BlockPixels decodeBlock(const Block& block) {
             ends[end][channel] = bits.read(channel == kAlpha ? mode.alphaBits : mode.colourBits);
         }
     }
+
     const int sharedBits = mode.sharedBitPerEnd || mode.sharedBitPerPair ? 1 : 0;
     int shared = 0;
     for (std::size_t end = 0; end < endCount; ++end) {
         if (mode.sharedBitPerEnd || (mode.sharedBitPerPair && end % 2 == 0)) {
             shared = bits.read(1);
         }
+
         for (std::size_t channel = 0; channel < kChannels; ++channel) {
             const int stored = channel == kAlpha ? mode.alphaBits : mode.colourBits;
             ends[end][channel] = stored == 0 ? 255
@@ -406,6 +433,7 @@ BlockPixels decodeBlock(const Block& block) {
         const int first = weight(mode.indexBits, firstIndices[pixel]);
         const int second =
             mode.secondIndexBits != 0 ? weight(mode.secondIndexBits, secondIndices[pixel]) : first;
+
         const int colourWeight = coloursUseSecondIndices ? second : first;
         const int alphaWeight = coloursUseSecondIndices ? first : second;
         Colour colour{};
@@ -413,11 +441,14 @@ BlockPixels decodeBlock(const Block& block) {
             colour[channel] = between(ends[2 * group][channel], ends[2 * group + 1][channel],
                                       channel == kAlpha ? alphaWeight : colourWeight);
         }
+
         if (rotation != 0) {
             std::swap(colour[static_cast<std::size_t>(rotation - 1)], colour[kAlpha]);
         }
+
         result[pixel] = packed(colour);
     }
+
     return result;
 }
 
@@ -428,19 +459,23 @@ Block encodeBlock(const BlockPixels& pixels) {
             wanted[pixel][channel] = static_cast<float>((pixels[pixel] >> (8 * channel)) & 0xFF);
         }
     }
+
     Attempt best = withEnds(wanted, endsAlongPixels(wanted));
     for (int round = 0; round < 2; ++round) {
         const Attempt better = withEnds(wanted, endsForIndices(wanted, best));
         if (better.miss >= best.miss) {
             break;
         }
+
         best = better;
     }
+
     // The first index is stored without its highest bit, which must be 0: turn
     // the line round if it is not.
     constexpr std::size_t kLast = kWeights4.size() - 1;
     if (best.indices[0] > kLast / 2) {
         std::swap(best.first, best.second);
+
         for (std::size_t& index : best.indices) {
             index = kLast - index;
         }
@@ -475,6 +510,7 @@ std::vector<std::uint32_t> decode(std::span<const std::uint8_t> blocks, std::uin
             Block block;
             std::copy_n(blocks.begin() + static_cast<std::ptrdiff_t>(start), kBlockBytes,
                         block.begin());
+
             const BlockPixels decoded = decodeBlock(block);
             for (std::uint32_t y = 0; y < std::min(kBlockSide, height - top); ++y) {
                 for (std::uint32_t x = 0; x < std::min(kBlockSide, width - left); ++x) {
@@ -483,6 +519,7 @@ std::vector<std::uint32_t> decode(std::span<const std::uint8_t> blocks, std::uin
             }
         }
     }
+
     return pixels;
 }
 
@@ -501,10 +538,12 @@ std::vector<std::uint8_t> encode(std::span<const std::uint32_t> pixels, std::uin
                         pixels[row * width + std::min(left + x, width - 1)];
                 }
             }
+
             const Block block = encodeBlock(wanted);
             blocks.insert(blocks.end(), block.begin(), block.end());
         }
     }
+
     return blocks;
 }
 

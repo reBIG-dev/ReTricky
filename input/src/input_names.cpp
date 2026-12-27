@@ -97,6 +97,7 @@ const std::vector<ProfileLabels>& profileLabels() {
           {"lefttrigger", "ZL"},
           {"righttrigger", "ZR"}}},
     };
+
     return kLabels;
 }
 
@@ -146,15 +147,19 @@ std::optional<PadInput> padInputFromName(const std::string& name) {
         input.direction = name[0] == '-' ? -1 : 1;
     } else {
         input.button = SDL_GetGamepadButtonFromString(name.c_str());
+
         if (input.isButton()) {
             return input;
         }
     }
+
     input.axis = SDL_GetGamepadAxisFromString(name.c_str());
+
     // A stick needs a direction, and nothing else has one.
     if (input.axis == SDL_GAMEPAD_AXIS_INVALID || input.isTrigger() == hasDirection) {
         return std::nullopt;
     }
+
     return input;
 }
 

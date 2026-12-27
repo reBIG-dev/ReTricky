@@ -64,6 +64,7 @@ void theLastCountStaysWhileTheWindowIsBehind() {
 void lightsAreNotMixedUpWhenTheirNumbersChange() {
     LightVisibility lights;
     Window window;
+
     std::uint32_t test = 0;
     for (std::uint32_t frame = 1; frame <= 60; ++frame) {
         const bool lampInView = frame % 7 < 4;
@@ -72,6 +73,7 @@ void lightsAreNotMixedUpWhenTheirNumbersChange() {
             window.pixels[++test] = 128;
             lights.tested(number++, test, 100, 200);
         }
+
         window.pixels[++test] = 0;
         lights.tested(number, test, 400 + static_cast<float>(frame) * 2, 40);
         lights.startFrame();
@@ -84,6 +86,7 @@ void lightsAreNotMixedUpWhenTheirNumbersChange() {
 void aLightIsFollowedWhileTheCameraTurns() {
     LightVisibility lights;
     Window window;
+
     float x = 0;
     float speed = 0;
     for (std::uint32_t frame = 1; frame <= 12; ++frame) {
@@ -93,6 +96,7 @@ void aLightIsFollowedWhileTheCameraTurns() {
         x += speed;
         lights.tested(0, frame, x, 50);
         lights.startFrame();
+
         if (frame > 2) {
             CHECK_EQUAL(lights.pixelsInView(0, window.counted()), 256u);
         }

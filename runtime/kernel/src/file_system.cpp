@@ -36,12 +36,14 @@ std::optional<std::string_view> afterPrefix(std::string_view path, std::string_v
 // resolving "..".
 std::vector<std::string> splitPath(std::string_view path) {
     std::vector<std::string> parts;
+
     std::size_t start = 0;
     while (start <= path.size()) {
         std::size_t end = path.find('\\', start);
         if (end == std::string_view::npos) {
             end = path.size();
         }
+
         const std::string_view part = path.substr(start, end - start);
         if (part == "..") {
             if (!parts.empty()) {
@@ -50,8 +52,10 @@ std::vector<std::string> splitPath(std::string_view path) {
         } else if (!part.empty() && part != ".") {
             parts.emplace_back(part);
         }
+
         start = end + 1;
     }
+
     return parts;
 }
 
@@ -94,9 +98,11 @@ bool matchesWildcard(std::string_view name, std::string_view pattern) {
             return false;
         }
     }
+
     while (p < lowerPattern.size() && lowerPattern[p] == '*') {
         ++p;
     }
+
     return p == lowerPattern.size();
 }
 
@@ -107,15 +113,18 @@ std::optional<std::filesystem::path> findIgnoringCase(const std::filesystem::pat
     std::error_code error;
     const std::string wanted = toLowerAscii(name);
     std::optional<std::filesystem::path> found;
+
     for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
         const std::string entryName = entry.path().filename().string();
         if (entryName == name) {
             return entry.path();
         }
+
         if (!found && toLowerAscii(entryName) == wanted) {
             found = entry.path();
         }
     }
+
     return found;
 }
 

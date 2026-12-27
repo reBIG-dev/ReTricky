@@ -21,6 +21,7 @@ std::vector<std::uint32_t> randomProgram(std::mt19937& random, int instructionCo
     std::vector<std::uint32_t> words;
     const std::uint32_t wordCount = static_cast<std::uint32_t>(instructionCount) * 4;
     words.push_back((wordCount << 18) | 0x0B00);
+
     for (int i = 0; i < instructionCount; ++i) {
         std::uint32_t word3 = static_cast<std::uint32_t>(random());
         word3 |= 1u << 11; // Outputs go to output registers, never constants.
@@ -28,11 +29,13 @@ std::vector<std::uint32_t> randomProgram(std::mt19937& random, int instructionCo
         if (i == instructionCount - 1) {
             word3 |= 1u; // ...except the last one.
         }
+
         words.push_back(0);
         words.push_back(static_cast<std::uint32_t>(random()));
         words.push_back(static_cast<std::uint32_t>(random()));
         words.push_back(word3);
     }
+
     return words;
 }
 
@@ -94,6 +97,7 @@ void groupMatchesOneVertexAtATime() {
                                      o, component, static_cast<double>(actual),
                                      static_cast<double>(expected));
                     }
+
                     CHECK(sameNumber(actual, expected));
                 }
             }

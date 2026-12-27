@@ -59,6 +59,7 @@ uint loadWord(uint address)
     if (shift == 0u) {
         return low;
     }
+
     uint high = frameData.Load(aligned + 4u);
     return (low >> shift) | (high << (32u - shift));
 }
@@ -97,6 +98,7 @@ float4 readAttribute(uint number, uint vertexNumber)
     if (attribute.w == 0u) {
         return attributeValues[number];
     }
+
     uint address = attribute.x + vertexNumber * attribute.y;
     float4 value = float4(0, 0, 0, 1);
     if (attribute.z == kPackedNormal) {
@@ -104,6 +106,7 @@ float4 readAttribute(uint number, uint vertexNumber)
         return float4(signedBits(packed, 0u, 11u), signedBits(packed, 11u, 11u),
                       signedBits(packed, 22u, 10u), 1.0);
     }
+
     for (uint i = 0u; i < min(attribute.w, 4u); ++i) {
         if (attribute.z == kColourBytes) {
             // Swap the first and third bytes to get R, G, B, A.
@@ -119,6 +122,7 @@ float4 readAttribute(uint number, uint vertexNumber)
             value[i] = loadShort(address + 2u * i);
         }
     }
+
     return value;
 }
 
@@ -220,6 +224,7 @@ float4 readSource(uint kind, uint temporary, uint swizzle, bool negate, uint inp
     } else if (kind == kFromConstant) {
         value = readConstant(constant);
     }
+
     float4 result = float4(value[(swizzle >> 6) & 3u], value[(swizzle >> 4) & 3u],
                            value[(swizzle >> 2) & 3u], value[swizzle & 3u]);
     return negate ? -result : result;
@@ -270,6 +275,7 @@ float4 runIlu(uint operation, float4 c)
             float minusInfinity = -asfloat(0x7F800000u);
             return float4(minusInfinity, 1.0, minusInfinity, 1.0);
         }
+
         float exponent = floor(log2(size));
         return float4(exponent, size / exp2(exponent), log2(size), 1.0);
     }
@@ -330,6 +336,7 @@ void runProgram()
             writeMasked(target, result, outputMask);
             outputs[outputAddress] = target;
         }
+
         if (field(word3, 0u, 1u) != 0u) {
             break; // The last instruction.
         }
@@ -348,6 +355,7 @@ float stretchedX(float x, float z, float w)
     if (w == 1.0 && z >= 0.0) {
         return x;
     }
+
     return (x - 320.0) * screen.w + 320.0;
 }
 
@@ -393,18 +401,22 @@ Output main(uint cornerNumber : SV_VertexID)
     for (uint i = 0u; i < 16u; ++i) {
         inputs[i] = readAttribute(i, vertexNumber);
     }
+
     for (int t = 0; t < kTemporaryCount; ++t) {
         temporaries[t] = float4(0, 0, 0, 0);
     }
+
     // What the outputs hold if the program does not write them.
     for (int o = 0; o < kOutputCount; ++o) {
         outputs[o] = float4(0, 0, 0, 0);
     }
+
     outputs[3] = float4(1, 1, 1, 1); // Diffuse.
     outputs[4] = float4(0, 0, 0, 1); // Specular.
     for (int s = 9; s <= 12; ++s) {
         outputs[s] = float4(0, 0, 0, 1); // Texture coordinates.
     }
+
     addressRegister = 0;
 
     runProgram();
@@ -419,6 +431,7 @@ Output main(uint cornerNumber : SV_VertexID)
         position.xy = movedToCorner(position.xy, corner, outputs[6].x);
         outputs[12] = float4(corner, 0, 1); // Texture 3.
     }
+
     float w = wToMultiplyBy(position.w);
     float2 clip = float2((stretchedX(position.x, position.z, w) + screen.z) / screen.x * 2.0 - 1.0,
                          1.0 - position.y / screen.y * 2.0);

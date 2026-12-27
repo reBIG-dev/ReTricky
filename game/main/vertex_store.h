@@ -110,18 +110,21 @@ class VertexStore {
         std::uint32_t timesDrawnBefore;
         bool operator==(const Key&) const = default;
     };
+
     struct KeyHash {
         std::size_t operator()(const Key& key) const {
             return static_cast<std::size_t>(key.object +
                                             key.timesDrawnBefore * 0x9E3779B97F4A7C15u);
         }
     };
+
     struct Kept {
         bool inBuffers = false; // False: not worth it so far, or no room.
         std::uint32_t vertexStart = 0;
         std::uint32_t vertexBytes = 0;
         std::uint32_t indexStart = 0;
         std::uint32_t indexBytes = 0;
+
         // While it is not in the buffers, or differs from what is there: a number
         // made from its contents when last looked at, and how many looks in a
         // row found that.

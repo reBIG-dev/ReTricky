@@ -40,6 +40,7 @@ extern "C" void retricky_write_registers(const RetrickyRegisters* in) {
 extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address,
                                                       const std::uint32_t* arguments, int count) {
     CHECK_EQUAL(count, 1);
+
     if (address == 0x000329E0) { // Adds to the boost bar, and starts Tricky mode.
         CHECK_EQUAL(registers.ecx, kPlayer);
         CHECK_EQUAL(arguments[0], std::bit_cast<std::uint32_t>(1.0f));
@@ -50,6 +51,7 @@ extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address,
         CHECK_EQUAL(arguments[0], kPlayer);
         ++timesMusicStarted;
     }
+
     registers = {};
     return 0;
 }

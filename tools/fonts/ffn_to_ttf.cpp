@@ -15,11 +15,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "Usage: ffn-to-ttf <font.ffn> <font.ttf> [family name]\n");
         return 2;
     }
+
     const std::optional<retricky::fonts::BitmapFont> font = retricky::fonts::readGameFont(argv[1]);
     if (!font) {
         std::fprintf(stderr, "%s is not an FNTF font.\n", argv[1]);
         return 1;
     }
+
     const std::string family = argc > 3 ? argv[3] : "ReTricky Menu";
     const std::vector<std::uint8_t> trueType =
         retricky::fonts::trueTypeFromBitmapFont(*font, family);
@@ -30,6 +32,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "Could not write %s.\n", argv[2]);
         return 1;
     }
+
     std::printf("%zu letters written to %s.\n", font->letters.size(), argv[2]);
     return 0;
 }

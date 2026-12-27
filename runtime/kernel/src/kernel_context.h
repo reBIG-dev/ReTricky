@@ -31,6 +31,7 @@ inline constexpr std::uint32_t kNoMemory = 0xC0000017;
 inline constexpr std::uint32_t kConflictingAddresses = 0xC0000018;
 inline constexpr std::uint32_t kObjectTypeMismatch = 0xC0000024;
 inline constexpr std::uint32_t kMemoryNotAllocated = 0xC00000A0;
+
 // Files
 inline constexpr std::uint32_t kBufferOverflow = 0x80000005; // Warning: data did not fit
 inline constexpr std::uint32_t kNoMoreFiles = 0x80000006;

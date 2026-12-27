@@ -38,6 +38,7 @@ if(RETRICKY_SELF_UPDATE)
 else()
     target_sources(retricky-launcher PRIVATE updater_none.cpp)
 endif()
+
 # A window program on Windows: no console window opens with it. The .rc file
 # gives the program the ReTricky snowflake icon in Explorer, and its name and
 # version in the file's Properties.
@@ -45,9 +46,11 @@ set_target_properties(retricky-launcher PROPERTIES WIN32_EXECUTABLE ON)
 if(WIN32)
     target_sources(retricky-launcher PRIVATE retricky-launcher.rc)
 endif()
+
 if(MSVC)
     target_sources(retricky-launcher PRIVATE "${PROJECT_SOURCE_DIR}/cmake/utf-8.manifest")
 endif()
+
 target_link_libraries(retricky-launcher PRIVATE
     retricky::input retricky::settings retricky::iso retricky::textures
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)

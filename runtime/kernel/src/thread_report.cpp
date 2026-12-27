@@ -50,11 +50,13 @@ std::string describe(const Activity& activity, std::uint64_t newKernelCalls,
     } else {
         text += "running game code";
     }
+
     text += "; " + std::to_string(newKernelCalls) + " kernel calls and " +
             std::to_string(newLoops) + " loop checks since the last report";
     if (const std::uint32_t loop = activity.lastLoop.load()) {
         text += ", last loop at " + core::hex32(loop);
     }
+
     return text;
 }
 
@@ -63,11 +65,13 @@ void writeReports() {
     std::array<std::uint64_t, kMaxThreads> loopsBefore{};
     for (;;) {
         std::this_thread::sleep_for(kReportInterval);
+
         for (std::size_t slot = 0; slot < kMaxThreads; ++slot) {
             const Activity& activity = activities[slot];
             if (activity.id.load() == 0) {
                 continue;
             }
+
             const std::uint64_t kernelCalls = activity.kernelCalls.load();
             const std::uint64_t loops = activity.loopsSeen.load();
             core::logInfo("threads", describe(activity, kernelCalls - kernelCallsBefore[slot],

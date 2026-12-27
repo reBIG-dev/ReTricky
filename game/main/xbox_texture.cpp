@@ -143,6 +143,7 @@ void decodeCompressed(const Description& description, std::span<const std::uint8
                 const std::uint32_t a1 = data[block + 1];
                 alphaValues[0] = a0;
                 alphaValues[1] = a1;
+
                 for (std::uint32_t i = 2; i < 8; ++i) {
                     if (a0 > a1) {
                         alphaValues[i] = (a0 * (8 - i) + a1 * (i - 1)) / 7;
@@ -152,6 +153,7 @@ void decodeCompressed(const Description& description, std::span<const std::uint8
                         alphaValues[i] = (i == 6) ? 0 : 255;
                     }
                 }
+
                 for (std::uint32_t i = 0; i < 6; ++i) {
                     alphaIndices |= static_cast<std::uint64_t>(data[block + 2 + i]) << (8 * i);
                 }
@@ -164,6 +166,7 @@ void decodeCompressed(const Description& description, std::span<const std::uint8
                     if (x >= description.width || y >= description.height) {
                         continue;
                     }
+
                     const std::uint32_t pixel = py * 4 + px;
                     std::uint32_t colour = palette[(indices >> (2 * pixel)) & 3];
                     if (description.colourFormat == kDxt3) {
@@ -175,6 +178,7 @@ void decodeCompressed(const Description& description, std::span<const std::uint8
                             static_cast<std::uint32_t>((alphaIndices >> (3 * pixel)) & 7);
                         colour = (colour & 0x00FFFFFF) | (alphaValues[alphaIndex] << 24);
                     }
+
                     pixels[y * description.width + x] = colour;
                 }
             }
@@ -266,18 +270,21 @@ bool describe(std::uint32_t formatWord, std::uint32_t sizeWord, Description& des
         // bits 0-11 and 12-23.
         description.width = (sizeWord & 0xFFF) + 1;
         description.height = ((sizeWord >> 12) & 0xFFF) + 1;
+
         // Bytes per row, in units of 64, minus one, in bits 24-31.
         description.pitch = (((sizeWord >> 24) & 0xFF) + 1) * 64;
     } else {
         // Power-of-two textures: log2 of width and height in bits 20-23 and 24-27.
         description.width = 1u << ((formatWord >> 20) & 0xF);
         description.height = 1u << ((formatWord >> 24) & 0xF);
+
         // The number of mip levels, in bits 16-19. A level smaller than 1
         // pixel each way cannot exist, whatever the word says.
         const auto mostLevels = static_cast<std::uint32_t>(
             std::bit_width(std::max(description.width, description.height)));
         description.levels = std::clamp((formatWord >> 16) & 0xF, 1u, mostLevels);
     }
+
     return true;
 }
 
@@ -304,15 +311,18 @@ std::vector<std::uint32_t> decode(const Description& description,
     if (data.size() < description.dataSize()) {
         return pixels;
     }
+
     if (description.compressed) {
         decodeCompressed(description, data, pixels);
         return pixels;
     }
+
     // Where each column and each row starts, in bytes. In a swizzled texture
     // the bits of x and y never overlap, so a pixel's place is its column's
     // and its row's added together: worked out once per column and row
     // instead of once per pixel.
     const std::uint32_t width = description.width;
+
     const std::uint32_t height = description.height;
     const std::uint32_t bytes = description.bytesPerPixel;
     std::vector<std::size_t> columnStart(width);
@@ -321,14 +331,17 @@ std::vector<std::uint32_t> decode(const Description& description,
         for (std::uint32_t x = 0; x < width; ++x) {
             columnStart[x] = static_cast<std::size_t>(swizzledIndex(x, 0, width, height)) * bytes;
         }
+
         for (std::uint32_t y = 0; y < height; ++y) {
             rowStart[y] = static_cast<std::size_t>(swizzledIndex(0, y, width, height)) * bytes;
         }
     } else {
         const std::uint32_t pitch = description.pitch != 0 ? description.pitch : width * bytes;
+
         for (std::uint32_t x = 0; x < width; ++x) {
             columnStart[x] = static_cast<std::size_t>(x) * bytes;
         }
+
         for (std::uint32_t y = 0; y < height; ++y) {
             rowStart[y] = static_cast<std::size_t>(y) * pitch;
         }

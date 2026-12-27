@@ -69,6 +69,7 @@ std::filesystem::path writeGameData() {
     add(bytes, kListStart, 4);
     add(bytes, 0, 4);
     add(bytes, kListStart + kCapitals * 12, 4);
+
     for (std::uint32_t i = 0; i < kCapitals; ++i) {
         add(bytes, 'A' + i, 2);
         add(bytes, 12, 1);
@@ -80,6 +81,7 @@ std::filesystem::path writeGameData() {
         add(bytes, 3, 1);
         add(bytes, 0, 1);
     }
+
     add(bytes, 0x7A, 4); // Four bits a pixel.
     add(bytes, 32, 2);
     add(bytes, 16, 2);
@@ -119,19 +121,23 @@ void staysInTheMiddleAboveWhatComesBelow() {
         cheat_title::draw(false);
         CHECK_EQUAL(drawn.size(), 2 * kLettersInTitle * kCornersInLetter); // With the shadow.
         float lowest = 0;
+
         float first = 640;
         float last = 0;
         for (std::size_t i = drawn.size() / 2; i < drawn.size(); ++i) {
             first = std::min(first, drawn[i].x);
             last = std::max(last, drawn[i].x);
         }
+
         for (const game_window::Vertex& vertex : drawn) {
             lowest = std::max(lowest, vertex.y);
             CHECK(vertex.y >= 0.0f);
         }
+
         CHECK(std::abs((first + last) / 2 - 320.0f) < 1.0f);
         CHECK(lowest <= cheat_title::bottom());
     }
+
     size = 1.0f;
 }
 

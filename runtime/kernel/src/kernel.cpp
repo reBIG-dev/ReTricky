@@ -106,14 +106,17 @@ void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe) {
                                    ", which ReTricky does not know. This XBE is not the "
                                    "supported SSX Tricky release.");
         }
+
         if (entry->kind == ExportKind::Variable) {
             placeVariable(*entry, nextVariable);
             memory.write32(tableEntry, g_variableAddresses[ordinal]);
         } else {
             memory.write32(tableEntry, kKernelFunctionBase + ordinal);
         }
+
         tableEntry += 4;
     }
+
     core::logInfo("kernel",
                   "Connected " + std::to_string(xbe.kernelImports().size()) + " kernel imports");
 }

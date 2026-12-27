@@ -82,11 +82,13 @@ std::filesystem::path screenshots;
 std::string newScreenshotFile(const std::string& chosenSetting) {
     std::error_code error;
     std::filesystem::create_directories(screenshots, error);
+
     SDL_Time now = 0;
     SDL_DateTime date{};
     if (error || !SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &date, true)) {
         return "";
     }
+
     char name[64];
     std::snprintf(name, sizeof(name), "%04d-%02d-%02d_%02d-%02d-%02d-%03d", date.year, date.month,
                   date.day, date.hour, date.minute, date.second, date.nanosecond / 1'000'000);
@@ -94,6 +96,7 @@ std::string newScreenshotFile(const std::string& chosenSetting) {
     if (!chosenSetting.empty()) {
         fileName += "_" + chosenSetting;
     }
+
     const std::u8string path = (screenshots / (fileName + ".png")).u8string();
     return {path.begin(), path.end()}; // SDL wants UTF-8.
 }
@@ -153,9 +156,11 @@ bool takeFinishedFrame(Frame& frame) {
         if (!frameReady.wait_for(lock, kLongestWait, [] { return hasFinishedFrame; })) {
             return false;
         }
+
         doneWith = std::exchange(frame, std::move(finished));
         hasFinishedFrame = false;
     }
+
     // Emptied outside the lock, so the game does not wait for it.
     doneWith.empty();
     std::lock_guard lock(mutex);
@@ -206,10 +211,12 @@ class BlendingThread {
         std::vector<FrameBlender::Step> steps; // Of the draws in the last frame.
         auto way = std::make_unique<Way>();
         PicturePace pace;
+
         for (;;) {
             if (!takeFinishedFrame(before)) {
                 continue;
             }
+
             std::swap(before, after); // What was after is before the new one.
             way->blender.start(before, after, steps);
             const Clock::time_point ready = Clock::now();
@@ -240,21 +247,25 @@ class FrameShower {
         ++pictureNumber_;
         const std::string file = savedAs.empty() ? screenshotFileFor(pictureNumber_) : savedAs;
         const char* screenshotFile = file.empty() ? nullptr : file.c_str();
+
         // Once started, the blending thread takes the game's frames until the
         // program ends, also if a lower limit is chosen in the menu.
         if (!inBetween_ && showsPicturesInBetween() && drawer_.runsVertexPrograms()) {
             inBetween_ = true;
             blendingThread_.start();
         }
+
         if (inBetween_) {
             showPictureInBetween(screenshotFile);
             return;
         }
+
         // The last frame is shown again when no new one came, so the window
         // keeps its picture (after a resize, for example).
         if (takeFinishedFrame(frame_)) {
             frameCounter_.pictureShown();
         }
+
         ++frameNumber_;
         drawer_.draw(frame_, frameNumber_, screenshotFile);
     }
@@ -275,6 +286,7 @@ class FrameShower {
         if (!moving_) {
             blendingThread_.waitForNext();
         }
+
         const Time pictureTime = waitForPictureTime();
         const bool newFrame = blendingThread_.takeNext(way_, pictureTime);
         if (newFrame) {
@@ -282,14 +294,17 @@ class FrameShower {
             moving_ = way_->blender.movesAnything();
             countForLog();
         }
+
         if (newFrame || moving_) {
             frameCounter_.pictureShown();
         }
+
         const float progress = way_->pace.progressAt(pictureTime);
         if (moving_) {
             way_->blender.moveTo(progress);
             moving_ = progress < 1.0f;
         }
+
         if (newFrame) {
             drawer_.draw(way_->blender.picture(), frameNumber_, screenshotFile);
         } else {
@@ -317,18 +332,22 @@ class FrameShower {
     Time waitForPictureTime() {
         const float refreshes = verticalSyncOn() ? refreshRate() : 0.0f;
         const auto limit = static_cast<float>(frameLimit);
+
         // With vertical sync, drawing already waits for the screen, so a limit
         // about as high as its refresh rate is left out: the two would never
         // agree exactly, and now and then a picture would be missed.
         const bool screenKeepsPace =
             refreshes > 0 && (frameLimit == kNoFrameRateLimit || limit > refreshes - 1);
+
         const float picturesASecond = screenKeepsPace ? refreshes : limit;
         Time now = Clock::now();
         if (picturesASecond <= 0) {
             return now;
         }
+
         const Seconds step(1.0 / static_cast<double>(picturesASecond));
         Time due = lastPictureTime_ + step;
+
         // The screen decides when the picture is seen, so here it is enough
         // not to run far ahead of it.
         const Time earliest = screenKeepsPace ? due - step / 2 : due;
@@ -337,6 +356,7 @@ class FrameShower {
                 std::chrono::duration_cast<std::chrono::nanoseconds>(earliest - now).count()));
             now = earliest;
         }
+
         const Seconds late = now - due;
         if (late > (screenKeepsPace ? step * 1.5 : step / 4)) {
             due = now; // A picture was missed: go on from here.
@@ -344,6 +364,7 @@ class FrameShower {
             // Even steps, as the screen shows them, slowly drawn to the clock.
             due += late * 0.1;
         }
+
         lastPictureTime_ = due;
         return due;
     }
@@ -354,6 +375,7 @@ class FrameShower {
         if (now - lastLogged_ < std::chrono::seconds(10)) {
             return;
         }
+
         char text[200];
         std::snprintf(text, sizeof(text),
                       "Pictures in between: %.0f of %.0f draws found in the frame before, worked "
@@ -403,6 +425,7 @@ void runWindow() {
         windowFailedToOpen(SDL_GetError());
         return;
     }
+
     const SDL_WindowFlags fullScreen = borderlessFullScreen ? SDL_WINDOW_FULLSCREEN : 0;
     SDL_Window* window =
         SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale, kGameHeight * kStartScale,
@@ -411,6 +434,7 @@ void runWindow() {
         windowFailedToOpen(SDL_GetError());
         return;
     }
+
     // The GPU if possible; SDL's simple renderer (no depth buffer) if not.
     std::unique_ptr<FrameDrawer> drawer = createGpuDrawer(window);
     if (!drawer) {
@@ -420,12 +444,15 @@ void runWindow() {
             retricky::core::logInfo("window", "Wide screens need the GPU; drawing at 4:3");
             setAspectRatio(4.0f / 3.0f);
         }
+
         onlyTheGamesShape = true;
     }
+
     if (!drawer) {
         windowFailedToOpen("no way to draw in it");
         return;
     }
+
     game_input::start();
     retricky::core::logInfo("window",
                             std::string("Window open, drawing with ") + drawer->description());
@@ -454,6 +481,7 @@ void runWindow() {
         benchmark = std::make_unique<Benchmark>(benchmarkWanted->playersSettings,
                                                 benchmarkWanted->reportFile, *drawer);
     }
+
     for (;;) {
         std::string screenshotFile;
         SDL_Event event;
@@ -461,37 +489,47 @@ void runWindow() {
             if (event.type == SDL_EVENT_QUIT) {
                 quit();
             }
+
             if (benchmark) {
                 if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
                     benchmark->stop();
                 }
+
                 continue;
             }
+
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_RETURN &&
                 (event.key.mod & SDL_KMOD_ALT) != 0 && !event.key.repeat) {
                 switchFullScreen(window);
                 continue; // Not handed to the game as a press of Enter.
             }
+
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
                 switchLookWithKey(event.key.key, menu)) {
                 continue;
             }
+
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F2) {
                 if (!event.key.repeat) {
                     screenshotFile = newScreenshotFile(menu.chosenSettingForFileName());
                     menu.setMessage(screenshotFile.empty() ? "Could not make the screenshots folder"
                                                            : "Saved in user-data, screenshots");
                 }
+
                 continue;
             }
+
             if (menu.handleEvent(event, window)) {
                 continue;
             }
+
             game_input::handleEvent(event);
         }
+
         if (benchmark && !benchmark->prepareNextPicture()) {
             quit();
         }
+
         game_input::setGameListens(!menu.isOpen());
         game_input::update();
         followWindowMode(window);
@@ -501,6 +539,7 @@ void runWindow() {
         const SDL_Surface* menuPicture = benchmark ? nullptr : menu.picture(height);
         drawer->showMenu(menuPicture, menu.pictureNumber());
         shower.showNextPicture(screenshotFile);
+
         if (benchmark) {
             benchmark->pictureShown();
         }
@@ -535,6 +574,7 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
             return false;
         }
     }
+
     const bool samePixelShader =
         pixelShader == other.pixelShader ||
         (pixelShader && other.pixelShader && *pixelShader == *other.pixelShader);
@@ -543,6 +583,7 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
             return false;
         }
     }
+
     return samePixelShader && states == other.states && fog == other.fog &&
            visibilityTest == other.visibilityTest;
 }
@@ -872,6 +913,7 @@ void waitForNextFrameTime() {
     const int limit = frameLimit; // The menu can change it at any time.
     const int framesASecond =
         limit == kNoFrameRateLimit ? kGameFramesASecond : std::min(limit, kGameFramesASecond);
+
     const auto frameTime = std::chrono::nanoseconds(1'000'000'000LL / framesASecond);
     static Clock::time_point due = Clock::now();
     const Clock::time_point now = Clock::now();
@@ -919,11 +961,13 @@ void present() {
         finished = std::move(drawing);
         drawing = std::exchange(spare, {});
     }
+
     finished.gammaRamp = currentGammaRamp;
     finished.handedOver = std::chrono::steady_clock::now();
     drawing.clearColour = finished.clearColour;
     hasFinishedFrame = true;
     frameReady.notify_one();
+
     // The game does not wait for the window: its pace comes from
     // waitForNextFrameTime. If the window is still busy showing an earlier
     // frame, this one replaces the frame waiting for it, so a slow window

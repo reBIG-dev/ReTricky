@@ -73,26 +73,33 @@ REPLACED_FUNCTIONS = {
     "0x00180997": "replaced_XInputGetCapabilities",
     "0x00180B89": "replaced_XInputGetState",
     "0x00180BFA": "replaced_XInputSetState",
+
     # The renderer's display mode (normal, letterboxed or 16:9 TV). ReTricky
     # sets the picture's real shape so the 3D scene fills wide screens.
     "0x000F9EA0": "replaced_SetDisplayMode",
+
     # Sets the same numbers one by one, for the black bars that close in while
     # the game shows the course before a race.
     "0x00103D40": "replaced_SetDisplaySettings",
+
     # D3DXMatrixPerspectiveFovLH: the camera's view. ReTricky can move its far
     # end out, for a longer draw distance.
     "0x0017770D": "replaced_PerspectiveFov",
+
     # The race camera's view from the rider's eyes, while a button is held.
     # ReTricky can make it the usual view (first person).
     "0x000783D0": "replaced_EyesView",
+
     # The falling snow's wind, set right after the game rolls for snow. ReTricky
     # can make it snow every time or never there.
     "0x000DE8B0": "replaced_SetSnowfallWind",
+
     # Riders' stats, for the Full stats and Broken stats cheats
     # (game/main/rider_stats.cpp): the averages the game works out right before
     # it sets up a rider for a race, and the numbers on the stats bars.
     "0x00072880": "replaced_AverageStats",
     "0x0006AC70": "replaced_StatsForBars",
+
     # Direct3D: the game's Direct3D sends commands to the Xbox graphics chip.
     # ReTricky replaces the functions that do so and draws through the host.
     # See docs/graphics/direct3d-replacement.md.
@@ -125,6 +132,7 @@ REPLACED_FUNCTIONS = {
     "0x0016B0E0": "replaced_Direct3D_CreateDevice",
     "0x0016B1C0": "replaced_Surface_LockRect",
     "0x0016B680": "replaced_MakeCommandBufferSpace",
+
     # DirectSound: the game's DirectSound plays sound on the Xbox audio chip.
     # ReTricky replaces the functions the game calls and plays sound through the host.
     "0x00179837": "replaced_DirectSoundCreate",
@@ -196,6 +204,7 @@ UNINTERRUPTED_FUNCTIONS = {
     # without a name, and the game crashed on the missing file.
     "0x001297D0": "adds a file to the list of files to load",
 }
+
 # Where the game reads a rider's detailed stats while it works out how the rider
 # rides: by function, in the USA default.xbe, and by stat (the byte's place after
 # the start of what the game keeps for a rider in a race). These reads call
@@ -207,10 +216,12 @@ NO_LIMIT = 400
 RIDER_STAT_READS = {
     "0x0001F5B0": {"0x1A": [NO_LIMIT]},
     "0x0001FAB0": {"0x1A": [NO_LIMIT]},
+
     # The second: how much of a spin is kept. From 345 percent on it would only
     # get faster and faster.
     "0x00020080": {"0x1A": [NO_LIMIT, 200]},
     "0x00026EF0": {"0xE": [NO_LIMIT]},
+
     # 0xE: drag on the snow, below zero from 234 percent on. 0x11: speed lost by
     # carving, which grows with the stat.
     "0x00027230": {"0xE": [230], "0x11": [100], "0x19": [NO_LIMIT]},
@@ -220,16 +231,19 @@ RIDER_STAT_READS = {
     "0x00038530": {"0x12": [NO_LIMIT]},
     "0x00039E60": {"0x1A": [NO_LIMIT]},
     "0x0003A000": {"0x14": [NO_LIMIT, NO_LIMIT]},
+
     # How much a crooked landing counts, below zero from 197 percent on.
     "0x0003C360": {"0x16": [195]},
     "0x00047550": {"0x14": [NO_LIMIT, NO_LIMIT]},
 }
 RIDER_STAT_FUNCTION = "uint32_t retricky_rider_stat(uint32_t address, uint32_t most);"
+
 # The two ways the lifter writes such a read (not from the stack, which has other
 # numbers at the same places). The second only fills the lowest
 # byte of a register, which the game has cleared just before.
 RIDER_STAT_READ = (r"(?:ZX8\(MEM8\((?P<full>e[a-d]x \+ {place})\)\)"
                    r"|SET_LO8\((?P<register>e\w\w), MEM8\((?P<low>e[a-d]x \+ {place})\)\);)")
+
 # The game's own helper for the same sum, which only the riders' code uses. It
 # takes the stat as an argument and reads one byte of it; now it reads it all.
 STAT_SHARE_FUNCTION = "0x0001ED20"
@@ -499,6 +513,7 @@ class Lift:
         text of the function) returns."""
         missing = {f"\nvoid sub_{int(address, 16):08X}(void)\n{{": address
                    for address in addresses}
+
         for path in sorted(self.output.glob("*.c")):
             text = path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
             found = [start for start in missing if start in text]
@@ -506,8 +521,10 @@ class Lift:
                 begin = text.index(start)
                 end = text.index("\n}\n", begin)
                 text = text[:begin] + change(missing.pop(start), text[begin:end]) + text[end:]
+
             if found:
                 path.write_bytes(text.encode("utf-8"))
+
         if missing:
             raise LiftError(f"Functions to change not found in {self.output}: "
                             f"{', '.join(sorted(missing.values()))}")
@@ -520,12 +537,15 @@ class Lift:
 
     def write_summary(self) -> None:
         generated = sorted(p for p in self.output.iterdir() if p.suffix in (".c", ".h"))
+
         # The lifter writes Windows line endings on Windows. Use \n everywhere so the
         # files, and the hashes below, are identical on every operating system.
         for path in generated:
             path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+
         if not any(p.suffix == ".c" for p in generated):
             raise LiftError(f"The lifter produced no C files. See {self.logs_dir / 'translate.log'}")
+
         summary = {
             "lifter": {"name": LIFTER_NAME, "tag": LIFTER_TAG, "tools_hash": LIFTER_TOOLS_HASH},
             "translate_options": TRANSLATE_OPTIONS,
@@ -563,8 +583,10 @@ class Lift:
     def run_all(self, force: bool) -> None:
         for folder in (self.work, self.analysis_dir, self.logs_dir):
             folder.mkdir(parents=True, exist_ok=True)
+
         if force and self.done_file.exists():
             self.done_file.unlink()
+
         # New extra function starts: find the functions again, then everything after.
         seeds = self.extra_function_starts_file()
         if "disasm" in self.steps_done() and (
@@ -573,6 +595,7 @@ class Lift:
             done = [step for step in self.steps_done()
                     if step not in ("disasm", "classify", "translate")]
             self.done_file.write_text(json.dumps(done), encoding="utf-8")
+
         if "translate" in self.steps_done() and not self.translate_is_current():
             done = [step for step in self.steps_done() if step != "translate"]
             self.done_file.write_text(json.dumps(done), encoding="utf-8")

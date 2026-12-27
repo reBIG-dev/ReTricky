@@ -27,6 +27,7 @@ float4 main(Input input) : SV_Target0
         sum += factors.Sample(factorSampler, input.texture + step * offset).r * weight;
         weights += weight;
     }
+
     float factor = sum / weights;
     return float4(factor, factor, factor, 1.0);
 }

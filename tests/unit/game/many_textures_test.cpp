@@ -55,6 +55,7 @@ SDL_GPUShader* makeShader(SDL_GPUDevice* device, const char* source, SDL_GPUShad
                                               : "The shader was not compiled");
         return nullptr;
     }
+
     SDL_GPUShaderCreateInfo info{};
     info.code = static_cast<const Uint8*>(code->GetBufferPointer());
     info.code_size = code->GetBufferSize();
@@ -85,6 +86,7 @@ SDL_GPUGraphicsPipeline* makePipeline(SDL_GPUDevice* device) {
     if (vertexShader == nullptr || pixelShader == nullptr) {
         return nullptr;
     }
+
     SDL_GPUColorTargetDescription colour{};
     colour.format = kFormat;
     SDL_GPUGraphicsPipelineCreateInfo info{};

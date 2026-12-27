@@ -81,6 +81,7 @@ std::uint64_t NtAllocateVirtualMemory(KernelCall& call) {
             if (!found) {
                 return status::kNoMemory;
             }
+
             base = *found;
         } else {
             base &= ~(kReservationGranularity - 1);
@@ -88,11 +89,13 @@ std::uint64_t NtAllocateVirtualMemory(KernelCall& call) {
                 return status::kConflictingAddresses;
             }
         }
+
         const std::uint32_t committedSize =
             (allocationType & kMemCommit) != 0 ? pageAlignUp(requestedSize) : size;
         if ((allocationType & kMemCommit) != 0) {
             memory().commit(base, committedSize);
         }
+
         memory().write32(baseAddressInOut, base);
         memory().write32(regionSizeInOut, committedSize);
         return status::kSuccess;
@@ -150,6 +153,7 @@ std::uint64_t NtQueryVirtualMemory(KernelCall& call) {
         memory().write32(info + 24, 0);
         return status::kSuccess;
     }
+
     // The run of pages from address on that are all committed, or all not.
     const bool committed = memory().isCommitted(address);
     const std::uint32_t regionEnd = region->first + region->second;
@@ -157,6 +161,7 @@ std::uint64_t NtQueryVirtualMemory(KernelCall& call) {
     while (end < regionEnd && memory().isCommitted(end) == committed) {
         end += kPageSize;
     }
+
     memory().write32(info + 0, address);
     memory().write32(info + 4, region->first);
     memory().write32(info + 8, kPageReadWrite);

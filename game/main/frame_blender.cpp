@@ -37,27 +37,34 @@ constexpr std::size_t kCameraInputs[] = {7, 8, 9, 11, 12, 13, 14, 15};
 // A rider at the game's own full speed moves about 100, and up to 250 with
 // broken stats or in a long fall.
 constexpr float kFurthestMove = 400.0f;
+
 // How far an object can be from where its last move would have taken it. Also
 // used for objects with bones, such as the crowd, which hardly move.
 constexpr float kFurthestFromExpected = 100.0f;
+
 // How much further than the whole object one of its vertices can move: the
 // tip of a board in a fast spin.
 constexpr float kFurthestTurn = 150.0f;
+
 // What has always stood in its place is scenery. If something like it is
 // further away than this, that is another copy of it.
 constexpr float kFurthestFirstMove = 20.0f;
+
 // Between two frames the older points of a track in the snow hardly move, and
 // a puff of spray not much further than this. Riders leave dozens of puffs close
 // together, so one further away is another puff.
 constexpr float kFurthestStripMove = 20.0f;
 constexpr float kFurthestPuffMove = 25.0f;
+
 // The falling snow is drawn in blocks this far apart; a block moves only a few
 // units a frame.
 constexpr float kSnowBlockSize = 350.0f;
+
 // How far the camera moves and turns in one frame at most. In 35,000 frames of
 // races and replays it was 184 units and 18 degrees; anything more is a jump.
 constexpr float kFurthestCameraMove = 400.0f;
 constexpr float kFurthestCameraTurn = 20.0f; // Degrees.
+
 // Draws whose middles are closer together than this can be parts of one rider.
 constexpr float kAsLargeAsARider = 300.0f;
 
@@ -137,6 +144,7 @@ std::optional<Position> middleOf(const Frame& frame, const ProgramDraw& draw) {
     if (positions == nullptr || draw.vertexCount == 0) {
         return std::nullopt;
     }
+
     Position middle = {};
     for (std::uint32_t vertex = 0; vertex < draw.vertexCount; ++vertex) {
         const Position position = positionAt(frame, draw, *positions, vertex);
@@ -144,9 +152,11 @@ std::optional<Position> middleOf(const Frame& frame, const ProgramDraw& draw) {
             middle[axis] += position[axis];
         }
     }
+
     for (float& sum : middle) {
         sum /= static_cast<float>(draw.vertexCount);
     }
+
     return middle;
 }
 
@@ -179,6 +189,7 @@ std::optional<Placement> placementOf(const Frame& frame, const ProgramDraw& draw
                                      const ProgramDraw& camera) {
     // The rows for across, up and distance: enough to undo the camera's.
     constexpr std::size_t kRows[] = {kMatrixRows[0], kMatrixRows[1], kMatrixRows[3]};
+
     double m[3][3];
     double right[3][4];
     for (std::size_t i = 0; i < 3; ++i) {
@@ -186,15 +197,18 @@ std::optional<Placement> placementOf(const Frame& frame, const ProgramDraw& draw
         if (!numbers) {
             return std::nullopt;
         }
+
         const std::array<float, 4>& view = camera.attributes[kRows[i]].value;
         for (std::size_t column = 0; column < 4; ++column) {
             right[i][column] = (*numbers)[column];
         }
+
         right[i][3] -= view[3];
         for (std::size_t column = 0; column < 3; ++column) {
             m[i][column] = view[column];
         }
     }
+
     auto cofactor = [&](std::size_t row, std::size_t column) {
         const std::size_t r1 = (row + 1) % 3;
         const std::size_t r2 = (row + 2) % 3;
@@ -202,11 +216,13 @@ std::optional<Placement> placementOf(const Frame& frame, const ProgramDraw& draw
         const std::size_t c2 = (column + 2) % 3;
         return m[r1][c1] * m[r2][c2] - m[r1][c2] * m[r2][c1];
     };
+
     const double determinant =
         m[0][0] * cofactor(0, 0) + m[0][1] * cofactor(0, 1) + m[0][2] * cofactor(0, 2);
     if (std::abs(determinant) < 1e-9) {
         return std::nullopt;
     }
+
     Placement placement;
     for (std::size_t axis = 0; axis < 3; ++axis) {
         for (std::size_t column = 0; column < 4; ++column) {
@@ -214,9 +230,11 @@ std::optional<Placement> placementOf(const Frame& frame, const ProgramDraw& draw
             for (std::size_t i = 0; i < 3; ++i) {
                 sum += cofactor(i, axis) * right[i][column];
             }
+
             placement[axis][column] = static_cast<float>(sum / determinant);
         }
     }
+
     return placement;
 }
 
@@ -267,6 +285,7 @@ float unlikeness(const Frame& before, const ProgramDraw& was, const Frame& after
         // Without positions only the very same vertices will do.
         return sameVertices(before, was, after, is) ? 0 : kCannotBe;
     }
+
     // The first vertex rules out most.
     const float furthest =
         earlier != nullptr && !earlier->hasMoved ? kFurthestFirstMove : kFurthestMove;
@@ -274,33 +293,41 @@ float unlikeness(const Frame& before, const ProgramDraw& was, const Frame& after
     auto moveOf = [&](std::uint32_t vertex) {
         return positionAt(after, is, *now, vertex) - positionAt(before, was, *then, vertex);
     };
+
     const auto lengthOf = [](const Position& move) {
         return std::hypot(move[0], move[1], move[2]);
     };
+
     if (!(lengthOf(moveOf(0)) <= furthest + furthestTurn)) {
         return kCannotBe;
     }
+
     const std::optional<Position> middleThen = middleOf(before, was);
     const std::optional<Position> middleNow = middleOf(after, is);
     if (!middleThen || !middleNow) {
         return kCannotBe;
     }
+
     const Position move = *middleNow - *middleThen;
     const float fromExpected = distanceBetween(move, expected);
+
     // A rider can also stop at once, at a wall.
     if (!(lengthOf(move) <= furthest) ||
         (earlier != nullptr && !(fromExpected <= kFurthestFromExpected) &&
          !(lengthOf(move) <= kFurthestFromExpected))) {
         return kCannotBe;
     }
+
     float turned = 0;
     for (std::uint32_t vertex = 0; vertex < is.vertexCount; ++vertex) {
         const float further = distanceBetween(moveOf(vertex), move);
         if (!(further <= furthestTurn)) {
             return kCannotBe;
         }
+
         turned = std::max(turned, further);
     }
+
     return fromExpected + turned;
 }
 
@@ -345,9 +372,11 @@ Growth growthBetween(const Frame& before, const ProgramDraw& was, const Frame& a
     const ProgramDraw::Attribute* then = positionsOf(was);
     const ProgramDraw::Attribute* now = positionsOf(is);
     Growth best;
+
     if (then == nullptr || now == nullptr) {
         return best;
     }
+
     const bool puff = is.vertexCount == kPuffCorners && was.vertexCount == kPuffCorners;
     const std::uint32_t first = puff ? 0 : 2;
     for (std::uint32_t added = 0; added <= (puff ? 0 : kMostNew); added += 2) {
@@ -359,15 +388,18 @@ Growth growthBetween(const Frame& before, const ProgramDraw& was, const Frame& a
             sum += distanceBetween(positionAt(before, was, *then, vertex),
                                    positionAt(after, is, *now, vertex + added));
         }
+
         float distance = sum / static_cast<float>(compared);
         if (puff) {
             distance += std::abs(puffSize(after, is) - puffSize(before, was));
         }
+
         if (compared > 0 && distance <= (puff ? kFurthestPuffMove : kFurthestStripMove) &&
             distance < best.distance) {
             best = {distance, added};
         }
     }
+
     return best;
 }
 
@@ -428,6 +460,7 @@ std::optional<float> earlierAge(const Frame& before, const ProgramDraw& was, con
         (*was.constants)[kBurstAge + 1] != (*is.constants)[kBurstAge + 1]) {
         return std::nullopt;
     }
+
     const auto sameParticle = [&](std::uint32_t then, std::uint32_t now) {
         const ProgramDraw::Attribute& a = was.attributes[kBurstRandom];
         const ProgramDraw::Attribute& b = is.attributes[kBurstRandom];
@@ -435,15 +468,18 @@ std::optional<float> earlierAge(const Frame& before, const ProgramDraw& was, con
                            vertexData(after, firstOffset(is, b) + b.stride * now),
                            4 * std::size_t{kFloatBytes}) == 0;
     };
+
     for (std::uint32_t gone = 0; gone < was.vertexCount; ++gone) {
         const std::uint32_t left = std::min(was.vertexCount - gone, is.vertexCount);
         std::uint32_t same = 0;
         while (same < left && sameParticle(gone + same, same)) {
             ++same;
         }
+
         if (same < left) {
             continue;
         }
+
         const float age = (*was.constants)[kBurstAge] - secondsBehind(before, was, gone) +
                           secondsBehind(after, is, 0);
         // The next burst from the same place is younger.
@@ -451,6 +487,7 @@ std::optional<float> earlierAge(const Frame& before, const ProgramDraw& was, con
             return age;
         }
     }
+
     return std::nullopt;
 }
 
@@ -496,6 +533,7 @@ std::vector<std::int32_t> camerasIn(const Frame& frame) {
     const std::vector<ProgramDraw>& draws = frame.programDraws;
     std::vector<std::uint64_t> matrices(draws.size(), 0);
     std::unordered_map<std::uint64_t, std::uint32_t> uses;
+
     for (std::size_t i = 0; i < draws.size(); ++i) {
         if (!draws[i].still && !draws[i].trail && !hasBones(draws[i]) &&
             positionsOf(draws[i]) != nullptr) {
@@ -503,6 +541,7 @@ std::vector<std::int32_t> camerasIn(const Frame& frame) {
             ++uses[matrices[i]];
         }
     }
+
     std::vector<std::int32_t> cameras(draws.size(), -1);
     std::int32_t last = -1;
     std::int32_t first = -1;
@@ -511,8 +550,10 @@ std::vector<std::int32_t> camerasIn(const Frame& frame) {
             last = static_cast<std::int32_t>(i);
             first = first < 0 ? last : first;
         }
+
         cameras[i] = last;
     }
+
     std::ranges::replace(cameras, -1, first);
     return cameras;
 }
@@ -533,24 +574,29 @@ std::optional<View> viewOf(const ProgramDraw& draw) {
     constexpr float kRightAngle = 0.01f;
     constexpr std::size_t kRows[] = {kMatrixRows[0], kMatrixRows[1], kMatrixRows[3]};
     View view;
+
     for (std::size_t i = 0; i < view.ways.size(); ++i) {
         const std::array<float, 4>& row = draw.attributes[kRows[i]].value;
         Position& way = view.ways[i];
         way = {row[0], row[1], row[2]};
+
         const float length = std::hypot(way[0], way[1], way[2]);
         if (!(length > 0)) {
             return std::nullopt;
         }
+
         for (std::size_t axis = 0; axis < way.size(); ++axis) {
             way[axis] /= length;
             view.place[axis] -= way[axis] * row[3] / length;
         }
+
         for (std::size_t other = 0; other < i; ++other) {
             if (std::abs(product(way, view.ways[other])) > kRightAngle) {
                 return std::nullopt;
             }
         }
     }
+
     return view;
 }
 
@@ -604,16 +650,19 @@ std::optional<std::array<float, 2>> placeOnScreen(const Frame& frame, const Prog
     if (positions == nullptr) {
         return std::nullopt;
     }
+
     const Position position = positionAt(frame, draw, *positions, 0);
     auto timesRow = [&](std::size_t row) {
         const std::array<float, 4>& numbers = draw.attributes[row].value;
         return position[0] * numbers[0] + position[1] * numbers[1] + position[2] * numbers[2] +
                numbers[3];
     };
+
     const float inFront = timesRow(kMatrixRows[3]);
     if (!(inFront > 0)) {
         return std::nullopt;
     }
+
     return std::array{timesRow(kMatrixRows[0]) / inFront, timesRow(kMatrixRows[1]) / inFront};
 }
 
@@ -667,11 +716,13 @@ void FrameBlender::start(const Frame& before, const Frame& after, std::vector<St
             shadows[batch.programDraw] = isShadow(batch, after.programDraws[batch.programDraw]);
         }
     }
+
     for (std::size_t i = 0; i < pairs_.size(); ++i) {
         ProgramDraw& is = picture_.programDraws[i];
         if (pairs_[i] >= 0) {
             const ProgramDraw& was = earlier[static_cast<std::size_t>(pairs_[i])];
             ++statistics_.found;
+
             if (is.trail) {
                 moveTrail(before, was, is);
             } else if (hasBones(is)) {
@@ -679,6 +730,7 @@ void FrameBlender::start(const Frame& before, const Frame& after, std::vector<St
             } else {
                 moveVertices(before, was, is);
             }
+
             moveValues(was, is);
             if (isBurst(is)) {
                 moveBurst(was, is, earlierAges_[i]);
@@ -692,9 +744,11 @@ void FrameBlender::start(const Frame& before, const Frame& after, std::vector<St
             const auto camera = static_cast<std::size_t>(cameras[i]);
             const ProgramDraw& now = after.programDraws[camera];
             const ProgramDraw& then = earlier[static_cast<std::size_t>(pairs_[camera])];
+
             if (!shadows[i] && steps_[i].hasMoved) {
                 moveWhole(is, steps_[i].move);
             }
+
             for (std::size_t input : kCameraInputs) {
                 // Some programs get something else there.
                 if (is.attributes[input].value == now.attributes[input].value) {
@@ -733,17 +787,21 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
     // and mist are told apart by their places.
     std::unordered_multimap<std::uint64_t, std::size_t> byObject;
     byObject.reserve(earlier.size());
+
     for (std::size_t i = earlier.size(); i-- > 0;) {
         byObject.emplace(earlier[i].object, i);
     }
+
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> byLikeness;
     for (std::size_t i = 0; i < pairs_.size(); ++i) {
         const ProgramDraw& is = after.programDraws[i];
+
         // The people in the crowd all have the same vertices: they are told
         // apart by their places, below.
         if (is.still || is.trail || placements_[i] || isBurst(is)) {
             continue;
         }
+
         const auto [first, last] = byObject.equal_range(is.object);
         std::size_t best = earlier.size();
         float nearest = std::numeric_limits<float>::infinity();
@@ -753,6 +811,7 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
                 (is.mist && !isSameMist(earlier[j], is))) {
                 continue;
             }
+
             const float move = is.points ? snowMove(earlier[j], is) : 0;
             const bool sameButEarlier = best < earlier.size() && move == nearest && j < best;
             if (move < nearest || sameButEarlier) {
@@ -760,6 +819,7 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
                 nearest = move;
             }
         }
+
         if (best < earlier.size()) {
             pairs_[i] = static_cast<std::int32_t>(best);
             taken_[best] = true;
@@ -777,16 +837,19 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
             byLikeness[likenessOf(batch, earlier[batch.programDraw])].push_back(batch.programDraw);
         }
     }
+
     struct Candidate {
         float distance;
         std::size_t was;
         std::size_t is;
     };
+
     std::vector<Candidate> candidates;
     for (const Batch& batch : after.batches) {
         if (batch.kind != Batch::Kind::kProgram || pairs_[batch.programDraw] >= 0) {
             continue;
         }
+
         const std::size_t i = batch.programDraw;
         const ProgramDraw& is = after.programDraws[i];
         const auto alike = byLikeness.find(likenessOf(batch, is));
@@ -794,11 +857,13 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
             alike == byLikeness.end()) {
             continue;
         }
+
         for (std::size_t j : alike->second) {
             float distance = std::numeric_limits<float>::infinity();
             if (hasBones(is) != hasBones(earlier[j])) {
                 continue;
             }
+
             if (!hasBones(is)) {
                 const Step& step = earlierSteps_[j];
                 distance = unlikeness(before, earlier[j], after, is, step.known ? &step : nullptr,
@@ -806,11 +871,13 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
             } else if (placements_[i] && earlierPlacements_[j]) {
                 distance = distanceBetween(*earlierPlacements_[j], *placements_[i]);
             }
+
             if (distance < std::numeric_limits<float>::infinity()) {
                 candidates.push_back({distance, j, i});
             }
         }
     }
+
     std::ranges::stable_sort(candidates, {}, &Candidate::distance);
     for (const Candidate& candidate : candidates) {
         if (!taken_[candidate.was] && pairs_[candidate.is] < 0) {
@@ -818,6 +885,7 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
             taken_[candidate.was] = true;
         }
     }
+
     pairNewPictures(before, after);
 }
 
@@ -826,17 +894,20 @@ void FrameBlender::pairDraws(const Frame& before, const Frame& after) {
 // is made of many draws.
 void FrameBlender::expectMoves(const Frame& before) {
     expectedMoves_.assign(before.programDraws.size(), Position{});
+
     for (std::size_t j = 0; j < expectedMoves_.size(); ++j) {
         if (earlierSteps_[j].known) {
             expectedMoves_[j] = earlierSteps_[j].move;
             continue;
         }
+
         const ProgramDraw& draw = before.programDraws[j];
         const auto middle =
             draw.still || draw.trail || hasBones(draw) ? std::nullopt : middleOf(before, draw);
         if (!middle) {
             continue;
         }
+
         float nearest = kAsLargeAsARider;
         for (const Step& step : earlierSteps_) {
             if (step.known && step.hasMoved && distanceBetween(step.middle, *middle) < nearest) {
@@ -856,15 +927,18 @@ void FrameBlender::findSteps(const Frame& before, const Frame& after) {
             shadows[batch.programDraw] = isShadow(batch, after.programDraws[batch.programDraw]);
         }
     }
+
     for (std::size_t i = 0; i < steps_.size(); ++i) {
         const ProgramDraw& is = after.programDraws[i];
         if (is.still || is.trail || shadows[i] || hasBones(is)) {
             continue;
         }
+
         if (pairs_[i] < 0) {
             steps_[i] = stepOfNewShape(before, after, is);
             continue;
         }
+
         const auto j = static_cast<std::size_t>(pairs_[i]);
         const ProgramDraw& was = before.programDraws[j];
         if (samePlaces(before, was, after, is)) {
@@ -874,6 +948,7 @@ void FrameBlender::findSteps(const Frame& before, const Frame& after) {
             steps_[i].known = true;
             continue;
         }
+
         const auto then = middleOf(before, was);
         const auto now = middleOf(after, is);
         if (then && now) {
@@ -888,10 +963,12 @@ void FrameBlender::findSteps(const Frame& before, const Frame& after) {
 FrameBlender::Step FrameBlender::stepOfNewShape(const Frame& before, const Frame& after,
                                                 const ProgramDraw& is) const {
     Step found;
+
     const auto middle = middleOf(after, is);
     if (!middle) {
         return found;
     }
+
     float nearest = kFurthestFromExpected;
     for (std::size_t j = 0; j < earlierSteps_.size(); ++j) {
         const Step& step = earlierSteps_[j];
@@ -899,12 +976,14 @@ FrameBlender::Step FrameBlender::stepOfNewShape(const Frame& before, const Frame
             before.programDraws[j].instructions != is.instructions) {
             continue;
         }
+
         const float distance = distanceBetween(step.middle + step.move, *middle);
         if (distance < nearest) {
             nearest = distance;
             found = {true, true, step.move, *middle};
         }
     }
+
     return found;
 }
 
@@ -918,10 +997,12 @@ void FrameBlender::pairNewPictures(const Frame& before, const Frame& after) {
         if (hasBones(was) != hasBones(is) || !samePlaces(before, was, after, is)) {
             return false;
         }
+
         return !hasBones(is) ||
                (earlierPlacements_[j] && placements_[i] &&
                 distanceBetween(*earlierPlacements_[j], *placements_[i]) < kInItsPlace);
     };
+
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> byShape;
     for (const Batch& batch : before.batches) {
         const std::size_t j = batch.programDraw;
@@ -931,6 +1012,7 @@ void FrameBlender::pairNewPictures(const Frame& before, const Frame& after) {
             byShape[shapeOf(batch, before.programDraws[j])].push_back(j);
         }
     }
+
     for (const Batch& batch : after.batches) {
         const std::size_t i = batch.programDraw;
         if (batch.kind != Batch::Kind::kProgram || pairs_[i] >= 0 || after.programDraws[i].still ||
@@ -938,10 +1020,12 @@ void FrameBlender::pairNewPictures(const Frame& before, const Frame& after) {
             after.programDraws[i].mist) {
             continue;
         }
+
         const auto alike = byShape.find(shapeOf(batch, after.programDraws[i]));
         if (alike == byShape.end()) {
             continue;
         }
+
         const auto same = std::ranges::find_if(
             alike->second, [&](std::size_t j) { return !taken_[j] && stayed(j, i); });
         if (same != alike->second.end()) {
@@ -961,27 +1045,32 @@ void FrameBlender::pairTrails(const Frame& before, const Frame& after) {
         hash.add(batch.settings.textures[0].get());
         return hash.value();
     };
+
     for (const Batch& batch : before.batches) {
         if (batch.kind == Batch::Kind::kProgram && before.programDraws[batch.programDraw].trail) {
             byLook[lookOf(batch, before.programDraws[batch.programDraw])].push_back(
                 batch.programDraw);
         }
     }
+
     struct Candidate {
         float distance;
         std::size_t was;
         std::size_t is;
     };
+
     std::vector<Candidate> candidates;
     for (const Batch& batch : after.batches) {
         const std::size_t i = batch.programDraw;
         if (batch.kind != Batch::Kind::kProgram || !after.programDraws[i].trail) {
             continue;
         }
+
         const auto alike = byLook.find(lookOf(batch, after.programDraws[i]));
         if (alike == byLook.end()) {
             continue;
         }
+
         for (std::size_t j : alike->second) {
             const float distance =
                 growthBetween(before, before.programDraws[j], after, after.programDraws[i])
@@ -991,6 +1080,7 @@ void FrameBlender::pairTrails(const Frame& before, const Frame& after) {
             }
         }
     }
+
     std::ranges::stable_sort(candidates, {}, &Candidate::distance);
     for (const Candidate& candidate : candidates) {
         if (!taken_[candidate.was] && pairs_[candidate.is] < 0) {
@@ -1005,21 +1095,25 @@ void FrameBlender::pairTrails(const Frame& before, const Frame& after) {
 void FrameBlender::pairBursts(const Frame& before, const Frame& after) {
     const std::vector<ProgramDraw>& earlier = before.programDraws;
     std::vector<std::size_t> bursts;
+
     for (std::size_t j = 0; j < earlier.size(); ++j) {
         if (isBurst(earlier[j])) {
             bursts.push_back(j);
         }
     }
+
     earlierAges_.assign(pairs_.size(), 0);
     for (std::size_t i = 0; i < pairs_.size(); ++i) {
         const ProgramDraw& is = after.programDraws[i];
         if (!isBurst(is)) {
             continue;
         }
+
         for (std::size_t j : bursts) {
             if (taken_[j]) {
                 continue;
             }
+
             if (const std::optional<float> age = earlierAge(before, earlier[j], after, is)) {
                 pairs_[i] = static_cast<std::int32_t>(j);
                 taken_[j] = true;
@@ -1056,6 +1150,7 @@ bool FrameBlender::viewJumped(const Frame& before, const Frame& after) const {
 std::optional<bool> FrameBlender::cameraJumped(const Frame& before, const Frame& after) const {
     std::vector<View> earlierViews;
     std::unordered_set<std::uint64_t> seen;
+
     for (std::size_t i = 0; i < earlierCameras_.size(); ++i) {
         const ProgramDraw& draw = before.programDraws[i];
         if (earlierCameras_[i] == static_cast<std::int32_t>(i) &&
@@ -1065,6 +1160,7 @@ std::optional<bool> FrameBlender::cameraJumped(const Frame& before, const Frame&
             }
         }
     }
+
     std::unordered_map<std::uint64_t, int> votes; // By camera: 1 if it jumped, or -1.
     int jumped = 0;
     bool compared = false;
@@ -1072,6 +1168,7 @@ std::optional<bool> FrameBlender::cameraJumped(const Frame& before, const Frame&
         if (afterCameras_[i] != static_cast<std::int32_t>(i)) {
             continue;
         }
+
         const ProgramDraw& draw = after.programDraws[i];
         const auto [vote, isNew] = votes.try_emplace(matrixOf(draw), 0);
         if (isNew) {
@@ -1082,8 +1179,10 @@ std::optional<bool> FrameBlender::cameraJumped(const Frame& before, const Frame&
                 compared = !earlierViews.empty();
             }
         }
+
         jumped += vote->second;
     }
+
     return compared ? std::optional(jumped > 0) : std::nullopt;
 }
 
@@ -1092,6 +1191,7 @@ std::optional<bool> FrameBlender::cameraJumped(const Frame& before, const Frame&
 bool FrameBlender::sceneryJumped(const Frame& before, const Frame& after) const {
     constexpr float kFurthestOnScreen = 0.5f; // A quarter of the screen.
     constexpr std::size_t kEnough = 100;
+
     std::size_t near = 0;
     std::size_t far = 0;
     for (std::size_t i = 0; i < pairs_.size() && near + far < kEnough; ++i) {
@@ -1099,6 +1199,7 @@ bool FrameBlender::sceneryJumped(const Frame& before, const Frame& after) const 
         if (pairs_[i] < 0 || is.trail || hasBones(is)) {
             continue;
         }
+
         const auto then =
             placeOnScreen(before, before.programDraws[static_cast<std::size_t>(pairs_[i])]);
         const auto now = placeOnScreen(after, is);
@@ -1109,6 +1210,7 @@ bool FrameBlender::sceneryJumped(const Frame& before, const Frame& after) const 
             ++far;
         }
     }
+
     return far > near;
 }
 
@@ -1132,17 +1234,20 @@ void FrameBlender::moveVertices(const Frame& before, const ProgramDraw& was,
     if (then == nullptr || now == nullptr || sameVertices(before, was, picture_, is)) {
         return;
     }
+
     constexpr std::uint32_t kSize = std::tuple_size_v<Position>;
     const auto first = static_cast<std::uint32_t>(from_.size());
     std::byte* target = picture_.programDrawData.vertexData.data() + firstOffset(is, *now);
     const std::byte* source = vertexData(before, firstOffset(was, *then));
     from_.resize(from_.size() + std::size_t{kSize} * is.vertexCount);
     to_.resize(from_.size());
+
     for (std::uint32_t vertex = 0; vertex < is.vertexCount; ++vertex) {
         const std::uint32_t at = first + kSize * vertex;
         std::memcpy(&from_[at], source + std::size_t{then->stride} * vertex, sizeof(Position));
         std::memcpy(&to_[at], target + std::size_t{now->stride} * vertex, sizeof(Position));
     }
+
     vertexMoveSources_.push_back(moves_.size());
     moves_.push_back({target, now->stride, is.vertexCount, kSize, first});
 }
@@ -1159,16 +1264,19 @@ void FrameBlender::moveTrail(const Frame& before, const ProgramDraw& was, const 
                       is.vertexCount, 3, static_cast<std::uint32_t>(from_.size())});
     for (std::uint32_t vertex = 0; vertex < is.vertexCount; ++vertex) {
         const Position to = positionAt(picture_, is, now, vertex);
+
         std::uint32_t earlier = vertexBefore(vertex, newVertices);
         if (streak && vertex >= was.vertexCount) {
             // The streak got longer: its new end comes out of the old one.
             earlier = was.vertexCount - 2 + vertex % 2;
         }
+
         Position from = to;
         if (earlier < was.vertexCount) {
             const Position there = positionAt(before, was, then, earlier);
             from = distanceBetween(there, to) <= kFurthestMove ? there : to;
         }
+
         from_.insert(from_.end(), from.begin(), from.end());
         to_.insert(to_.end(), to.begin(), to.end());
     }
@@ -1182,12 +1290,14 @@ void FrameBlender::moveBones(const Frame& before, const ProgramDraw& was, const 
             then.stride != 0 || then.type != now.type || then.components != now.components) {
             continue;
         }
+
         std::array<float, 4> from;
         std::array<float, 4> to;
         const std::size_t bytes = now.components * kFloatBytes;
         std::byte* target = picture_.programDrawData.vertexData.data() + now.offset;
         std::memcpy(from.data(), vertexData(before, then.offset), bytes);
         std::memcpy(to.data(), target, bytes);
+
         if (std::memcmp(from.data(), to.data(), bytes) != 0) {
             moves_.push_back(
                 {target, 0, 1, now.components, static_cast<std::uint32_t>(from_.size())});
@@ -1204,11 +1314,13 @@ void FrameBlender::standStill(const ProgramDraw& is, const Placement& placement,
     const auto toDistance = boneRow(picture_, is, kMatrixRows[3]);
     for (std::size_t row = 0; row < is.attributes.size(); ++row) {
         const auto now = boneRow(picture_, is, row);
+
         // The game gives some programs the last row a second time.
         const bool last = now && now == toDistance;
         if (!now || (!last && std::ranges::find(kMatrixRows, row) == std::end(kMatrixRows))) {
             continue;
         }
+
         const std::array<float, 4>& view =
             earlierCamera.attributes[last ? kMatrixRows[3] : row].value;
         std::array<float, 4> from = {0, 0, 0, view[3]};
@@ -1217,6 +1329,7 @@ void FrameBlender::standStill(const ProgramDraw& is, const Placement& placement,
                 from[column] += view[axis] * placement[axis][column];
             }
         }
+
         moves_.push_back({picture_.programDrawData.vertexData.data() + is.attributes[row].offset, 0,
                           1, 4, static_cast<std::uint32_t>(from_.size())});
         from_.insert(from_.end(), from.begin(), from.end());
@@ -1251,17 +1364,20 @@ void FrameBlender::rememberVertexMoves() {
     for (std::size_t source : vertexMoveSources_) {
         vertices += moves_[source].groups;
     }
+
     vertexMoves_.assign(std::bit_ceil(2 * vertices + 1), {});
     for (std::size_t source : vertexMoveSources_) {
         const Move& move = moves_[source];
         for (std::uint32_t vertex = 0; vertex < move.groups; ++vertex) {
             const float* from = &from_[move.first + move.groupSize * vertex];
             const float* to = &to_[move.first + move.groupSize * vertex];
+
             const std::uint64_t place = placeOf(to);
             std::size_t slot = slotFor(place, vertexMoves_.size());
             while (vertexMoves_[slot].place != 0 && vertexMoves_[slot].place != place) {
                 slot = (slot + 1) & (vertexMoves_.size() - 1);
             }
+
             vertexMoves_[slot] = {place, {to[0] - from[0], to[1] - from[1], to[2] - from[2]}};
         }
     }
@@ -1279,19 +1395,23 @@ void FrameBlender::moveShadow(const ProgramDraw& is) {
         {target, positions.stride, is.vertexCount, 3, static_cast<std::uint32_t>(from_.size())});
     const std::size_t first = from_.size();
     std::vector<std::uint32_t> notFound;
+
     std::array<float, 3> average = {};
     for (std::uint32_t vertex = 0; vertex < is.vertexCount; ++vertex) {
         Position now;
         std::memcpy(now.data(), target + std::size_t{positions.stride} * vertex, sizeof(now));
+
         const std::uint64_t place = placeOf(now.data());
         std::size_t slot = slotFor(place, vertexMoves_.size());
         while (vertexMoves_[slot].place != 0 && vertexMoves_[slot].place != place) {
             slot = (slot + 1) & (vertexMoves_.size() - 1);
         }
+
         const bool found = vertexMoves_[slot].place == place;
         if (!found) {
             notFound.push_back(vertex);
         }
+
         for (std::size_t axis = 0; axis < now.size(); ++axis) {
             const float move = found ? vertexMoves_[slot].move[axis] : 0;
             average[axis] += move;
@@ -1299,9 +1419,11 @@ void FrameBlender::moveShadow(const ProgramDraw& is) {
             to_.push_back(now[axis]);
         }
     }
+
     if (notFound.empty() || notFound.size() == is.vertexCount) {
         return;
     }
+
     const auto foundCount = static_cast<float>(is.vertexCount - notFound.size());
     for (std::uint32_t vertex : notFound) {
         for (std::size_t axis = 0; axis < average.size(); ++axis) {
@@ -1374,6 +1496,7 @@ void FrameBlender::moveTo(float progress) {
             for (std::uint32_t i = 0; i < move.groupSize; ++i) {
                 numbers[i] = atEnd ? to[i] : from[i] + (to[i] - from[i]) * progress;
             }
+
             std::memcpy(target, numbers.data(), move.groupSize * kFloatBytes);
             from += move.groupSize;
             to += move.groupSize;

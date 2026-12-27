@@ -125,12 +125,14 @@ float viewForTheScreen(float fieldOfView, float aspect) {
     if (!showingEyesView()) {
         return fieldOfView;
     }
+
     constexpr float kWidestAcrossShape = 16.0f / 9.0f;
     const float widestAcross = std::tan(fieldOfView / 2) * kWidestAcrossShape;
     const float across = std::tan(fieldOfView / 2) * aspect;
     if (across <= widestAcross) {
         return fieldOfView;
     }
+
     return 2 * std::atan(widestAcross / aspect);
 }
 
@@ -231,6 +233,7 @@ void replaced_XGetDevices(void) {
 void replaced_XGetDeviceChanges(void) {
     GameCall call;
     auto& memory = GameCall::memory();
+
     std::uint32_t pluggedIn = 0;
     std::uint32_t removed = 0;
     if (call.argument(0) == kGamepadDeviceType) {
@@ -239,6 +242,7 @@ void replaced_XGetDeviceChanges(void) {
         removed = reportedGamepads & ~now & kAllPorts;
         reportedGamepads = now;
     }
+
     memory.write32(call.argument(1), pluggedIn);
     memory.write32(call.argument(2), removed);
     call.finish(3, (pluggedIn | removed) != 0 ? 1 : 0);
@@ -270,19 +274,23 @@ void replaced_XInputGetCapabilities(void) {
     GameCall call;
     auto& memory = GameCall::memory();
     const std::uint32_t capabilities = call.argument(1);
+
     std::uint32_t port = 0;
     if (!findPort(call.argument(0), port)) {
         call.finish(2, kDeviceNotConnected);
         return;
     }
+
     // XINPUT_CAPABILITIES: sub-type (1 byte), reserved (2), the controls the
     // controller has (an XINPUT_GAMEPAD, 18 bytes) and the motors (2 x 2).
     constexpr std::uint32_t kSize = 25;
     constexpr std::uint32_t kGamepadSubType = 1;
     constexpr std::uint32_t kMotors = 21;
+
     for (std::uint32_t offset = 0; offset < kSize; ++offset) {
         memory.write8(capabilities + offset, 0);
     }
+
     memory.write8(capabilities, kGamepadSubType);
     memory.write16(capabilities + kMotors, 0xFFFF);
     memory.write16(capabilities + kMotors + 2, 0xFFFF);
@@ -295,11 +303,14 @@ void replaced_XInputGetState(void) {
     auto& memory = GameCall::memory();
     std::uint32_t port = 0;
     const std::uint32_t state = call.argument(1);
+
     if (!findPort(call.argument(0), port) || !game_input::readPad(port).pluggedIn) {
         call.finish(2, kDeviceNotConnected);
         return;
     }
+
     const game_input::Pad pad = game_input::readPad(port);
+
     // XINPUT_STATE: a packet number that changes with the state, then an
     // XINPUT_GAMEPAD: buttons, 8 pressure-sensitive buttons, and the sticks.
     memory.write32(state, game_input::changeCount(port));
@@ -307,6 +318,7 @@ void replaced_XInputGetState(void) {
     for (std::uint32_t button = 0; button < pad.analogButtons.size(); ++button) {
         memory.write8(state + 6 + button, pad.analogButtons[button]);
     }
+
     memory.write16(state + 14, static_cast<std::uint16_t>(pad.leftStickX));
     memory.write16(state + 16, static_cast<std::uint16_t>(pad.leftStickY));
     memory.write16(state + 18, static_cast<std::uint16_t>(pad.rightStickX));
@@ -322,10 +334,12 @@ void replaced_XInputSetState(void) {
     auto& memory = GameCall::memory();
     std::uint32_t port = 0;
     const std::uint32_t feedback = call.argument(1);
+
     if (!findPort(call.argument(0), port)) {
         call.finish(2, kDeviceNotConnected);
         return;
     }
+
     constexpr std::uint32_t kMotors = 66;
     game_input::setRumble(port, memory.read16(feedback + kMotors),
                           memory.read16(feedback + kMotors + 2));
@@ -346,16 +360,19 @@ void replaced_SetDisplayMode(void) {
     DisplaySettings settings;
     settings.mode = call.argument(0);
     cinematicBars = settings.mode == 1;
+
     if (settings.mode <= 2) {
         if (settings.mode == 1 && game_window::cinematicBarsShown()) {
             settings.barHeight = 0.125f;
             settings.height = 0.75f;
         }
+
         settings.pixelWidth = settings.mode == 2 ? 0.75f : pixelWidthOnThisScreen();
         storeDisplaySettings(renderer, settings);
     } else {
         GameCall::memory().write32(renderer + kDisplaySettings, settings.mode);
     }
+
     call.finish(1);
 }
 
@@ -373,10 +390,12 @@ void replaced_SetDisplaySettings(void) {
     settings.mode = memory.read32(asked);
     settings.pixelWidth = pixelWidthOnThisScreen();
     cinematicBars = std::bit_cast<float>(memory.read32(asked + 4)) > 0;
+
     if (game_window::cinematicBarsShown()) {
         settings.barHeight = std::bit_cast<float>(memory.read32(asked + 4));
         settings.height = std::bit_cast<float>(memory.read32(asked + 8));
     }
+
     storeDisplaySettings(call.ecx(), settings);
     call.finish(1);
 }
@@ -405,6 +424,7 @@ void replaced_EyesView(void) {
         memory.write8(camera + kChanged, 1);
         memory.write8(camera + kChanged + 1, 1);
     };
+
     if (memory.read8(camera + kLeftAlone) == 0 && memory.read8(kAllLeftAlone) == 0) {
         const std::uint32_t mode = memory.read32(camera + kMode);
         if (eyes && mode != kEyesMode) {
@@ -415,11 +435,13 @@ void replaced_EyesView(void) {
         } else if (!eyes && mode == kEyesMode) {
             const std::uint32_t before = memory.read32(camera + kModeBefore);
             memory.write32(camera + kMode, before);
+
             if (before != mode) {
                 markChanged();
             }
         }
     }
+
     eyesViewShowing = memory.read32(camera + kMode) == kEyesMode;
     eyesViewSeenAt = std::chrono::steady_clock::now();
     call.finish(1);
@@ -457,11 +479,13 @@ void replaced_PerspectiveFov(void) {
     auto floatArgument = [&](std::uint32_t index) {
         return std::bit_cast<float>(call.argument(index));
     };
+
     const float gameFieldOfView = floatArgument(1);
     const float aspect = floatArgument(2);
     const float nearDistance = floatArgument(3);
     const float gameFarDistance = floatArgument(4);
     const float farDistance = gameFarDistance * game_window::drawDistance();
+
     // Wider or narrower than the game's own view, short of a half turn.
     constexpr float kWidestView = 3.0f; // About 172 degrees.
     const float wholeView = std::min(

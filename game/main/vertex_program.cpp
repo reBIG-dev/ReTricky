@@ -129,11 +129,13 @@ struct Machine {
         default:
             break;
         }
+
         Vector result;
         for (int component = 0; component < 4; ++component) {
             const float read = value[source.swizzle[static_cast<std::size_t>(component)]];
             result[component] = source.negate ? -read : read;
         }
+
         return result;
     }
 };
@@ -169,21 +171,25 @@ Vector runMac(int operation, const Vector& a, const Vector& b, const Vector& c, 
         for (int i = 0; i < 4; ++i) {
             result[i] = std::min(a[i], b[i]);
         }
+
         return result;
     case kMacMaximum:
         for (int i = 0; i < 4; ++i) {
             result[i] = std::max(a[i], b[i]);
         }
+
         return result;
     case kMacSetLessThan:
         for (int i = 0; i < 4; ++i) {
             result[i] = a[i] < b[i] ? 1.0f : 0.0f;
         }
+
         return result;
     case kMacSetGreaterOrEqual:
         for (int i = 0; i < 4; ++i) {
             result[i] = a[i] >= b[i] ? 1.0f : 0.0f;
         }
+
         return result;
     case kMacLoadAddress:
         address = static_cast<int>(std::floor(a.x));
@@ -221,6 +227,7 @@ Vector runIlu(int operation, const Vector& c) {
             const float minusInfinity = -std::numeric_limits<float>::infinity();
             return {minusInfinity, 1.0f, minusInfinity, 1.0f};
         }
+
         const float exponent = std::floor(std::log2(size));
         return {exponent, size / std::exp2(exponent), std::log2(size), 1.0f};
     }
@@ -312,6 +319,7 @@ struct GroupMachine {
                 std::fill_n(out.begin(), count, 0.0f);
                 break;
             }
+
             if (source.negate) {
                 for (std::size_t lane = 0; lane < count; ++lane) {
                     out[lane] = -out[lane];
@@ -336,6 +344,7 @@ void runMacGroup(int operation, const GroupVector& a, const GroupVector& b, cons
             }
         }
     };
+
     // One number per vertex, written to all four components.
     auto everyComponent = [&](auto sum) {
         for (std::size_t lane = 0; lane < count; ++lane) {
@@ -345,6 +354,7 @@ void runMacGroup(int operation, const GroupVector& a, const GroupVector& b, cons
             }
         }
     };
+
     const Lanes& ax = a.components[0];
     const Lanes& ay = a.components[1];
     const Lanes& az = a.components[2];
@@ -404,6 +414,7 @@ void runMacGroup(int operation, const GroupVector& a, const GroupVector& b, cons
         for (std::size_t i = 0; i < count; ++i) {
             address[i] = static_cast<int>(std::floor(ax[i]));
         }
+
         result = {};
         break;
     default:
@@ -544,6 +555,7 @@ void Program::runGroup(std::size_t count, const GroupInputs& inputs, const Const
                                  instruction.temporaryMask, count);
             }
         }
+
         if (instruction.iluOperation == kIluNone) {
             machine.iluResult = {};
         } else {

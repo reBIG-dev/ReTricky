@@ -63,15 +63,18 @@ std::optional<CompressedTexture> readTextureFile(const std::filesystem::path& pa
     if (!file.read(bytes.data(), bytes.size())) {
         return std::nullopt;
     }
+
     Header header{};
     for (std::size_t i = 0; i < bytes.size(); ++i) {
         header[i / 4] |= std::uint32_t{static_cast<std::uint8_t>(bytes[i])} << (8 * (i % 4));
     }
+
     if (header[kMagic] != kDdsMagic || header[kPixelFormatName] != kLongerHeader ||
         (header[kFormat] != kBc7 && header[kFormat] != kBc7Srgb) ||
         header[kDimension] != kTwoDimensions) {
         return std::nullopt;
     }
+
     CompressedTexture texture;
     texture.width = header[kWidth];
     texture.height = header[kHeight];
@@ -82,11 +85,13 @@ std::optional<CompressedTexture> readTextureFile(const std::filesystem::path& pa
             static_cast<std::uint32_t>(std::bit_width(std::max(texture.width, texture.height)))) {
         return std::nullopt;
     }
+
     texture.blocks.resize(sizeOfLevels(texture.width, texture.height, texture.levels));
     if (!file.read(reinterpret_cast<char*>(texture.blocks.data()),
                    static_cast<std::streamsize>(texture.blocks.size()))) {
         return std::nullopt;
     }
+
     return texture;
 }
 

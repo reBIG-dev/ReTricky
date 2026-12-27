@@ -20,12 +20,14 @@ if not exist "game-data\default.xbe" (
     exit /b 1
 )
 
+
 rem Load the Visual Studio build tools (cmake, the compiler) into this window.
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" (
     echo Could not find Visual Studio Build Tools. Install them first.
     exit /b 1
 )
+
 for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -property installationPath`) do set "VSPATH=%%i"
 call "%VSPATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 >nul
 if errorlevel 1 goto failed
@@ -52,12 +54,14 @@ if not exist dist mkdir dist
 if not exist game-data\default.xbe goto dist_without_game_data
 echo.
 echo Updating the dist folder (the first time copies all of game-data, about 3 GB)...
+
 rem robocopy reports success with numbers below 8.
 robocopy game-data dist\game-data /E /XO /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying game-data into dist failed.
     goto failed
 )
+
 :dist_without_game_data
 rem A program that is open cannot be replaced, so a failed copy stops here
 rem instead of leaving the old one in dist.
@@ -66,24 +70,30 @@ if errorlevel 1 (
     echo Could not copy retricky.exe into dist. Is the game still open? Close it and build again.
     goto failed
 )
+
 if exist build\windows-msvc-release\game\retricky.pdb copy /y build\windows-msvc-release\game\retricky.pdb dist\ >nul
+
 rem The launcher, its screens, and the licences of the libraries it is built with.
 copy /y build\windows-msvc-release\launcher\retricky-launcher.exe dist\ >nul
 if errorlevel 1 (
     echo Could not copy retricky-launcher.exe into dist. Is the launcher still open? Close it and build again.
     goto failed
 )
+
 if exist build\windows-msvc-release\launcher\retricky-launcher.pdb copy /y build\windows-msvc-release\launcher\retricky-launcher.pdb dist\ >nul
 robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL /NJH /NJS /NP >nul
+
 rem The pictures of controllers and their buttons. Some can come from your own
 rem game discs, so do not share the dist folder (see assets\icons\README.md).
 robocopy assets\icons dist\icons /E /NFL /NDL /NJH /NJS /NP >nul
+
 rem ReTricky's own versions of the game's letters (assets\letters\README.md).
 robocopy assets\letters dist\pictures\letters *.png /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying the letters into dist failed.
     goto failed
 )
+
 if not exist dist\licences mkdir dist\licences
 copy /y build\windows-msvc-release\_deps\rmlui-src\LICENSE.txt dist\licences\RmlUi.txt >nul
 copy /y build\windows-msvc-release\_deps\freetype-src\docs\FTL.TXT dist\licences\FreeType.txt >nul
@@ -95,14 +105,17 @@ git log -15 --format=%%s > dist\release-notes.txt 2>nul
 >> dist\start-retricky.bat echo cd /d "%%~dp0"
 >> dist\start-retricky.bat echo retricky.exe --game-data game-data
 >> dist\start-retricky.bat echo if errorlevel 1 pause
+
 > dist\start-retricky-unlocked.bat echo @echo off
 >> dist\start-retricky-unlocked.bat echo cd /d "%%~dp0"
 >> dist\start-retricky-unlocked.bat echo retricky.exe --game-data game-data --unlock-everything
 >> dist\start-retricky-unlocked.bat echo if errorlevel 1 pause
+
 > dist\start-retricky-16x9.bat echo @echo off
 >> dist\start-retricky-16x9.bat echo cd /d "%%~dp0"
 >> dist\start-retricky-16x9.bat echo retricky.exe --game-data game-data --unlock-everything --aspect 16:9
 >> dist\start-retricky-16x9.bat echo if errorlevel 1 pause
+
 > dist\benchmark.bat echo @echo off
 >> dist\benchmark.bat echo cd /d "%%~dp0"
 >> dist\benchmark.bat echo echo The benchmark plays the game by itself for about five minutes, then opens
@@ -111,12 +124,14 @@ git log -15 --format=%%s > dist\release-notes.txt 2>nul
 >> dist\benchmark.bat echo retricky.exe --game-data game-data --benchmark
 >> dist\benchmark.bat echo if errorlevel 1 pause
 >> dist\benchmark.bat echo if exist benchmark-report.txt start "" benchmark-report.txt
+
 > dist\save-original-pictures.bat echo @echo off
 >> dist\save-original-pictures.bat echo cd /d "%%~dp0"
 >> dist\save-original-pictures.bat echo echo Saving the pictures and letters of the game's menus and race HUD...
 >> dist\save-original-pictures.bat echo retricky.exe --game-data game-data --save-pictures
 >> dist\save-original-pictures.bat echo if errorlevel 1 pause
 >> dist\save-original-pictures.bat echo if exist user-data\pictures start "" user-data\pictures
+
 > dist\README.txt echo ReTricky
 >> dist\README.txt echo.
 >> dist\README.txt echo To play on another PC of yours, copy this whole folder there.
@@ -146,6 +161,7 @@ if /i "%~1"=="run" (
     echo Starting the game...
     build\windows-msvc-release\game\retricky.exe --game-data game-data
 )
+
 call :keep_window_open %1
 exit /b 0
 

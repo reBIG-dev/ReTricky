@@ -301,21 +301,26 @@ std::uint32_t createFile(std::uint32_t handleOut, std::uint32_t desiredAccess,
         if (disposition == kFileCreate) {
             return finishIo(ioStatusBlock, status::kObjectNameCollision, 0);
         }
+
         if ((options & kDirectoryFile) != 0 && !file->isDirectory) {
             return finishIo(ioStatusBlock, status::kNotADirectory, 0);
         }
+
         if ((options & kNonDirectoryFile) != 0 && file->isDirectory) {
             return finishIo(ioStatusBlock, status::kFileIsADirectory, 0);
         }
+
         const bool overwrite = disposition == kFileSupersede || disposition == kFileOverwrite ||
                                disposition == kFileOverwriteIf;
         if (overwrite) {
             if (file->isDirectory) {
                 return finishIo(ioStatusBlock, status::kInvalidParameter, 0);
             }
+
             if (file->readOnly) {
                 return finishIo(ioStatusBlock, status::kAccessDenied, 0);
             }
+
             std::filesystem::resize_file(file->hostPath, 0, error);
             information = disposition == kFileSupersede ? kFileSuperseded : kFileOverwritten;
         }
@@ -326,18 +331,22 @@ std::uint32_t createFile(std::uint32_t handleOut, std::uint32_t desiredAccess,
                 ioStatusBlock,
                 parentExists ? status::kObjectNameNotFound : status::kObjectPathNotFound, 0);
         }
+
         if (!parentExists) {
             return finishIo(ioStatusBlock, status::kObjectPathNotFound, 0);
         }
+
         if (file->readOnly) {
             return finishIo(ioStatusBlock, status::kMediaWriteProtected, 0);
         }
+
         if ((options & kDirectoryFile) != 0) {
             file->isDirectory = true;
             std::filesystem::create_directory(file->hostPath, error);
         } else {
             std::ofstream(file->hostPath, std::ios::binary);
         }
+
         information = kFileCreated;
         core::logInfo("files", "Created " + *guestPath);
     }
@@ -463,9 +472,11 @@ std::uint64_t NtReadFile(KernelCall& call) {
     const std::uint32_t buffer = call.argument(5);
     const std::uint32_t length = call.argument(6);
     requireNoApc(call.argument(2), "NtReadFile");
+
     if (file == nullptr) {
         return status::kInvalidHandle;
     }
+
     if (file->isDirectory && file->isDeviceRoot) {
         // Reading a hard-disk partition's raw sectors. The partition is a host
         // folder, so there are no sectors: they read as zeros (unformatted).
@@ -473,6 +484,7 @@ std::uint64_t NtReadFile(KernelCall& call) {
         signalCompletion(call.argument(1));
         return finishIo(ioStatusBlock, status::kSuccess, length);
     }
+
     if (file->isDirectory) {
         return finishIo(ioStatusBlock, status::kInvalidDeviceRequest, 0);
     }
@@ -504,9 +516,11 @@ std::uint64_t NtWriteFile(KernelCall& call) {
     const std::uint32_t buffer = call.argument(5);
     const std::uint32_t length = call.argument(6);
     requireNoApc(call.argument(2), "NtWriteFile");
+
     if (file == nullptr) {
         return status::kInvalidHandle;
     }
+
     if (file->isDirectory && file->isDeviceRoot && !file->readOnly) {
         // Writing a hard-disk partition's raw sectors: the game formatting its
         // cache partition. The partition is a host folder, which needs no
@@ -515,9 +529,11 @@ std::uint64_t NtWriteFile(KernelCall& call) {
         signalCompletion(call.argument(1));
         return finishIo(ioStatusBlock, status::kSuccess, length);
     }
+
     if (file->isDirectory) {
         return finishIo(ioStatusBlock, status::kInvalidDeviceRequest, 0);
     }
+
     if (file->readOnly) {
         return finishIo(ioStatusBlock, status::kAccessDenied, 0);
     }
@@ -576,6 +592,7 @@ std::uint64_t NtQueryInformationFile(KernelCall& call) {
         break;
     case kFileStandardInformation: // allocation size, end of file, links, delete pending, folder
         needed = 0x18;
+
         if (length >= needed) {
             memory().fill(buffer, needed, 0);
             write64(buffer + 0x00, roundUpToCluster(size));
@@ -587,12 +604,14 @@ std::uint64_t NtQueryInformationFile(KernelCall& call) {
         break;
     case kFilePositionInformation:
         needed = 8;
+
         if (length >= needed) {
             write64(buffer, file->position);
         }
         break;
     case kFileNetworkOpenInformation: // four times, allocation size, end of file, attributes
         needed = 0x38;
+
         if (length >= needed) {
             memory().fill(buffer, needed, 0);
             writeTimes(buffer, time);
@@ -606,9 +625,11 @@ std::uint64_t NtQueryInformationFile(KernelCall& call) {
                                       std::to_string(informationClass) + " is not supported");
         return finishIo(ioStatusBlock, status::kInvalidInfoClass, 0);
     }
+
     if (length < needed) {
         return finishIo(ioStatusBlock, status::kInfoLengthMismatch, 0);
     }
+
     return finishIo(ioStatusBlock, status::kSuccess, needed);
 }
 
@@ -634,6 +655,7 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
         if (file->readOnly || file->isDirectory) {
             return finishIo(ioStatusBlock, status::kAccessDenied, 0);
         }
+
         file->stream.flush();
         std::filesystem::resize_file(file->hostPath, read64(buffer), error);
         break;
@@ -641,6 +663,7 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
         if (file->readOnly) {
             return finishIo(ioStatusBlock, status::kAccessDenied, 0);
         }
+
         file->deleteOnClose = memory().read8(buffer) != 0;
         if (file->deleteOnClose && file->isDirectory &&
             !std::filesystem::is_empty(file->hostPath, error)) {
@@ -653,6 +676,7 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
         if (file->readOnly) {
             return finishIo(ioStatusBlock, status::kAccessDenied, 0);
         }
+
         const bool replace = memory().read8(buffer) != 0;
         const std::uint32_t root = memory().read32(buffer + 4);
         std::string newPath = readCountedString(buffer + 8);
@@ -661,15 +685,19 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
             if (folder == nullptr) {
                 return finishIo(ioStatusBlock, status::kInvalidHandle, 0);
             }
+
             newPath = folder->guestPath + "\\" + newPath;
         }
+
         const std::optional<ResolvedPath> target = context().fileSystem.resolve(newPath);
         if (!target || target->readOnly) {
             return finishIo(ioStatusBlock, status::kObjectPathNotFound, 0);
         }
+
         if (std::filesystem::exists(target->hostPath, error) && !replace) {
             return finishIo(ioStatusBlock, status::kObjectNameCollision, 0);
         }
+
         // Windows cannot rename an open file, so close it around the rename.
         file->stream.close();
         std::filesystem::rename(file->hostPath, target->hostPath, error);
@@ -678,9 +706,11 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
             file->hostPath = target->hostPath;
             file->guestPath = newPath;
         }
+
         if (!file->isDirectory) {
             openStream(*file);
         }
+
         if (error) {
             return finishIo(ioStatusBlock, status::kAccessDenied, 0);
         }
@@ -691,6 +721,7 @@ std::uint64_t NtSetInformationFile(KernelCall& call) {
                                       std::to_string(informationClass) + " is not supported");
         return finishIo(ioStatusBlock, status::kInvalidInfoClass, 0);
     }
+
     return finishIo(ioStatusBlock, status::kSuccess, 0);
 }
 
@@ -733,6 +764,7 @@ std::uint64_t NtQueryVolumeInformationFile(KernelCall& call) {
         break;
     case kFsFullSizeInformation: // total, available to caller, actually available, ...
         needed = 0x20;
+
         if (length >= needed) {
             write64(buffer + 0x00, totalClusters);
             write64(buffer + 0x08, freeClusters);
@@ -743,6 +775,7 @@ std::uint64_t NtQueryVolumeInformationFile(KernelCall& call) {
         break;
     case kFsVolumeInformation: // creation time, serial number, label length, ..., label
         needed = 0x18;
+
         if (length >= needed) {
             memory().fill(buffer, needed, 0);
             memory().write32(buffer + 0x08, 0x52455452); // Any fixed serial number
@@ -751,6 +784,7 @@ std::uint64_t NtQueryVolumeInformationFile(KernelCall& call) {
     case kFsAttributeInformation: { // attributes, longest name, name length, name
         const std::string name = isDisc ? "UDF" : "FATX";
         needed = 0x0C + static_cast<std::uint32_t>(name.size());
+
         if (length >= needed) {
             memory().write32(buffer + 0x00, 0);
             memory().write32(buffer + 0x04, 42); // FATX names are at most 42 characters
@@ -761,6 +795,7 @@ std::uint64_t NtQueryVolumeInformationFile(KernelCall& call) {
     }
     case kFsDeviceInformation: // device type, characteristics
         needed = 8;
+
         if (length >= needed) {
             memory().write32(buffer + 0, isDisc ? 0x02 /* CD-ROM */ : 0x07 /* disk */);
             memory().write32(buffer + 4, isDisc ? 0x01 /* removable */ : 0);
@@ -771,9 +806,11 @@ std::uint64_t NtQueryVolumeInformationFile(KernelCall& call) {
                                       std::to_string(informationClass) + " is not supported");
         return finishIo(ioStatusBlock, status::kInvalidInfoClass, 0);
     }
+
     if (length < needed) {
         return finishIo(ioStatusBlock, status::kInfoLengthMismatch, 0);
     }
+
     return finishIo(ioStatusBlock, status::kSuccess, needed);
 }
 
@@ -790,12 +827,15 @@ std::uint64_t NtQueryDirectoryFile(KernelCall& call) {
     const std::uint32_t pattern = call.argument(8);
     const bool restart = call.argument(9) != 0;
     requireNoApc(call.argument(2), "NtQueryDirectoryFile");
+
     if (folder == nullptr) {
         return status::kInvalidHandle;
     }
+
     if (!folder->isDirectory) {
         return finishIo(ioStatusBlock, status::kInvalidParameter, 0);
     }
+
     if (informationClass != kFileDirectoryInformation) {
         core::logWarning("files", "NtQueryDirectoryFile: information class " +
                                       std::to_string(informationClass) + " is not supported");
@@ -806,15 +846,18 @@ std::uint64_t NtQueryDirectoryFile(KernelCall& call) {
     if (firstCall) {
         startListing(*folder, readCountedString(pattern));
     }
+
     signalCompletion(call.argument(1));
     if (folder->nextListingEntry >= folder->listing.size()) {
         return finishIo(ioStatusBlock, firstCall ? status::kNoSuchFile : status::kNoMoreFiles, 0);
     }
+
     // One entry per call, which is all the game's FindFirstFile/FindNextFile ask for.
     const auto& entry = folder->listing[folder->nextListingEntry];
     if (!writeDirectoryEntry(entry, folder->readOnly, buffer, length)) {
         return finishIo(ioStatusBlock, status::kBufferOverflow, 0);
     }
+
     ++folder->nextListingEntry;
     const std::uint32_t used =
         0x40 + static_cast<std::uint32_t>(entry.path().filename().string().size());
@@ -843,6 +886,7 @@ std::uint64_t NtDeviceIoControlFile(KernelCall& call) {
         if (outputLength < 0x18) {
             return finishIo(ioStatusBlock, status::kBufferTooSmall, 0);
         }
+
         write64(output + 0x00, kPartitions[*partition].size / kHardDiskSectorSize);
         memory().write32(output + 0x08, 12); // Fixed hard disk
         memory().write32(output + 0x0C, 1);
@@ -851,12 +895,14 @@ std::uint64_t NtDeviceIoControlFile(KernelCall& call) {
         signalCompletion(call.argument(1));
         return finishIo(ioStatusBlock, status::kSuccess, 0x18);
     }
+
     if (code == kIoctlDiskGetPartitionInfo && partition) {
         // PARTITION_INFORMATION: start offset, length (both 64-bit), hidden
         // sectors, partition number, type, boot flag, recognised, rewrite.
         if (outputLength < 0x20) {
             return finishIo(ioStatusBlock, status::kBufferTooSmall, 0);
         }
+
         memory().fill(output, 0x20, 0);
         write64(output + 0x00, kPartitions[*partition].offset);
         write64(output + 0x08, kPartitions[*partition].size);
@@ -924,18 +970,22 @@ std::uint64_t NtQuerySymbolicLinkObject(KernelCall& call) {
     // (handle, target string to fill, returned length out)
     const std::uint32_t target = call.argument(1);
     const std::uint32_t lengthOut = call.argument(2);
+
     const auto found = context().openSymbolicLinks.find(objectForHandle(call.argument(0)));
     if (found == context().openSymbolicLinks.end()) {
         return status::kInvalidHandle;
     }
+
     const std::string text = context().fileSystem.symbolicLinkTarget(found->second).value_or("");
     const auto size = static_cast<std::uint16_t>(text.size());
     if (lengthOut != 0) {
         memory().write32(lengthOut, size);
     }
+
     if (memory().read16(target + 2) < size) {
         return status::kBufferTooSmall;
     }
+
     memory().write16(target, size);
     memory().writeBytes(memory().read32(target + 4),
                         std::as_bytes(std::span(text.data(), text.size())));

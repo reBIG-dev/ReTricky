@@ -33,6 +33,7 @@ struct TextureImage {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::vector<std::uint32_t> pixels;
+
     // The texture's mip levels after the full-size one (pixels), each half
     // the size of the one before, if the game's texture has them. The GPU
     // reads them for parts of the scene far away. levels counts them all,
@@ -40,13 +41,16 @@ struct TextureImage {
     std::uint32_t levels = 1;
     std::vector<std::vector<std::uint32_t>> smallerLevels;
     bool redrawn = false; // Not the game's own, but at a higher resolution.
+
     // An HD texture (see hd_textures.h) has this in place of pixels and
     // smallerLevels: BC7 blocks of all its levels, one after another, which
     // the graphics card reads as they are.
     std::vector<std::uint8_t> compressed;
+
     // Set while the pixels are still being decoded on another thread (see
     // texture_decoder.h). Call waitUntilDecoded() before reading them.
     std::shared_future<void> decoded;
+
     // What to show until this picture is decoded and on the graphics card, for
     // those that take long. Without it, the window waits.
     std::shared_ptr<const TextureImage> meanwhile;
@@ -86,6 +90,7 @@ struct TextureSampling {
         kBorder = 4,      // A border colour (drawn as kClamp).
         kClampToEdge = 5, // As kClamp.
     };
+
     // How texture pixels are blended for the screen's pixels.
     enum Filter : std::uint32_t {
         kNoFilter = 0, // For mip levels: only the full-size picture is read.
@@ -95,6 +100,7 @@ struct TextureSampling {
         kQuincunx = 4,
         kGaussian = 5,
     };
+
     std::uint32_t addressU = kWrap;
     std::uint32_t addressV = kWrap;
     std::uint32_t addressW = kWrap;

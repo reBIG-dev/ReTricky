@@ -40,6 +40,7 @@ bool AddressAllocator::claim(std::uint32_t address, std::uint32_t size) {
     if (size == 0 || address < start_ || end > end_) {
         return false;
     }
+
     // The first used range ending after address must start at or after end.
     auto next = used_.lower_bound(address);
     if (next != used_.begin()) {
@@ -48,9 +49,11 @@ bool AddressAllocator::claim(std::uint32_t address, std::uint32_t size) {
             return false;
         }
     }
+
     if (next != used_.end() && next->first < end) {
         return false;
     }
+
     used_[address] = size;
     return true;
 }

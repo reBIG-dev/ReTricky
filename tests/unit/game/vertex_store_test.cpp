@@ -44,9 +44,11 @@ Picture pictureOf(const std::vector<Vertex>& vertices, std::uint64_t object = 77
     draw.indexCount = 3;
     const auto bytes = std::as_bytes(std::span(vertices));
     picture.data.vertexData.insert(picture.data.vertexData.end(), bytes.begin(), bytes.end());
+
     for (std::uint32_t corner = 0; corner < 3; ++corner) {
         picture.data.indices.push_back(kLowestVertex + corner);
     }
+
     const std::uint32_t vertexZero = 64 - kLowestVertex * std::uint32_t{sizeof(Vertex)};
     draw.attributes[0] = {vertexZero, sizeof(Vertex), kFloats, 3, {}};
     draw.attributes[9] = {vertexZero + 12, sizeof(Vertex), kFloats, 2, {}};
@@ -88,11 +90,13 @@ struct Card {
                         draw.indexCount * 4) != 0) {
             return false;
         }
+
         for (const std::size_t input : {std::size_t{0}, std::size_t{9}}) {
             const ProgramDraw::Attribute& wanted = draw.attributes[input];
             const ProgramDraw::Attribute& found = placed.attributes[input];
             for (std::uint32_t i = 0; i < draw.vertexCount; ++i) {
                 const std::uint32_t number = draw.lowestVertex + i;
+
                 const std::uint32_t from = wanted.offset + number * wanted.stride;
                 const std::uint32_t at = found.offset + number * found.stride;
                 if (std::memcmp(&vertices[at], &picture.data.vertexData[from],
@@ -101,6 +105,7 @@ struct Card {
                 }
             }
         }
+
         return true;
     }
 };

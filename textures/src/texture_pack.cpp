@@ -55,15 +55,18 @@ void correctBrightness(Pixels& pixels, Look look) {
     const float colourGain = look == Look::kScene ? 2.0f : 1.255f;
     constexpr float kAlphaGain = 255.0f / 128.0f; // 128 is solid on the PS2.
     std::array<std::uint32_t, 256> colour{};
+
     std::array<std::uint32_t, 256> alpha{};
     for (std::size_t value = 0; value < colour.size(); ++value) {
         const auto brighter = [value](float gain) {
             return static_cast<std::uint32_t>(
                 std::min(static_cast<float>(value) * gain + 0.5f, 255.0f));
         };
+
         colour[value] = brighter(colourGain);
         alpha[value] = brighter(kAlphaGain);
     }
+
     for (std::uint32_t& pixel : pixels) {
         pixel = colour[channelOf(pixel, 0)] | colour[channelOf(pixel, 1)] << 8 |
                 colour[channelOf(pixel, 2)] << 16 | alpha[alphaOf(pixel)] << 24;
@@ -77,6 +80,7 @@ Picture halfTheSize(const Picture& larger) {
     smaller.width = levelSide(larger.width, 1);
     smaller.height = levelSide(larger.height, 1);
     smaller.pixels.reserve(std::size_t{smaller.width} * smaller.height);
+
     for (std::uint32_t y = 0; y < smaller.height; ++y) {
         for (std::uint32_t x = 0; x < smaller.width; ++x) {
             std::uint32_t solid = 0;
@@ -88,12 +92,14 @@ Picture halfTheSize(const Picture& larger) {
                 const std::uint32_t pixel =
                     larger.pixels[std::size_t{fromY} * larger.width + fromX];
                 solid += alphaOf(pixel);
+
                 for (int i = 0; i < kColours; ++i) {
                     const auto at = static_cast<std::size_t>(i);
                     weighted[at] += channelOf(pixel, i) * alphaOf(pixel);
                     plain[at] += channelOf(pixel, i);
                 }
             }
+
             std::uint32_t result = (solid + 2) / 4 << 24;
             for (int i = 0; i < kColours; ++i) {
                 const auto at = static_cast<std::size_t>(i);
@@ -101,9 +107,11 @@ Picture halfTheSize(const Picture& larger) {
                     solid != 0 ? (weighted[at] + solid / 2) / solid : (plain[at] + 2) / 4;
                 result |= colour << (8 * i);
             }
+
             smaller.pixels.push_back(result);
         }
     }
+
     return smaller;
 }
 
@@ -114,15 +122,18 @@ void colourSeeThroughPixels(Picture& picture) {
     if (picture.width == 1 && picture.height == 1) {
         return;
     }
+
     Picture smaller = halfTheSize(picture);
     colourSeeThroughPixels(smaller);
     for (std::uint32_t y = 0; y < picture.height; ++y) {
         for (std::uint32_t x = 0; x < picture.width; ++x) {
             std::uint32_t& pixel = picture.pixels[std::size_t{y} * picture.width + x];
+
             const std::uint32_t solid = alphaOf(pixel);
             if (solid == 255) {
                 continue;
             }
+
             const std::uint32_t beside =
                 smaller.pixels[std::size_t{std::min(y / 2, smaller.height - 1)} * smaller.width +
                                std::min(x / 2, smaller.width - 1)];
@@ -131,6 +142,7 @@ void colourSeeThroughPixels(Picture& picture) {
                 result |= (channelOf(pixel, i) * solid + channelOf(beside, i) * (255 - solid)) / 255
                           << (8 * i);
             }
+
             pixel = result;
         }
     }
@@ -151,19 +163,23 @@ FilesByName findFiles(const std::filesystem::path& folder) {
     std::error_code error;
     std::filesystem::recursive_directory_iterator files(
         folder, std::filesystem::directory_options::skip_permission_denied, error);
+
     std::size_t lookedAt = 0;
     for (; !error && files != std::filesystem::recursive_directory_iterator();
          files.increment(error)) {
         if (++lookedAt > kMostFiles) {
             break;
         }
+
         if (files.depth() >= kDeepestFolder) {
             files.disable_recursion_pending();
         }
+
         if (files->path().extension() == kExtension) {
             found.emplace(utf8(files->path().stem()), files->path());
         }
     }
+
     return found;
 }
 
@@ -179,9 +195,11 @@ std::vector<PackEntry> readPackList(std::string_view text) {
         std::string hash;
         std::string look;
         std::string cutout;
+
         if (line.starts_with('#') || !(words >> entry.file >> hash >> look)) {
             continue;
         }
+
         words >> cutout;
         entry.contentHash = hashInFileName(hash);
         entry.look = look == "menu" ? Look::kMenu : Look::kScene;
@@ -190,6 +208,7 @@ std::vector<PackEntry> readPackList(std::string_view text) {
             list.push_back(std::move(entry));
         }
     }
+
     return list;
 }
 
@@ -204,6 +223,7 @@ CompressedTexture convertTexture(const CompressedTexture& original, const PackEn
     if (entry.cutout) {
         colourSeeThroughPixels(picture);
     }
+
     // The smallest level is a 32nd of the size. That is as small as the game's own
     // levels go: smaller ones would make far trees and fences fade away.
     constexpr std::uint32_t kLevels = 6;
@@ -211,16 +231,20 @@ CompressedTexture convertTexture(const CompressedTexture& original, const PackEn
     result.width = picture.width;
     result.height = picture.height;
     result.levels = 0;
+
     while (result.levels < kLevels) {
         const std::vector<std::uint8_t> blocks =
             encode(picture.pixels, picture.width, picture.height);
         result.blocks.insert(result.blocks.end(), blocks.begin(), blocks.end());
         ++result.levels;
+
         if (std::min(picture.width, picture.height) <= kBlockSide) {
             break; // Smaller ones would not fill a block.
         }
+
         picture = halfTheSize(picture);
     }
+
     return result;
 }
 
@@ -245,6 +269,7 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
     ImportResult result;
     const FilesByName files = findFiles(packFolder);
     std::vector<std::pair<const PackEntry*, std::filesystem::path>> jobs;
+
     for (const PackEntry& entry : list) {
         const auto file = files.find(entry.file);
         if (file != files.end()) {
@@ -253,6 +278,7 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
             ++result.missing;
         }
     }
+
     if (jobs.empty()) {
         result.problem = "None of the pack's pictures are in that folder. Choose the folder you "
                          "unpacked it to.";
@@ -287,6 +313,7 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
             if (progress.stop || couldNotWrite) {
                 return;
             }
+
             const auto& [entry, file] = jobs[job];
             const std::optional<CompressedTexture> original = readTextureFile(file);
             if (!original) {
@@ -297,15 +324,19 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
             } else {
                 couldNotWrite = true;
             }
+
             ++progress.done;
         }
     };
+
     std::vector<std::thread> workers;
+
     // One processor core is left for the launcher's window.
     const unsigned int cores = std::max(std::thread::hardware_concurrency(), 2u);
     for (unsigned int i = 0; i + 1 < cores; ++i) {
         workers.emplace_back(work);
     }
+
     for (std::thread& worker : workers) {
         worker.join();
     }
@@ -319,6 +350,7 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
     } else if (result.imported == 0) {
         result.problem = "None of the pack's pictures could be read.";
     }
+
     if (result.problem.empty()) {
         std::filesystem::remove_all(importedFolder, error); // An earlier import.
         std::filesystem::rename(importing, importedFolder, error);
@@ -327,10 +359,12 @@ ImportResult importPack(const std::vector<PackEntry>& list, const std::filesyste
                              ". Close the game and try again.";
         }
     }
+
     if (!result.problem.empty()) {
         result.imported = 0;
         std::filesystem::remove_all(importing, error);
     }
+
     return result;
 }
 

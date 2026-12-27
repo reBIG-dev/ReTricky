@@ -60,9 +60,11 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
         error = "d3dcompiler_47.dll could not be loaded";
         return false;
     }
+
     const char* target = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "vs_5_1" : "ps_5_1";
     ID3DBlob* code = nullptr;
     ID3DBlob* messages = nullptr;
+
     // Light optimisation: the GPU driver optimises the code again anyway, and
     // the highest level took seconds per shader.
     const HRESULT result =
@@ -70,17 +72,22 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
                    D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, &code, &messages);
     if (FAILED(result) || code == nullptr) {
         error = blobText(messages);
+
         if (error.empty()) {
             error = "D3DCompile failed with error " + std::to_string(static_cast<long>(result));
         }
+
         if (code != nullptr) {
             code->Release();
         }
+
         if (messages != nullptr) {
             messages->Release();
         }
+
         return false;
     }
+
     const auto* bytes = static_cast<const std::uint8_t*>(code->GetBufferPointer());
     compiled.format = SDL_GPU_SHADERFORMAT_DXBC;
     compiled.code.assign(bytes, bytes + code->GetBufferSize());
@@ -88,6 +95,7 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
     if (messages != nullptr) {
         messages->Release(); // Warnings only.
     }
+
     return true;
 }
 

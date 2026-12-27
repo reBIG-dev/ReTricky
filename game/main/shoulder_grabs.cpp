@@ -123,6 +123,7 @@ constexpr Grabs kPs2Grabs = {kL2,
                              kR1 | kL1 | kL2,
                              kR2 | kL1 | kL2,
                              kL1 | kL2 | kR1 | kR2};
+
 // What the buttons do.
 struct Layout {
     const Grabs* grabs;
@@ -167,6 +168,7 @@ bool change(std::uint32_t pressed, std::uint32_t lookedAt, const GrabNumbers& nu
     if (!hasXboxLayout(pressed, numbers)) {
         return false;
     }
+
     auto& memory = GameCall::memory();
     const auto set = [&](std::uint32_t action, std::uint32_t buttons, std::uint32_t others) {
         memory.write32(pressed + 4 * action, buttons);
@@ -174,14 +176,17 @@ bool change(std::uint32_t pressed, std::uint32_t lookedAt, const GrabNumbers& nu
             memory.write32(lookedAt + 4 * action, buttons | others);
         }
     };
+
     for (std::size_t i = 0; i < kGrabs; ++i) {
         set(numbers[i], (*kPs2Layout.grabs)[i], kPs2Layout.lookedAt);
     }
+
     for (std::uint32_t action = kFirstOther; action < kActions; ++action) {
         if (memory.read32(pressed + 4 * action) == kXboxLayout.modifier) {
             set(action, kPs2Layout.modifier, 0);
         }
     }
+
     set(kBoost, kPs2Layout.boost, 0);
     set(kTweak, kPs2Layout.boost, 0);
     return true;
@@ -221,6 +226,7 @@ void changePlayer(std::uint32_t buttons, std::uint32_t racer, std::uint32_t less
     if (row >= kGrabRowCount || lessonRow >= kGrabRowCount) {
         return;
     }
+
     const GrabNumbers numbers = grabNumbers(row);
     const GrabNumbers lessonNumbers = grabNumbers(lessonRow);
     if (lessons != 0 && memory.read32(lessons + kLessonsStep) == kDemonstrating) {
@@ -232,9 +238,11 @@ void changePlayer(std::uint32_t buttons, std::uint32_t racer, std::uint32_t less
     } else {
         change(buttons + kPressed, buttons + kLookedAt, numbers);
     }
+
     if (lessons != 0) {
         change(lessons + kLessonsPressed, lessons + kLessonsLookedAt, numbers);
     }
+
     change(buttons + kShown, 0, lessonNumbers);
 }
 
@@ -257,15 +265,18 @@ void applyEachFrame() {
     if (game != 0) {
         hideSecondBoostText(game);
     }
+
     const std::uint32_t race = game != 0 ? memory.read32(game + kGameRace) : 0;
     const std::uint32_t riders = race != 0 ? memory.read32(race + kRaceRiders) : 0;
     if (riders == 0) {
         return;
     }
+
     std::uint32_t lessons = memory.read32(race + kRaceLessons);
     if (lessons != 0 && memory.read32(lessons) != kLessonsType) {
         lessons = 0;
     }
+
     // The game counts a player once the rider is complete.
     const std::uint32_t count = memory.read32(riders + kPlayerCount);
     for (std::uint32_t i = 0; i < count && i < kMostPlayers; ++i) {

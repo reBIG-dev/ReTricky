@@ -43,26 +43,33 @@ class LargePictureCheck {
         if (state_ == State::kSmallerIsFaster) {
             return false;
         }
+
         if (state_ == State::kUsualIsFine) {
             restedFor_ += sinceLast;
             if (restedFor_ < kRest) {
                 return false;
             }
+
             startCounting(State::kWatching);
         }
+
         ++pictures_;
+
         // The card can still be working on pictures drawn the other way.
         if (pictures_ <= kPicturesToSkip) {
             return false;
         }
+
         working_[static_cast<std::size_t>(pictures_ - kPicturesToSkip - 1)] = working;
         if (pictures_ < kPicturesToSkip + kPicturesToJudge) {
             return false;
         }
+
         // The middle one: a single long stop, as while something loads, says
         // nothing about the others. An average would be spoilt by it.
         const auto middle = working_.begin() + kPicturesToJudge / 2;
         std::nth_element(working_.begin(), middle, working_.end());
+
         const double each = *middle;
         if (state_ == State::kWatching) {
             const bool slow = each > kSlow;
@@ -70,6 +77,7 @@ class LargePictureCheck {
             startCounting(slow ? State::kTryingSmaller : State::kWatching);
             return slow;
         }
+
         restedFor_ = 0;
         startCounting(each < usualTook_ * kMuchFaster ? State::kSmallerIsFaster
                                                       : State::kUsualIsFine);

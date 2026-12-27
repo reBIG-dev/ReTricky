@@ -29,6 +29,7 @@ cbuffer Combiners : register(b0, space3)
     float4 finalConstant0;
     float4 finalConstant1;
     float4 fogColour;
+
     // x: 1 = no pixel shader set: texture 0 times the diffuse colour.
     // y: the fog mode: 0 = no fog, 1 = from the vertex program, 2 = linear,
     //    3 = exponential, 4 = exponential squared (see fogAmount).
@@ -99,10 +100,12 @@ float4 textureStage(uint stage, float4 coordinates)
         if (stage == 2) return texture2.Sample(sampler2, uv);
         return texture3.Sample(sampler3, uv);
     }
+
     if (mode == 4) // Pass-through: the coordinates themselves.
     {
         return saturate(coordinates);
     }
+
     return float4(0, 0, 0, 0); // None, or a mode not supported yet.
 }
 
@@ -168,6 +171,7 @@ float4 readInput(Registers registers, uint input, bool forAlpha)
     {
         picked = alphaChannel ? value.aaaa : value;
     }
+
     switch ((input >> 5) & 0x7)
     {
     case 0: return max(picked, 0.0);             // Unsigned.
@@ -192,6 +196,7 @@ float4 scaleOutput(float4 value, uint flags)
     case 6: value = value * 0.5; break;         // Shift right 1.
     default: break;
     }
+
     return clamp(value, -1.0, 1.0);
 }
 
@@ -274,11 +279,13 @@ float4 combine(Input input)
         writeRegister(registers, abTarget, ab, false);
         writeRegister(registers, cdTarget, cd, false);
         writeRegister(registers, (outputs >> 8) & 0xF, sum, false);
+
         // Optionally, the blue of a product also goes to that register's alpha.
         if ((flags & 0x80) != 0)
         {
             writeRegister(registers, abTarget, ab.bbbb, true);
         }
+
         if ((flags & 0x40) != 0)
         {
             writeRegister(registers, cdTarget, cd.bbbb, true);
@@ -307,6 +314,7 @@ float4 combine(Input input)
     {
         return saturate(registers.spare0);
     }
+
     registers.constant0 = finalConstant0;
     registers.constant1 = finalConstant1;
     float4 specular = registers.specular;
@@ -315,15 +323,18 @@ float4 combine(Input input)
     {
         specular = 1.0 - saturate(specular);
     }
+
     if ((finalEfg & 0x20) != 0)
     {
         spare0 = 1.0 - saturate(spare0);
     }
+
     float4 specularPlusSpare0 = specular + spare0;
     if ((finalEfg & 0x80) != 0)
     {
         specularPlusSpare0 = saturate(specularPlusSpare0);
     }
+
     registers.specularPlusSpare0 = specularPlusSpare0;
     float4 e = saturate(readInput(registers, finalEfg >> 24, false));
     float4 f = saturate(readInput(registers, (finalEfg >> 16) & 0xFF, false));

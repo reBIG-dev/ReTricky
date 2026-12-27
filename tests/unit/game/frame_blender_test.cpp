@@ -198,6 +198,7 @@ void theCrowdStaysInItsPlace() {
     Frame after;
     addScenery(before, 0);
     addScenery(after, 4);
+
     // The first person goes out of view and another one comes into view, far
     // away. The one in the middle is in both frames, and walks.
     addPerson(before, -300, 0);
@@ -219,6 +220,7 @@ void theCrowdStaysInItsPlace() {
 void aNewPictureOnTheSameShapeIsTheSameObject() {
     Frame before;
     Frame after;
+
     for (Frame* frame : {&before, &after}) {
         addTriangle(*frame, 10, 0, false);
         addTriangle(*frame, 50, 0, false);
@@ -226,6 +228,7 @@ void aNewPictureOnTheSameShapeIsTheSameObject() {
             batch.settings.textures[0] = std::make_shared<game_window::TextureImage>();
         }
     }
+
     after.programDraws[0].object = 1; // Its vertices are kept elsewhere now.
     after.programDraws[1].object = 1;
     FrameBlender blender;
@@ -320,11 +323,13 @@ Frame trailWith(const std::vector<float>& places, bool streak) {
     addTriangle(frame, 0, 0, false);
     std::vector<std::byte>& data = frame.programDrawData.vertexData;
     data.clear();
+
     for (float x : places) {
         const float sides[2][3] = {{x, 0, 0}, {x, 30, 0}};
         const auto* bytes = reinterpret_cast<const std::byte*>(sides);
         data.insert(data.end(), bytes, bytes + sizeof(sides));
     }
+
     ProgramDraw& draw = frame.programDraws[0];
     draw.trail = true;
     draw.vertexCount = static_cast<std::uint32_t>(2 * places.size());
@@ -332,6 +337,7 @@ Frame trailWith(const std::vector<float>& places, bool streak) {
     if (!streak) {
         draw.attributes[2] = {0, kPositionBytes, 2, 2, {}}; // A place in the picture.
     }
+
     return frame;
 }
 
@@ -388,16 +394,19 @@ struct Puff {
 };
 Frame puffsWith(const std::vector<Puff>& puffs, float cameraX) {
     Frame frame;
+
     for (const Puff& puff : puffs) {
         addTriangle(frame, puff.x, 0, false);
         std::vector<std::byte>& data = frame.programDrawData.vertexData;
         ProgramDraw& draw = frame.programDraws.back();
         const std::size_t start = data.size();
+
         for (float side : {-1.0f, 1.0f, -1.0f, 1.0f}) {
             const float corner[] = {puff.x, 0, 0, side * puff.size, 0};
             const auto* bytes = reinterpret_cast<const std::byte*>(corner);
             data.insert(data.end(), bytes, bytes + sizeof(corner));
         }
+
         draw.trail = true;
         draw.vertexCount = 4;
         draw.lowestVertex = 0;
@@ -408,6 +417,7 @@ Frame puffsWith(const std::vector<Puff>& puffs, float cameraX) {
         draw.attributes[2] = {draw.firstVertexByte + kPositionBytes, kStride, 2, 2, {}};
         draw.attributes[7].value = {1, 0, 0, -cameraX};
     }
+
     return frame;
 }
 
@@ -498,16 +508,19 @@ void addBurst(Frame& frame, const Burst& burst) {
 
     std::vector<std::byte>& data = frame.programDrawData.vertexData;
     draw.firstVertexByte = static_cast<std::uint32_t>(data.size());
+
     // Each particle has four random numbers, three of them shared with the next.
     for (std::uint32_t i = 0; i < kParticles + 3; ++i) {
         const float random = 0.37f * static_cast<float>(burst.firstParticle + static_cast<int>(i));
         const auto* bytes = reinterpret_cast<const std::byte*>(&random);
         data.insert(data.end(), bytes, bytes + sizeof(random));
     }
+
     const auto numbers = static_cast<std::uint32_t>(data.size());
     for (std::uint32_t i = 0; i < kParticles; ++i) {
         data.push_back(static_cast<std::byte>(i));
     }
+
     draw.vertexBytes = static_cast<std::uint32_t>(data.size()) - draw.firstVertexByte;
     draw.attributes[0] = {};
     draw.attributes[1].value = {burst.place, 0, 0, 1};

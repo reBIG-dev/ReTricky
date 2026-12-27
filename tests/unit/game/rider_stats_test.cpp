@@ -44,6 +44,7 @@ extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address,
         setUpAgain(arguments[0], arguments[1]);
         return 0;
     }
+
     CHECK_EQUAL(address, std::uint32_t{0x00069BD0});
     ++timesStatsScreenFilled;
     return 0;
@@ -105,6 +106,7 @@ void startAgain() {
     rider_stats::setBrokenStats(0);
     rider_stats::applyEachFrame();
     GuestMemory& memory = *gameMemory;
+
     // Which detailed stats make up each stat, as in the game.
     constexpr std::uint32_t kParts[4][4] = {
         {2, 3, 5, 16}, {2, 0, 11, 16}, {2, 4, 8, 16}, {3, 6, 12, 15}};
@@ -113,13 +115,16 @@ void startAgain() {
             memory.write32(0x001B87A8 + 16 * stat + 4 * i, kParts[stat][i]);
         }
     }
+
     for (std::uint8_t i = 0; i < 16; ++i) {
         memory.write8(kDetailedStats + i, static_cast<std::uint8_t>(10 + i));
     }
+
     memory.write32(kHighestStats, kHighest);
     for (std::uint32_t slot = 0; slot < 4; ++slot) {
         memory.write8(kSlot + slot * 0x44, slot == 0 ? 0 : 0xFF);
     }
+
     memory.write32(kSlot + 0x14, kRider);
     memory.write32(kSlot + 0x18, kSaved);
     for (std::uint32_t stat = 0; stat < 4; ++stat) {
@@ -128,6 +133,7 @@ void startAgain() {
         memory.write32(kPlayers + 0x3AC8 + 4 * stat, 36); // Highest.
         memory.write32(kPlayers + 0x3B08 + 4 * stat, 18); // When the screen opened.
     }
+
     timesStatsScreenFilled = 0;
 }
 
@@ -284,8 +290,10 @@ void brokenStatsGoPast50Points() {
         gameMemory->write8(racer + kGrip, 255);
         gameMemory->write8(racer + kOther, 191);
     }
+
     gameMemory->write8(kRacer + 0x7D, 0);
     gameMemory->write8(kRival + 0x7D, 0xFF);
+
     // The game's objects for the two riders, one after the other.
     gameMemory->write32(kSaved + 0x494, kRacer);
     gameMemory->write32(kSaved + 4 + 0x494, kRival);

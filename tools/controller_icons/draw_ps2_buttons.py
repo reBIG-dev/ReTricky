@@ -82,16 +82,19 @@ def letters(x, y, size, text):
     for c in text:
         paths += f'<path transform="translate({left:.2f} 0) scale({scale})" d="{GLYPHS[c][1]}"/>'
         left += GLYPHS[c][0] * scale
+
     top = -72 * scale
     ink = (f'<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="{top:.1f}" x2="0" y2="0">'
            '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>')
     ink %= ('#e4e4e4', '#ffffff') if text[1] == '3' else ('#cfcfcf', '#e6e6e6')
+
     # One group for the shadow, one for the letters themselves.
     return (f'<defs>{ink}</defs><g transform="translate(.8 {y + 1})" fill="#000" fill-opacity=".45">{paths}</g>'
             f'<g transform="translate(0 {y})" fill="url(#t)">{paths}</g>')
 for s in 'LR':
     save(s+'1', 112, 60, '<rect width="112" height="60" fill="url(#g)"/>'
          + letters(56, 44.5, 41, s+'1'), SHOULDER % (28, 66, 66))
+
     shape = 'M0 0H112V110Q111 114 104 119 95 127 84 128H28Q17 127 8 119 1 114 0 110Z'
     save(s+'2', 112, 128, f'<path d="{shape}" fill="url(#g)"/>' + letters(56, 80, 52, s+'2'), SHOULDER % (14, 84, 118))
 
@@ -102,6 +105,7 @@ KEY = '''<linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" sto
 def key(outer, inner):
     return (f'<path d="{outer}" fill="url(#e)" stroke="url(#e)" stroke-width="2" stroke-linejoin="round"/>'
             f'<path d="{inner}" fill="url(#k)" stroke="#6b8781" stroke-opacity=".55" stroke-width=".9" stroke-linejoin="round"/>')
+
 # Each piece points at the middle of the pad.
 P = {
  'up':    (48,56, 'M1 1H47V36L27 55H21L1 36Z', 'M5 5H43V34L25.5 50.5H22.5L5 34Z'),

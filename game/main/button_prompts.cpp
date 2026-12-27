@@ -88,14 +88,17 @@ std::vector<Row> findRows(const std::vector<Piece>& pieces) {
         if (shadow) {
             continue;
         }
+
         Member member = {i, {}};
         for (std::size_t j = 0; j < pieces.size(); ++j) {
             if (isShadowOf(pieces[j], pieces[i])) {
                 member.shadows.push_back(j);
             }
         }
+
         members.push_back(member);
     }
+
     std::ranges::stable_sort(members, {},
                              [&](const Member& member) { return middleX(pieces[member.piece]); });
 
@@ -166,10 +169,12 @@ std::vector<TextWithButton> textsWithButtons(const Row& row, const std::vector<P
     if (!hasLine || row.size() % 2 != 0) {
         return {};
     }
+
     const bool textFirst = isLetters(pieces[row.front().piece]);
     if (textFirst && row.size() > 2) {
         return {}; // A sentence with buttons in it.
     }
+
     std::vector<TextWithButton> found;
     for (std::size_t i = 0; i < row.size(); i += 2) {
         const std::size_t text = row[textFirst ? i : i + 1].piece;
@@ -177,9 +182,11 @@ std::vector<TextWithButton> textsWithButtons(const Row& row, const std::vector<P
         if (!isLetters(pieces[text]) || isLetters(pieces[button])) {
             return {};
         }
+
         found.push_back(
             {text, button, textFirst, textFirst ? pieces[text].right : pieces[text].left});
     }
+
     return found;
 }
 
@@ -208,6 +215,7 @@ void alignLists(std::vector<TextWithButton> lines, const std::vector<Piece>& pie
     std::ranges::stable_sort(
         lines, {}, [&](const TextWithButton& line) { return middleY(pieces[line.text]); });
     std::vector<std::vector<TextWithButton>> lists;
+
     for (const TextWithButton& line : lines) {
         const auto list = std::ranges::find_if(lists, [&](const auto& candidate) {
             const TextWithButton& above = candidate.back();
@@ -215,12 +223,14 @@ void alignLists(std::vector<TextWithButton> lines, const std::vector<Piece>& pie
                    std::abs(above.textEnd - line.textEnd) <= kSameEdge &&
                    middleY(pieces[line.text]) - middleY(pieces[above.text]) <= kFurthestBelow;
         });
+
         if (list != lists.end()) {
             list->push_back(line);
         } else {
             lists.push_back({line});
         }
     }
+
     for (const auto& list : lists) {
         alignList(list, pieces, changes);
     }
@@ -248,13 +258,16 @@ std::vector<Change> arrange(const std::vector<Piece>& pieces) {
         const bool shoulder = std::ranges::any_of(row, [&](const Member& member) {
             return pieces[member.piece].kind == Piece::Kind::kShoulder;
         });
+
         if (const auto found = textsWithButtons(row, pieces); !found.empty() && !shoulder) {
             lines.insert(lines.end(), found.begin(), found.end());
             continue;
         }
+
         if (!isPrompt(row, pieces)) {
             continue;
         }
+
         // Where the middle of each piece goes, if the row starts at 0.
         std::vector<float> middles;
         float end = 0;
@@ -268,15 +281,18 @@ std::vector<Change> arrange(const std::vector<Piece>& pieces) {
             end += width;
             before = &piece;
             changes[member.piece].zoom = zoom;
+
             if (isButton(piece)) {
                 changes[member.piece].moveY = heightForButtons(row, pieces) - middleY(piece);
             }
         }
+
         // A line of text keeps its left end, any other row its middle.
         const Piece& first = pieces[row.front().piece];
         const Piece& last = pieces[row.back().piece];
         const bool text = std::ranges::any_of(
             row, [&](const Member& member) { return isLineOfText(pieces[member.piece]); });
+
         const float start = text ? first.left : (first.left + last.right) / 2 - end / 2;
         for (std::size_t i = 0; i < row.size(); ++i) {
             const float move = start + middles[i] - middleX(pieces[row[i].piece]);
@@ -286,6 +302,7 @@ std::vector<Change> arrange(const std::vector<Piece>& pieces) {
             }
         }
     }
+
     alignLists(std::move(lines), pieces, changes);
     return changes;
 }

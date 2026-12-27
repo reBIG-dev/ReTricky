@@ -125,6 +125,7 @@ void applyWeather(std::uint32_t race, std::uint32_t drawing) {
                        std::bit_cast<std::uint32_t>(clearedWeather ? 0.0f : kGameSnowfallFog));
         fogChanges = true;
     }
+
     // The loading screen's frames come by while the game still sets up the race.
     // After a race that led straight to another, the new race can be at the
     // address of the old one, so the address alone does not tell them apart.
@@ -132,15 +133,18 @@ void applyWeather(std::uint32_t race, std::uint32_t drawing) {
         rolledForRace = 0;
         return;
     }
+
     if (race != rolledForRace) {
         return; // Not rolled for yet.
     }
+
     const bool snows = snowsIn(race);
     if (snows != (memory.read8(race + kRaceSnows) != 0)) {
         memory.write8(race + kRaceSnows, snows ? 1 : 0);
         retricky::core::logInfo("main", snows ? "It starts snowing" : "It stops snowing");
         fogChanges = true;
     }
+
     if (fogChanges && drawing != 0) {
         setCourseFogAgain(drawing);
     }
@@ -149,14 +153,17 @@ void applyWeather(std::uint32_t race, std::uint32_t drawing) {
 // Takes the glare of a race's sun away, or gives it back.
 void showSunGlare(std::uint32_t race, bool shown) {
     auto& memory = GameCall::memory();
+
     const std::uint32_t settings = race != 0 ? memory.read32(race + kRaceGlareSettings) : 0;
     const std::uint32_t course = memory.read32(kCourse);
     if (settings != sunlessSettings || course != sunlessCourse) {
         sunBefore = 0; // Another race: the one before it is gone.
     }
+
     if (settings == 0) {
         return;
     }
+
     const std::uint32_t sun = memory.read32(settings);
     if (!shown && sun != 0) {
         sunlessCourse = course;

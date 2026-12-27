@@ -76,6 +76,7 @@ void release() {
     const Clock::time_point now = Clock::now();
     {
         std::lock_guard lock(g_mutex);
+
         const bool othersWaiting = g_nextTicket != g_nowServing + 1;
         if (othersWaiting) {
             const Clock::duration keptWaiting = now - std::max(g_sliceStart, g_waitingSince);
@@ -84,8 +85,10 @@ void release() {
                 g_longestHolds[thread] = {keptWaiting, thread_report::currentKernelFunction()};
             }
         }
+
         ++g_nowServing;
     }
+
     g_turnChanged.notify_all();
     t_released = true;
     t_releasedAt = now;
@@ -97,10 +100,12 @@ void yieldIfTimeSliceOver() {
     // down. Loops are short, so only one call in 16 looks. Only the thread
     // that has the CPU gets here, so the count needs no lock.
     constexpr std::uint32_t kLoopsPerLook = 16;
+
     static std::uint32_t loops = 0;
     if (++loops % kLoopsPerLook != 0) {
         return;
     }
+
     {
         std::lock_guard lock(g_mutex);
         const bool othersWaiting = g_nextTicket != g_nowServing + 1;
@@ -108,10 +113,12 @@ void yieldIfTimeSliceOver() {
             retricky_set_preempt_request(0);
             return;
         }
+
         if (std::chrono::steady_clock::now() - g_sliceStart < kTimeSlice) {
             return;
         }
     }
+
     release();
     acquire();
 }
@@ -135,6 +142,7 @@ CpuWaits cpuWaitsOfThisThread() {
 std::string takeLongestCpuHold() {
     using guest_cpu::g_longestHolds;
     std::lock_guard lock(guest_cpu::g_mutex);
+
     // The calling thread's own holds are left out: the question is what held
     // it up.
     const std::uint32_t caller = thread_report::currentThreadNumber();
@@ -144,6 +152,7 @@ std::string takeLongestCpuHold() {
             longest = thread;
         }
     }
+
     std::string text;
     if (longest != 0) {
         const auto milliseconds =
@@ -152,6 +161,7 @@ std::string takeLongestCpuHold() {
         text = "thread " + std::to_string(longest) + ", " + std::to_string(milliseconds.count()) +
                " ms in " + (function.empty() ? std::string("game code") : std::string(function));
     }
+
     g_longestHolds = {};
     return text;
 }

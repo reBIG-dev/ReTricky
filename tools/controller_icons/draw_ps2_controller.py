@@ -91,6 +91,7 @@ def tower():
             '<path d="M283 54C280 74 270 92 268 116" fill="none" stroke="#000" stroke-width="4" opacity=".6" filter="url(#soft)"/>'
             f'<path d="{TOWER}" fill="url(#tower)"/>'
             '<path d="M238 58C254 76 262 104 272 124" fill="none" stroke="#a9aaaa" stroke-width="3" opacity=".65" filter="url(#soft)"/>'
+
             # L2: two steps, with light on their ends.
             '<path d="M153 14C168 4 234 3 248 13C254 20 246 26 240 29C214 27 176 27 146 31Z" fill="url(#l2)"/>'
             '<path d="M160 11C180 5 232 5 246 13" fill="none" stroke="#a9aaaa" stroke-width="2" opacity=".55"/>'

@@ -105,9 +105,11 @@ else()
         main/card_memory_none.cpp
         main/shader_compiler_none.cpp)
 endif()
+
 if(MSVC)
     target_sources(retricky PRIVATE "${PROJECT_SOURCE_DIR}/cmake/utf-8.manifest")
 endif()
+
 if(RETRICKY_BUILD_GAME)
     target_sources(retricky PRIVATE main/game_code_linked.cpp main/lifted_code_bridge.c)
     target_link_libraries(retricky PRIVATE retricky_game_recomp)
@@ -135,6 +137,7 @@ else()
         "${CMAKE_CURRENT_BINARY_DIR}/generated/replaced_function_list.h")
     target_include_directories(retricky PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/library")
 endif()
+
 target_link_libraries(retricky PRIVATE
     retricky::input retricky::kernel retricky::settings retricky::textures
     SDL3::SDL3-static)

@@ -48,6 +48,7 @@ struct Sheet {
     const char* file; // In data/textures, without .xsh.
     const char* texture;
 };
+
 // hudtrick.xsh has the first two of hudgame.xsh once more.
 constexpr Sheet kSheets[] = {
     {"menus/bars", "fe_1", "fe_1"},
@@ -169,11 +170,13 @@ std::optional<std::size_t> findTexture(Bytes file, const std::string& name) {
         if (entry + kEntrySize > file.size()) {
             break;
         }
+
         if (std::equal(name.begin(), name.end(), file.begin() + static_cast<std::ptrdiff_t>(entry),
                        [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; })) {
             return littleEndian(file, entry + 4, 4);
         }
     }
+
     return std::nullopt;
 }
 
@@ -185,8 +188,10 @@ std::vector<std::uint8_t> swizzled(Bytes pixels, std::size_t size, std::size_t b
         for (std::size_t bit = 0; value >> bit != 0; ++bit) {
             result |= ((value >> bit) & 1) << (2 * bit);
         }
+
         return result;
     };
+
     std::vector<std::uint8_t> result(size * size * bytesPerPixel);
     for (std::size_t y = 0; y < size; ++y) {
         for (std::size_t x = 0; x < size; ++x) {
@@ -197,6 +202,7 @@ std::vector<std::uint8_t> swizzled(Bytes pixels, std::size_t size, std::size_t b
             }
         }
     }
+
     return result;
 }
 
@@ -248,12 +254,14 @@ std::optional<Picture> readFontPicture(Bytes file) {
     if (start + kHeaderSize > file.size() || littleEndian(file, start, 1) != kFourBitGrey) {
         return std::nullopt;
     }
+
     const std::size_t width = littleEndian(file, start + 4, 2);
     const std::size_t height = littleEndian(file, start + 6, 2);
     const Bytes pixels = file.subspan(start + kHeaderSize);
     if (!std::has_single_bit(width) || height > width || pixels.size() < width * height / 2) {
         return std::nullopt;
     }
+
     Picture picture = pictureOfSize(width);
     picture.image.pixels.assign(width * width, 0x00FFFFFF);
     std::vector<std::uint8_t> asTheGame(width * width * 2);
@@ -264,6 +272,7 @@ std::optional<Picture> readFontPicture(Bytes file) {
         asTheGame[2 * i] = 0xFF;
         asTheGame[2 * i + 1] = static_cast<std::uint8_t>(solid << 4 | 0xF);
     }
+
     picture.contentHash = hashOfContents(swizzled(asTheGame, width, 2));
     return picture;
 }
@@ -277,6 +286,7 @@ std::optional<Font> readFontLetters(Bytes file) {
     if (start + count * kLetterSize > file.size() || picture + kHeaderSize > file.size()) {
         return std::nullopt;
     }
+
     Font font;
     font.pictureSize = static_cast<float>(littleEndian(file, picture + 4, 2));
     for (std::size_t i = 0; i < count; ++i) {
@@ -284,6 +294,7 @@ std::optional<Font> readFontLetters(Bytes file) {
         const auto number = [&](std::size_t offset, std::size_t size) {
             return static_cast<int>(littleEndian(file, at + offset, size));
         };
+
         Letter letter;
         letter.character = number(0, 2);
         letter.width = number(2, 1);
@@ -295,6 +306,7 @@ std::optional<Font> readFontLetters(Bytes file) {
         letter.top = static_cast<std::int8_t>(number(10, 1));
         font.letters.push_back(letter);
     }
+
     return font;
 }
 
@@ -303,10 +315,12 @@ std::optional<Picture> readTexture(Bytes file, const std::string& name) {
     if (!start || *start + kHeaderSize > file.size()) {
         return std::nullopt;
     }
+
     const std::size_t width = littleEndian(file, *start + 4, 2);
     if (!std::has_single_bit(width) || littleEndian(file, *start + 6, 2) != width) {
         return std::nullopt; // All the pictures listed are square.
     }
+
     const Bytes pixels = file.subspan(*start + kHeaderSize);
     switch (littleEndian(file, *start, 1)) {
     case kBgra:
@@ -327,13 +341,16 @@ std::vector<Source> all() {
     for (const Sheet& font : kFonts) {
         list.push_back(fontSource(font));
     }
+
     for (const Sheet& sheet : kSheets) {
         list.push_back({sheet.name, inTextures(sheet.file), "", sheet.texture});
     }
+
     for (const Sheet& card : kLoadingCards) {
         list.push_back({card.name, "data/textures/xboxload.big", std::string(card.file) + ".xsh",
                         card.texture});
     }
+
     for (const Rider& rider : kRiders) {
         const std::string inFiles = rider.inFiles;
         const std::string name = rider.name;
@@ -342,6 +359,7 @@ std::vector<Source> all() {
             list.push_back({"rider-profiles/" + name + "-" + number, inTextures("rp_" + inFiles),
                             "", "rpb" + number});
         }
+
         list.push_back(
             {"trick-book/" + name + "-portrait", inTextures("tbc_" + inFiles), "", "tkb1"});
         for (int photo = 0; photo < kTrickPhotoFiles * kTrickPhotosInFile; ++photo) {
@@ -350,6 +368,7 @@ std::vector<Source> all() {
                             inTextures("tb_" + inFiles + file), "", "tb" + twoDigits(photo)});
         }
     }
+
     return list;
 }
 

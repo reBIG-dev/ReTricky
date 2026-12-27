@@ -61,6 +61,7 @@ Benchmark::Benchmark(const Settings& playersSettings, std::filesystem::path repo
                           std::to_string(screen->h) + " at " +
                           std::to_string(static_cast<int>(screen->refresh_rate + 0.5f)) + " Hz");
     }
+
     report_.push_back("");
     report_.push_back("Times are in milliseconds. \"Slowest 1%\" is the frame rate during the "
                       "slowest one in a hundred pictures.");
@@ -110,18 +111,22 @@ void Benchmark::describeTests() {
     addTest("PS2 snow", [](Settings& settings) { settings.snowLook = "ps2"; });
     addTest("Snowing", [](Settings& settings) { settings.snowfall = "always"; });
     addTest("Sun glare off", [](Settings& settings) { settings.sunGlare = "off"; });
+
     for (const int view : {75, 125, 150}) {
         addTest("Field of view " + std::to_string(view) + "%",
                 [view](Settings& settings) { settings.fieldOfView = view; });
     }
+
     for (const int size : {50, 150}) {
         addTest("Race HUD size " + std::to_string(size) + "%",
                 [size](Settings& settings) { settings.hudSize = size; });
     }
+
     for (const char* shape : {"4:3", "16:9", "21:9", "32:9"}) {
         addTest(std::string("Screen shape ") + shape,
                 [shape](Settings& settings) { settings.aspect = shape; });
     }
+
     for (const bool sync : {false, true}) {
         for (const int limit : {30, 60, 120, 144, 240, 0}) {
             addTest((limit == 0 ? std::string("No limit") : "Limit " + std::to_string(limit)) +
@@ -132,11 +137,13 @@ void Benchmark::describeTests() {
                     });
         }
     }
+
     auto everything = [](Settings& settings) {
         settings.softShadows = true;
         settings.sharperTextures = true;
         settings.drawDistance = "max";
     };
+
     for (const int scale : scales) {
         addTest("Everything on, " + std::to_string(scale) + "%",
                 [&everything, scale](Settings& settings) {
@@ -144,11 +151,13 @@ void Benchmark::describeTests() {
                     settings.renderScale = scale;
                 });
     }
+
     addTest("Everything on, 200%, steady frame rate", [&everything](Settings& settings) {
         everything(settings);
         settings.renderScale = 200;
         settings.steadyFrameRate = true;
     });
+
     tests_.back().length = seconds(8);
 
     // The player's own settings last, paused and then with the race going on.
@@ -208,6 +217,7 @@ bool Benchmark::prepareNextPicture() {
     case Stage::kFinished:
         return false;
     }
+
     return true;
 }
 
@@ -257,10 +267,12 @@ void Benchmark::startTest() {
     applyChanges(inUse_, test.settings);
     inUse_ = test.settings;
     setSmoothEdges(test.smoothEdges);
+
     if (test.racing && paused_) {
         press(game_input::kStart, false);
         paused_ = false;
     }
+
     testStarted_ = Clock::now();
     lastPicture_ = {};
     pictureTimes_.clear();
@@ -274,6 +286,7 @@ void Benchmark::pictureShown() {
     if (stage_ != Stage::kMeasuring || now - testStarted_ < kSettling) {
         return;
     }
+
     const PictureTimes times = drawer_.lastPictureTimes();
     lastTimes_ = times;
     if (lastPicture_ == Clock::time_point{}) {
@@ -281,6 +294,7 @@ void Benchmark::pictureShown() {
         askCard();
         return;
     }
+
     pictureTimes_.push_back(millisecondsBetween(lastPicture_, now));
     lastPicture_ = now;
     cardWorking_ += times.cardWorking;
@@ -294,6 +308,7 @@ void Benchmark::finishTest() {
         report_.push_back(name + "too slow to measure");
         return;
     }
+
     const auto pictures = static_cast<double>(pictureTimes_.size());
     const double all = std::accumulate(pictureTimes_.begin(), pictureTimes_.end(), 0.0);
     std::sort(pictureTimes_.begin(), pictureTimes_.end(), std::greater<>());
@@ -308,14 +323,17 @@ void Benchmark::finishTest() {
                   pictureTimes_.front(), cardWorking_ / pictures, drawing_ / pictures,
                   waiting_ / pictures);
     report_.push_back(name + line);
+
     const std::string memory = drawer_.memoryInUse();
     if (!memory.empty()) {
         report_.push_back("    " + memory);
     }
+
     const std::string card = cardsAnswer();
     if (!card.empty()) {
         report_.push_back("    " + card);
     }
+
     retricky::core::logInfo("benchmark", name + line);
 }
 
@@ -335,6 +353,7 @@ std::string Benchmark::cardsAnswer() {
     if (cardQuestion_ == nullptr) {
         return "";
     }
+
     int exitCode = 0;
     std::string answer;
     if (SDL_WaitProcess(cardQuestion_, false, &exitCode) && exitCode == 0) {
@@ -343,13 +362,16 @@ std::string Benchmark::cardsAnswer() {
             answer.assign(static_cast<const char*>(text), size);
             SDL_free(text);
         }
+
         while (!answer.empty() && (answer.back() == '\n' || answer.back() == '\r')) {
             answer.pop_back();
         }
+
         answer = "nvidia-smi (use, clock, memory clock, memory, power, state, PCIe version and "
                  "lanes, temperature): " +
                  answer;
     }
+
     SDL_DestroyProcess(cardQuestion_);
     cardQuestion_ = nullptr;
     return answer;

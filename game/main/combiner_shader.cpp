@@ -149,6 +149,7 @@ std::string inputExpression(std::uint32_t input, bool forAlpha) {
     } else if (forAlpha) {
         picked = name + ".bbbb";
     }
+
     switch ((input >> 5) & 0x7) {
     case 0: // Unsigned.
         return "max(" + picked + ", 0.0)";
@@ -191,6 +192,7 @@ std::string scaled(const std::string& value, std::uint32_t flags) {
     default:
         break;
     }
+
     return "clamp(" + result + ", -1.0, 1.0)";
 }
 
@@ -256,20 +258,25 @@ std::string stageStatements(std::span<const std::uint32_t> definition, std::uint
     const std::uint32_t abTarget = (rgbOutputs >> 4) & 0xF;
     const std::uint32_t cdTarget = rgbOutputs & 0xF;
     const std::uint32_t sumTarget = (rgbOutputs >> 8) & 0xF;
+
     // Register 0 is zero: writes to it are dropped.
     if (abTarget != 0) {
         line(registerName(abTarget) + ".rgb = ab.rgb;");
     }
+
     if (cdTarget != 0) {
         line(registerName(cdTarget) + ".rgb = cd.rgb;");
     }
+
     if (sumTarget != 0) {
         line(registerName(sumTarget) + ".rgb = sum.rgb;");
     }
+
     // Optionally, the blue of a product also goes to that register's alpha.
     if ((rgbFlags & 0x80) != 0 && abTarget != 0) {
         line(registerName(abTarget) + ".a = ab.b;");
     }
+
     if ((rgbFlags & 0x40) != 0 && cdTarget != 0) {
         line(registerName(cdTarget) + ".a = cd.b;");
     }
@@ -282,15 +289,19 @@ std::string stageStatements(std::span<const std::uint32_t> definition, std::uint
     const std::uint32_t alphaAbTarget = (alphaOutputs >> 4) & 0xF;
     const std::uint32_t alphaCdTarget = alphaOutputs & 0xF;
     const std::uint32_t alphaSumTarget = (alphaOutputs >> 8) & 0xF;
+
     if (alphaAbTarget != 0) {
         line(registerName(alphaAbTarget) + ".a = " + scaled("alphaAb", alphaFlags) + ".a;");
     }
+
     if (alphaCdTarget != 0) {
         line(registerName(alphaCdTarget) + ".a = " + scaled("alphaCd", alphaFlags) + ".a;");
     }
+
     if (alphaSumTarget != 0) {
         line(registerName(alphaSumTarget) + ".a = " + scaled("alphaSum", alphaFlags) + ".a;");
     }
+
     text += "    }\n";
     return text;
 }
@@ -302,6 +313,7 @@ std::string finalStatements(std::span<const std::uint32_t> definition) {
     if (abcd == 0 && efg == 0) {
         return "    return saturate(r0);\n";
     }
+
     std::string text;
     auto line = [&text](const std::string& statement) { text += "    " + statement + "\n"; };
     line("c0 = finalConstant0;");
@@ -357,10 +369,12 @@ std::string hlslShaderFor(std::span<const std::uint32_t> definition, bool alphaT
     text += "    float4 v1 = input.specular;\n";
     text += "    float4 unused6 = zero;\n";
     text += "    float4 unused7 = zero;\n";
+
     for (int stage = 0; stage < 4; ++stage) {
         text += "    float4 t" + std::to_string(stage) + " = " + textureExpression(modes, stage) +
                 ";\n";
     }
+
     text += "    float4 r0 = float4(0, 0, 0, t0.a); // R0's alpha starts as texture 0's.\n";
     text += "    float4 r1 = zero;\n";
     text += "    float4 v1r0 = zero;\n";

@@ -22,96 +22,129 @@ inline constexpr int kBrokenStatsOff = 0;
 struct GameSettings {
     // "windowed", or "borderless": the whole screen, without a border.
     std::string windowMode = "windowed";
+
     // How sharp the picture is drawn, in percent of the window's size: 100
     // fits the window, less is softer and faster, and 200 draws it twice as
     // wide and tall and then shrinks it (smoother edges, more work for the
     // graphics card).
     int renderScale = 100;
+
     // The most frames shown a second: 30 to 240, or kUnlimitedFrameRate. The
     // game moves its world 60 times a second; above that, the game shows
     // pictures it works out in between.
     int frameRate = 60;
+
     // The render scale is lowered by itself while the graphics card cannot
     // keep up with the frame rate.
     bool steadyFrameRate = true;
+
     // Each frame shown whole, in step with the screen. Off: shown the moment
     // it is ready, which can tear.
     bool verticalSync = true;
+
     // The camera's field of view, in percent of the game's own (75 to 150).
     int fieldOfView = 100;
+
     // The race HUD's size, in percent of the game's own (50 to 150).
     int hudSize = 100;
+
     // The screen's shape, such as "4:3" (the game's own), "16:9" or "32:9".
     std::string aspect = "4:3";
+
     // The race HUD's shape, such as "4:3" or "16:9", or "full" for the whole
     // width of the screen.
     std::string hudAspect = "4:3";
+
     // Menus a little larger with the border round their panels off the
     // screen, as a TV showed them ("ReTricky" on the settings screen). Off:
     // all of the menus, border filled in ("Original").
     bool menusLikeTv = true;
+
     // The sun's glare when looking towards the sun: "xbox", "ps2" (half as
     // strong) or "off".
     std::string sunGlare = "xbox";
+
     // The player's own title picture if there is one, or else artwork that fills
     // the black around the game's on wide screens.
     bool titleFiller = true;
+
     // The black bars that close in above and below the picture during the
     // look at the course before a race.
     bool cinematicBars = true;
+
     // 16x anisotropic filtering: the ground stays sharp into the distance.
     // Off: the Xbox's own filtering.
     bool sharperTextures = false;
+
     // The number of pictures shown a second, in the window's corner.
     bool showFrameRate = false;
+
     // How far the camera sees: "original" (as on the Xbox), "far" (twice as
     // far) or "max" (four times).
     std::string drawDistance = "original";
+
     // Also draw the menu pieces the game parks at the top and bottom edge
     // between screens (a TV hid them).
     bool showScreenEdge = false;
+
     // Shadows with soft edges. Off: hard edges, as on the Xbox.
     bool softShadows = false;
+
     // How soft the soft shadows are, 0 to 100 (only used with softShadows).
     int shadowSoftness = 50;
+
     // "xbox": the Xbox's grainy snow. "ps2": smoother snow, as on the PS2.
     std::string snowLook = "xbox";
+
     // "xbox": thick fog when it snows. "ps2": clearer skies, as on the PS2.
     std::string weather = "xbox";
+
     // When it snows during a race: "chance" (the game's own small chance),
     // "always" or "never".
     std::string snowfall = "chance";
+
     // Smooths the light baked into the snow and slopes.
     bool lightmapSmoothing = false;
+
     // ReTricky's letters in the menus and the race HUD, and the player's own
     // pictures and letters where there are any. Off: always the game's.
     bool hdHud = true;
+
     // The HD textures the player has imported from a pack, if any. Off: always
     // the game's.
     bool hdTextures = true;
+
     // Every track, rider, outfit and board can be picked (the save is not
     // changed).
     bool unlockEverything = false;
+
     // Your rider's stats at the rider's own highest, and past it: 40 to 200
     // stat points, or 0 for off. Both need unlockEverything: see usesFullStats and
     // brokenStatsInUse.
     bool fullStats = false;
     int brokenStats = kBrokenStatsOff;
+
     // All six TRICKY letters lit: your boost bar stays full and Tricky mode on.
     bool alwaysTricky = false;
+
     // "third": the camera behind the rider, as in the game. "first": from the
     // rider's eyes.
     std::string camera = "third";
+
     // The key for each of the Xbox controller's buttons.
     Bindings keyboard{Device::kKeyboard};
+
     // The controller the player has: one of controllerProfiles(). Its buttons
     // are shown, and its bindings are used.
     std::string controllerProfile = "xbox";
+
     // In the game's menus, the button that goes back trades places with another one:
     // Triangle with Circle on the PS2's controller, B with Y on the others.
     bool swapMenuBack = false;
+
     // Goes straight to the title screen when the game starts.
     bool skipIntroVideos = false;
+
     // The controller button for each of the Xbox controller's, for every
     // profile, in the order of controllerProfiles().
     std::array<Bindings, kProfileCount> controllers = defaultControllers();

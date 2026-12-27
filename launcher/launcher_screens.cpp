@@ -85,6 +85,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     if (!constructor) {
         return false;
     }
+
     if (Rml::StructHandle<Row> row = constructor.RegisterStruct<Row>()) {
         row.RegisterMember("name", &Row::name);
         row.RegisterMember("value", &Row::value);
@@ -97,6 +98,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
         row.RegisterMember("icon", &Row::icon);
         row.RegisterMember("is_button", &Row::isButton);
     }
+
     constructor.RegisterArray<std::vector<Row>>();
     if (Rml::StructHandle<ControlRow> control = constructor.RegisterStruct<ControlRow>()) {
         control.RegisterMember("name", &ControlRow::name);
@@ -110,17 +112,20 @@ bool LauncherScreens::connect(Rml::Context& context) {
         link.RegisterMember("icon", &SiteLink::icon);
         link.RegisterMember("logo_only", &SiteLink::logoOnly);
     }
+
     constructor.RegisterArray<std::vector<SiteLink>>();
     if (Rml::StructHandle<Notice> notice = constructor.RegisterStruct<Notice>()) {
         notice.RegisterMember("text", &Notice::text);
         notice.RegisterMember("icon", &Notice::icon);
     }
+
     constructor.RegisterArray<std::vector<Notice>>();
     constructor.RegisterArray<std::vector<std::string>>();
     if (auto section = constructor.RegisterStruct<WhatsNew::Section>()) {
         section.RegisterMember("heading", &WhatsNew::Section::heading);
         section.RegisterMember("points", &WhatsNew::Section::points);
     }
+
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
     constructor.Bind("page", &page_);
@@ -161,18 +166,21 @@ bool LauncherScreens::connect(Rml::Context& context) {
                 showPage(values[0].Get<std::string>());
             }
         });
+
     constructor.BindEventCallback(
         "choose_tab", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             if (!values.empty()) {
                 chooseTab(values[0].Get<std::string>());
             }
         });
+
     constructor.BindEventCallback(
         "change", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             if (values.size() == 2) {
                 change(values[0].Get<int>(), values[1].Get<int>());
             }
         });
+
     // A slider was moved: the row, and the slider's new place. A slider also
     // says so when update() puts it in place for another row, which is not the
     // player's doing.
@@ -183,18 +191,22 @@ bool LauncherScreens::connect(Rml::Context& context) {
                 choose(values[0].Get<int>(), static_cast<int>(place + 0.5f));
             }
         });
+
     constructor.BindEventCallback(
         "point_at", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             pointAt(values.empty() ? -1 : values[0].Get<int>());
         });
+
     constructor.BindEventCallback(
         "press_row", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             if (!values.empty()) {
                 pressRow(values[0].Get<int>());
             }
         });
+
     constructor.BindEventCallback("reset", [this](Rml::DataModelHandle, Rml::Event&,
                                                   const Rml::VariantList&) { useDefaults(); });
+
     // On the Controls tab: another controller profile.
     constructor.BindEventCallback("change_profile", [this](Rml::DataModelHandle, Rml::Event&,
                                                            const Rml::VariantList& values) {
@@ -202,6 +214,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
             changeProfile(values[0].Get<int>());
         }
     });
+
     // On the Controls tab: a cell such as "key3" to change or to empty.
     constructor.BindEventCallback(
         "rebind", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
@@ -209,6 +222,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
                 startCapture(values[0].Get<std::string>());
             }
         });
+
     constructor.BindEventCallback(
         "unbind", [this](Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& values) {
             event.StopPropagation(); // The cell under it would ask for a new one.
@@ -220,22 +234,28 @@ bool LauncherScreens::connect(Rml::Context& context) {
         "save", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { save(); });
     constructor.BindEventCallback(
         "play", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { play(); });
+
     constructor.BindEventCallback("choose_disk",
                                   [this](Rml::DataModelHandle, Rml::Event&,
                                          const Rml::VariantList&) { actions_.chooseDisk(); });
+
     constructor.BindEventCallback(
         "choose_textures", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             actions_.chooseTexturePack();
         });
+
     constructor.BindEventCallback(
         "open_texture_site", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             actions_.openAddress(kTexturePackSite);
         });
+
     constructor.BindEventCallback("update", [this](Rml::DataModelHandle, Rml::Event&,
                                                    const Rml::VariantList&) { pressUpdate(); });
+
     constructor.BindEventCallback(
         "open_notes",
         [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { openFullNotes(); });
+
     constructor.BindEventCallback(
         "open_link", [this](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& values) {
             const int index = values.empty() ? -1 : values[0].Get<int>();
@@ -243,6 +263,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
                 actions_.openAddress(siteLinks_[static_cast<std::size_t>(index)].address);
             }
         });
+
     constructor.BindEventCallback("quit", [this](Rml::DataModelHandle, Rml::Event&,
                                                  const Rml::VariantList&) { actions_.quit(); });
 
@@ -261,14 +282,17 @@ void LauncherScreens::update(Rml::Context& context) {
         context.Update();
         fillRows();
         model_.DirtyVariable("rows");
+
         // Each tab starts at its top, not where the last one was scrolled to.
         if (Rml::ElementDocument* document = context.GetDocument(0)) {
             if (Rml::Element* rows = document->GetElementById("rows")) {
                 rows->SetScrollTop(0);
             }
         }
+
         tabChanged_ = false;
     }
+
     context.Update();
     updating_ = false;
 }
@@ -387,6 +411,7 @@ void LauncherScreens::fillRows() {
     const Setting* previous = nullptr;
     for (const Setting* setting : settingsOnTab()) {
         const std::string value = setting->read(values_);
+
         // A value not in the list (typed into the file by hand) is shown as
         // it is.
         Row row{setting->name,
@@ -400,12 +425,14 @@ void LauncherScreens::fillRows() {
                 setting->button ? iconOf(setting->button(values_)) : "",
                 setting->folder.has_value()};
         previous = setting;
+
         for (std::size_t i = 0; i < setting->choices.size(); ++i) {
             if (setting->choices[i].value == value) {
                 row.value = setting->choices[i].label;
                 row.position = static_cast<int>(i);
             }
         }
+
         rows_.push_back(row);
     }
 }
@@ -604,6 +631,7 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     for (std::size_t i = 0; i < siteLinks_.size(); ++i) {
         topBar.push_back("link" + std::to_string(i));
     }
+
     lines.push_back(topBar);
     if (page_ == "home") {
         if (!whatsNew_.title.empty()) {
@@ -616,18 +644,22 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
         if (!updateButton_.empty()) {
             lines.back().push_back("update");
         }
+
         return lines;
     }
+
     lines.push_back({"tabs"});
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         lines.push_back({"row" + std::to_string(i)});
     }
+
     if (tab_ == "controls") {
         lines.push_back({"profile"});
         for (std::size_t i = 0; i < controls_.size(); ++i) {
             lines.push_back({"pad" + std::to_string(i), "key" + std::to_string(i)});
         }
     }
+
     if (tab_ == "graphics" && installation_.ready) {
         if (textureImport_.working) {
             lines.push_back({"texture-site"});
@@ -646,6 +678,7 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     } else {
         lines.push_back({"defaults", "save", "play"});
     }
+
     return lines;
 }
 
@@ -666,6 +699,7 @@ void LauncherScreens::mouseMoved() {
 
 void LauncherScreens::press(Move move) {
     const std::vector<std::vector<std::string>> lines = focusLines();
+
     // Where the chosen button is: its line, and its place on the line.
     int line = -1;
     int place = 0;
@@ -677,11 +711,13 @@ void LauncherScreens::press(Move move) {
             }
         }
     }
+
     // The first key only shows which button is chosen.
     if (line < 0) {
         setFocus(page_ == "home" ? "play" : "tabs");
         return;
     }
+
     const bool onRow = focus_.rfind("row", 0) == 0;
     const auto lineCount = static_cast<int>(lines.size());
     auto moveTo = [&](int newLine, int newPlace) {
@@ -690,6 +726,7 @@ void LauncherScreens::press(Move move) {
         newPlace = std::clamp(newPlace, 0, static_cast<int>(target.size()) - 1);
         setFocus(target[static_cast<std::size_t>(newPlace)]);
     };
+
     std::vector<std::string> tabs;
     for (const settings::Tab& tab : settings::kTabs) {
         tabs.emplace_back(tab.name);

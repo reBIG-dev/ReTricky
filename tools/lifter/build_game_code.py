@@ -208,6 +208,7 @@ def compile_library(compiler: str, translated: Path, work: Path) -> Path:
     # The largest first, so that none of those is left alone at the end.
     sources = sorted([*translated.glob("*.c"), *[ROOT / source for source in LIBRARY_SOURCES]],
                      key=lambda source: source.stat().st_size, reverse=True)
+
     total = sum(source.stat().st_size for source in sources)
     done = 0
     report(COMPILE_START, "Building the game")
@@ -276,6 +277,7 @@ def main() -> int:
     build_command.add_argument("--compiler", required=True, help="clang or gcc")
     build_command.add_argument("--keep-work", action="store_true",
                                help="do not remove the work folder, to look into a problem")
+
     list_command = commands.add_parser("write-list", help="write the list of functions")
     list_command.add_argument("header", type=Path)
     commands.add_parser("version", help="print the version")

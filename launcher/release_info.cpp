@@ -42,17 +42,20 @@ std::optional<std::string> nextValue(const std::string& json, const std::string&
         while (next < json.size() && isSpace(json[next])) {
             ++next;
         }
+
         if (next < json.size() && json[next] == ':') {
             ++next;
             while (next < json.size() && isSpace(json[next])) {
                 ++next;
             }
+
             std::string value;
             if (next < json.size() && json[next] == '"') {
                 for (++next; next < json.size() && json[next] != '"'; ++next) {
                     if (json[next] == '\\' && next + 1 < json.size()) {
                         ++next; // Keep the escaped character (\" or \/) as it is.
                     }
+
                     value += json[next];
                 }
             } else {
@@ -60,11 +63,14 @@ std::optional<std::string> nextValue(const std::string& json, const std::string&
                     value += json[next];
                 }
             }
+
             position = next;
             return value;
         }
+
         at = json.find(quotedKey, at + 1); // The text was a value, not a key.
     }
+
     return std::nullopt;
 }
 
@@ -73,14 +79,17 @@ std::optional<ReleaseDownload> findDownload(const std::string& json,
                                             const std::string& systemName) {
     // GitHub gives these fields of each file in this order.
     std::size_t position = json.find("\"assets\"");
+
     while (position != std::string::npos) {
         const auto name = nextValue(json, "name", position);
         const auto size = nextValue(json, "size", position);
         const auto digest = nextValue(json, "digest", position); // "sha256:..."
         const auto address = nextValue(json, "browser_download_url", position);
+
         if (!name || !size || !digest || !address) {
             break;
         }
+
         const std::string lowerName = lowerCase(*name);
         const bool forThisSystem =
             lowerName.find(systemName) != std::string::npos && endsWith(lowerName, ".zip");
@@ -89,6 +98,7 @@ std::optional<ReleaseDownload> findDownload(const std::string& json,
                                    std::strtoull(size->c_str(), nullptr, 10)};
         }
     }
+
     return std::nullopt;
 }
 
@@ -99,23 +109,29 @@ std::optional<core::Version> parseVersion(const std::string& tag) {
     std::vector<int> numbers;
     while (true) {
         std::string digits;
+
         while (at < tag.size() && isDigit(tag[at])) {
             digits += tag[at++];
         }
+
         if (digits.empty() || digits.size() > 6) {
             return std::nullopt;
         }
+
         numbers.push_back(std::atoi(digits.c_str()));
         if (at == tag.size()) {
             break;
         }
+
         if (tag[at++] != '.') {
             return std::nullopt;
         }
     }
+
     if (numbers.size() < 2 || numbers.size() > 3) {
         return std::nullopt;
     }
+
     return core::Version{numbers[0], numbers[1], numbers.size() == 3 ? numbers[2] : 0};
 }
 

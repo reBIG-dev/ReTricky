@@ -39,10 +39,12 @@ float shownRight(const Piece& piece, const Change& change) {
 void anUberTrickIsSpacedEvenly() {
     const std::vector<Piece> pieces = {kPlusShadow, kPlus, kR1, kSquare};
     const std::vector<Change> changes = arrange(pieces);
+
     // R1 is wide, so it is not quite as high as Square.
     CHECK(near((kSquare.bottom - kSquare.top) * changes[3].zoom, 18));
     const float height = (kR1.bottom - kR1.top) * changes[2].zoom;
     CHECK(height > 14 && height < 18);
+
     // On one line.
     CHECK(near((kR1.top + kR1.bottom) / 2 + changes[2].moveY,
                (kSquare.top + kSquare.bottom) / 2 + changes[3].moveY));
@@ -51,6 +53,7 @@ void anUberTrickIsSpacedEvenly() {
     const float after = shownLeft(kSquare, changes[3]) - shownRight(kPlus, changes[1]);
     CHECK(near(before, after));
     CHECK(before > 3);
+
     // The row keeps its middle, and the shadow stays with its letter.
     CHECK(near(shownLeft(kR1, changes[2]) + shownRight(kSquare, changes[3]),
                kR1.left + kSquare.right));
@@ -76,6 +79,7 @@ void theButtonsOfAListAreInOneColumn() {
                                        {Kind::kButton, 573.9f, 585.1f, 403.5f, 414.7f},
                                        {Kind::kLetters, 516.0f, 567.4f, 428.2f, 436.2f},
                                        {Kind::kButton, 573.1f, 584.3f, 424.2f, 435.4f}};
+
     const std::vector<Change> changes = arrange(pieces);
     const float column = shownMiddle(pieces[1], changes[1]);
     for (const std::size_t text : {std::size_t{0}, std::size_t{2}, std::size_t{4}}) {
@@ -120,15 +124,19 @@ void theButtonsOfMenusAreFound() {
     using button_prompts::buttonsOfMenus;
     const std::vector<std::size_t> second = {1};
     const std::vector<std::size_t> none;
+
     // "select" with its button after it, in the menus outside a race.
     std::vector<Piece> pieces = {{Kind::kLetters, 187, 220, 382, 393},
                                  {Kind::kButton, 226, 244, 379, 397}};
     CHECK(buttonsOfMenus(pieces) == second);
+
     // The same in the tips before a race is "Then press Square".
     for (Piece& piece : pieces) {
         piece.inRace = true;
     }
+
     CHECK(buttonsOfMenus(pieces) == none);
+
     // "yes" and "no", over a race.
     pieces = {{Kind::kButton, 270, 282, 240, 252},
               {Kind::kLetters, 290, 316, 244, 252},
@@ -137,6 +145,7 @@ void theButtonsOfMenusAreFound() {
     for (Piece& piece : pieces) {
         piece.inRace = true;
     }
+
     CHECK(buttonsOfMenus(pieces) == (std::vector<std::size_t>{0, 2}));
 }
 

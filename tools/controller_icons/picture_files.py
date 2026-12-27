@@ -79,11 +79,13 @@ def save(folder, pictures, browser):
              f'--user-data-dir={pathlib.Path(temporary) / "profile"}',
              '--virtual-time-budget=60000', '--dump-dom', page.as_uri()],
             capture_output=True, check=True).stdout.decode('utf-8', 'replace')
+
     found = re.findall(r'\[([\w/]+) ([A-Za-z0-9+/=]{100,})\]', shown)
     for name, data in found:
         file = folder / f'{name}.png'
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_bytes(base64.b64decode(data))
+
     if len(found) != len(pictures):
         raise SystemExit(f'Only {len(found)} of {len(pictures)} pictures were made')
     print(len(found), 'pictures written to', folder)

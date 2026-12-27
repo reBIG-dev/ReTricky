@@ -67,15 +67,18 @@ std::uint32_t average(const std::array<std::uint32_t, 4>& pixels) {
     for (const std::uint32_t pixel : pixels) {
         solid += channelOf(pixel, kColours);
     }
+
     std::uint32_t result = (solid + 2) / 4 << 24;
     for (int colour = 0; colour < kColours; ++colour) {
         std::uint32_t sum = 0;
         for (const std::uint32_t pixel : pixels) {
             sum += channelOf(pixel, colour) * (solid != 0 ? channelOf(pixel, kColours) : 1);
         }
+
         const std::uint32_t weight = solid != 0 ? solid : 4;
         result |= (sum + weight / 2) / weight << (8 * colour);
     }
+
     return result;
 }
 
@@ -177,15 +180,18 @@ class Finder {
                 files.disable_recursion_pending();
                 continue;
             }
+
             if (lowerCase(utf8(path.extension())) != ".png") {
                 continue;
             }
+
             std::filesystem::path name = path.lexically_relative(folder);
             name.replace_extension();
             const std::u8string text = name.generic_u8string();
             const std::optional<Original> original =
                 originalNamed(lowerCase(std::string(text.begin(), text.end())));
             std::error_code gone;
+
             const auto saved = std::filesystem::last_write_time(path, gone);
             if (original && !gone) {
                 found[original->contentHash] = {path, saved, original->width};
@@ -198,6 +204,7 @@ class Finder {
         if (known != originals_.end()) {
             return known->second;
         }
+
         std::optional<Original> original;
         const auto source =
             std::find_if(sources_.begin(), sources_.end(),
@@ -212,6 +219,7 @@ class Finder {
                                                        " could not be read: " + name +
                                                        ".png is not used");
         }
+
         originals_.emplace(name, original);
         return original;
     }
@@ -294,6 +302,7 @@ std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_
         retricky::core::logWarning("pictures", "Not using " + utf8(file) + ": " + why);
         return std::nullopt;
     };
+
     using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
     const Surface loaded(SDL_LoadPNG(utf8(file).c_str()), SDL_DestroySurface);
     const Surface picture(loaded ? SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32)
@@ -302,16 +311,19 @@ std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_
     if (!picture) {
         return notUsed(SDL_GetError());
     }
+
     const std::string size = std::to_string(picture->w) + " x " + std::to_string(picture->h);
     if (picture->w > kLargestPicture || picture->h > kLargestPicture) {
         return notUsed("it is " + size + " pixels, and can be at most " +
                        std::to_string(kLargestPicture) + " each way");
     }
+
     if (picture->w != picture->h) {
         retricky::core::logWarning("pictures", utf8(file) + " is " + size +
                                                    " pixels, and the game's own is square: it "
                                                    "will look stretched");
     }
+
     TextureImage image;
     image.width = static_cast<std::uint32_t>(picture->w);
     image.height = static_cast<std::uint32_t>(picture->h);
@@ -330,12 +342,14 @@ PicturePointer replacementFor(std::uint64_t contentHash) {
         nextLook = now + kTimeBetweenLooks;
         worker().add(lookForFiles);
     }
+
     std::lock_guard lock(mutex);
     const auto file = files.find(contentHash);
     if (file == files.end()) {
         drawn.erase(contentHash);
         return nullptr;
     }
+
     Drawn& entry = drawn[contentHash];
     entry.lastDrawn = now;
     if (entry.version != file->second && !entry.reading) {
@@ -343,6 +357,7 @@ PicturePointer replacementFor(std::uint64_t contentHash) {
         entry.reading = true;
         worker().add([contentHash, version = file->second] { readInto(contentHash, version); });
     }
+
     return entry.picture;
 }
 
@@ -355,10 +370,12 @@ bool saveOriginals(const std::filesystem::path& gameData, const std::filesystem:
     for (const game_pictures::Source& source : game_pictures::all()) {
         const std::filesystem::path file = folder / (source.name + ".png");
         std::error_code error;
+
         if (std::filesystem::exists(file, error)) {
             ++there; // The player may have drawn on it.
             continue;
         }
+
         std::optional<game_pictures::Picture> picture = reader.read(source);
         if (!picture) {
             retricky::core::logError("pictures",
@@ -366,6 +383,7 @@ bool saveOriginals(const std::filesystem::path& gameData, const std::filesystem:
             ++failed;
             continue;
         }
+
         std::filesystem::create_directories(file.parent_path(), error); // Saving says if it failed.
         TextureImage& image = picture->image;
         const int width = static_cast<int>(image.width);
@@ -379,8 +397,10 @@ bool saveOriginals(const std::filesystem::path& gameData, const std::filesystem:
                                      "Could not save " + utf8(file) + ": " + SDL_GetError());
             ++failed;
         }
+
         SDL_DestroySurface(surface);
     }
+
     retricky::core::logInfo("pictures", "Saved " + std::to_string(saved) +
                                             " of the game's pictures in " + utf8(folder) + "; " +
                                             std::to_string(there) + " were there already, " +

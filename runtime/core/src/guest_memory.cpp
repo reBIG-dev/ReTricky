@@ -83,6 +83,7 @@ void GuestMemory::commit(std::uint32_t address, std::uint32_t size) {
     if (size == 0) {
         return;
     }
+
     const PageRange pages = pagesOf(address, size);
     const std::uint64_t startOffset = pages.firstPage * kPageSize;
     const std::uint64_t endOffset = startOffset + pages.pageCount * kPageSize;
@@ -97,10 +98,12 @@ void GuestMemory::commit(std::uint32_t address, std::uint32_t size) {
     const bool ok = mprotect(base_ + hostStart, hostEnd - hostStart, PROT_READ | PROT_WRITE) == 0;
 #endif
     const std::size_t bytes = endOffset - startOffset;
+
     if (!ok) {
         throw GuestMemoryError("Out of memory: could not commit " + std::to_string(bytes) +
                                " bytes at guest address " + hex32(address));
     }
+
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
         committedPages_[pages.firstPage + page] = 1;
     }
@@ -110,6 +113,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
     if (size == 0) {
         return;
     }
+
     const PageRange pages = pagesOf(address, size);
     for (std::uint64_t page = 0; page < pages.pageCount; ++page) {
         committedPages_[pages.firstPage + page] = 0;
@@ -121,6 +125,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
     // committed. Guest pages in a host page that stays get zeroed instead, so
     // they start as zeros when committed again, as they would on the Xbox.
     const std::uint64_t guestPagesPerHostPage = hostPageSize() / kPageSize;
+
     for (std::uint64_t page = pages.firstPage; page < pages.firstPage + pages.pageCount;) {
         const std::uint64_t hostFirst = roundDown(page, guestPagesPerHostPage);
         const std::uint64_t hostEnd = hostFirst + guestPagesPerHostPage;
@@ -128,6 +133,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
         for (std::uint64_t other = hostFirst; other < hostEnd; ++other) {
             hostPageStillUsed = hostPageStillUsed || committedPages_[other] != 0;
         }
+
         const std::uint64_t rangeEnd = std::min(hostEnd, pages.firstPage + pages.pageCount);
         if (hostPageStillUsed) {
             std::memset(base_ + page * kPageSize, 0, (rangeEnd - page) * kPageSize);
@@ -136,6 +142,7 @@ void GuestMemory::decommit(std::uint32_t address, std::uint32_t size) {
             mmap(base_ + hostFirst * kPageSize, hostPageSize(), PROT_NONE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED, -1, 0);
         }
+
         page = rangeEnd;
     }
 #endif

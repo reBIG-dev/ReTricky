@@ -36,6 +36,7 @@ h2, .button {
     decorator: horizontal-gradient(#3b2b2a #1f2a40);
     border-bottom: 1dp #00000080;
 }
+
 #nav, #links {
     position: absolute;
     top: 0;
@@ -44,14 +45,17 @@ h2, .button {
     align-items: center;
     white-space: nowrap;
 }
+
 #nav {
     left: 16dp;
     font-size: 14dp;
 }
+
 #links {
     right: 16dp;
     font-size: 12dp;
 }
+
 #logo {
     position: absolute;
     left: 50%;
@@ -71,6 +75,7 @@ h2, .button {
     color: #d8d3d6;
     cursor: pointer;
 }
+
 .nav-tab img {
     width: 1.3em;
     height: 1.3em;
@@ -78,16 +83,20 @@ h2, .button {
     vertical-align: middle;
     image-color: #d8d3d6;
 }
+
 .nav-tab:hover {
     color: #ffffff;
 }
+
 .nav-tab.chosen {
     color: #ffb52e;
     decorator: vertical-gradient(#ffb52e08 #ffb52e48);
 }
+
 .nav-tab.chosen img {
     image-color: #ffb52e;
 }
+
 /* Tabs that are not made yet. */
 .nav-tab.off, .nav-tab.off:hover {
     color: #d8d3d6;
@@ -107,18 +116,21 @@ h2, .button {
     background-color: #0b1220a0;
     cursor: pointer;
 }
+
 .link img {
     width: 1.3em;
     height: 1.3em;
     margin-right: 0.4em;
     vertical-align: middle;
 }
+
 /* A site's own word logo, in place of its name. */
 .link img.logo {
     width: auto;
     height: 1.5em;
     margin-right: 0;
 }
+
 .link:hover {
     background-color: #2b3a58;
     border-color: #ffb52e;
@@ -135,6 +147,7 @@ h2, .button {
     border-radius: 16dp;
     padding: 20dp 28dp;
 }
+
 #settings-card {
     width: 560dp;
 }
@@ -147,6 +160,7 @@ h2, .button {
     width: 560dp;
     text-align: right;
 }
+
 #notices {
     display: inline-block;
     padding: 7dp 14dp;
@@ -156,14 +170,17 @@ h2, .button {
     font-size: 14dp;
     line-height: 20dp;
 }
+
 .notice {
     display: inline-block;
     margin-left: 14dp;
     text-align: left;
 }
+
 .notice:first-child {
     margin-left: 0;
 }
+
 .notice img {
     width: 16dp;
     height: 16dp;
@@ -185,15 +202,18 @@ h2, .button {
     background-color: #ffffff14;
     border: 1dp #ffffff1f;
 }
+
 .button:hover {
     background-color: #ffffff2e;
 }
+
 .button.main {
     background-color: #ffb52e;
     border-color: #ffb52e;
     color: #1d1300;
     font-size: 20dp;
 }
+
 .button.main:hover {
     background-color: #ffc85c;
 }
@@ -209,9 +229,11 @@ h2, .button {
     width: 526dp;
     decorator: vertical-gradient(#ffc61a #f26a10);
 }
+
 #news.above-quote {
     bottom: 184dp;
 }
+
 #news-inside {
     position: absolute;
     left: 5dp;
@@ -220,6 +242,7 @@ h2, .button {
     bottom: 5dp;
     background-color: #1b171f;
 }
+
 #news h2 {
     position: absolute;
     left: 28dp;
@@ -231,6 +254,7 @@ h2, .button {
     white-space: nowrap;
     overflow: hidden;
 }
+
 #news-date {
     position: absolute;
     left: 28dp;
@@ -239,6 +263,7 @@ h2, .button {
     font-size: 14dp;
     color: #ffb52e;
 }
+
 #news-points {
     position: absolute;
     left: 18dp;
@@ -247,6 +272,7 @@ h2, .button {
     width: 484dp;
     overflow: hidden auto;
 }
+
 /* Lets the text fade out at the bottom of the list instead of cutting a line. */
 #news-fade {
     position: absolute;
@@ -257,27 +283,32 @@ h2, .button {
     decorator: vertical-gradient(#1b171f00 #1b171f);
     pointer-events: none;
 }
+
 /* Room for the last line to scroll clear of that. */
 #news-end {
     height: 26dp;
 }
+
 .news-section {
     width: 454dp;
     box-sizing: border-box;
     padding: 6dp 8dp 4dp 8dp;
     border: 2dp #00000000;
 }
+
 .news-heading {
     padding-bottom: 6dp;
     font-size: 17dp;
     color: #ffb52e;
 }
+
 .news-point {
     position: relative;
     padding: 0 0 8dp 20dp;
     font-size: 14dp;
     line-height: 20dp;
 }
+
 .bullet {
     position: absolute;
     left: 0;
@@ -286,6 +317,7 @@ h2, .button {
     font-size: 20dp;
     color: #ffb52e;
 }
+
 #news-more {
     position: absolute;
     left: 16dp;
@@ -300,9 +332,11 @@ h2, .button {
     background-color: #ffffff0f;
     cursor: pointer;
 }
+
 #news-more:hover {
     background-color: #ffffff24;
 }
+
 /* Start Game and Quit, at the bottom left. */
 #quote {
     position: absolute;
@@ -312,12 +346,14 @@ h2, .button {
     font-size: 17dp;
     font-effect: shadow(0dp 2dp #000000b0);
 }
+
 #home-buttons {
     position: absolute;
     left: 40dp;
     bottom: 40dp;
     width: 560dp;
 }
+
 /* Both the same size. */
 #home-buttons .button {
     display: inline-block;
@@ -330,16 +366,20 @@ h2, .button {
     border-radius: 14dp;
     font-size: 32dp;
 }
+
 #play.button {
     border-color: #ffd27a;
     decorator: vertical-gradient(#ffc64f #ff9d1c);
 }
+
 #play.button:hover {
     decorator: vertical-gradient(#ffd878 #ffb038);
 }
+
 #quit.button {
     background-color: #17141cc0;
 }
+
 #quit.button:hover {
     background-color: #3b3340e0;
 }
@@ -348,6 +388,7 @@ h2, .button {
     width: 6dp;
     margin-left: 6dp;
 }
+
 #rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
@@ -368,12 +409,14 @@ h3 {
     color: #ffb52e;
     margin: 10dp 0 8dp 0;
 }
+
 #tabs {
     display: flex;
     background-color: #00000040;
     border-radius: 12dp;
     padding: 4dp;
 }
+
 .tab {
     flex: 1 1 auto;
     white-space: nowrap;
@@ -385,13 +428,16 @@ h3 {
     color: #c9d3e6;
     cursor: pointer;
 }
+
 .tab:hover {
     color: #ffffff;
 }
+
 .tab.chosen {
     background-color: #ffffff26;
     color: #ffffff;
 }
+
 /* The rows scroll when there are more than fit. */
 #rows {
     position: absolute;
@@ -401,6 +447,7 @@ h3 {
     bottom: 146dp;
     overflow: hidden auto;
 }
+
 /* Each row: the name on the left, its arrows or slider pinned to the right.
    Both are placed exactly, so a long name or a wide font can never push the
    control down onto the next row; a name too long for its space is cut off. */
@@ -415,9 +462,11 @@ h3 {
     border: 2dp #00000000;
     background-color: #ffffff0f;
 }
+
 .row:hover {
     background-color: #ffffff1c;
 }
+
 .row-name {
     position: absolute;
     left: 16dp;
@@ -428,24 +477,29 @@ h3 {
     white-space: nowrap;
     font-weight: bold;
 }
+
 /* "(Experimental)" on its own small line under a row's name, in amber. */
 .row-name.experimental {
     top: 6dp;
     line-height: 20dp;
 }
+
 .row-tag {
     display: block;
     font-size: 12dp;
     line-height: 14dp;
     color: #ffb52e;
 }
+
 /* A setting that does nothing with the others as they are now. */
 .row.greyed-out {
     opacity: 0.4;
 }
+
 .row.greyed-out input.range, .row.greyed-out input.range sliderbar {
     cursor: arrow;
 }
+
 .row-choice {
     position: absolute;
     right: 8dp;
@@ -455,12 +509,14 @@ h3 {
     border-radius: 9dp;
     background-color: #00000059;
 }
+
 .row-value {
     display: inline-block;
     width: 150dp;
     text-align: center;
     cursor: pointer;
 }
+
 /* A row that opens something instead of changing it. */
 .row-button {
     position: absolute;
@@ -476,9 +532,11 @@ h3 {
     font-weight: bold;
     cursor: pointer;
 }
+
 .row-button:hover {
     background-color: #ffc85c;
 }
+
 /* The button a setting is about, beside its value. Button pictures are 5 wide by
    4 high, as in the list of controls. */
 .value-icon {
@@ -496,6 +554,7 @@ h3 {
     height: 44dp;
     white-space: nowrap;
 }
+
 input.range {
     display: inline-block;
     vertical-align: middle;
@@ -503,24 +562,29 @@ input.range {
     height: 18dp;
     cursor: pointer;
 }
+
 input.range slidertrack {
     margin-top: 7dp;
     height: 4dp;
     border-radius: 2dp;
     background-color: #00000080;
 }
+
 input.range sliderbar {
     width: 18dp;
     height: 18dp;
     border-radius: 9dp;
     background-color: #ffb52e;
 }
+
 input.range sliderbar:hover {
     background-color: #ffd27a;
 }
+
 input.range sliderarrowdec, input.range sliderarrowinc {
     display: none;
 }
+
 .slider-value {
     display: inline-block;
     width: 58dp;
@@ -535,13 +599,16 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     line-height: 30dp;
     margin-right: 12dp;
 }
+
 .control.heading {
     color: #ffb52e;
     font-weight: bold;
 }
+
 .control.heading .control-key, .control.heading .control-pad {
     text-align: center;
 }
+
 .control-name, .control-key, .control-pad {
     position: absolute;
     top: 0;
@@ -549,6 +616,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     white-space: nowrap;
     overflow: hidden;
 }
+
 /* The button's picture, on a lighter spot as many buttons are black. */
 .control-icon {
     position: absolute;
@@ -561,11 +629,13 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     text-align: center;
     background-color: #ffffff48;
 }
+
 .control-icon img {
     height: 24dp;
     width: 30dp;
     vertical-align: middle;
 }
+
 /* The controller whose buttons are shown, between two arrows. */
 #profile {
     position: absolute;
@@ -580,6 +650,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     background-color: #00000059;
     white-space: nowrap;
 }
+
 #profile-name {
     display: inline-block;
     width: 112dp;
@@ -587,19 +658,23 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     color: #ffffff;
     cursor: pointer;
 }
+
 .control-name {
     left: 42dp;
     width: 146dp;
     font-weight: bold;
 }
+
 .control-pad {
     left: 192dp;
     width: 190dp;
 }
+
 .control-key {
     left: 388dp;
     width: 156dp;
 }
+
 .cell {
     box-sizing: border-box;
     padding: 0 26dp 0 10dp;
@@ -609,13 +684,16 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     background-color: #00000059;
     cursor: pointer;
 }
+
 .cell:hover {
     background-color: #ffffff24;
 }
+
 .cell.waiting {
     border-color: #ffb52e;
     color: #ffb52e;
 }
+
 .clear {
     position: absolute;
     right: 0;
@@ -625,6 +703,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     text-align: center;
     color: #ffffff66;
 }
+
 .clear:hover {
     color: #ffb52e;
 }
@@ -637,9 +716,11 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 .row.focused {
     background-color: #ffffff24;
 }
+
 .button.main.focused, #play.button.focused {
     border-color: #ffffff;
 }
+
 #tabs.focused .tab.chosen {
     background-color: #ffb52e;
     color: #1a1206;
@@ -654,9 +735,11 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     color: #ffb52e;
     cursor: pointer;
 }
+
 .arrow:hover, .row-value:hover {
     color: #ffd27a;
 }
+
 /* These match the width inside the settings card (560dp). */
 #note {
     position: absolute;
@@ -669,6 +752,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     font-size: 13.5dp;
     color: #c9d3e6;
 }
+
 #settings-buttons {
     position: absolute;
     left: 28dp;
@@ -693,9 +777,11 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     border: 2dp #ffffff33;
     border-radius: 14dp;
 }
+
 #settings-buttons .button:hover {
     background-color: #ffffff30;
 }
+
 #settings-buttons .button.main {
     width: 244dp;
     margin-right: 0;
@@ -703,15 +789,19 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     background-color: #ffb52e;
     border-color: #ffd27a;
 }
+
 #settings-buttons .button.main:hover {
     background-color: #ffc85c;
 }
+
 #settings-buttons .button.focused {
     border-color: #ffb52e;
 }
+
 #settings-buttons .button.main.focused {
     border-color: #ffffff;
 }
+
 /* Save stands out while there are changes to save. */
 #settings-buttons .button.unsaved {
     color: #ffb52e;
@@ -722,24 +812,29 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 #disk {
     margin-top: 28dp;
 }
+
 .import-message {
     font-weight: bold;
     margin-bottom: 16dp;
 }
+
 .progress {
     height: 14dp;
     border-radius: 7dp;
     background-color: #00000059;
 }
+
 .progress-fill {
     height: 14dp;
     border-radius: 7dp;
     background-color: #ffb52e;
 }
+
 .progress-text {
     margin-top: 8dp;
     color: #c9d3e6;
 }
+
 .hint {
     margin-top: 18dp;
     font-size: 14dp;
@@ -754,6 +849,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     border: 1dp #ffffff1c;
     border-radius: 12dp;
 }
+
 #update-text {
     font-weight: bold;
 }

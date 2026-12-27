@@ -49,9 +49,11 @@ class SoftwareDrawer final : public FrameDrawer {
                 showFullScreen(batch.settings.textures[0]);
                 continue;
             }
+
             if (batch.kind != Batch::Kind::kTriangles) {
                 continue; // No depth buffer to clear.
             }
+
             SDL_Texture* texture = batch.settings.textures[0]
                                        ? uploadTexture(batch.settings.textures[0], frameNumber)
                                        : nullptr;
@@ -61,15 +63,18 @@ class SoftwareDrawer final : public FrameDrawer {
                     SDL_Vertex{SDL_FPoint{vertex.x, vertex.y}, toFColor(vertex.colour),
                                SDL_FPoint{vertex.texture[0].u, vertex.texture[0].v}});
             }
+
             SDL_RenderGeometry(renderer_, texture, vertices.data(),
                                static_cast<int>(vertices.size()), nullptr, 0);
         }
+
         if (screenshotFile != nullptr) {
             if (SDL_Surface* picture = SDL_RenderReadPixels(renderer_, nullptr)) {
                 SDL_SavePNG(picture, screenshotFile);
                 SDL_DestroySurface(picture);
             }
         }
+
         SDL_RenderPresent(renderer_);
         removeUnusedTextures(frameNumber);
     }
@@ -90,9 +95,11 @@ class SoftwareDrawer final : public FrameDrawer {
         if (!image->compressed.empty()) {
             return nullptr; // Left over from the GPU drawer: only that can show it.
         }
+
         if (image->meanwhile && !image->isDecoded()) {
             return uploadTexture(image->meanwhile, frameNumber);
         }
+
         auto found = uploadedTextures_.find(image.get());
         if (found == uploadedTextures_.end()) {
             SDL_Texture* texture =
@@ -101,6 +108,7 @@ class SoftwareDrawer final : public FrameDrawer {
             if (texture == nullptr) {
                 return nullptr;
             }
+
             image->waitUntilDecoded();
             SDL_UpdateTexture(texture, nullptr, image->pixels.data(),
                               static_cast<int>(image->width * 4));
@@ -108,6 +116,7 @@ class SoftwareDrawer final : public FrameDrawer {
             found =
                 uploadedTextures_.emplace(image.get(), UploadedTexture{image, texture, 0}).first;
         }
+
         found->second.lastUsedFrame = frameNumber;
         return found->second.texture;
     }
@@ -118,6 +127,7 @@ class SoftwareDrawer final : public FrameDrawer {
         if (!picture) {
             return;
         }
+
         if (fullScreen_ == nullptr || fullScreen_->w != static_cast<int>(picture->width) ||
             fullScreen_->h != static_cast<int>(picture->height)) {
             SDL_DestroyTexture(fullScreen_);
@@ -125,16 +135,19 @@ class SoftwareDrawer final : public FrameDrawer {
                 renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
                 static_cast<int>(picture->width), static_cast<int>(picture->height));
             fullScreenImage_ = nullptr;
+
             if (fullScreen_ == nullptr) {
                 return;
             }
         }
+
         if (fullScreenImage_ != picture) {
             picture->waitUntilDecoded();
             SDL_UpdateTexture(fullScreen_, nullptr, picture->pixels.data(),
                               static_cast<int>(picture->width * 4));
             fullScreenImage_ = picture;
         }
+
         // Drawn as a rectangle: the software renderer cannot draw triangles this large.
         SDL_RenderTexture(renderer_, fullScreen_, nullptr, nullptr);
     }

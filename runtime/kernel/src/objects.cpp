@@ -137,14 +137,17 @@ std::uint32_t waitForObjects(std::span<const std::uint32_t> objects, std::uint32
                     return false;
                 }
             }
+
             return true;
         }
+
         for (std::uint32_t i = 0; i < objects.size(); ++i) {
             if (isSignalled(objects[i])) {
                 satisfiedIndex = i;
                 return true;
             }
         }
+
         return false;
     };
 

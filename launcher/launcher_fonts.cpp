@@ -23,6 +23,7 @@ std::vector<std::filesystem::path> fontFolders() {
 #ifdef _WIN32
     const char* windows = SDL_getenv("WINDIR");
     folders.push_back(std::filesystem::path(windows ? windows : "C:\\Windows") / "Fonts");
+
     // Fonts installed for one person only.
     if (const char* own = SDL_getenv("LOCALAPPDATA")) {
         folders.push_back(std::filesystem::path(own) / "Microsoft" / "Windows" / "Fonts");
@@ -30,6 +31,7 @@ std::vector<std::filesystem::path> fontFolders() {
 #elif defined(__APPLE__)
     folders.push_back("/System/Library/Fonts/Supplemental");
     folders.push_back("/Library/Fonts");
+
     if (const char* home = SDL_getenv("HOME")) {
         folders.push_back(std::filesystem::path(home) / "Library" / "Fonts");
     }
@@ -39,6 +41,7 @@ std::vector<std::filesystem::path> fontFolders() {
     folders.push_back("/usr/share/fonts/liberation-sans");
     folders.push_back("/usr/share/fonts/truetype/dejavu");
     folders.push_back("/usr/share/fonts/TTF");
+
     if (const char* home = SDL_getenv("HOME")) {
         folders.push_back(std::filesystem::path(home) / ".local" / "share" / "fonts");
         folders.push_back(std::filesystem::path(home) / ".fonts");
@@ -67,6 +70,7 @@ std::optional<std::string> namesIfReadable(const std::filesystem::path& path) {
     if (FT_Init_FreeType(&library) != 0) {
         return std::nullopt;
     }
+
     std::optional<std::string> names;
     FT_Face face = nullptr;
     if (FT_New_Face(library, path.string().c_str(), 0, &face) == 0) {
@@ -76,12 +80,15 @@ std::optional<std::string> namesIfReadable(const std::filesystem::path& path) {
                 letters = false;
             }
         }
+
         if (letters) {
             names = squashed(std::string(face->family_name ? face->family_name : "") +
                              (face->style_name ? face->style_name : ""));
         }
+
         FT_Done_Face(face);
     }
+
     FT_Done_FreeType(library);
     return names;
 }
@@ -126,6 +133,7 @@ std::filesystem::path findFont(const std::filesystem::path& themeFolder,
             return path;
         }
     }
+
     const std::string& start = name.front().front();
     for (const std::filesystem::path& folder : fontFolders()) {
         std::error_code problem;
@@ -135,10 +143,12 @@ std::filesystem::path findFont(const std::filesystem::path& themeFolder,
             if (!isFontFile(path) || fileName.find(start) == std::string::npos) {
                 continue;
             }
+
             const std::optional<std::string> names = namesIfReadable(path);
             if (!names) {
                 continue;
             }
+
             const int found = std::max(partsFound(fileName, name), partsFound(*names, name));
             Rml::Log::Message(Rml::Log::LT_INFO, "Font %s (%s) has %d of %d parts of the name.",
                               path.string().c_str(), names->c_str(), std::max(found, 0),
@@ -148,6 +158,7 @@ std::filesystem::path findFont(const std::filesystem::path& themeFolder,
             }
         }
     }
+
     return {};
 }
 
@@ -185,6 +196,7 @@ std::string loadFonts(const std::filesystem::path& themeFolder) {
         display = findStandIn({"arialbi.ttf", "Arial Bold Italic.ttf",
                                "LiberationSans-BoldItalic.ttf", "DejaVuSans-BoldOblique.ttf"});
     }
+
     std::filesystem::path body =
         findFont(themeFolder, "body",
                  {{"eurostile"}, {"extended", "ex2", "boldex", "bdex"}, {"bold", "bd"}});
@@ -192,10 +204,12 @@ std::string loadFonts(const std::filesystem::path& themeFolder) {
         body = findStandIn(
             {"arialbd.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf"});
     }
+
     if (!loadAsFamily(display, "ReTricky Display") || !loadAsFamily(body, "ReTricky Body")) {
         return "Could not find a font to show the launcher's text. Put a .ttf font in " +
                themeFolder.string() + " named display.ttf and body.ttf.";
     }
+
     return "";
 }
 

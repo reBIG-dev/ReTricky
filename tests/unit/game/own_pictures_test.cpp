@@ -36,18 +36,22 @@ void writeGameFile() {
     std::vector<std::uint8_t> bytes = {'S', 'H', 'P', 'X'};
     add(bytes, 0, 4); // The size, which nothing reads.
     add(bytes, 1, 4);
+
     for (const char letter : std::string("G278rpb1")) {
         bytes.push_back(static_cast<std::uint8_t>(letter));
     }
+
     add(bytes, 24, 4);   // Where the picture is.
     add(bytes, 0x7D, 4); // Blue, green, red, alpha.
     add(bytes, 4, 2);
     add(bytes, 4, 2);
     add(bytes, 0, 4);
     add(bytes, 0, 4);
+
     for (int i = 0; i < 16; ++i) {
         add(bytes, 0xFFFF0000u, 4);
     }
+
     std::filesystem::create_directories(kGameData / "data/textures");
     std::ofstream file(kGameData / "data/textures/rp_mac.xsh", std::ios::binary);
     file.write(reinterpret_cast<const char*>(bytes.data()),

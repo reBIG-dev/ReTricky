@@ -38,34 +38,41 @@ class SteadyFrameRate {
             startCounting();
             return changeTo(static_cast<int>(scale_ * kStepUp));
         }
+
         ++pictures_;
         elapsed_ += sinceLast;
         working_ += working;
         if (pictures_ < kPicturesToJudge || elapsed_ < kTimeToJudge) {
             return false;
         }
+
         const double each = elapsed_ / pictures_;
         const double workEach = working_ / pictures_;
         const bool late = each > wanted * kLate;
         const bool cardIsBusy = working_ > elapsed_ * kBusy;
         const double judged = elapsed_;
         startCounting();
+
         if (late && cardIsBusy) {
             if (wentUp_) {
                 roomNeeded_ *= kLongerNextTime; // Going up was a mistake.
             }
+
             wentUp_ = false;
             roomFor_ = 0;
+
             // The work grows with the number of pixels: the scale squared. One
             // bad moment should not take away too much, so it goes down in steps.
             const double change = std::max(std::sqrt(wanted / each), kStepDown);
             return changeTo(static_cast<int>(std::lround(scale_ * change)));
         }
+
         const bool room = scale_ < chosen_ && workEach * kStepUp * kStepUp < wanted * kRoom;
         roomFor_ = room ? roomFor_ + judged : 0;
         if (roomFor_ < roomNeeded_) {
             return false;
         }
+
         wentUp_ = true;
         roomFor_ = 0;
         return changeTo(static_cast<int>(std::ceil(scale_ * kStepUp)));

@@ -79,6 +79,7 @@ class SettingsMenu {
     bool startsHeading(int row) const;
     int lineOf(int row) const;
     float topOf(int row) const; // In the menu's own pixels.
+
     // The setting on a row that has one.
     const retricky::settings::Setting& settingOn(int row) const;
     void moveTo(int row);

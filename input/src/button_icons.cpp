@@ -85,6 +85,7 @@ const std::vector<FolderNames>& folderNames() {
           {"back", "select.png"},
           {"left_stick_click", "L3.png"},
           {"right_stick_click", "R3.png"}}},
+
         // The rest have other letters in some places (see shownControls in
         // settings/src/controls.cpp).
         {"gamecubeOG",
@@ -121,6 +122,7 @@ const std::vector<FolderNames>& folderNames() {
           {"start", "plus.png"},
           {"back", "minus.png"}}},
     };
+
     return kNames;
 }
 
@@ -155,19 +157,23 @@ SDL_Surface* readTexture(const std::vector<char>& file, std::string_view name) {
     constexpr std::size_t kHeaderSize = 16;
     constexpr std::uint32_t kPlain32Bit = 0x7D;
     constexpr std::size_t kPixelBytes = std::size_t{4} * kSheetSize * kSheetSize;
+
     const std::string_view text(file.data(), file.size());
     if (text.substr(0, 4) != "SHPX") {
         return nullptr;
     }
+
     const std::uint32_t count = read32(file, 8);
     for (std::size_t i = 0; i < count; ++i) {
         const std::size_t entry = kHeaderSize + 8 * i;
         if (entry + 8 > file.size()) {
             return nullptr;
         }
+
         if (text.substr(entry, 4) != name) {
             continue;
         }
+
         const std::size_t start = read32(file, entry + 4);
         const std::uint32_t size = read32(file, start + 4); // Width, then height.
         if ((read32(file, start) & 0xFF) != kPlain32Bit ||
@@ -175,14 +181,17 @@ SDL_Surface* readTexture(const std::vector<char>& file, std::string_view name) {
             start + kHeaderSize + kPixelBytes > file.size()) {
             return nullptr;
         }
+
         SDL_Surface* sheet = SDL_CreateSurface(kSheetSize, kSheetSize, SDL_PIXELFORMAT_BGRA32);
         for (int y = 0; sheet != nullptr && y < kSheetSize; ++y) {
             constexpr std::size_t kLine = std::size_t{4} * kSheetSize;
             std::copy_n(file.data() + start + kHeaderSize + static_cast<std::size_t>(y) * kLine,
                         kLine, static_cast<char*>(sheet->pixels) + y * sheet->pitch);
         }
+
         return sheet;
     }
+
     return nullptr;
 }
 
@@ -301,17 +310,20 @@ ButtonIcons::Surface ButtonIcons::fromGame(const std::string& name) {
                                       std::istreambuf_iterator<char>()};
         gameSheet_.reset(readTexture(bytes, "hud1"));
     }
+
     const auto place =
         std::find_if(kPlaces.begin(), kPlaces.end(),
                      [&name](const PlaceOnSheet& candidate) { return name == candidate.name; });
     if (!gameSheet_ || place == kPlaces.end()) {
         return nullptr;
     }
+
     Surface picture(SDL_CreateSurface(place->area.w, place->area.h, SDL_PIXELFORMAT_RGBA32));
     if (picture) {
         SDL_SetSurfaceBlendMode(gameSheet_.get(), SDL_BLENDMODE_NONE);
         SDL_BlitSurface(gameSheet_.get(), &place->area, picture.get(), nullptr);
     }
+
     return picture;
 }
 

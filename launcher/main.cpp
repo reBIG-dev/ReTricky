@@ -183,6 +183,7 @@ LauncherScreens::Installation installationState(const DiskImporter& importer,
     LauncherScreens::Installation shown;
     shown.button = "Import disc image...";
     shown.copied = importer.diskImported();
+
     if (importer.state() == DiskImporter::State::kWorking) {
         shown.working = true;
         shown.percent = importer.percent();
@@ -206,6 +207,7 @@ LauncherScreens::Installation installationState(const DiskImporter& importer,
         shown.ready = true;
         shown.message = "Your disk is imported. Ready to play.";
     }
+
     return shown;
 }
 
@@ -308,11 +310,13 @@ int main(int argc, char** argv) {
     GameStarter game(folder);
     DiskImporter importer(folder);
     GameBuilder builder(folder);
+
     // The disk is there but the game's code is not, or it is from before an
     // update of ReTricky: build it without being asked.
     if (options.screenshot.empty() && importer.diskImported() && builder.needed()) {
         builder.start();
     }
+
     PickedPath pickedImage;
     TextureImporter textureImporter(userData);
     PickedPath pickedTexturePack;
@@ -356,6 +360,7 @@ int main(int argc, char** argv) {
          [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
+
     if (!screens.connect(*context)) {
         return fail("Could not set up the launcher's screens.");
     }
@@ -391,6 +396,7 @@ int main(int argc, char** argv) {
     bool wasInstalling = false;
     bool saidUpToDate = false;
     int framesDrawn = 0;
+
     while (!quit) {
         // Wake for input, or often enough for hover effects and the game check.
         SDL_Event event;
@@ -403,6 +409,7 @@ int main(int argc, char** argv) {
             } else {
                 passMouseEvent(*context, event, SDL_GetWindowPixelDensity(window));
             }
+
             haveEvent = SDL_PollEvent(&event);
         }
 
@@ -417,6 +424,7 @@ int main(int argc, char** argv) {
         } else if (pack) {
             textureImporter.start(*pack);
         }
+
         screens.showTextureImport(
             {textureImporter.working(), textureImporter.percent(), textureImporter.message()});
         // Once its files are there, the game's code is built from them.
@@ -425,21 +433,26 @@ int main(int argc, char** argv) {
             builder.needed()) {
             builder.start();
         }
+
         lastImportState = importState;
         const LauncherScreens::Installation installation = installationState(importer, builder);
         screens.showInstallation(installation);
+
         // Once it is installed, back to the home screen and its Play button.
         if (installation.ready && wasInstalling) {
             screens.showPage("home");
         }
+
         wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+
         // Once updated, on with the new launcher. Settings that are not saved yet
         // would be lost, so then the player presses Restart.
         if (updater.state() == Updater::State::kInstalled && !screens.hasUnsavedSettings()) {
             updater.openLauncherAgain();
             quit = true;
         }
+
         if (installation.ready && !saidUpToDate && updater.state() == Updater::State::kUpToDate) {
             screens.showUpToDate();
             saidUpToDate = true;
@@ -462,22 +475,27 @@ int main(int argc, char** argv) {
 
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
         context->SetDimensions({pixelWidth, pixelHeight});
+
         // The screens are laid out for 1280 x 720 and scaled to fit the window
         // both ways, so nothing is cut off or overlaps in a narrow window.
         context->SetDensityIndependentPixelRatio(
             std::min(static_cast<float>(pixelWidth) / static_cast<float>(kLayoutWidth),
                      static_cast<float>(pixelHeight) / static_cast<float>(kLayoutHeight)));
         screens.updateCapture();
+
         if (input.update(screens)) {
             scrollToChosen = true;
         }
+
         screens.update(*context);
         topBar.fit(*document, *context);
+
         // Keep the button chosen with keys in view when the rows scroll.
         if (scrollToChosen) {
             if (Rml::Element* chosen = document->QuerySelector(".focused")) {
                 chosen->ScrollIntoView(Rml::ScrollIntoViewOptions(Rml::ScrollAlignment::Nearest));
             }
+
             scrollToChosen = false;
         }
 

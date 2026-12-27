@@ -273,11 +273,13 @@ def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
         for path in game_data.rglob("*"):
             if path.is_file() and path.stat().st_size > 0:
                 sizes.setdefault(path.stat().st_size, []).append(path)
+
         for path in files:
             for original in sizes.get(path.stat().st_size, []):
                 if path.read_bytes() == original.read_bytes():
                     problems.append(f"{path.relative_to(target)}: the same as {original.name} "
                                     "on the disc")
+
         for name in ("retricky.exe", "retricky-launcher.exe"):
             program = (target / name).read_bytes()
             if any(piece in program for piece in game_pieces(game_data)):
@@ -335,6 +337,7 @@ def main() -> int:
     print(f"Packed {archive} ({archive.stat().st_size / 1e6:.0f} MB)")
     print(f"To publish it: make a release with the tag v{project_version()} on GitHub and attach "
           "the zip.")
+
     return 0
 
 

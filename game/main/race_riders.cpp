@@ -40,9 +40,11 @@ std::vector<PlayersRider> ofPlayers() {
     const std::uint32_t race = game != 0 ? memory.read32(game + kGameRace) : 0;
     const std::uint32_t riders = race != 0 ? memory.read32(race + kRaceRiders) : 0;
     std::vector<PlayersRider> found;
+
     if (riders == 0) {
         return found;
     }
+
     const std::uint32_t count = memory.read32(kRacerCount);
     for (std::uint32_t i = 0; i < count && i < kMost; ++i) {
         PlayersRider rider;
@@ -51,12 +53,14 @@ std::vector<PlayersRider> ofPlayers() {
         rider.object = memory.read32(riders + kFirstRider + 4 * i);
         rider.player = memory.read8(rider.racer + kRacerPlayer);
         const bool isRival = rider.player >= 0x80;
+
         // While a race is being set up its riders are not all there yet.
         if (!isRival && rider.object != 0 &&
             memory.read32(rider.object + kRacerOfRider) == rider.racer) {
             found.push_back(rider);
         }
     }
+
     return found;
 }
 

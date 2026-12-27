@@ -145,15 +145,19 @@ int main(int argc, char** argv) {
         if (args.size() == 2 && args[0] == "identify") {
             return identify(args[1]);
         }
+
         if (args.size() == 2 && args[0] == "list") {
             return list(args[1]);
         }
+
         if (args.size() == 2 && args[0] == "xbe") {
             return showXbe(args[1]);
         }
+
         if (args.size() == 3 && args[0] == "extract") {
             return extract(args[1], args[2]);
         }
+
         if (args.size() == 2 && args[0] == "verify") {
             return verify(args[1]);
         }
@@ -161,6 +165,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "Error: %s\n", error.what());
         return 1;
     }
+
     printUsage();
     return 2;
 }

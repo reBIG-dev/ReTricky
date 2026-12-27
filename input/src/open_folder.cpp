@@ -16,6 +16,7 @@ std::string fileAddress(const std::filesystem::path& folder) {
     } else if (path.rfind(u8"/", 0) != 0) {
         address += "/"; // Before a drive's letter.
     }
+
     constexpr std::string_view kNotAllowed = " %#?\"<>[]^`{|}";
     for (const char8_t byte : path) {
         const char character = static_cast<char>(byte);
@@ -27,6 +28,7 @@ std::string fileAddress(const std::filesystem::path& folder) {
             address += character;
         }
     }
+
     return address;
 }
 

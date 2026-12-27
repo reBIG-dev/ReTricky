@@ -55,6 +55,7 @@ void TopBar::fit(Rml::ElementDocument& document, const Rml::Context& context) {
     if (logo == nullptr || tabs == nullptr || links == nullptr) {
         return;
     }
+
     if (context.GetDimensions() != windowSize_) {
         // Another window size: start again from the full size in launcher.rcss.
         windowSize_ = context.GetDimensions();
@@ -62,6 +63,7 @@ void TopBar::fit(Rml::ElementDocument& document, const Rml::Context& context) {
         links->RemoveProperty("font-size");
         return;
     }
+
     const float room = (static_cast<float>(windowSize_.x) - logo->GetOffsetWidth()) / 2 -
                        (kSide + kGap) * context.GetDensityIndependentPixelRatio();
     shrinkToFit(*tabs, room);

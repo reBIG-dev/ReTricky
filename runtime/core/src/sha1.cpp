@@ -82,6 +82,7 @@ void Sha1::processBlock(const std::uint8_t* block) {
             f = b ^ c ^ d;
             k = 0xCA62C1D6u;
         }
+
         const std::uint32_t next = rotateLeft(a, 5) + f + e + k + w[i];
         e = d;
         d = c;
@@ -89,6 +90,7 @@ void Sha1::processBlock(const std::uint8_t* block) {
         b = a;
         a = next;
     }
+
     state_.words[0] += a;
     state_.words[1] += b;
     state_.words[2] += c;

@@ -105,11 +105,13 @@ std::vector<ShownControl> shownControls(const std::string& profile) {
                                   Control::kRightStickClick}) {
         shown.push_back({control, describe(control).label});
     }
+
     const auto row = [&shown](Control control) {
         return std::find_if(shown.begin(), shown.end(), [control](const ShownControl& candidate) {
             return candidate.control == control;
         });
     };
+
     const auto name = [&row](Control control, const char* text) { row(control)->name = text; };
 
     // The four face buttons go by position: the lowest one is A on the Xbox's.
@@ -137,6 +139,7 @@ std::vector<ShownControl> shownControls(const std::string& profile) {
         name(Control::kY, "X");
         name(Control::kX, "Y");
     }
+
     return shown;
 }
 
@@ -174,6 +177,7 @@ MenuButtons menuButtons(const std::string& profile, bool backSwapped) {
         buttons.back = Control::kA;
         swapsWith = Control::kX; // Y
     }
+
     if (backSwapped) {
         for (Control* button : {&buttons.options, &buttons.other}) {
             if (*button == swapsWith) {
@@ -182,6 +186,7 @@ MenuButtons menuButtons(const std::string& profile, bool backSwapped) {
             }
         }
     }
+
     return buttons;
 }
 

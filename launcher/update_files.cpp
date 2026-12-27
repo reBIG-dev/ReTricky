@@ -85,6 +85,7 @@ std::string putUpdateInPlace(const std::filesystem::path& update,
         if (files.empty() || files.back() != kLauncherProgram) {
             return "The update has no launcher in it.";
         }
+
         // What an earlier update left must not be mistaken for this one's.
         removeReplacedFiles(folder);
         for (const std::filesystem::path& file : files) {
@@ -95,8 +96,10 @@ std::string putUpdateInPlace(const std::filesystem::path& update,
         for (const Replacement& replacement : replacements) {
             putBack(replacement);
         }
+
         return problem.what();
     }
+
     return "";
 }
 

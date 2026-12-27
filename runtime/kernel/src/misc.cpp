@@ -137,10 +137,12 @@ std::uint64_t RtlEqualString(KernelCall& call) {
     const std::uint32_t first = call.argument(0);
     const std::uint32_t second = call.argument(1);
     const bool ignoreCase = (call.argument(2) & 0xFF) != 0;
+
     const std::uint16_t length = memory().read16(first);
     if (length != memory().read16(second)) {
         return 0;
     }
+
     const std::uint32_t a = memory().read32(first + 4);
     const std::uint32_t b = memory().read32(second + 4);
     for (std::uint32_t i = 0; i < length; ++i) {
@@ -150,10 +152,12 @@ std::uint64_t RtlEqualString(KernelCall& call) {
             x = static_cast<char>(std::toupper(static_cast<unsigned char>(x)));
             y = static_cast<char>(std::toupper(static_cast<unsigned char>(y)));
         }
+
         if (x != y) {
             return 0;
         }
     }
+
     return 1;
 }
 

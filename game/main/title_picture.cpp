@@ -65,10 +65,12 @@ void addSmallerLevels(TextureImage& image) {
     std::uint32_t height = image.height;
     image.smallerLevels.reserve(kLevels - 1); // So that larger stays where it is.
     const std::vector<std::uint32_t>* larger = &image.pixels;
+
     while (image.levels < kLevels && width > 1 && height > 1) {
         const std::size_t largerWidth = width;
         width /= 2;
         height /= 2;
+
         std::vector<std::uint32_t> level(static_cast<std::size_t>(width) * height);
         for (std::size_t y = 0; y < height; ++y) {
             for (std::size_t x = 0; x < width; ++x) {
@@ -77,6 +79,7 @@ void addSmallerLevels(TextureImage& image) {
                     average({corner[0], corner[1], corner[largerWidth], corner[largerWidth + 1]});
             }
         }
+
         image.smallerLevels.push_back(std::move(level));
         larger = &image.smallerLevels.back();
         ++image.levels;
@@ -91,6 +94,7 @@ std::shared_ptr<TextureImage> cutOut(const SDL_Surface& picture, int left, int w
     image->height = static_cast<std::uint32_t>(picture.h);
     image->redrawn = true;
     image->pixels.reserve(static_cast<std::size_t>(width) * image->height);
+
     for (int y = 0; y < picture.h; ++y) {
         const auto* line = static_cast<const std::uint8_t*>(picture.pixels) +
                            static_cast<std::ptrdiff_t>(y) * picture.pitch;
@@ -101,6 +105,7 @@ std::shared_ptr<TextureImage> cutOut(const SDL_Surface& picture, int left, int w
                                   std::uint32_t{rgba[2]} << 16 | std::uint32_t{rgba[3]} << 24));
         }
     }
+
     addSmallerLevels(*image);
     return image;
 }
@@ -123,6 +128,7 @@ void fillAround(SDL_Surface& canvas, const SDL_Rect& picture) {
             canvas.pixels)[static_cast<std::ptrdiff_t>(y) * canvas.pitch +
                            static_cast<std::ptrdiff_t>(x) * 4 + 3];
     };
+
     const int left = std::max(picture.x, 0);
     const int right = std::min(picture.x + picture.w, canvas.w) - 1;
     const int top = std::max(picture.y, 0);
@@ -153,6 +159,7 @@ Surface onTemplateShape(SDL_Surface& picture) {
     if (!canvas) {
         return canvas;
     }
+
     SDL_Rect place;
     place.h = std::max(1, static_cast<int>(std::round(height * kPictureHeight)));
     place.w = std::max(
@@ -161,9 +168,11 @@ Surface onTemplateShape(SDL_Surface& picture) {
     place.x = (canvas->w - place.w) / 2;
     place.y = (canvas->h - place.h) / 2;
     SDL_SetSurfaceBlendMode(&picture, SDL_BLENDMODE_NONE);
+
     if (!SDL_BlitSurfaceScaled(&picture, nullptr, canvas.get(), &place, SDL_SCALEMODE_LINEAR)) {
         return {nullptr, SDL_DestroySurface};
     }
+
     fillAround(*canvas, place);
     return canvas;
 }
@@ -209,12 +218,14 @@ std::optional<Halves> read(const std::filesystem::path& file) {
         retricky::core::logWarning("title", "Not using " + utf8(file) + ": " + why);
         return std::nullopt;
     };
+
     const Surface loaded(SDL_LoadPNG(utf8(file).c_str()), SDL_DestroySurface);
     Surface picture(loaded ? SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32) : nullptr,
                     SDL_DestroySurface);
     if (!picture) {
         return notUsed(SDL_GetError());
     }
+
     const std::string size = std::to_string(picture->w) + " x " + std::to_string(picture->h);
     const int half = picture->w / 2;
     if (half < 1 || picture->w - half > kLargestTexture || picture->h > kLargestTexture) {
@@ -222,12 +233,14 @@ std::optional<Halves> read(const std::filesystem::path& file) {
                        std::to_string(2 * kLargestTexture) + " x " +
                        std::to_string(kLargestTexture));
     }
+
     if (!hasTemplateShape(*picture)) {
         picture = onTemplateShape(*picture);
         if (!picture) {
             return notUsed(SDL_GetError());
         }
     }
+
     const int middle = picture->w / 2;
     Halves halves{cutOut(*picture, 0, middle), cutOut(*picture, middle, picture->w - middle)};
     retricky::core::logInfo("title", "Title picture: " + utf8(file) + ", " + size);
@@ -239,18 +252,21 @@ std::optional<Halves> current() {
         if (reading.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
             return shown;
         }
+
         // A file that cannot be read may be half saved. The picture before it
         // stays until the file changes again.
         if (std::optional<Halves> done = reading.get()) {
             shown = std::move(done);
         }
     }
+
     const auto now = std::chrono::steady_clock::now();
     if (now >= nextLook) {
         nextLook = now + std::chrono::seconds(1);
         const std::optional<FileVersion> found = findFile();
         if (found != newest) {
             newest = found;
+
             if (found) {
                 startReading(found->path);
             } else {
@@ -258,6 +274,7 @@ std::optional<Halves> current() {
             }
         }
     }
+
     return shown;
 }
 

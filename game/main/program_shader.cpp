@@ -329,11 +329,13 @@ std::string sourceExpression(const Instruction& instruction, const Instruction::
         value = "float4(0, 0, 0, 0)";
         break;
     }
+
     const char* names = "xyzw";
     std::string swizzle = ".";
     for (int component : source.swizzle) {
         swizzle += names[component];
     }
+
     return std::string(source.negate ? "-" : "") + value + swizzle;
 }
 
@@ -418,18 +420,21 @@ std::string instructionStatements(const Instruction& instruction, std::size_t nu
         const std::string components = maskComponents(instruction.temporaryMask);
         line(temporaryName(instruction.temporary) + components + " = mac" + components + ";");
     }
+
     if (instruction.iluOperation != kIluNone && instruction.iluTemporaryMask != 0) {
         const int target =
             instruction.macOperation != kMacNone ? kIluTemporaryWithMac : instruction.temporary;
         const std::string components = maskComponents(instruction.iluTemporaryMask);
         line(temporaryName(target) + components + " = ilu" + components + ";");
     }
+
     if (instruction.outputMask != 0 && instruction.outputIsRegister &&
         instruction.outputAddress < kOutputCount) {
         const std::string components = maskComponents(instruction.outputMask);
         line("o" + std::to_string(instruction.outputAddress) + components + " = " +
              (instruction.outputFromIlu ? "ilu" : "mac") + components + ";");
     }
+
     text += "    }\n";
     return text;
 }
@@ -439,6 +444,7 @@ std::string instructionStatements(const Instruction& instruction, std::size_t nu
 std::vector<Instruction> decodeProgram(std::span<const std::uint32_t> instructionWords) {
     constexpr std::size_t kWordsPerInstruction = 4;
     std::vector<Instruction> instructions;
+
     for (std::size_t first = 0; first + kWordsPerInstruction <= instructionWords.size();
          first += kWordsPerInstruction) {
         const Instruction instruction = decode(
@@ -446,11 +452,13 @@ std::vector<Instruction> decodeProgram(std::span<const std::uint32_t> instructio
         if (instruction.outputMask != 0 && !instruction.outputIsRegister) {
             return {}; // Writes a constant.
         }
+
         instructions.push_back(instruction);
         if (instruction.last) {
             break;
         }
     }
+
     return instructions;
 }
 
@@ -488,6 +496,7 @@ std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
         if ((inputMask & (1u << input)) == 0) {
             continue;
         }
+
         const std::string number = std::to_string(input) + "u";
         if (attributeFormats.size() > input) {
             const std::uint32_t format = attributeFormats[input];
@@ -499,15 +508,18 @@ std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
                     ", vertexNumber);\n";
         }
     }
+
     // The temporaries start at zero. The zero is worked out from a uniform
     // rather than from the number itself: otherwise the compiler
     // works out sums on registers the program never wrote while compiling,
     // and its shortcuts there can turn -0 into 0 and flip the sign of an
     // infinity, where the processor and program.vert.hlsl would not.
     text += "    float4 zero = asfloat((drawsPoints >> 1u).xxxx); // drawsPoints is 0 or 1.\n";
+
     for (int temporary = 0; temporary < kTemporaryCount; ++temporary) {
         text += "    float4 r" + std::to_string(temporary) + " = zero;\n";
     }
+
     // What the outputs hold if the program does not write them, as in
     // program.vert.hlsl: diffuse white, specular black, texture coordinates
     // (0, 0, 0, 1), everything else zero (the zero above, as the position
@@ -519,8 +531,10 @@ std::string hlslShaderFor(std::span<const std::uint32_t> instructionWords,
         } else if (output == kSpecular || output >= kTexture0) {
             start = "float4(0, 0, 0, 1)";
         }
+
         text += "    float4 o" + std::to_string(output) + " = " + start + ";\n";
     }
+
     text += "    int a0 = 0;\n";
     text += "\n";
 

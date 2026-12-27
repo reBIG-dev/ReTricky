@@ -401,6 +401,7 @@ Line roundTheCorner(const Point& text, const Point& button) {
 std::vector<Line> linesToXbox(const TextEnds& texts, const Controller& controller,
                               const Area& place) {
     const auto at = [&](Part part) { return spotIn(place, controller, part); };
+
     // White and black grab, and Y is the modifier (see shoulder_grabs.h). B has no
     // text. The line to Y goes between black and B.
     const Spot white = at(kWhite);
@@ -429,6 +430,7 @@ std::vector<Line> linesToXbox(const TextEnds& texts, const Controller& controlle
 std::vector<Line> linesToPs2(const TextEnds& texts, const Controller& controller,
                              const Area& place) {
     const auto at = [&](Part part) { return spotIn(place, controller, part); };
+
     // The left stick is beyond the D-pad, so both of its texts share a line
     // that goes over it. R1 grabs, Triangle is the modifier and Circle has no
     // text (see shoulder_grabs.h).
@@ -458,6 +460,7 @@ std::vector<Line> linesToPs2(const TextEnds& texts, const Controller& controller
 std::vector<Line> linesToGameCube(const TextEnds& texts, const Controller& controller,
                                   const Area& place) {
     const auto at = [&](Part part) { return spotIn(place, controller, part); };
+
     // Z grabs, Y is the modifier, B boosts and X has no text (see
     // shoulder_grabs.h). There is no button for the text of Select.
     const Spot a = at(kA);
@@ -484,6 +487,7 @@ std::vector<Line> linesToGameCube(const TextEnds& texts, const Controller& contr
 std::vector<Line> linesToModern(const TextEnds& texts, const Controller& controller,
                                 const Area& place) {
     const auto at = [&](Part part) { return spotIn(place, controller, part); };
+
     // Both bumpers grab, the top one of the four buttons is the modifier and the
     // left one boosts. The one on the right has no text (see shoulder_grabs.h).
     const Spot bottom = at(kA);
@@ -491,8 +495,10 @@ std::vector<Line> linesToModern(const TextEnds& texts, const Controller& control
     const Spot stick = at(kRightStick);
     const Spot back = at(kBack);
     const Spot start = at(kStart);
+
     // The line to the left button comes up between the bottom one and the stick.
     const float besideStick = (rightOf(stick).x + leftOf(bottom).x) / 2;
+
     // Those to Select and Start come up between the D-pad and the stick.
     const float besideDpad = rightOf(at(kDpad)).x;
     const float gap = leftOf(stick).x - besideDpad;
@@ -536,6 +542,7 @@ Line withRoundCorners(const Line& line, float radius) {
             return Point{corner.x + (other.x - corner.x) * part,
                          corner.y + (other.y - corner.y) * part};
         };
+
         const Point from = towards(line[i - 1]);
         const Point to = towards(line[i + 1]);
         for (int piece = 0; piece <= kPieces; ++piece) {
@@ -543,9 +550,11 @@ Line withRoundCorners(const Line& line, float radius) {
             const auto curve = [t](float a, float b, float c) {
                 return (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
             };
+
             result.push_back({curve(from.x, corner.x, to.x), curve(from.y, corner.y, to.y)});
         }
     }
+
     result.push_back(line.back());
     return result;
 }
@@ -585,15 +594,19 @@ struct Canvas {
         return pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
                       static_cast<std::size_t>(x)];
     }
+
     const Colour& at(int x, int y) const {
         return const_cast<Canvas*>(this)->at(x, y);
     }
+
     Colour* line(int y) {
         return pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width);
     }
+
     const Colour* line(int y) const {
         return const_cast<Canvas*>(this)->line(y);
     }
+
     // Puts a colour on top of a pixel, if it is on the canvas.
     void put(int x, int y, const Colour& colour) {
         if (x >= 0 && y >= 0 && x < width && y < height) {
@@ -664,10 +677,12 @@ std::vector<std::vector<Share>> sharesFor(int oldSize, int newSize) {
                 total += part;
             }
         }
+
         for (Share& share : shares) {
             share.part /= total;
         }
     }
+
     return result;
 }
 
@@ -746,6 +761,7 @@ void drawLine(Canvas& canvas, const Line& line, float width, const Colour& colou
         area.add(point.x - width, point.y - width);
         area.add(point.x + width, point.y + width);
     }
+
     for (int y = static_cast<int>(area.top); y <= static_cast<int>(area.bottom); ++y) {
         for (int x = static_cast<int>(area.left); x <= static_cast<int>(area.right); ++x) {
             const Point pixel = {static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f};
@@ -753,6 +769,7 @@ void drawLine(Canvas& canvas, const Line& line, float width, const Colour& colou
             for (std::size_t i = 0; i + 1 < line.size(); ++i) {
                 squared = std::min(squared, squaredDistanceTo(pixel, line[i], line[i + 1]));
             }
+
             const float covered = std::clamp(width / 2 + 0.5f - std::sqrt(squared), 0.0f, 1.0f);
             if (covered > 0) {
                 canvas.put(x, y, colour * covered);
@@ -766,6 +783,7 @@ void drawGlow(Canvas& canvas, const Canvas& picture, const Area& area) {
     constexpr int kTinySize = 24;
     constexpr int kRim = 4; // Empty, for the light to spread into.
     constexpr float kStrength = 1.6f;
+
     const Canvas tiny = resized(picture, kTinySize, kTinySize);
     Canvas light(kTinySize + 2 * kRim, kTinySize + 2 * kRim);
     for (int y = 0; y < light.height; ++y) {
@@ -778,9 +796,11 @@ void drawGlow(Canvas& canvas, const Canvas& picture, const Area& area) {
                     }
                 }
             }
+
             light.at(x, y) = kWhiteColour * std::min(1.0f, sum / 9 * kStrength);
         }
     }
+
     const Point rim = {area.width() * kRim / kTinySize, area.height() * kRim / kTinySize};
     drawPicture(canvas, light,
                 {area.left - rim.x, area.top - rim.y, area.right + rim.x, area.bottom + rim.y});
@@ -811,19 +831,23 @@ void replaceController(Canvas& canvas, const Stage& stage, const Controller& con
     constexpr float kLineWidth = 2; // As the game's own.
     constexpr float kCornerRadius = 8;
     clear(canvas, enlarged(stage.sheetArea, canvas));
+
     const Area place = placeOf(controller, stage);
     if (stage.glow) {
         drawGlow(canvas, picture, enlarged(place, canvas));
     }
+
     drawPicture(canvas, picture, enlarged(place, canvas));
     if (stage.texts == nullptr) {
         return;
     }
+
     const std::string_view console = controller.console;
     const auto linesTo = console == "ps2"        ? linesToPs2
                          : console == "gamecube" ? linesToGameCube
                          : console == "xbox"     ? linesToXbox
                                                  : linesToModern;
+
     std::vector<Line> lines = linesTo(*stage.texts, controller, place);
     for (Line& line : lines) {
         line = withRoundCorners(line, kCornerRadius);
@@ -832,12 +856,14 @@ void replaceController(Canvas& canvas, const Stage& stage, const Controller& con
             point.y *= canvas.scale;
         }
     }
+
     const float lineWidth = kLineWidth * canvas.scale;
     if (linesTo == linesToModern) {
         for (const Line& line : lines) {
             drawLine(canvas, line, lineWidth * 1.8f, kLineEdge);
         }
     }
+
     for (const Line& line : lines) {
         drawLine(canvas, line, lineWidth);
     }
@@ -877,6 +903,7 @@ void changeBasicControls(Canvas& canvas, const Canvas& controller) {
         {{144, 370}, {144, 336}},
         {{227, 370}, {227, 326}},
     };
+
     drawPicture(canvas, controller, enlarged(kBasicControlsPlace, canvas));
     drawLinesOnBasicControls(canvas, lines, false);
 }
@@ -890,23 +917,28 @@ void fillFromTheSides(Canvas& screen, const std::vector<Point>& pixels) {
         return static_cast<std::size_t>(y) * static_cast<std::size_t>(screen.width) +
                static_cast<std::size_t>(x);
     };
+
     for (const Point& pixel : pixels) {
         isHidden[indexOf(static_cast<int>(pixel.x), static_cast<int>(pixel.y))] = true;
     }
+
     for (const Point& pixel : pixels) {
         const int x = static_cast<int>(pixel.x);
         const int y = static_cast<int>(pixel.y);
         Colour mixed;
+
         float total = 0;
         for (const auto& [right, down] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
             int away = 1;
             while (isHidden[indexOf(x + right * away, y + down * away)]) {
                 ++away;
             }
+
             const float part = 1 / static_cast<float>(away);
             mixed = mixed + before.at(x + right * away, y + down * away) * part;
             total += part;
         }
+
         screen.at(x, y) = mixed * (1 / total);
     }
 }
@@ -933,6 +965,7 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
         {{103, 316}, {128, 316}}, {{144, 336}, {144, 370.5f}}, {{227, 326}, {227, 370.5f}},
         {{158, 168}, {212, 168}},
     };
+
     Canvas controller(screen.width, screen.height);
     drawPicture(controller, xboxPicture, kBasicControlsPlace);
     std::vector<Point> hidden;
@@ -947,6 +980,7 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
             bool isHidden = std::ranges::any_of(lines, [&](const Line& line) {
                 return squaredDistanceTo(pixel, line[0], line[1]) < kLineReach * kLineReach;
             });
+
             isHidden = isHidden && isBetweenTexts;
             const bool isUnderGrabs = isBetweenTexts && pixel.y > kBetweenTexts.top;
             for (int down = -kShadow; down <= kShadow && !isHidden && isUnderGrabs;
@@ -955,6 +989,7 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
                     isHidden |= controller.at(x + right, y + down).alpha > 0;
                 }
             }
+
             if (isHidden) {
                 hidden.push_back({static_cast<float>(x), static_cast<float>(y)});
             } else if (isText(screen.at(x, y))) {
@@ -962,11 +997,13 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
             }
         }
     }
+
     // The texts are painted over too and put back at the end, so that their colours do
     // not run into the hole.
     const Canvas before = screen;
     hidden.insert(hidden.end(), texts.begin(), texts.end());
     fillFromTheSides(screen, hidden);
+
     for (int round = 0; round < kRounds; ++round) {
         for (const Point& pixel : hidden) {
             const int x = static_cast<int>(pixel.x);
@@ -976,6 +1013,7 @@ void eraseController(Canvas& screen, const Canvas& xboxPicture) {
                               0.25f;
         }
     }
+
     for (const Point& pixel : texts) {
         const int x = static_cast<int>(pixel.x);
         const int y = static_cast<int>(pixel.y);
@@ -1134,14 +1172,17 @@ constexpr float kSheetSize = 256; // Of all the sheets with buttons, in the game
 // game's own buttons are.
 Area measureDrawn(const game_window::TextureImage& sheet, const Item& item) {
     constexpr std::uint32_t kLeastAlpha = 128;
+
     if (sheet.pixels.size() < std::size_t{sheet.width} * sheet.height) {
         return {}; // Kept compressed.
     }
+
     const float scaleX = static_cast<float>(sheet.width) / kSheetSize;
     const float scaleY = static_cast<float>(sheet.height) / kSheetSize;
     const auto right = static_cast<std::uint32_t>((item.x + item.width) * scaleX);
     const auto bottom = static_cast<std::uint32_t>((item.y + item.height) * scaleY);
     Area drawn;
+
     for (auto y = static_cast<std::uint32_t>(item.y * scaleY); y < bottom; ++y) {
         for (auto x = static_cast<std::uint32_t>(item.x * scaleX); x < right; ++x) {
             if (sheet.pixels[std::size_t{y} * sheet.width + x] >> 24 >= kLeastAlpha) {
@@ -1150,6 +1191,7 @@ Area measureDrawn(const game_window::TextureImage& sheet, const Item& item) {
             }
         }
     }
+
     return {drawn.left / scaleX, drawn.top / scaleY, drawn.right / scaleX, drawn.bottom / scaleY};
 }
 
@@ -1160,17 +1202,21 @@ Area whereDrawn(std::shared_ptr<const game_window::TextureImage> sheet, const It
         std::weak_ptr<const game_window::TextureImage> sheet;
         Area area;
     };
+
     if (!sheet->isDecoded() && sheet->meanwhile) {
         sheet = sheet->meanwhile;
     }
+
     if (!sheet->isDecoded()) {
         return {};
     }
+
     static std::map<const Item*, Measured> measured;
     Measured& known = measured[&item];
     if (known.sheet.lock() != sheet) {
         known = {sheet, measureDrawn(*sheet, item)};
     }
+
     return known.area;
 }
 
@@ -1191,6 +1237,7 @@ void setProfile(const std::string& profile) {
     const auto has = [&](const std::string& name) {
         return icons && icons->ownPicture(profile, name) != nullptr;
     };
+
     chosenHasPictures =
         has("controller") || std::any_of(kRaceItems.begin(), kRaceItems.end(),
                                          [&](const Item& item) { return has(item.icon); });
@@ -1200,6 +1247,7 @@ void setProfile(const std::string& profile) {
         const bool isInGame = icons && icons->picture(profile, "controller") != nullptr;
         chosenController = isInGame ? &kXboxController : nullptr;
     }
+
     pictureSizes.clear();
     for (const Item& item : kRaceItems) {
         if (const SDL_Surface* picture = icons ? icons->ownPicture(profile, item.icon) : nullptr) {
@@ -1207,6 +1255,7 @@ void setProfile(const std::string& profile) {
                                        static_cast<float>(picture->h)};
         }
     }
+
     ++choices;
 }
 
@@ -1281,6 +1330,7 @@ void redraw(Sheet sheet, game_window::TextureImage& image, std::uint32_t times) 
             }
         }
     }
+
     const Stage* stage = stageOf(sheet);
     const bool isNew = controller != &kXboxController; // Without lines, the Xbox's is as it was.
     if (stage != nullptr && controller != nullptr && (isNew || stage->texts != nullptr)) {
@@ -1322,9 +1372,11 @@ std::optional<Button> buttonAt(Sheet sheet, const Area& onSheet,
                middle.y > candidate.y && middle.y < candidate.y + candidate.height &&
                onSheet.width() * kSheetSize <= candidate.width + 2 * kEdge;
     });
+
     if (item == items.end()) {
         return std::nullopt;
     }
+
     const std::string_view icon = item->icon;
     Button button;
     if (const auto face = std::ranges::find(kFaceIcons, icon, &FaceIcon::icon);
@@ -1335,12 +1387,14 @@ std::optional<Button> buttonAt(Sheet sheet, const Area& onSheet,
                icon == "right_trigger") {
         button.kind = Button::Kind::kShoulder;
     }
+
     const Area room = roomFor(*item);
     Size seen = {room.width(), room.height()};
     const auto onWholeSheet = [](const Area& area) {
         return Area{area.left / kSheetSize, area.top / kSheetSize, area.right / kSheetSize,
                     area.bottom / kSheetSize};
     };
+
     {
         const std::lock_guard lock(mutex);
         const auto picture = pictureSizes.find(icon);
@@ -1351,6 +1405,7 @@ std::optional<Button> buttonAt(Sheet sheet, const Area& onSheet,
             button.redrawn = true;
         }
     }
+
     if (!button.redrawn) {
         const Area drawn = shown ? whereDrawn(shown, *item) : Area{};
         const bool isDrawn = drawn.width() > 0;
@@ -1358,6 +1413,7 @@ std::optional<Button> buttonAt(Sheet sheet, const Area& onSheet,
         button.seen = isDrawn ? onWholeSheet(drawn) : onSheet;
         return button;
     }
+
     const Point center = room.middle();
     button.seen = onWholeSheet({center.x - seen.width / 2, center.y - seen.height / 2,
                                 center.x + seen.width / 2, center.y + seen.height / 2});
@@ -1389,40 +1445,48 @@ Point markMove(const Area& onSheet, const Area& onScreen) {
     if (controller == nullptr || controller == &kXboxController) {
         return {};
     }
+
     // The controller is the large picture in the sheet's corner; the marks are
     // small, and to its right.
     if (onSheet.left < 0.01f && onSheet.width() > 0.5f) {
         controllerOnScreen = onScreen;
         return {};
     }
+
     if (onSheet.left * kSheetSize < kLessonStage.sheetArea.right - 5 ||
         controllerOnScreen.width() <= 0) {
         return {};
     }
+
     // The button it is on, or at least near.
     const float scale = controllerOnScreen.width() / (kLessonStage.sheetArea.right - 1);
     const Point middle = {(onScreen.middle().x - controllerOnScreen.left) / scale,
                           (onScreen.middle().y - controllerOnScreen.top) / scale};
     constexpr float kNear = 12;
+
     float nearest = kNear;
     int found = kParts;
     for (int part = 0; part < kParts; ++part) {
         const Spot& spot = kXboxSpots[static_cast<std::size_t>(part)];
+
         const float distance = std::hypot(spot.x - middle.x, spot.y - middle.y);
         if (distance < nearest) {
             nearest = distance;
             found = part;
         }
     }
+
     if (found == kParts) {
         return {};
     }
+
     const Spot from = kXboxSpots[static_cast<std::size_t>(found)];
     Spot to = spotIn(placeOf(*controller, kLessonStage), *controller, static_cast<Part>(found));
     if (found == kLeftTrigger || found == kRightTrigger) {
         to.x += found == kLeftTrigger ? -kArrowTip.x : kArrowTip.x;
         to.y -= kArrowTip.y;
     }
+
     return {(to.x - from.x) * scale, (to.y - from.y) * scale};
 }
 

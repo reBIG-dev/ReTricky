@@ -196,6 +196,7 @@ void fillStatsScreenAgain() {
             return; // The game has not set up its players yet.
         }
     }
+
     RetrickyRegisters before{};
     retricky_read_registers(&before);
     RetrickyRegisters registers = before;
@@ -209,14 +210,17 @@ void fillStatsScreenAgain() {
 // the rider's highest stats right after.
 void prepareRider(std::uint32_t highest, bool isRival) {
     putHighestStatsBack();
+
     const std::uint32_t percent = brokenPercent();
     if (!isRival) {
         racePercent = std::max(percent, 100u);
         usedInRace = chosenNow();
     }
+
     if (!fullStats) {
         return;
     }
+
     GameCall::memory().write8(kMaxAttributes, isRival ? 0 : 1);
     if (isRival) {
         wasOffForRival = true;
@@ -234,9 +238,11 @@ void setUpStatsAgain(const race_riders::PlayersRider& rider) {
     while (slot < kSlots && memory.read8(slotAddress(slot)) != rider.player) {
         ++slot;
     }
+
     if (slot == kSlots) {
         return;
     }
+
     RetrickyRegisters before{};
     retricky_read_registers(&before);
     RetrickyRegisters registers = before;
@@ -247,10 +253,12 @@ void setUpStatsAgain(const race_riders::PlayersRider& rider) {
     const std::uint32_t arguments[] = {slotAddress(slot), copy};
     retricky_call_guest_function(kSetUpPlayer, arguments, 2);
     retricky_write_registers(&before);
+
     for (std::uint32_t stat = 0; stat < kRacerStatCount; ++stat) {
         const std::uint32_t place = kRacerStats + stat;
         memory.write8(rider.racer + place, memory.read8(copy + place));
     }
+
     putHighestStatsBack();
 }
 
@@ -298,18 +306,21 @@ void applyEachFrame() {
     if (numberTextChanged) {
         writeNumberText(kNumberTextOfTheGame);
     }
+
     if (fullStats) {
         const bool wasOff = memory.read8(kMaxAttributes) == 0;
         memory.write8(kMaxAttributes, 1);
         if (wasOff || wasOffForRival) {
             fillStatsScreenAgain();
         }
+
         switchedOn = true;
     } else if (switchedOn) {
         memory.write8(kMaxAttributes, 0);
         fillStatsScreenAgain();
         switchedOn = false;
     }
+
     wasOffForRival = false;
     useChangesAtTheStart();
 }
@@ -366,6 +377,7 @@ void replaced_StatsForBars(void) {
            memory.read8(players + kFirstSlot + place * kSlotSize) != memory.read8(slot)) {
         ++place;
     }
+
     const bool full = memory.read8(kMaxAttributes) != 0;
     const std::uint32_t percent = brokenPercent();
     const std::uint32_t points = kFullBar * percent / 100;
@@ -376,25 +388,30 @@ void replaced_StatsForBars(void) {
         const std::string number = std::to_string(points);
         writeNumberText(number + "/" + number);
     }
+
     for (std::uint32_t stat = 0; stat < kStats; ++stat) {
         const std::uint32_t number = 4 * (place * kStats + stat);
         const std::uint32_t fromBoard = memory.read8(board + kPoints + stat) / 10u;
         std::uint32_t highest = memory.read32(players + kHighestStats + number);
         std::uint32_t before = memory.read32(players + kStatsBefore + number);
         std::uint32_t now = memory.read8(saved + kPoints + stat);
+
         if (percent > 0) {
             highest = std::max(highest + fromBoard, std::min(points, kFullBar)) - fromBoard;
             before = highest;
         }
+
         if (full || percent > 0) {
             now = highest;
         }
+
         const std::uint32_t numbers = out + stat * 16;
         memory.write32(numbers, before);
         memory.write32(numbers + 4, now);
         memory.write32(numbers + 8, fromBoard);
         memory.write32(numbers + 12, highest + fromBoard);
     }
+
     call.finish(3);
 }
 
@@ -405,15 +422,18 @@ void replaced_StatsForBars(void) {
 // percentage that still helps the rider in this formula.
 std::uint32_t retricky_rider_stat(std::uint32_t address, std::uint32_t most) {
     using namespace rider_stats;
+
     const std::uint32_t stat = GameCall::memory().read8(address);
     if (stat < kStatAt100Percent || racePercent == 100 || !isPlayersStat(address)) {
         return stat;
     }
+
     const std::uint32_t raised = kStatAt100Percent * std::min(racePercent, most) / 100;
     if ((address - kRacers) % kRacerSize == kRacerStats + kGrip) {
         // The faster a rider goes, the more grip the same turn takes.
         return static_cast<std::uint32_t>(static_cast<float>(raised) * speedIncrease());
     }
+
     return raised;
 }
 

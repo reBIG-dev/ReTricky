@@ -73,11 +73,13 @@ void fireDueTimers() {
     const auto now = Clock::now();
     for (auto it = g_timers.begin(); it != g_timers.end();) {
         const std::uint32_t timer = it->first;
+
         ArmedTimer& armed = it->second;
         if (armed.due > now) {
             ++it;
             continue;
         }
+
         setSignalState(timer, 1);
         if (armed.dpc != 0 && memory().read8(armed.dpc + kDpcInsertedOffset) == 0) {
             const std::uint64_t time = interruptTime();
@@ -87,6 +89,7 @@ void fireDueTimers() {
                              static_cast<std::uint32_t>(time >> 32));
             g_dpcQueue.push_back(armed.dpc);
         }
+
         if (armed.periodMilliseconds != 0) {
             armed.due += std::chrono::milliseconds(armed.periodMilliseconds);
             ++it;
@@ -119,9 +122,12 @@ void serviceLoop() {
             } else {
                 g_serviceWake.wait(lock, ready);
             }
+
             g_workQueued = false;
         }
+
         guest_cpu::Hold cpu;
+
         // DPCs run at dispatch level: no thread switch while they run.
         memory().write8(currentPcr() + kPcrIrqlOffset, kDispatchLevel);
         fireDueTimers();
@@ -138,6 +144,7 @@ void wakeServiceThread(bool workQueued) {
             nextDue = armed.due;
         }
     }
+
     bool start = false;
     {
         std::lock_guard lock(g_serviceMutex);
@@ -146,9 +153,11 @@ void wakeServiceThread(bool workQueued) {
         start = !g_serviceStarted;
         g_serviceStarted = true;
     }
+
     if (start) {
         startServiceThread("timers and DPCs", serviceLoop);
     }
+
     g_serviceWake.notify_all();
 }
 

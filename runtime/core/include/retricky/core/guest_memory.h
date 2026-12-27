@@ -76,13 +76,16 @@ class GuestMemory {
         requireCommitted(address, 4);
         std::uint32_t value;
         std::memcpy(&value, base_ + address, sizeof(value));
+
         if constexpr (std::endian::native == std::endian::big) {
             // The Xbox is little-endian.
             value =
                 (value >> 24) | ((value >> 8) & 0xFF00u) | ((value & 0xFF00u) << 8) | (value << 24);
         }
+
         return value;
     }
+
     void write8(std::uint32_t address, std::uint8_t value);
     void write16(std::uint32_t address, std::uint16_t value);
     void write32(std::uint32_t address, std::uint32_t value);

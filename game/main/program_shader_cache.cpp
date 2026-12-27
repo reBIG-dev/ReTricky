@@ -90,12 +90,14 @@ bool ProgramShaderCache::start() {
                                           "GPU interface yet");
         return false;
     }
+
     retricky::core::logInfo("window", "The game's vertex programs and pixel shaders get shaders "
                                       "of their own, compiled by " +
                                           how);
     if (!saveFolder_.empty()) {
         std::error_code error;
         std::filesystem::create_directories(saveFolder_, error);
+
         if (error) {
             retricky::core::logWarning("window", "Compiled shaders will not be saved: could not "
                                                  "make the folder " +
@@ -122,14 +124,17 @@ SDL_GPUShader* ProgramShaderCache::vertexShaderFor(
     if (!instructions) {
         return nullptr;
     }
+
     KnownKey knownKey{instructions.get(), {}};
     for (std::size_t input = 0; input < attributes.size(); ++input) {
         knownKey.second[input] = formatWordFor(attributes[input]);
     }
+
     auto known = known_.find(knownKey);
     if (known != known_.end()) {
         return known->second.entry->shader;
     }
+
     // Inputs the program does not read are left out of the shader's key, so
     // that draws differing only in those share a shader.
     const std::uint32_t inputsRead = vertex_program::inputsRead(*instructions);
@@ -137,6 +142,7 @@ SDL_GPUShader* ProgramShaderCache::vertexShaderFor(
     for (std::size_t input = 0; input < 16; ++input) {
         key.push_back((inputsRead >> input) & 1 ? knownKey.second[input] : 0);
     }
+
     key.insert(key.end(), instructions->begin(), instructions->end());
     return remember(knownKey, instructions, std::move(key))->shader;
 }
@@ -147,23 +153,28 @@ ProgramShaderCache::pixelShaderFor(const std::shared_ptr<const PixelShader>& pix
     const std::uint32_t testWord = alphaTest ? 1 : 0;
     if (!pixelShader) {
         Entry*& entry = noPixelShaderEntries_[testWord];
+
         if (entry == nullptr) {
             entry = findOrQueue({kPixelShader, testWord});
         }
+
         return entry->shader;
     }
+
     KnownKey knownKey{pixelShader.get(), {}};
     knownKey.second[0] = testWord;
     auto known = known_.find(knownKey);
     if (known != known_.end()) {
         return known->second.entry->shader;
     }
+
     // The constant colours are left out of the key: they reach the shader as
     // uniforms.
     std::vector<std::uint32_t> key{kPixelShader, testWord};
     for (std::size_t word = 0; word < pixelShader->definition.size(); ++word) {
         key.push_back(combiner_shader::isConstantWord(word) ? 0 : pixelShader->definition[word]);
     }
+
     return remember(knownKey, pixelShader, std::move(key))->shader;
 }
 
@@ -193,30 +204,36 @@ void ProgramShaderCache::collectFinished() {
     if (++collections_ % kForgetInterval == 0) {
         forgetUnused();
     }
+
     std::vector<Entry*> finished;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         finished.swap(finished_);
     }
+
     // Saved shaders read back are logged as one line once a frame brings no
     // more, as there can be hundreds when the game starts.
     bool anyFromDisk = false;
     for (Entry* entry : finished) {
         anyFromDisk = anyFromDisk || entry->fromDisk;
+
         // The worker is done with the entry, so no lock is needed from here.
         if (entry->state == Entry::State::kCompiled) {
             const SDL_GPUShaderStage stage = entry->kind == kPixelShader
                                                  ? SDL_GPU_SHADERSTAGE_FRAGMENT
                                                  : SDL_GPU_SHADERSTAGE_VERTEX;
             entry->shader = makeShader(entry->compiled, stage, entry->kind);
+
             if (entry->shader == nullptr) {
                 entry->error = std::string("the GPU did not take it: ") + SDL_GetError();
             }
         }
+
         entry->state = entry->shader != nullptr ? Entry::State::kReady : Entry::State::kFailed;
         entry->compiled.code = {};
         logFinished(*entry);
     }
+
     if (!anyFromDisk && unloggedFromDisk_ > 0) {
         retricky::core::logInfo("window", std::to_string(unloggedFromDisk_) +
                                               " saved shaders read back instead of compiled");
@@ -233,6 +250,7 @@ void ProgramShaderCache::logFinished(const Entry& entry) {
     } else {
         what = "ready-made vertices";
     }
+
     char time[64];
     std::snprintf(time, sizeof(time), "compiled in %.0f ms", entry.compileMilliseconds);
     if (entry.state == Entry::State::kReady) {
@@ -241,10 +259,12 @@ void ProgramShaderCache::logFinished(const Entry& entry) {
             ++unloggedFromDisk_; // Logged together by collectFinished.
             return;
         }
+
         retricky::core::logInfo("window", "Shader " + std::to_string(readyCount_) + " ready (" +
                                               what + ", " + time + ")");
         return;
     }
+
     // Its draws keep the general shaders. The first failure is shown in
     // full; it is most likely the same for the rest.
     ++failedCount_;
@@ -281,6 +301,7 @@ void ProgramShaderCache::compile(const std::vector<std::uint32_t>& key, Entry& e
     const auto start = std::chrono::steady_clock::now();
     const std::span<const std::uint32_t> words = std::span<const std::uint32_t>(key).subspan(1);
     std::string source;
+
     std::size_t size = 0;
     SDL_GPUShaderStage stage = SDL_GPU_SHADERSTAGE_VERTEX;
     if (key[0] == kVertexProgram) {
@@ -293,6 +314,7 @@ void ProgramShaderCache::compile(const std::vector<std::uint32_t>& key, Entry& e
         const std::span<const std::uint32_t> definition = words.subspan(1);
         source = combiner_shader::hlslShaderFor(definition, alphaTest);
         stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+
         if (definition.size() >= combiner_shader::kDefinitionWords) {
             size = std::min<std::size_t>(definition[53] & 0xFF, 8); // The stage count.
         }
@@ -313,6 +335,7 @@ void ProgramShaderCache::compile(const std::vector<std::uint32_t>& key, Entry& e
             fromDisk = true;
         } else {
             compiledOk = shader_compiler::compile(source, stage, compiled, error);
+
             if (compiledOk && !savedFile.empty()) {
                 save(savedFile, compiled);
             }
@@ -377,6 +400,7 @@ void ProgramShaderCache::save(const std::filesystem::path& file,
         if (!out) {
             return;
         }
+
         const std::uint32_t format = compiled.format;
         out.write(kSavedMagic, sizeof(kSavedMagic));
         out.write(reinterpret_cast<const char*>(&format), sizeof(format));
@@ -386,6 +410,7 @@ void ProgramShaderCache::save(const std::filesystem::path& file,
             return;
         }
     }
+
     std::error_code error;
     std::filesystem::rename(partFile, file, error);
     if (error) {

@@ -97,6 +97,7 @@ class Builder {
             table += entries[i].name;
             table.append(next - table.size(), '\xff');
         }
+
         return place(table);
     }
 

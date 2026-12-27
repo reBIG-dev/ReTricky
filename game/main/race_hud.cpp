@@ -49,6 +49,7 @@ std::vector<Box> boxesIn(const std::vector<Piece>& pieces) {
             pictures.push_back(i);
         }
     }
+
     std::vector<Box> boxes;
     for (std::size_t middle : pictures) {
         const auto left = std::ranges::find_if(
@@ -62,6 +63,7 @@ std::vector<Box> boxesIn(const std::vector<Piece>& pieces) {
             boxes.push_back(box);
         }
     }
+
     return boxes;
 }
 
@@ -106,17 +108,20 @@ float sideOfPiece(const Piece& piece) {
     constexpr float kOuterColumn = 120.0f; // The unit of the speed starts at 112.
     const float middle = middleOf(piece);
     const bool atTheTop = piece.bottom <= kLowestBox;
+
     // Along the top the middle of a piece counts, as the score grows towards
     // the middle of the screen.
     if (middle <= kThird) {
         const bool onTheLeft = atTheTop || piece.right <= kThird || piece.left <= kOuterColumn;
         return onTheLeft ? -1.0f : 0.0f;
     }
+
     if (middle >= 2 * kThird) {
         const bool onTheRight =
             atTheTop || piece.left >= 2 * kThird || piece.right >= 640.0f - kOuterColumn;
         return onTheRight ? 1.0f : 0.0f;
     }
+
     return 0;
 }
 
@@ -140,19 +145,23 @@ std::vector<float> sidesFor(const std::vector<Piece>& pieces) {
     const auto controller = std::ranges::find_if(pieces, isController);
     std::vector<float> sides;
     sides.reserve(pieces.size());
+
     for (const Piece& piece : pieces) {
         if (controller != pieces.end() && liesOn(piece, *controller)) {
             sides.push_back(sideOfPiece(*controller));
             continue;
         }
+
         const Box* box = piece.letters ? boxAround(piece, boxes) : nullptr;
         sides.push_back(box != nullptr ? sideOfBox(*box) : sideOfPiece(piece));
     }
+
     for (const Box& box : boxes) {
         for (std::size_t picture : box.pictures) {
             sides[picture] = sideOfBox(box);
         }
     }
+
     return sides;
 }
 

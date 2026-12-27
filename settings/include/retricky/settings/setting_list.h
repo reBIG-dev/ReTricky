@@ -37,14 +37,18 @@ struct Setting {
     std::function<void(GameSettings&, const std::string&)> write;
     bool slider = false;       // Shown as a slider instead of arrows.
     bool experimental = false; // Marked "(Experimental)" after the name.
+
     // Whether the setting does anything with these values. While it does not,
     // it is shown greyed out and cannot be changed. Not set: it always does.
     std::function<bool(const GameSettings&)> matters = nullptr;
+
     // The heading the setting is shown under, together with those next to it
     // that have the same one. Empty: none.
     std::string heading = "";
+
     // The button the setting is about: its picture is shown beside the value. Not set: none.
     std::function<Control(const GameSettings&)> button = nullptr;
+
     // Not a setting, but a button that opens this folder. Its only choice is the button's text.
     std::optional<Folder> folder = std::nullopt;
 

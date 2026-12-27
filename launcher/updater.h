@@ -61,21 +61,26 @@ class Updater {
     State state() const {
         return state_;
     }
+
     // Whether ReTricky's files are being replaced, or have been and the launcher
     // must restart. Nothing else may use them now.
     bool replacingFiles() const {
         return state_ == State::kInstalling || state_ == State::kInstalled;
     }
+
     // Whether this is the first start after an update.
     bool justUpdated() const {
         return justUpdated_;
     }
+
     // How much of the update is downloaded, from 0 to 100.
     int percent() const {
         return percent_;
     }
+
     // The newer version, such as "1.1".
     std::string newVersion() const;
+
     // What went wrong, when installing failed.
     std::string message() const;
 

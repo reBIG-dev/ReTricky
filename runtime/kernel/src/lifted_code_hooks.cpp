@@ -78,6 +78,7 @@ extern "C" void retricky_debug_service(uint32_t service, uint32_t argument) {
         core::logDebug("game", "Debug service " + std::to_string(service) + " called");
         return;
     }
+
     // The argument points to an ANSI_STRING: 16-bit length, 16-bit capacity,
     // then the address of the characters.
     try {
@@ -85,9 +86,11 @@ extern "C" void retricky_debug_service(uint32_t service, uint32_t argument) {
         const std::uint32_t characters = memory->read32(argument + 4);
         std::string text(length, '\0');
         memory->readBytes(characters, std::as_writable_bytes(std::span(text.data(), text.size())));
+
         while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
             text.pop_back();
         }
+
         core::logInfo("game", text);
     } catch (const core::GuestMemoryError&) {
         core::logWarning("game",

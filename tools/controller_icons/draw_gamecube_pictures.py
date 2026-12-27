@@ -242,6 +242,7 @@ def lobe():
 def controller():
     left_dish = ('<circle cx="180" cy="270" r="112" fill="url(#dish)"/>'
                  '<circle cx="180" cy="270" r="110" fill="none" stroke="#8d95dc" stroke-width="3" opacity=".25"/>')
+
     right_island = '<circle cx="758" cy="266" r="106" fill="url(#island)" opacity=".8"/>'
     parts = [
         '<g transform="translate(6 9)" fill="#000" opacity=".5" filter="url(#wide)">'

@@ -26,12 +26,14 @@ class PicturePace {
         const Time at = handedOver + delay_;
         const Seconds since = at - lastArrival_;
         lastArrival_ = at;
+
         if (since > kLongestFrame) {
             // The game was busy, loading for example.
             wayStart_ = at;
             frameTime_ = kGameStep;
             return;
         }
+
         // The average of the last few frames, so one that is a little early
         // or late does not show as a jerk.
         frameTime_ += (std::max(since, kGameStep) - frameTime_) * kNewFrameShare;

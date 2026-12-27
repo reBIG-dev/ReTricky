@@ -134,6 +134,7 @@ class LauncherScreens {
 
   private:
     using Setting = settings::Setting;
+
     // What a row shows.
     struct Row {
         std::string name;
@@ -147,6 +148,7 @@ class LauncherScreens {
         std::string icon;       // A picture beside the value (see RmlSdlRenderer), or "".
         bool isButton = false;  // The value is a button's text.
     };
+
     // One line of the Controls tab.
     struct ControlRow {
         std::string name;
@@ -159,6 +161,7 @@ class LauncherScreens {
         std::string text;
         std::string icon;
     };
+
     void pressUpdate();
     void fillNotices();
     void hideOldNotices();
@@ -217,6 +220,7 @@ class LauncherScreens {
     int secondsLeft_ = 0;     // Of that wait.
     std::string note_;
     std::string status_;
+
     // When the notices go away, by SDL_GetTicks; 0 for a status that stays and
     // for an "up to date" that is not shown.
     std::uint64_t statusUntil_ = 0;
@@ -234,6 +238,7 @@ class LauncherScreens {
     bool unsaved_ = false;
     bool updating_ = false;  // Inside update().
     bool tabChanged_ = true; // Since the last update().
+
     // The button chosen with keys or a controller, such as "play", "row2",
     // "key3" or "save"; "" while the mouse is used.
     std::string focus_;

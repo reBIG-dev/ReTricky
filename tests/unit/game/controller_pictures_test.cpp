@@ -152,13 +152,16 @@ void buttonsAreFoundWithTheirShape() {
     setProfile("ps2");
     const std::optional<Button> wide = buttonAt(Sheet::kRace, white, nullptr, false);
     CHECK(wide.has_value() && wide->kind == Kind::kShoulder && wide->redrawn);
+
     // A picture of 112 x 60, as wide as its place: 12 pixels.
     CHECK(std::abs(wide->seen.width() * 256 - 12) < 0.01f);
     CHECK(std::abs(wide->seen.height() * 256 - 12 * 60.0f / 112) < 0.01f);
+
     // Without a picture of its own, the Xbox's stays.
     const std::optional<Button> face = buttonAt(Sheet::kRace, a, nullptr, false);
     CHECK(face.has_value() && face->kind == Kind::kFace && !face->redrawn);
     CHECK(!buttonAt(Sheet::kLoading, white, nullptr, false).has_value());
+
     // On a sheet of the player's own, what is drawn there counts.
     auto own = std::make_shared<game_window::TextureImage>();
     own->width = own->height = 512;
@@ -168,10 +171,12 @@ void buttonsAreFoundWithTheirShape() {
             own->pixels[y * 512 + x] = kRed;
         }
     }
+
     const std::optional<Button> drawn = buttonAt(Sheet::kRace, white, own, true);
     CHECK(drawn.has_value() && drawn->redrawn);
     CHECK(std::abs(drawn->seen.width() * 256 - 10) < 0.01f);
     CHECK(std::abs(drawn->seen.height() * 256 - 5) < 0.01f);
+
     // The whole sheet is no button.
     CHECK(!buttonAt(Sheet::kRace, {0, 0, 1, 1}, nullptr, false).has_value());
 }

@@ -18,28 +18,35 @@ std::vector<SiteLink> siteLinksFromText(const std::string& text) {
         if (content.empty() || content.front() == '#') {
             continue;
         }
+
         const std::size_t equals = content.find('=');
         if (equals == std::string_view::npos) {
             continue;
         }
+
         const std::string_view name = trimmed(content.substr(0, equals));
         std::string_view address = trimmed(content.substr(equals + 1));
         std::string_view icon;
         bool logoOnly = false;
         if (const std::size_t bar = address.find('|'); bar != std::string_view::npos) {
             icon = trimmed(address.substr(bar + 1));
+
             if (const std::size_t next = icon.find('|'); next != std::string_view::npos) {
                 logoOnly = trimmed(icon.substr(next + 1)) == "logo only";
                 icon = trimmed(icon.substr(0, next));
             }
+
             address = trimmed(address.substr(0, bar));
         }
+
         // Only web pages: the address is handed to the system to open.
         if (name.empty() || address.substr(0, 8) != "https://") {
             continue;
         }
+
         links.push_back({std::string(name), std::string(address), std::string(icon), logoOnly});
     }
+
     return links;
 }
 

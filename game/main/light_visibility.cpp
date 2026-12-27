@@ -38,6 +38,7 @@ std::uint32_t LightVisibility::pixelsInView(std::uint32_t gameNumber, const Coun
     if (found == byGameNumber_.end()) {
         return 0;
     }
+
     Light& light = *found->second;
     for (std::size_t i = light.waiting.size(); i-- > 0;) {
         const std::int64_t pixels = counted(light.waiting[i]);
@@ -48,6 +49,7 @@ std::uint32_t LightVisibility::pixelsInView(std::uint32_t gameNumber, const Coun
             break;
         }
     }
+
     return light.pixels;
 }
 
@@ -59,6 +61,7 @@ void LightVisibility::matchTests() {
         std::size_t test;
         std::size_t light;
     };
+
     std::vector<Pair> pairs;
     for (std::size_t t = 0; t < newTests_.size(); ++t) {
         for (std::size_t l = 0; l < lights_.size(); ++l) {
@@ -71,6 +74,7 @@ void LightVisibility::matchTests() {
             }
         }
     }
+
     std::ranges::stable_sort(pairs, {}, &Pair::distance);
 
     std::vector<bool> matched(newTests_.size(), false);

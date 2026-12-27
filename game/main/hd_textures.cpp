@@ -67,14 +67,17 @@ void findFiles(const std::filesystem::path& textures) {
             entries.disable_recursion_pending();
             continue;
         }
+
         if (const std::uint64_t hash = retricky::textures::hashInFileName(entries->path())) {
             found.emplace(hash, entries->path());
         }
     }
+
     if (!found.empty()) {
         retricky::core::logInfo("textures",
                                 "Found " + std::to_string(found.size()) + " HD textures");
     }
+
     std::lock_guard lock(mutex);
     files = std::move(found);
 }
@@ -106,6 +109,7 @@ void read(std::uint64_t contentHash, const std::filesystem::path& file) {
                                                    file.filename().string() +
                                                    ": the game's own is shown");
     }
+
     std::lock_guard lock(mutex);
     Drawn& entry = drawn[contentHash];
     entry.reading = false;
@@ -130,24 +134,29 @@ PicturePointer replacementFor(std::uint64_t contentHash) {
     if (file == files.end()) {
         return nullptr;
     }
+
     Drawn& entry = drawn[contentHash];
     entry.lastDrawn = Clock::now();
     if (entry.reading || entry.unreadable) {
         return nullptr;
     }
+
     if (!entry.picture) {
         entry.reading = true;
         worker().add([contentHash, path = file->second] { read(contentHash, path); });
         return nullptr;
     }
+
     if (!entry.shown) {
         const std::size_t size = entry.picture->compressed.size();
         if (newInThisFrame != 0 && newInThisFrame + size > kMostNewInAFrame) {
             return nullptr; // In a later frame.
         }
+
         newInThisFrame += size;
         entry.shown = true;
     }
+
     return entry.picture;
 }
 

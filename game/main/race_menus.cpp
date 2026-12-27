@@ -119,6 +119,7 @@ extern "C" void retricky_pause_menu_drawn(std::uint32_t menu) {
         0,
         canBeChosen,
     };
+
     retricky_call_guest_function(kDrawList, drawList, 12);
     retricky_write_registers(&before);
 }
@@ -129,6 +130,7 @@ extern "C" int retricky_pause_menu_left(std::uint32_t menu) {
         std::bit_cast<std::int32_t>(memory.read32(menu + kOpenedMenus)) > 0) {
         return 0; // The game goes back from there itself.
     }
+
     const std::uint32_t controllers = memory.read32(memory.read32(kGame) + kGameControllers);
     const std::uint32_t count = memory.read32(controllers + kControllerCount);
     for (std::uint32_t i = 0; i < count && i < kMostControllers; ++i) {
@@ -137,6 +139,7 @@ extern "C" int retricky_pause_menu_left(std::uint32_t menu) {
         if ((memory.read32(controller + kHeld) & ~answered & kB) == 0) {
             continue;
         }
+
         RetrickyRegisters before{};
         retricky_read_registers(&before);
         memory.write32(controller + kAnswered, answered | kB);
@@ -146,5 +149,6 @@ extern "C" int retricky_pause_menu_left(std::uint32_t menu) {
         retricky_write_registers(&before);
         return 1;
     }
+
     return 0;
 }

@@ -145,6 +145,7 @@ std::optional<std::string> Updater::runProgram(const std::vector<std::string>& a
     if (!process) {
         return std::nullopt;
     }
+
     // Read while it runs: a program waits when nobody takes what it prints.
     SDL_IOStream* output = SDL_GetProcessOutput(process);
     std::string text;
@@ -152,16 +153,20 @@ std::optional<std::string> Updater::runProgram(const std::vector<std::string>& a
         char part[4096];
         const std::size_t size = SDL_ReadIO(output, part, sizeof(part));
         text.append(part, size);
+
         if (size == 0) {
             if (SDL_GetIOStatus(output) != SDL_IO_STATUS_NOT_READY) {
                 break; // The end.
             }
+
             std::this_thread::sleep_for(kLookAgain);
         }
     }
+
     if (stopping_) {
         SDL_KillProcess(process, true);
     }
+
     SDL_WaitProcess(process, true, nullptr);
     SDL_DestroyProcess(process);
     return stopping_ ? std::nullopt : std::optional(text);
@@ -190,6 +195,7 @@ void Updater::check() {
         runProgram({systemProgram("curl"), "--silent", "--fail", "--location", "--max-time", "20",
                     "--header", "Accept: application/vnd.github+json", "--user-agent",
                     "ReTricky-launcher", kLatestReleaseAddress});
+
     const std::optional<Release> latest = answer ? readRelease(*answer, kSystemName) : std::nullopt;
     if (!latest) {
         state_ = State::kUnknown;
@@ -202,6 +208,7 @@ void Updater::check() {
             const std::lock_guard<std::mutex> guard(lock_);
             newRelease_ = *latest;
         }
+
         state_ = State::kAvailable;
     }
 }
@@ -217,6 +224,7 @@ bool Updater::download(const ReleaseDownload& update, const std::filesystem::pat
     if (!process) {
         return false;
     }
+
     std::error_code notYet;
     while (!SDL_WaitProcess(process, false, nullptr)) {
         if (stopping_) {
@@ -224,12 +232,15 @@ bool Updater::download(const ReleaseDownload& update, const std::filesystem::pat
             SDL_WaitProcess(process, true, nullptr);
             break;
         }
+
         const std::uintmax_t size = std::filesystem::file_size(target, notYet);
         if (!notYet && update.size > 0) {
             percent_ = static_cast<int>(std::min<std::uintmax_t>(size * 100 / update.size, 100));
         }
+
         std::this_thread::sleep_for(kLookAgain);
     }
+
     SDL_DestroyProcess(process);
     return !stopping_ && std::filesystem::file_size(target, notYet) == update.size && !notYet;
 }
@@ -251,6 +262,7 @@ void Updater::install() {
         fail("The update could not be downloaded.");
         return;
     }
+
     if (sha256OfFile(zip) != update.sha256) {
         std::filesystem::remove_all(work, error);
         fail("The downloaded update is damaged.");
@@ -264,6 +276,7 @@ void Updater::install() {
     if (stopping_) {
         return;
     }
+
     const std::string problem = putUpdateInPlace(contentsOf(unpacked), folder_);
     std::filesystem::remove_all(work, error);
     if (!problem.empty()) {
@@ -273,6 +286,7 @@ void Updater::install() {
         fail("Some files could not be replaced. Close other programs and try again.");
         return;
     }
+
     state_ = State::kInstalled;
 }
 

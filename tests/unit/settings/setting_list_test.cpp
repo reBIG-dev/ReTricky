@@ -29,6 +29,7 @@ void everyChoiceReadsBackTheSame() {
         if (setting.name == "Discord Rich Presence") {
             continue; // Not ready yet: always shows Off.
         }
+
         for (const Choice& choice : setting.choices) {
             GameSettings settings;
             settings.unlockEverything = true; // Full stats and broken stats
@@ -133,17 +134,20 @@ void theCheatsShareOneHeading() {
     std::vector<std::string> cheats;
     std::vector<std::string> headings; // Each with its tab.
     const Setting* previous = nullptr;
+
     const std::vector<Setting> list = retricky::settings::describeSettings();
     for (const Setting& setting : list) {
         if (retricky::settings::startsHeading(setting, previous)) {
             headings.push_back(setting.tab + ": " + setting.heading);
         }
+
         previous = &setting;
         if (setting.heading == "Cheats") {
             CHECK_EQUAL(setting.tab, std::string("gameplay"));
             cheats.push_back(setting.name);
         }
     }
+
     CHECK(headings ==
           std::vector<std::string>({"display: HUD", "gameplay: Cheats", "misc: Folders"}));
     CHECK(cheats == std::vector<std::string>({"Unlock everything", "Unlock full stats",

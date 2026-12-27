@@ -202,6 +202,7 @@ void onlyChangedButtonsAreKeptFromAnOlderFile() {
     const auto buttonsOf = [&](const char* profile) {
         return result.settings.controllers[retricky::settings::profileNumber(profile)];
     };
+
     Bindings expected(Device::kController);
     CHECK(buttonsOf("xbox") == expected);
     CHECK(buttonsOf("xbox_alt") == expected);

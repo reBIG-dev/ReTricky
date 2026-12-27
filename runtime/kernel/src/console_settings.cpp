@@ -79,16 +79,20 @@ std::uint64_t ExQueryNonVolatileSetting(KernelCall& call) {
     if (length < size) {
         return kStatusBufferTooSmall;
     }
+
     memory().fill(valueOut, length, 0);
     if (setting.type == kTypeNumber) {
         memory().write32(valueOut, setting.value);
     }
+
     if (typeOut != 0) {
         memory().write32(typeOut, setting.type);
     }
+
     if (resultLengthOut != 0) {
         memory().write32(resultLengthOut, size);
     }
+
     core::logDebug("kernel", "Console setting " + core::hex32(index) + " read");
     return status::kSuccess;
 }

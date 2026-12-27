@@ -17,22 +17,27 @@ WhatsNew whatsNewFromText(const std::string& text) {
         if (content.empty() || content.front() == '#') {
             continue;
         }
+
         if (content.front() == '-') {
             if (news.sections.empty()) {
                 news.sections.emplace_back();
             }
+
             news.sections.back().points.emplace_back(trimmed(content.substr(1)));
             continue;
         }
+
         if (content.front() == '[' && content.back() == ']') {
             const std::string_view heading = trimmed(content.substr(1, content.size() - 2));
             news.sections.push_back({std::string(heading), {}});
             continue;
         }
+
         const std::size_t equals = content.find('=');
         if (equals == std::string_view::npos) {
             continue;
         }
+
         const std::string_view name = trimmed(content.substr(0, equals));
         const std::string_view value = trimmed(content.substr(equals + 1));
         if (name == "Title") {
@@ -43,6 +48,7 @@ WhatsNew whatsNewFromText(const std::string& text) {
             news.notesAddress = value; // Only web pages: the system opens it.
         }
     }
+
     return news;
 }
 

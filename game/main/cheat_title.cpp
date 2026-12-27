@@ -98,11 +98,13 @@ std::vector<game_window::Vertex> layOut(const game_pictures::Font& font, std::st
                                      1};
                 return vertex;
             };
+
             triangles.insert(triangles.end(), {corner(0, 0), corner(1, 0), corner(1, 1),
                                                corner(0, 0), corner(1, 1), corner(0, 1)});
             pen += static_cast<float>(letter->advance) * scale;
         }
     };
+
     addLine(kShadowMove, kShadow);
     addLine(0, kRed);
     return triangles;

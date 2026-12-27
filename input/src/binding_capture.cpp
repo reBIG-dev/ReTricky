@@ -50,6 +50,7 @@ BindingCapture::Answer BindingCapture::handle(const SDL_Event& event) {
         if (event.key.scancode == chosenKey_) {
             chosenKey_ = SDL_SCANCODE_UNKNOWN;
         }
+
         return Answer::kNotMine;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         return handleButton(event.gbutton);
@@ -59,9 +60,11 @@ BindingCapture::Answer BindingCapture::handle(const SDL_Event& event) {
         if (!waiting()) {
             return Answer::kNotMine;
         }
+
         if (SDL_GetTicks() - startedAt_ < kDoubleClick) {
             return Answer::kWaiting;
         }
+
         cancel();
         return Answer::kClickedAway;
     default:
@@ -73,24 +76,30 @@ BindingCapture::Answer BindingCapture::handleKey(const SDL_KeyboardEvent& key) {
     if (key.repeat && key.scancode == chosenKey_) {
         return Answer::kWaiting;
     }
+
     if (!waiting()) {
         return Answer::kNotMine;
     }
+
     if (key.repeat) {
         return Answer::kWaiting; // Such as the key that started the wait.
     }
+
     if (device_ == settings::Device::kController) {
         if (key.scancode != SDL_SCANCODE_ESCAPE) {
             return Answer::kWaiting;
         }
+
         cancel();
         return Answer::kCancelled;
     }
+
     const std::string name = keyName(key.scancode);
     if (isReserved(key.scancode) || name.empty()) {
         giveUpAt_ = SDL_GetTicks() + kPatience;
         return Answer::kReserved;
     }
+
     chosenKey_ = key.scancode;
     return choose(name);
 }
@@ -99,16 +108,20 @@ BindingCapture::Answer BindingCapture::handleButton(const SDL_GamepadButtonEvent
     if (button.button == chosenButton_ && SDL_GetTicks() < sameButtonUntil_) {
         return Answer::kWaiting;
     }
+
     if (!waiting()) {
         return Answer::kNotMine;
     }
+
     if (device_ == settings::Device::kKeyboard) {
         if (button.button != SDL_GAMEPAD_BUTTON_EAST) {
             return Answer::kWaiting;
         }
+
         cancel();
         return Answer::kCancelled;
     }
+
     PadInput pressed;
     pressed.button = static_cast<SDL_GamepadButton>(button.button);
     chosenButton_ = button.button;
@@ -120,17 +133,21 @@ BindingCapture::Answer BindingCapture::handleAxis(const SDL_GamepadAxisEvent& ax
     if (device_ != settings::Device::kController) {
         return Answer::kNotMine;
     }
+
     const auto before =
         std::find(alreadyPushed_.begin(), alreadyPushed_.end(), PadAxis{axis.which, axis.axis});
     if (std::abs(axis.value) < kPushed) {
         if (before != alreadyPushed_.end()) {
             alreadyPushed_.erase(before);
         }
+
         return Answer::kWaiting;
     }
+
     if (before != alreadyPushed_.end()) {
         return Answer::kWaiting;
     }
+
     PadInput pushed;
     pushed.axis = static_cast<SDL_GamepadAxis>(axis.axis);
     pushed.direction = axis.value < 0 ? -1 : 1;

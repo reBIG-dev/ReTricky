@@ -133,18 +133,22 @@ void GameBuilder::follow(SDL_Process* script, std::ofstream& log) {
     std::string line;
     while (output != nullptr) {
         char text[512];
+
         const std::size_t size = SDL_ReadIO(output, text, sizeof(text));
         if (size == 0) {
             if (SDL_GetIOStatus(output) != SDL_IO_STATUS_NOT_READY) {
                 return; // The script has ended.
             }
+
             if (stopping_) {
                 SDL_KillProcess(script, false);
                 return;
             }
+
             SDL_Delay(50);
             continue;
         }
+
         log.write(text, static_cast<std::streamsize>(size));
         log.flush();
         for (std::size_t i = 0; i < size; ++i) {

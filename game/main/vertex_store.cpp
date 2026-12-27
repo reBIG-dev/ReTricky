@@ -152,11 +152,13 @@ bool VertexStore::keep(Kept& kept, std::span<const std::byte> vertices,
     if (!vertexStart) {
         return false;
     }
+
     const std::optional<std::uint32_t> indexStart = indices_.add(indices);
     if (!indexStart) {
         vertices_.remove(*vertexStart, static_cast<std::uint32_t>(vertices.size()));
         return false;
     }
+
     kept.inBuffers = true;
     kept.looksTheSame = 0;
     kept.vertexStart = *vertexStart;
@@ -184,27 +186,34 @@ void VertexStore::sendChangedAttributes(const ProgramDraw& draw,
         if (attribute.components == 0) {
             continue;
         }
+
         const std::uint32_t bytes = valueBytes(attribute);
+
         // With no stride, all vertices share one value.
         const std::uint32_t values = attribute.stride == 0 ? 1 : draw.vertexCount;
         const std::uint32_t first =
             attribute.offset + attribute.stride * draw.lowestVertex - draw.firstVertexByte;
+
         bool changed = false;
         for (std::uint32_t i = 0; i < values && !changed; ++i) {
             const std::uint32_t at = first + i * attribute.stride;
             changed = std::memcmp(&vertices[at], &before[at], bytes) != 0;
         }
+
         if (!changed) {
             attribute.offset += kept.vertexStart - draw.firstVertexByte;
             continue;
         }
+
         const std::size_t start = changingVertices_.size();
         changingVertices_.resize(start + std::size_t{values} * bytes);
         for (std::uint32_t i = 0; i < values; ++i) {
             std::memcpy(&changingVertices_[start + std::size_t{i} * bytes],
                         &vertices[first + i * attribute.stride], bytes);
         }
+
         attribute.stride = attribute.stride == 0 ? 0 : bytes;
+
         // An offset is for vertex number 0, which may lie before the values,
         // even below 0: the numbers wrap round.
         attribute.offset = changingStart_ + static_cast<std::uint32_t>(start) -
@@ -235,23 +244,27 @@ std::optional<std::uint32_t> VertexStore::KeptArea::add(std::span<const std::byt
     if (bytes.empty()) {
         return 0;
     }
+
     const auto place = std::ranges::find_if(
         free_, [&bytes](const auto& range) { return range.second - range.first >= bytes.size(); });
     if (place == free_.end()) {
         return std::nullopt;
     }
+
     const auto [start, freeEnd] = *place;
     const std::uint32_t end = start + static_cast<std::uint32_t>(bytes.size());
     free_.erase(place);
     if (end != freeEnd) {
         free_.emplace(end, freeEnd);
     }
+
     std::ranges::copy(bytes, copy_.begin() + static_cast<std::ptrdiff_t>(start));
     if (!changed_.empty() && changed_.back().end == start) {
         changed_.back().end = end; // One larger piece is quicker to copy.
     } else {
         changed_.push_back({start, end});
     }
+
     return start;
 }
 

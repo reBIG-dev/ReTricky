@@ -113,6 +113,7 @@ void applyMenuButtons(FaceButtons& face, Presses& presses) {
     const auto pressOn = [](Presses& all, Control control) -> int& {
         return all[static_cast<std::size_t>(control)];
     };
+
     const settings::MenuButtons before =
         std::exchange(face.meaning, inMenu ? menuButtons() : settings::MenuButtons{});
     for (const Control listenedFor : kFaceButtons) {
@@ -122,6 +123,7 @@ void applyMenuButtons(FaceButtons& face, Presses& presses) {
                                                   kFaceButtons.begin())] = true;
         }
     }
+
     for (std::size_t i = 0; i < kFaceButtons.size(); ++i) {
         int& press = pressOn(presses, kFaceButtons[i]);
         face.ignored[i] = face.ignored[i] && press > kHalfway;
@@ -129,6 +131,7 @@ void applyMenuButtons(FaceButtons& face, Presses& presses) {
             press = 0;
         }
     }
+
     Presses pressed = presses;
     for (const Control listenedFor : kFaceButtons) {
         pressOn(presses, listenedFor) = pressOn(pressed, face.meaning.insteadOf(listenedFor));
@@ -220,10 +223,12 @@ void plugIn(SDL_JoystickID id) {
             return; // Already in a port.
         }
     }
+
     const auto freePort = std::find(gamepads.begin(), gamepads.end(), nullptr);
     if (freePort == gamepads.end()) {
         return; // All four ports are in use.
     }
+
     SDL_Gamepad* gamepad = SDL_OpenGamepad(id);
     if (gamepad == nullptr) {
         retricky::core::logWarning("controllers",
@@ -264,10 +269,12 @@ void setBindings(const settings::Bindings& keyboard, const settings::Bindings& c
         const auto place = static_cast<std::size_t>(control.control);
         boundKeys[place] = input::keyFromName(key);
         boundInputs[place] = input::padInputFromName(button);
+
         if (!key.empty() && !boundKeys[place]) {
             retricky::core::logWarning("controllers", std::string(control.label) +
                                                           ": there is no key \"" + key + "\"");
         }
+
         if (!button.empty() && !boundInputs[place]) {
             retricky::core::logWarning("controllers", std::string(control.label) +
                                                           ": there is no controller button \"" +
@@ -316,19 +323,24 @@ void update() {
         if (gamepads[port] == nullptr && !hasKeyboard) {
             continue;
         }
+
         Presses presses{};
         if (gamepads[port] != nullptr) {
             addGamepad(gamepads[port], presses);
             applyMenuButtons(faceButtons[port], presses);
         }
+
         if (hasKeyboard) {
             addKeyboard(presses);
         }
+
         now[port] = padFrom(presses);
     }
+
     if (waitForRelease && gameListens) {
         waitForRelease = std::any_of(now.begin(), now.end(), anythingPressed);
     }
+
     if (!gameListens || waitForRelease) {
         for (Pad& pad : now) {
             const bool pluggedIn = pad.pluggedIn;
@@ -350,10 +362,12 @@ void update() {
                 pads[port] = now[port];
                 ++changes[port];
             }
+
             wanted[port] = rumble[port];
             rumble[port].changed = false;
         }
     }
+
     for (std::uint32_t port = 0; port < kPorts; ++port) {
         if (wanted[port].changed && gamepads[port] != nullptr) {
             SDL_RumbleGamepad(gamepads[port], wanted[port].leftMotor, wanted[port].rightMotor,

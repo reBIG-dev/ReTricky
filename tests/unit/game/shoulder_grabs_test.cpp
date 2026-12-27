@@ -74,12 +74,14 @@ void writeXboxButtons(std::uint32_t pressed, std::uint32_t lookedAt) {
             gameMemory->write32(lookedAt + 4 * action, kNone);
         }
     }
+
     for (std::uint32_t i = 0; i < kGrabs; ++i) {
         gameMemory->write32(pressed + 4 * grabNumber(i), kXboxGrabs[i]);
         if (lookedAt != 0) {
             gameMemory->write32(lookedAt + 4 * grabNumber(i), kXboxGrabs[i] | kY | kL2 | kR2);
         }
     }
+
     gameMemory->write32(pressed + 4 * kBoostAction, kBoost);
     gameMemory->write32(pressed + 4 * kTweakAction, kBoost);
     gameMemory->write32(pressed + 4 * kLateTrickAction, kR1);
@@ -102,9 +104,11 @@ void startRace(bool lessons) {
     gameMemory->write32(kRiders + 0x8C, kPlayer);
     gameMemory->write32(kRiders + 0x6C, kButtons);
     gameMemory->write32(kPlayer + 0xD24, kRacer);
+
     for (std::uint32_t i = 0; i < kGrabs; ++i) {
         gameMemory->write32(0x001B65E0 + i * 0x10, grabNumber(i));
     }
+
     writeXboxButtons(kButtons + kPressed, kButtons + kLookedAt);
     writeXboxButtons(kButtons + kShown, 0);
     writeXboxButtons(kLessons + kLessonsPressed, kLessons + kLessonsLookedAt);
@@ -129,6 +133,7 @@ std::uint32_t pressedFor(std::uint32_t action) {
 void everyCombinationIsAGrab() {
     startRace(false);
     shoulder_grabs::applyEachFrame();
+
     // In the order of the PS2 version's btnmap0.dat.
     constexpr std::array<std::uint32_t, kGrabs> kCombinations = {
         kL2,
@@ -147,10 +152,12 @@ void everyCombinationIsAGrab() {
         kR2 | kL1 | kL2,
         kL1 | kL2 | kR1 | kR2,
     };
+
     for (std::uint32_t i = 0; i < kGrabs; ++i) {
         CHECK(combinationFor(kCombinations[i]) == i);
         CHECK(combinationFor(kCombinations[i] | kBoost) == i);
     }
+
     CHECK(combinationFor(0) == kGrabs);
     CHECK(combinationFor(kY) == kGrabs);
     CHECK(pressedFor(kLateTrickAction) == kY);

@@ -76,6 +76,50 @@ static SDL_Surface* inIconShape(SDL_Surface* icon) {
     return picture;
 }
 
+// The picture without the see-through columns at its sides, which would make the rest
+// look small. The result is at least 16:9, the shape of the other pictures shown there,
+// and takes the place of the picture it is given.
+static SDL_Surface* withoutClearSides(SDL_Surface* picture) {
+    SDL_Surface* rgba =
+        picture != nullptr ? SDL_ConvertSurface(picture, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    SDL_DestroySurface(picture);
+    if (rgba == nullptr) {
+        return nullptr;
+    }
+
+    constexpr std::uint8_t kClear = 8; // This much of a colour cannot be seen.
+    int left = rgba->w;
+    int right = 0; // Just past the last column with something in it.
+    for (int y = 0; y < rgba->h; ++y) {
+        const auto* row = static_cast<const std::uint8_t*>(rgba->pixels) + y * rgba->pitch;
+        const auto visible = [row](int x) { return row[x * 4 + 3] > kClear; };
+        for (int x = 0; x < left; ++x) {
+            if (visible(x)) {
+                left = x;
+            }
+        }
+        for (int x = rgba->w; x > right; --x) {
+            if (visible(x - 1)) {
+                right = x;
+            }
+        }
+    }
+    if (left >= right) {
+        return rgba; // Nothing in it can be seen.
+    }
+
+    const SDL_Rect part{left, 0, right - left, rgba->h};
+    const int width = std::max(part.w, rgba->h * 16 / 9);
+    SDL_Surface* rest = SDL_CreateSurface(width, rgba->h, SDL_PIXELFORMAT_RGBA32);
+    if (rest != nullptr) {
+        const SDL_Rect place{(width - part.w) / 2, 0, part.w, part.h};
+        SDL_SetSurfaceBlendMode(rgba, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
+        SDL_BlitSurface(rgba, &part, rest, &place);
+    }
+    SDL_DestroySurface(rgba);
+    return rest;
+}
+
 // The picture, or a smaller copy in its place if it is wider than it is ever shown.
 static SDL_Surface* noWiderThanShown(SDL_Surface* picture) {
     constexpr int kWidest = 1700; // Beside the settings, on a 4K screen.
@@ -104,7 +148,8 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         const std::string name = source.substr(kTitle.size());
         const std::u8string path =
             (titlePictures_ / std::u8string(name.begin(), name.end())).u8string();
-        return noWiderThanShown(SDL_LoadSurface(std::string(path.begin(), path.end()).c_str()));
+        SDL_Surface* picture = SDL_LoadSurface(std::string(path.begin(), path.end()).c_str());
+        return noWiderThanShown(withoutClearSides(picture));
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

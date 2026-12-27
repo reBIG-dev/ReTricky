@@ -23,32 +23,22 @@ launcher.
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="previews/ps2-snow.jpg"><img width="100%" alt="PS2 snow" src="previews/ps2-snow.jpg"></a>
-      <br><b>PS2 snow</b><br>Smooth PS2 snow and clear PS2 weather, with snowfall in every race if you like
-    </td>
-    <td width="50%" align="center" valign="top">
       <a href="previews/xbox-or-ps2-weather.jpg"><img width="100%" alt="Xbox or PS2 weather" src="previews/xbox-or-ps2-weather.jpg"></a>
       <br><b>Xbox or PS2 weather</b><br>The same moment, side by side
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/letters.jpg"><img width="100%" alt="Redrawn letters" src="previews/letters.jpg"></a>
       <br><b>Redrawn letters</b><br>Sharp in the menus and in the race
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/rider-select.jpg"><img width="100%" alt="Menus for wide screens" src="previews/rider-select.jpg"></a>
       <br><b>Menus for wide screens</b><br>They fill the screen, from 16:9 to 32:9
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center" valign="top">
       <a href="previews/f1-menu.jpg"><img width="100%" alt="Settings while you play" src="previews/f1-menu.jpg"></a>
       <br><b>Settings while you play</b><br>Press F1 and see each change at once
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/launcher-race-hud-shape.jpg"><img width="100%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
-      <br><b>See it before you choose it</b><br>The launcher shows what the choices look like
     </td>
   </tr>
   <tr>
@@ -62,13 +52,9 @@ launcher.
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/always-tricky.jpg"><img width="100%" alt="Always TRICKY" src="previews/always-tricky.jpg"></a>
-      <br><b>Always TRICKY</b><br>One of the cheats, next to always boost, full stats and broken stats
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="previews/launcher-home.jpg"><img width="100%" alt="A launcher of its own" src="previews/launcher-home.jpg"></a>
-      <br><b>A launcher of its own</b><br>Installs from your disc image and updates with one press
+    <td colspan="2" align="center" valign="top">
+      <a href="previews/launcher-race-hud-shape.jpg"><img width="50%" alt="See it before you choose it" src="previews/launcher-race-hud-shape.jpg"></a>
+      <br><b>See it before you choose it</b><br>The launcher shows what the choices look like
     </td>
   </tr>
 </table>

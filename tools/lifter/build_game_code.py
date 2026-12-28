@@ -72,8 +72,14 @@ else:
     COMPILE_OPTIONS += ["-fPIC", "-fvisibility=hidden", "-ftls-model=initial-exec"]
     LINK_OPTIONS += ["-lm"]
 
-# Compiling the largest file takes about 550 MB of memory.
+# Compiling the largest file takes about 550 MB of memory on Windows. The compiler in a
+# Linux release (Zig) needs up to 1200 MB for a file, and about 2100 MB for one of them.
+# What is left free there is enough for that one file, and for the rest of the system.
 MEMORY_PER_COMPILER = 700 * 1024 * 1024
+MEMORY_LEFT_FREE = 0
+if platform.system() == "Linux":
+    MEMORY_PER_COMPILER = 1200 * 1024 * 1024
+    MEMORY_LEFT_FREE = 1536 * 1024 * 1024
 
 # Where each part starts on the progress bar, in percent, by how long they take.
 STEP_PROGRESS = {
@@ -180,7 +186,7 @@ def compilers_at_once() -> int:
     count = os.cpu_count() or 1
     memory = free_memory()
     if memory > 0:
-        count = min(count, memory // MEMORY_PER_COMPILER)
+        count = min(count, (memory - MEMORY_LEFT_FREE) // MEMORY_PER_COMPILER)
     return max(1, count)
 
 

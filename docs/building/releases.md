@@ -51,8 +51,9 @@ library again by itself, from the files already copied.
 On Linux the library is `game-code.so`, and the script runs with the system's own Python
 (3.10 or newer).
 
-It needs about 4 GB of free space, and 700 MB of free memory for each file compiled at the
-same time (with less memory it compiles fewer at once).
+It needs about 4 GB of free space. How many files it compiles at once depends on the free
+memory: 700 MB for each on Windows. On Linux it is 1200 MB for each, and 1.5 GB is left free,
+because the compiler there needs more.
 
 ## What is in the zip
 

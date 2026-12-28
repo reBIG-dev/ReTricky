@@ -948,6 +948,7 @@ void updateMenu(RetrickyGuestFunction original) {
     GameCall call;
     const std::uint32_t menu = call.ecx();
     if (!isSelectVenue(menu)) {
+        hasPrompt = false; // Going back to an earlier menu does not show its prompts again.
         original();
         return;
     }

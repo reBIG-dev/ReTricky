@@ -615,15 +615,18 @@ bool writeGameSettings(const GameSettings& settings, const std::filesystem::path
     if (path.has_parent_path()) {
         std::filesystem::create_directories(path.parent_path(), error);
     }
+
     std::filesystem::path newFile = path;
     newFile += ".new";
     {
         std::ofstream out(newFile, std::ios::binary);
         out << settings.fileText();
+
         if (!out) {
             return false;
         }
     }
+
     std::filesystem::rename(newFile, path, error);
     return !error;
 }

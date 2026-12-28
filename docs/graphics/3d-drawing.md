@@ -147,7 +147,7 @@ Examples from the title menu:
 
 ## Speed
 
-Measured on the user's main PC on 2026-12-17: 12 to 14 frames a second in
+Measured on a Windows PC (GTX 1080 Ti) on 2026-12-17: 12 to 14 frames a second in
 the menus and 3 in the lounge and in a race. The title screen alone draws
 about 850 draws and 74,000 vertices a frame, so running the programs is the
 largest cost. What was done:
@@ -236,7 +236,7 @@ comparing the two.
 Checked: a test quad in a GPU test program (attributes of two number types,
 one not on a 4-byte boundary, a constant) and the game on the Linux VM with a
 software Vulkan driver: the menus look the same both ways and the lounge
-matches the user's screenshot from their main PC.
+matches a screenshot from a Windows PC.
 
 On the VM, the game's drawing time fell from about 140 to 9 ms a frame. The
 software Vulkan driver itself is far too slow to judge the GPU's side; that
@@ -244,7 +244,7 @@ needs a real GPU.
 
 ## Each program its own shader
 
-Measured on the user's main PC on 2026-12-17: the game itself kept up (55 to
+Measured on the same Windows PC on 2026-12-17: the game itself kept up (55 to
 59 frames a second), but the window showed only about 32 at character select
 and in races, waiting 25 to 28 ms a frame for the GPU.
 
@@ -305,7 +305,7 @@ A unit test (tests/unit/game/program_shader_test.cpp) checks what is written.
 The Windows compiler itself could not be run here, so the first Windows log
 will show whether everything compiles there.
 
-Result on the user's main PC (GTX 1080 Ti, 2026-12-17): every shader
+Result on that PC (GTX 1080 Ti, 2026-12-17): every shader
 compiled (1 to 6 seconds each, in the background) and in races every program
 draw used its own shader, but the window still showed about 25 frames a
 second, waiting 30 to 35 ms a frame for the GPU at about 200,000 corners. So
@@ -326,7 +326,7 @@ Checked with 96 random combiner settings (one to four stages, all input
 mappings, scaling, mux, dot products, two textures): the picture is the same
 pixel for pixel as before.
 
-Measured on the user's main PC the same night, by making the window small
+Measured on that PC the same night, by making the window small
 during a race: at 640 x 480 the race kept 50 to 60 frames a second with the
 GPU barely waiting, at 1280 x 960 about 30. So the cost is the work done for
 each pixel.

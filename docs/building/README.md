@@ -92,10 +92,13 @@ The launcher (`launcher/`, the settings screen and Play button) builds when
 RmlUi (from its Git repository, so Git must be installed) and FreeType the
 first time as well. See docs/launcher.md.
 
-After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4 for you, as an optimised build
-(preset `windows-msvc-release`, in `build\windows-msvc-release`; the plain `windows-msvc` preset is a debug
-build and runs the game far too slowly to play) (double-click it, or run `build-game.bat run` to start the game
-as well). It loads the build tools itself, so a normal Command Prompt or PowerShell works.
+After the first time, `build-game.bat` in the ReTricky folder does steps 3 and 4 for you.
+Double-click it, or run `build-game.bat run` to start the game as well. It loads the build
+tools itself, so a normal Command Prompt or PowerShell works.
+
+It makes an optimised build: preset `windows-msvc-release`, in
+`build\windows-msvc-release`. The plain `windows-msvc` preset is a debug build, which runs
+the game far too slowly to play.
 
 `build-changes.bat` builds the same way and, if the build succeeds, commits and pushes your changes. It takes
 the commit message from `build\commit-message.txt` if there is one, or writes one listing what was added,

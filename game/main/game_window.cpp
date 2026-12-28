@@ -591,6 +591,7 @@ bool DrawSettings::operator==(const DrawSettings& other) const {
 void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) {
     startWindowThread();
     std::lock_guard lock(mutex);
+
     // Join consecutive draws drawn the same way into one batch.
     if (!drawing.batches.empty()) {
         Batch& last = drawing.batches.back();
@@ -599,6 +600,7 @@ void drawTriangles(const DrawSettings& settings, std::vector<Vertex> triangles) 
             return;
         }
     }
+
     Batch batch;
     batch.settings = settings;
     batch.triangles = std::move(triangles);

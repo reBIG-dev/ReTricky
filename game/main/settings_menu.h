@@ -71,19 +71,23 @@ class SettingsMenu {
     void handlePresetsKey(SDL_Keycode key);
     void handleClick(float x, float y);
     void setOpen(bool open);
+
     // Looks again which files there are to choose from.
     void refreshSettings();
     bool isOnTab(std::string_view name) const;
     bool onControls() const;
     bool onPresets() const;
+
     // Shows the tab this many further on, going round at the ends.
     void turnTab(int steps);
     void showTab(std::size_t tab);
     void listTab(); // Fills onTab_.
     int rowCount() const;
+
     // Whether a row has a setting. The Controls tab has other rows below those,
     // and the Presets tab has only its presets.
     bool isSetting(int row) const;
+
     // Whether a heading is shown above a row, and the line a row is on with
     // the headings above it counted too.
     bool startsHeading(int row) const;
@@ -146,6 +150,7 @@ class SettingsMenu {
     void drawPresetButton(int row, PresetButton button);
     void drawPresetsHelp();
     void drawInput(int row, retricky::settings::Device device, float x);
+
     // Draws text over several lines.
     void drawWrapped(const std::string& text, float y);
 

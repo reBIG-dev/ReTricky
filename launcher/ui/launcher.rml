@@ -50,6 +50,7 @@
                     </div>
                     <div id="news-end"></div>
                 </div>
+
                 <!-- The last part has nothing below it to fade out. -->
                 <div id="news-fade" data-if="focus != 'news' + (news_sections.size - 1)"></div>
                 <p id="news-more" data-if="news_address != ''" data-class-focused="focus == 'full-notes'"
@@ -104,6 +105,7 @@
                     </p>
                 </div>
             </div>
+
             <!-- On the Misc tab: import the game from the player's own disc image. -->
             <div id="disk" data-if="tab == 'misc'">
                 <h3>{{game_ready ? 'Disk' : 'Install the game'}}</h3>
@@ -118,6 +120,7 @@
                     checked, its files are copied into the game-data folder, and the game is built
                     from them on this PC. That takes a few minutes, once. Nothing is uploaded.</p>
             </div>
+
             <!-- The Controls tab: the key and controller button for each of the
                  Xbox controller's. A cell is named "key" or "pad" and its row's
                  number; a click on it waits for a new key or button. -->
@@ -151,6 +154,7 @@
                     used it, the two swap. × leaves it empty. Always the same: F1 settings menu,
                     F2 screenshot, F10 soft shadows.</p>
             </div>
+
             <!-- The Presets tab: three sets of all the settings to keep and go back to. -->
             <div id="presets" data-if="tab == 'presets'">
                 <div class="row preset" data-for="preset : presets">

@@ -42,20 +42,28 @@ without the Race HUD, is greyed out.
 ## The Controls tab
 
 The Controls tab has the controller button and the key for everything on the
-controller, by the names on the chosen one. The first row says which button goes back in the menus (docs/game/menu-buttons.md). The next one chooses the controller profile: which controller
-is shown, here and in the game (see docs/launcher.md).
-Up and down choose a control, left and right the controller
-or the keyboard. Space or A waits five seconds for the new key or button; if
-another control used it, the two swap. Delete, or X on the controller, leaves
-the control without one. Enter saves, Backspace goes back to what was saved. A
-change works as soon as the menu is closed.
+controller, by the names on the chosen one.
+
+The first row says which button goes back in the menus (docs/game/menu-buttons.md).
+The next one chooses the controller profile: which controller is shown, here and in
+the game (see docs/launcher.md).
+
+- **Up and down** choose a control, **left and right** the controller or the keyboard.
+- **Space** or **A** waits five seconds for the new key or button. If another control
+  used it, the two swap.
+- **Delete**, or **X** on the controller, leaves the control without one.
+- **Enter** saves, **Backspace** goes back to what was saved.
+
+A change works as soon as the menu is closed.
 
 ## The Presets tab
 
 A preset holds every setting of every tab, the controls too. There are three, for example
-one for each screen or controller. Up and down choose a preset, left and right its Load,
-Save or Delete button, and Space or A presses it. The word beside the name says whether the
-preset is empty, saved or in use (the same as the settings now).
+one for each screen or controller.
+
+Up and down choose a preset, left and right its Load, Save or Delete button, and Space or A
+presses it. The word beside the name says whether the preset is empty, saved or in use (the
+same as the settings now).
 
 - **Save** keeps the settings as they are now. On a preset with other settings it asks
   "Replace?"; press again to replace them.

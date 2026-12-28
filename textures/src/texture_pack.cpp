@@ -48,8 +48,8 @@ void correctBrightness(Pixels& pixels, Look look) {
     const float colourGain = look == Look::kScene ? 2.0f : 1.255f;
     constexpr float kAlphaGain = 255.0f / 128.0f; // 128 is solid on the PS2.
     std::array<std::uint32_t, 256> colour{};
-
     std::array<std::uint32_t, 256> alpha{};
+
     for (std::size_t value = 0; value < colour.size(); ++value) {
         const auto brighter = [value](float gain) {
             return static_cast<std::uint32_t>(
@@ -121,7 +121,6 @@ void colourSeeThroughPixels(Picture& picture) {
     for (std::uint32_t y = 0; y < picture.height; ++y) {
         for (std::uint32_t x = 0; x < picture.width; ++x) {
             std::uint32_t& pixel = picture.pixels[std::size_t{y} * picture.width + x];
-
             const std::uint32_t solid = alphaOf(pixel);
             if (solid == 255) {
                 continue;

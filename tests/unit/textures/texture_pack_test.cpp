@@ -191,6 +191,7 @@ void aPackIsKnownByTheTexturesItCovers() {
     CHECK(pack.at(1).file == pack.at(2).file);
     CHECK(pack.at(2).ps2 && pack.at(2).ps2->look == Look::kMenu);
     CHECK(pack.at(4).file.filename() == "ps2-b.png");
+
     // The Xbox's name wins over the PS2's.
     CHECK(!pack.at(3).ps2);
     CHECK(pack.at(3).file.filename() == "0000000000000003.png");

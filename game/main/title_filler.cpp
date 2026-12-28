@@ -157,6 +157,7 @@ SideColours measureSides(const Images& panels) {
         constexpr int kLastRow = 424;
         Colour sum;
         float count = 0;
+
         for (int y = kFirstRow; y <= kLastRow; ++y) {
             for (int x = firstColumn; x <= lastColumn; ++x) {
                 const int panel = (x / kPanelSize) * 2 + y / kPanelSize;
@@ -466,6 +467,7 @@ game_window::TextureImage wholePicture(const Images& panels) {
     whole.width = kPictureSize;
     whole.height = kPictureSize;
     whole.pixels.reserve(static_cast<std::size_t>(kPictureSize) * kPictureSize);
+
     for (int y = 0; y < kPictureSize; ++y) {
         for (const int column : {0, 1}) {
             const auto panel = static_cast<std::size_t>(column * 2 + y / kPanelSize);
@@ -474,6 +476,7 @@ game_window::TextureImage wholePicture(const Images& panels) {
             whole.pixels.insert(whole.pixels.end(), line, line + kPanelSize);
         }
     }
+
     return whole;
 }
 
@@ -648,16 +651,19 @@ class DoorPlane {
 std::vector<Unprojected> inFrontOfCamera(const std::vector<Unprojected>& shape) {
     constexpr float kNearest = 1.0f;
     std::vector<Unprojected> kept;
+
     for (std::size_t i = 0; i < shape.size(); ++i) {
         const Unprojected& a = shape[i];
         const Unprojected& b = shape[(i + 1) % shape.size()];
         if (a.w >= kNearest) {
             kept.push_back(a);
         }
+
         if ((a.w >= kNearest) != (b.w >= kNearest)) {
             kept.push_back(between(a, b, (kNearest - a.w) / (b.w - a.w)));
         }
     }
+
     return kept;
 }
 
@@ -765,16 +771,19 @@ void prepare(const std::filesystem::path& gameData) {
     if (!game_window::titleFillerShown()) {
         return;
     }
+
     title_picture::current(); // Starts reading it.
     if (game_window::sceneStretch() == 1.0f) {
         return;
     }
+
     const Images panels = readPanels(gameData);
     if (!allFound(panels)) {
         retricky::core::logInfo("title", "The title picture was not found in the game's files; the "
                                          "artwork is painted once the title screen shows");
         return;
     }
+
     artwork = makeArtwork(panels);
 }
 

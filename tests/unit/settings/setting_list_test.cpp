@@ -64,6 +64,7 @@ void shadowSoftnessNeedsSoftShadows() {
         if (setting.name == "Discord Rich Presence") {
             continue; // Not ready yet: see discordCannotBeChangedYet.
         }
+
         GameSettings settings;
         settings.unlockEverything = true;
         settings.fullStats = true;
@@ -71,6 +72,7 @@ void shadowSoftnessNeedsSoftShadows() {
         if (setting.name == "Shadow Softness") {
             CHECK(!setting.canBeChanged(settings));
         }
+
         settings.softShadows = true;
         CHECK(setting.canBeChanged(settings));
     }

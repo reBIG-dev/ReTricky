@@ -111,8 +111,8 @@ bool LauncherScreens::connect(Rml::Context& context) {
         row.RegisterMember("icon", &Row::icon);
         row.RegisterMember("is_button", &Row::isButton);
     }
-
     constructor.RegisterArray<std::vector<Row>>();
+
     if (Rml::StructHandle<ControlRow> control = constructor.RegisterStruct<ControlRow>()) {
         control.RegisterMember("name", &ControlRow::name);
         control.RegisterMember("icon", &ControlRow::icon);
@@ -120,6 +120,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
         control.RegisterMember("button", &ControlRow::button);
     }
     constructor.RegisterArray<std::vector<ControlRow>>();
+
     if (Rml::StructHandle<PresetRow> preset = constructor.RegisterStruct<PresetRow>()) {
         preset.RegisterMember("name", &PresetRow::name);
         preset.RegisterMember("state", &PresetRow::state);
@@ -128,25 +129,25 @@ bool LauncherScreens::connect(Rml::Context& context) {
         preset.RegisterMember("deleting", &PresetRow::deleting);
     }
     constructor.RegisterArray<std::vector<PresetRow>>();
+
     if (Rml::StructHandle<SiteLink> link = constructor.RegisterStruct<SiteLink>()) {
         link.RegisterMember("name", &SiteLink::name);
         link.RegisterMember("icon", &SiteLink::icon);
         link.RegisterMember("logo_only", &SiteLink::logoOnly);
     }
-
     constructor.RegisterArray<std::vector<SiteLink>>();
+
     if (Rml::StructHandle<Notice> notice = constructor.RegisterStruct<Notice>()) {
         notice.RegisterMember("text", &Notice::text);
         notice.RegisterMember("icon", &Notice::icon);
     }
-
     constructor.RegisterArray<std::vector<Notice>>();
     constructor.RegisterArray<std::vector<std::string>>();
+
     if (auto section = constructor.RegisterStruct<WhatsNew::Section>()) {
         section.RegisterMember("heading", &WhatsNew::Section::heading);
         section.RegisterMember("points", &WhatsNew::Section::points);
     }
-
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
     constructor.Bind("page", &page_);
@@ -370,14 +371,17 @@ void LauncherScreens::showPage(const std::string& page) {
     } else if (page == "settings") {
         setStatus("");
     }
+
     page_ = page;
     note_.clear();
     pointedAt_.clear();
     showPreview();
     stopAsking();
+
     if (!focus_.empty()) {
         focus_ = page_ == "home" ? "play" : "tabs";
     }
+
     model_.DirtyAllVariables();
 }
 
@@ -389,12 +393,14 @@ void LauncherScreens::showInstallation(const Installation& installation) {
     if (installation == installation_ && label == playLabel_) {
         return;
     }
+
     const bool readyChanged = installation.ready != installation_.ready;
     installation_ = installation;
     playLabel_ = label;
     if (readyChanged) {
         fillRows(); // The Misc tab's settings come and go with the game.
     }
+
     model_.DirtyAllVariables();
 }
 
@@ -504,6 +510,7 @@ void LauncherScreens::useDefaults() {
         defaults.swapMenuBack = values_.swapMenuBack;
         values_ = defaults;
     }
+
     showChanges();
 }
 
@@ -659,11 +666,13 @@ void LauncherScreens::change(int rowIndex, int step) {
             index = i;
         }
     }
+
     if (setting.slider) {
         index = std::clamp(index + step, 0, count - 1);
     } else {
         index = ((index + step) % count + count) % count;
     }
+
     choose(rowIndex, index);
 }
 
@@ -708,14 +717,17 @@ void LauncherScreens::play() {
         if (!focus_.empty()) {
             focus_ = "disk";
         }
+
         page_ = "settings";
         chooseTab("misc");
         return;
     }
+
     // Play with what is on the screen.
     if (unsaved_) {
         save();
     }
+
     const std::string problem = actions_.play();
     setStatus(problem.empty() ? "Starting the game..." : problem);
 }

@@ -106,6 +106,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
             return false;
         }
     }
+
     return true;
 }
 
@@ -266,8 +267,10 @@ int main(int argc, char** argv) {
                                      &renderer)) {
         return fail(std::string("Could not open the launcher's window: ") + SDL_GetError());
     }
+
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetWindowMinimumSize(window, 640, 360);
+
     // The snowflake in the title bar and task bar.
     if (SDL_Surface* icon =
             SDL_LoadSurface((folder / "launcher" / "retricky-icon.png").string().c_str())) {
@@ -345,6 +348,7 @@ int main(int argc, char** argv) {
     // address and then cannot find the pictures the screens use.
     std::error_code folderProblem;
     std::filesystem::current_path(folder, folderProblem);
+
     const std::filesystem::path page = std::filesystem::path("launcher") / "launcher.rml";
     Rml::ElementDocument* document = context->LoadDocument(page.generic_string());
     if (!document) {
@@ -352,6 +356,7 @@ int main(int argc, char** argv) {
                     ". Is the launcher folder next to "
                     "retricky-launcher?");
     }
+
     document->Show();
     screens.showPage(options.page);
     if (updater.justUpdated()) {

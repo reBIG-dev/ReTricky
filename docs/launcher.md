@@ -1,28 +1,36 @@
 # The launcher
 
-`retricky-launcher` is the window you start ReTricky from. A dark bar along the
-top is always there: the tabs (Home, Community, Mods, Settings) on the left, the
-ReTricky logo in the middle and the site buttons on the right. Community and Mods
-are greyed out and do nothing yet. The home screen shows the background picture
-with the What's New box, Start Game and Quit on the left. The settings screen changes the game's
-settings; Save writes them to the settings file,
-`user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too
-before starting the game. The launcher hides until the game closes.
+`retricky-launcher` is the window you start ReTricky from.
+
+A dark bar along the top is always there: the tabs (Home, Community, Mods, Settings)
+on the left, the ReTricky logo in the middle and the site buttons on the right.
+Community and Mods are greyed out and do nothing yet.
+
+The home screen shows the background picture with the What's New box, Start Game and
+Quit on the left.
+
+The settings screen changes the game's settings. Save writes them to the settings file,
+`user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too before
+starting the game. The launcher hides until the game closes.
+
+## The settings screen
 
 The settings screen has the tabs of the game's own settings menu, Display, Graphics,
 Gameplay, Controls, Misc and Presets (docs/game/settings-menu.md says what is on each).
 The disk is imported on Misc. The texture packs and title pictures to choose from on Graphics
 are looked for when a tab is opened and when the player comes back to the window.
-Number settings are sliders. Defaults on the
-Controls tab puts back the controls only; on the other tabs it puts back
-everything else.
+
+Number settings are sliders. Defaults on the Controls tab puts back the controls only; on
+the other tabs it puts back everything else.
 
 The Presets tab keeps up to three sets of all the settings, controls too, such as one
-for each screen or controller. Save on a row keeps the settings as they are shown;
-if that would replace other settings, it asks "Replace?" and wants a second press.
-Load shows the preset's settings, and like any other change they are saved by Save or
-Start Game. Delete empties the preset; it asks "Delete?" and wants a second press too. The
-game's own menu has the same presets.
+for each screen or controller. The game's own menu has the same presets.
+
+- **Save** on a row keeps the settings as they are shown. If that would replace other
+  settings, it asks "Replace?" and wants a second press.
+- **Load** shows the preset's settings. Like any other change, they are saved by Save or
+  Start Game.
+- **Delete** empties the preset. It asks "Delete?" and wants a second press too.
 
 When the game closes, the launcher reads the settings and presets again, as they may
 have been saved in the game.
@@ -163,11 +171,14 @@ If the new version needs the game's code built again, the new launcher does that
 itself, from the disc files already copied (see "Importing the disk").
 
 `game-data`, `user-data`, `mods` and `logs` are never touched, except for ReTricky's own
-letters in `mods\ui\letters\ReTricky`. If anything goes wrong, or the
-launcher is closed during the download, ReTricky is as it was, and the box offers to
-try again. If files could not be replaced, `logs\update.log` says why. Replaced files
-are kept as `*.before-update` until the new launcher has started. Files that a new
-version no longer has are not deleted.
+letters in `mods\ui\letters\ReTricky`.
+
+If anything goes wrong, or the launcher is closed during the download, ReTricky is as it
+was, and the box offers to try again. If files could not be replaced, `logs\update.log`
+says why.
+
+Replaced files are kept as `*.before-update` until the new launcher has started. Files
+that a new version no longer has are not deleted.
 
 While files are being replaced the game cannot be started and nothing can be imported;
 while something is being imported, an update cannot start.
@@ -202,10 +213,13 @@ else stays until something replaces it.
 
 The box on the home screen comes from `launcher\whats-new.txt` (its source is
 `launcher/ui/whats-new.txt`): a title, a line under it such as a date, and
-points written for players, sorted under headings. Its frame and headings take
-their colours from the background, as the top bar does. The file says how. Change it for each release. "Full
-release notes on GitHub" opens the web page in the file's `Notes` line, and is left out
-without one. Without the file or a title, the box is left out.
+points written for players, sorted under headings. The file says how. Change it for each
+release.
+
+"Full release notes on GitHub" opens the web page in the file's `Notes` line, and is left
+out without one. Without the file or a title, the box is left out.
+
+Its frame and headings take their colours from the background, as the top bar does.
 
 ## Site buttons
 

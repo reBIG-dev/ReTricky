@@ -59,6 +59,7 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
     for (const std::string& pack : packs) {
         packChoices.push_back({pack, shortened(pack)});
     }
+
     add(
         "Texture Pack",
         packs.empty()
@@ -82,6 +83,7 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
     for (const std::string& picture : pictures) {
         titleChoices.push_back({picture, shortened(picture)});
     }
+
     add(
         "Title Screen Artwork",
         "Your own pictures from the folder mods, ui, title. ReTricky: the game's own picture, "
@@ -332,7 +334,6 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
         "How soft the soft shadows are. Turn on Soft Shadows to use it.", kLowestShadowSoftness,
         kHighestShadowSoftness, 5, &GameSettings::shadowSoftness)));
     softness.matters = [](const GameSettings& values) { return values.softShadows; };
-
     list.push_back(std::move(softness));
 
     // Gameplay: the camera and the cheats.
@@ -353,6 +354,7 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
                            "Every track, rider, outfit and board can be picked. Your save "
                            "is not changed: turn this off and your own unlocks are back.",
                            &GameSettings::unlockEverything)));
+
     // While one of these two cannot be used it shows Off, but it is remembered.
     Setting fullStats = cheat(onOffSetting(
         "gameplay", "Unlock full stats",
@@ -363,10 +365,9 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
     fullStats.read = [](const GameSettings& values) {
         return std::string(usesFullStats(values) ? "on" : "off");
     };
-
     fullStats.matters = [](const GameSettings& values) { return values.unlockEverything; };
-
     list.push_back(std::move(fullStats));
+
     Setting brokenStats = cheat(experimental(
         percentSetting("gameplay", "Unlock broken stats",
                        "Stat points for all four stats, past every rider's limit of 49. 200 is "
@@ -376,15 +377,13 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
     for (Choice& choice : brokenStats.choices) {
         choice.label = choice.value; // Points, not percent.
     }
-
     brokenStats.choices.insert(brokenStats.choices.begin(),
                                {std::to_string(kBrokenStatsOff), "Off"});
+
     brokenStats.read = [](const GameSettings& values) {
         return std::to_string(brokenStatsInUse(values));
     };
-
     brokenStats.matters = usesFullStats;
-
     list.push_back(std::move(brokenStats));
 
     list.push_back(cheat(onOffSetting(
@@ -411,7 +410,6 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
     swapBack.button = [](const GameSettings& values) {
         return menuButtons(values.controllerProfile, values.swapMenuBack).back;
     };
-
     list.push_back(std::move(swapBack));
 
     // Misc: whatever fits nowhere else.

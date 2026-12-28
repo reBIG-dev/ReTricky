@@ -182,6 +182,7 @@ void GameBuilder::run() {
         follow(script, log);
         SDL_DestroyProcess(script);
     }
+
     if (stopping_) {
         return;
     }
@@ -193,12 +194,14 @@ void GameBuilder::run() {
         } else if (problem_.back() == '.') {
             problem_.pop_back();
         }
+
         log << "\nFailed: " << problem_ << "\n";
         setMessage("The game could not be built: " + problem_ + ". Details are in " +
                    logPath.string() + ".");
         state_ = State::kFailed;
         return;
     }
+
     setMessage("The game is installed. Ready to play.");
     state_ = State::kDone;
 }

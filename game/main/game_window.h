@@ -189,6 +189,7 @@ struct Fog {
         kExponential = 3,        // e to the power of -(density x distance).
         kExponentialSquared = 4, // e to the power of -(density x distance) squared.
     };
+
     std::uint32_t mode = kNone;
     float start = 0;
     float end = 1;

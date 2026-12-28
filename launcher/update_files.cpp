@@ -139,6 +139,7 @@ bool removeReplacedFiles(const std::filesystem::path& folder) {
             allGone = allGone && !problem;
         }
     }
+
     return allGone;
 }
 

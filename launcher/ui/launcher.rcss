@@ -433,6 +433,7 @@ h2, .button {
     background-color: #ffffff40;
     border-radius: 3dp;
 }
+
 h3 {
     font-size: 19dp;
     font-weight: bold;
@@ -575,6 +576,7 @@ h3 {
     margin-left: 10dp;
     vertical-align: middle;
 }
+
 /* The Presets tab: each row has its state and three buttons. */
 .preset-state {
     position: absolute;
@@ -585,6 +587,7 @@ h3 {
     font-size: 15dp;
     color: #c9d3e6;
 }
+
 .preset-button {
     position: absolute;
     right: 8dp;
@@ -601,34 +604,42 @@ h3 {
     font-weight: bold;
     cursor: pointer;
 }
+
 .preset-button:hover {
     background-color: #ffffff24;
 }
+
 .preset-button.save {
     right: 118dp;
 }
+
 .preset-button.load {
     right: 228dp;
     background-color: #ffb52e;
     color: #1d1300;
 }
+
 .preset-button.load:hover {
     background-color: #ffc85c;
 }
+
 .preset-button.load.focused {
     border-color: #ffffff;
 }
+
 .preset-button.off, .preset-button.off:hover, .preset-button.load.off, .preset-button.load.off:hover {
     background-color: #00000059;
     color: #ffffff;
     opacity: 0.4;
     cursor: arrow;
 }
+
 /* Save or Delete was pressed once and asks for a second press. */
 .preset-button.asking {
     color: #ffb52e;
     border-color: #ffb52e;
 }
+
 /* A slider: a track with a round handle, and the value beside it. */
 .row-slider {
     position: absolute;
@@ -797,6 +808,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 .link.focused, #quit.button.focused, #news-more.focused, .news-section.focused, .preset-button.focused {
     border: 2dp #ffb52e;
 }
+
 .row.focused {
     background-color: #ffffff24;
 }
@@ -845,6 +857,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
     display: flex;
     justify-content: flex-end;
 }
+
 /* Three buttons across the card: Defaults, Save and a wider Play. Without
    Defaults (Presets) the others keep their places. */
 #settings-buttons .button {

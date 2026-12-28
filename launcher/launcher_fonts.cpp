@@ -122,12 +122,14 @@ int partsFound(const std::string& text, const FontName& name) {
         const bool has = std::any_of(ways.begin(), ways.end(), [&text](const std::string& way) {
             return text.find(way) != std::string::npos;
         });
+
         if (has) {
             ++found;
         } else if (found == 0) {
             return -1;
         }
     }
+
     return found;
 }
 

@@ -9,7 +9,7 @@ namespace retricky::iso {
 namespace {
 
 // Only the USA Xbox release is supported (docs/phase0/04, section 1).
-// Hash checked against the project owner's disc on 2026-12-14
+// Hash checked against a real disc on 2026-12-14
 // (title ID 45410004, version 1, built 2001-11-15).
 constexpr std::array<KnownDisc, 1> kKnownDiscs = {{
     {"ssx-tricky-xbox-usa", "SSX Tricky (Xbox, USA)",

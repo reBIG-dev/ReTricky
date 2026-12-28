@@ -105,6 +105,7 @@ void onlyShownInARaceWithTheCheatOn() {
             CHECK_EQUAL(cheat_title::bottom() > 0.0f, course && cheat);
         }
     }
+
     drawn.clear();
     cheat_title::draw(true);
     CHECK(drawn.empty());

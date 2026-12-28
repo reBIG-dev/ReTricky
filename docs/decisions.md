@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each decision has a status: **Proposed** (awaiting the project owner's approval), **Approved**, **Superseded**.
+Each decision has a status: **Proposed** (not settled yet), **Approved**, **Superseded**.
 Any third-party code must have its licence and obligations listed here before it is used.
 
 ---
@@ -24,7 +24,7 @@ Any third-party code must have its licence and obligations listed here before it
 
 The runtime is where nearly all of ReTricky's features, platform support and mod hooks live, so owning it is what makes ReTricky independent. Keep the lifter behind a `tools/lifter` interface so it can be replaced with our own later without touching the runtime.
 
-**Owner chose the hybrid on 2026-12-14, subject to the Phase 0.5 spike. Must be verified in the spike:**
+**The hybrid was chosen on 2026-12-14, subject to the Phase 0.5 spike. Must be verified in the spike:**
 1. Does the lifter's output depend on its runtime's ABI, or can it target ours? (Read its output format; do not copy its runtime.)
 2. Does the output use 32-bit guest addresses into a memory arena (portable) or host pointers (Windows x86-only)?
 3. Can it lift SSX Tricky's XBE to compilable C at all?
@@ -64,7 +64,7 @@ Alternative considered: separate D3D11 / Vulkan / Metal backends. Rejected for n
 
 ## D-005 Launcher UI: RmlUi on SDL3 — Approved (2026-12-14)
 
-Owner approved (2026-12-14) that the repo ships only ReTricky's own art; character art, background and quotes load at runtime from the theme folder or extracted disc.
+Settled on 2026-12-14: the repo ships only ReTricky's own art; character art, background and quotes load at runtime from the theme folder or extracted disc.
 
 RmlUi (MIT) renders HTML/CSS-like documents. The SSX-style look lives in our own `.rml` / `.rcss` files and art, so it can be changed without recompiling.
 
@@ -92,7 +92,7 @@ Humans edit settings and mod manifests, so TOML (comments, readable). Machines e
 **Why:**
 1. **Keeps ReTricky open.** Anyone may fork it, but forks that ship must share their source. For a community project meant to last, this stops a closed rebrand of our work.
 2. **Compatible with everything planned:** xboxrecomp (MIT), xemu-derived parts (LGPL-2.1-or-later), SDL3 (zlib), RmlUi (MIT), toml++ (MIT), dr_libs / stb_vorbis (public domain / MIT), Slopesmith schemas (Apache-2.0, one-way compatible with GPLv3).
-3. **Matches the ecosystem.** OpenTricky and Snowknife are GPL-3.0. ReTricky can share code with projects under the same licence.
+3. **Matches the ecosystem.** OpenTricky and Snowknife are GPL-3.0. SlawSimulation's own OpenTricky contributions are already GPL there, so there is never any doubt if ideas or those lines move across.
 4. **"or-later"** lets the project adopt a future GPL version without contacting every contributor. GPL-3.0-or-later code combines with GPL-3.0-only code (the result is GPL-3.0).
 
 **Trade-off:** companies can't put ReTricky code in closed products. MIT would allow that, but gives no protection against a closed fork.
@@ -103,7 +103,7 @@ Note: the licence covers our code only. Built game executables contain translate
 
 ## D-009 No paid code signing — Approved (2026-12-14)
 
-The owner will not pay for an Apple Developer account or a Windows certificate.
+ReTricky will not pay for an Apple Developer account or a Windows certificate.
 
 * **Windows:** releases are unsigned. Users see SmartScreen ("More info → Run anyway"). Mitigations: zip releases, published SHA-256 checksums, free GitHub artifact attestations (Sigstore). Free option to evaluate later: SignPath Foundation's code signing for open-source projects (application required; no cost) **[eligibility unverified]**.
 * **macOS:** apps are ad-hoc signed (free; required on Apple Silicon) but not notarised. Users approve the first launch in System Settings → Privacy & Security → "Open Anyway". The game executable built locally on the user's Mac is not quarantined, so it does not hit this prompt **[to verify on current macOS]**. Documented step by step in the macOS install guide.
@@ -111,9 +111,9 @@ The owner will not pay for an Apple Developer account or a Windows certificate.
 
 ---
 
-## D-010 Read the owner's existing OpenTricky mod formats — Approved (2026-12-14)
+## D-010 Read the existing OpenTricky mod formats — Approved (2026-12-14)
 
-ReTricky's mod core reads, through its own code, the package formats from the owner's OpenTricky branches (`texture.json` packageFormat 1/2, Slopesmith map folders, music packs), so existing mods work without repackaging. A `retricky-mod.toml` manifest is optional for these "legacy" packages: missing metadata is derived from their own JSON. See docs/phase0/11.
+ReTricky's mod core reads, through its own code, the package formats from SlawSimulation's OpenTricky branches (`texture.json` packageFormat 1/2, Slopesmith map folders, music packs), so existing mods work without repackaging. A `retricky-mod.toml` manifest is optional for these "legacy" packages: missing metadata is derived from their own JSON. See docs/phase0/11.
 
 ---
 

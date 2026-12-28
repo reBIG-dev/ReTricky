@@ -14,7 +14,7 @@ What the status words mean:
 
 SSX Tricky is playable on Windows. The launcher checks the player's own disc image, copies
 its files and builds the game from them, and after that starts the game. Menus, videos,
-sound, saves and races work, and the owner plays it on their own PC. Mods, the jukebox and
+sound, saves and races work, and it is played on a real PC. Mods, the jukebox and
 Discord come after 1.0.
 
 ## Known issues
@@ -120,7 +120,7 @@ and kernel imports. Nothing known is missing for 1.3.
 - Linux VM, 2026-12-14: a full run takes about 3.5 minutes, and carrying on after an
   interruption works. Two runs give the same analysis and the same C code. All 8 generated
   files compile with `gcc -O0`, in about 1 minute on 4 cores.
-- Owner's Windows PC, 2026-12-14: `lift.py` and the `RETRICKY_BUILD_GAME` build succeed
+- Windows PC, 2026-12-14: `lift.py` and the `RETRICKY_BUILD_GAME` build succeed
   with MSVC (Build Tools 2026). The output is identical to the one from Linux.
 
 ### Building the game on the player's PC
@@ -140,7 +140,7 @@ and kernel imports. Nothing known is missing for 1.3.
   and a race ran with the result.
 - The packed Windows tools ran under Wine on a small test program, in a folder with an
   accent in its name.
-- Installed from the release zip and played on Windows by the user (reported 2026-12-27).
+- Installed from the release zip and played on Windows, 2026-12-27.
 
 ## Runtime
 
@@ -263,7 +263,7 @@ window has to be on the main thread.
 
 **Tested, by date**
 
-2026-12-15, Linux VM and the user's Windows PC:
+2026-12-15, Linux VM and a Windows PC:
 
 - The window opens (Direct3D 11 renderer on Windows). The game runs for minutes, drawing but
   not shown yet, and closing the window quits cleanly.
@@ -292,7 +292,7 @@ window has to be on the main thread.
   longer halved the frame rate, and the log got timings. Drawing the title screen was about twice
   as fast on the Linux VM.
 - The vertex programs moved to the GPU. On the Linux VM the game's drawing time fell from about
-  140 to 9 ms a frame. Menus look the same, and the lounge matches the user's screenshot.
+  140 to 9 ms a frame. Menus look the same, and the lounge matches a screenshot from Windows.
 - Windows main PC, night: the game keeps 55 to 59 frames a second, but the window showed about 32
   at character select and in races. Stepping through the vertex programs on the GPU held it back.
 - Each program got a shader of its own, compiled in the background (Windows only for now), and
@@ -516,7 +516,7 @@ FreeType on SDL3's 2D renderer.
   real import has not been run from the launcher yet.
 - The updater found, checked and installed a test release from local files, and left `user-data`
   alone.
-- Windows, 2026-12-21: built and opened by the user.
+- Windows, 2026-12-21: built and opened.
 
 ## Mods and Discord
 
@@ -554,7 +554,7 @@ documented.
 
 | Platform | Status | Testers |
 |---|---|---|
-| Windows x64 | Released from 1.0 on | Project owner |
+| Windows x64 | Released from 1.0 on | The project |
 | Linux x64 / Steam Deck | Builds (CI, GCC + Clang) | None yet |
 | macOS arm64 | Builds (CI) | None yet |
 

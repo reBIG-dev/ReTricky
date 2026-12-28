@@ -165,6 +165,7 @@ void Benchmark::describeTests() {
         settings = players_;
         settings.windowMode = "borderless";
     });
+
     addTest("Racing, your settings, steady rate off", [this](Settings& settings) {
         settings = players_;
         settings.windowMode = "borderless";
@@ -172,6 +173,7 @@ void Benchmark::describeTests() {
     });
     tests_.back().length = seconds(10);
     tests_.back().racing = true;
+
     addTest("Racing, 100%, no limit, vsync off", [](Settings&) {});
     tests_.back().length = seconds(10);
     tests_.back().racing = true;

@@ -346,6 +346,7 @@ void retricky_rider_put_at_start(void) {
 void replaced_AverageStats(void) {
     using namespace rider_stats;
     GameCall call;
+
     auto& memory = GameCall::memory();
     const std::uint32_t out = call.argument(0);
     const std::uint32_t detailed = call.argument(1);
@@ -356,6 +357,7 @@ void replaced_AverageStats(void) {
         for (std::uint32_t part = 0; part < count; ++part) {
             sum += memory.read8(detailed + memory.read32(parts + 4 + 4 * part));
         }
+
         memory.write8(out + stat, static_cast<std::uint8_t>(sum / count));
     }
 

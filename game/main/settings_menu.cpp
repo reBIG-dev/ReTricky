@@ -118,9 +118,11 @@ std::string forFileName(std::string_view text) {
             name += '-';
         }
     }
+
     while (!name.empty() && name.back() == '-') {
         name.pop_back();
     }
+
     return name;
 }
 
@@ -237,8 +239,10 @@ void SettingsMenu::handleControlsKey(SDL_Keycode key) {
         if (key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_SPACE) {
             changeProfile(key == SDLK_LEFT ? -1 : 1);
         }
+
         return;
     }
+
     if (key == SDLK_LEFT || key == SDLK_RIGHT) {
         chosenDevice_ = key == SDLK_LEFT ? Device::kController : Device::kKeyboard;
         changed_ = true;
@@ -303,12 +307,15 @@ void SettingsMenu::handleClick(float x, float y) {
     while (row < rowCount() && lineOf(row) != line) {
         ++row;
     }
+
     if (row == rowCount()) {
         return; // A heading, or below the rows.
     }
+
     if (row != chosen_) {
         moveTo(row);
     }
+
     if (onPresets()) {
         if (x >= kLoadX) {
             chosenButton_ = x < kSaveX     ? PresetButton::kLoad
@@ -691,6 +698,7 @@ bool SettingsMenu::makeCanvas(SDL_Point size, int scale) {
         setOpen(false);
         return false;
     }
+
     scale_ = scale;
     SDL_SetRenderScale(pen_.get(), static_cast<float>(scale), static_cast<float>(scale));
     changed_ = true;
@@ -704,12 +712,15 @@ void SettingsMenu::draw() {
     fill(pen, {0, 0, kWidth, kTitleHeight}, kTitleBackground);
     drawTabs();
     drawSettings();
+
     if (onControls()) {
         drawControls();
     }
+
     if (onPresets()) {
         drawPresets();
     }
+
     drawHelp();
     if (values_.showFrameRate) {
         const std::string text = frameRateText();
@@ -777,6 +788,7 @@ void SettingsMenu::drawHelp() {
         drawPresetsHelp();
         return;
     }
+
     if (!isSetting(chosen_)) {
         drawWrapped("Something already in use swaps places. F1, F2 and F10 stay as they are.",
                     afterRows);
@@ -829,9 +841,11 @@ void SettingsMenu::drawPresets() {
     for (int row = 0; row < settings::kPresetCount; ++row) {
         const float top = topOf(row);
         const float y = top + (kRowHeight - kLetter) / 2;
+
         if (row == chosen_) {
             fill(pen, {0, top, kWidth, kRowHeight}, kChosenBackground);
         }
+
         drawText(pen, kMargin, y, settings::presetName(row), kText);
         const std::string state = presets_.stateOf(row, values_);
         drawText(pen, kStateX, y, state, state == "In use" ? kChangedText : kQuietText);
@@ -846,11 +860,13 @@ void SettingsMenu::drawPresetButton(int row, PresetButton button) {
     const float x = button == PresetButton::kLoad   ? kLoadX
                     : button == PresetButton::kSave ? kSaveX
                                                     : kDeleteX;
+
     const SDL_FRect area{x, topOf(row) + 1, kPresetButtonWidth, kRowHeight - 2};
     const bool chosen = row == chosen_ && button == chosenButton_;
     if (chosen) {
         fill(pen, area, kTitleBackground);
     }
+
     const std::string label = presetButtonLabel(row, button);
     const bool usable = button == PresetButton::kSave || presets_[row];
     drawText(pen, area.x + (area.w - static_cast<float>(label.size()) * kLetter) / 2, area.y + 1,

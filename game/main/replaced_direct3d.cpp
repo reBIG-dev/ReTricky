@@ -316,10 +316,12 @@ struct CachedTexture {
     std::uint64_t checkedAt = 0;
     std::uint64_t fullyCheckedAt = 0;
     std::shared_ptr<const game_window::TextureImage> image;
+
     // The HD texture shown in its place, if there is one, as it was in the
     // frame hdCheckedAt. hd_textures.h keeps it.
     std::weak_ptr<const game_window::TextureImage> hdImage;
     std::uint64_t hdCheckedAt = 0;
+
     // For the pictures of the controller: which, and for which choice of
     // controller they were made (see controller_pictures.h).
     std::optional<controller_pictures::Sheet> sheet;
@@ -357,6 +359,7 @@ std::uint64_t hashSamples(std::span<const std::uint8_t> bytes) {
     if (bytes.size() <= kSamples * kSampleSize * 2) {
         return hashOfContents(bytes);
     }
+
     std::uint64_t hash = 0xCBF29CE484222325ull;
     const std::size_t gap = (bytes.size() - kSampleSize) / (kSamples - 1);
     for (std::size_t i = 0; i < kSamples; ++i) {
@@ -364,6 +367,7 @@ std::uint64_t hashSamples(std::span<const std::uint8_t> bytes) {
         std::memcpy(&word, bytes.data() + i * gap, sizeof(word));
         hash = (hash ^ word) * 0x100000001B3ull;
     }
+
     return hash;
 }
 
@@ -1089,11 +1093,13 @@ void logSceneDraw(const DrawSetup& setup, std::size_t corners, const std::string
 template <typename VertexNumber>
 bool drawScreenVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber vertexAt) {
     auto& memory = GameCall::memory();
+
     const std::uint32_t buffer = memory.read32(kStream0Buffer);
     const std::uint32_t stride = memory.read32(kStream0Stride);
     if (buffer == 0 || stride != kScreenVertexStride || count == 0 || !state.streams.empty()) {
         return false;
     }
+
     const std::uint32_t base = memory.read32(buffer + 4) | 0x80000000u;
     if (!memory.isCommitted(base) || memory.read32(base + vertexAt(0) * stride + 12) != kFloatOne) {
         return false; // Not screen-space vertices.
@@ -1548,6 +1554,7 @@ ShadedVertex shadeVertexNumber(const vertex_program::Program& program, const Pro
             inputs[a] = readAttribute(attribute, memory.hostPointer(address));
         }
     }
+
     return shadeVertex(program, inputs, constants, setup);
 }
 
@@ -1747,14 +1754,17 @@ void drawOnGpu(const GpuDraw& gpu, const std::vector<std::uint32_t>& numbers, st
         game_window::ProgramDraw::Attribute& out = draw.attributes[a];
         const vertex_program::Vector& value = state.attributeValues[a];
         out.value = {value.x, value.y, value.z, value.w};
+
         if (attribute.components == 0 || attribute.stream >= streamCount) {
             continue;
         }
+
         out.offset = vertexZero[attribute.stream] + attribute.offset;
         out.stride = gpu.streams[attribute.stream].stride;
         out.type = attribute.type;
         out.components = attribute.components;
     }
+
     draw.trail = gpu.letterOrPicture && isInTheWorld(draw);
     draw.still = gpu.letterOrPicture && !draw.trail;
     draw.mist = gpu.mist;
@@ -2396,10 +2406,12 @@ bool drawnThrough(std::initializer_list<std::uint32_t> returnAddresses) {
         if (!memory.isCommitted(address)) {
             break;
         }
+
         if (std::ranges::find(returnAddresses, memory.read32(address)) != returnAddresses.end()) {
             return true;
         }
     }
+
     return false;
 }
 
@@ -2869,6 +2881,7 @@ void noteRaceMenuPanel(const TwoDPiece& piece) {
     if (piece.letters || extent.right - extent.left < kMenuPanelWidth || scoreBox || controller) {
         return;
     }
+
     FlatExtent& panel = raceMenu.panel;
     raceMenu.started = true;
     panel.left = std::min(panel.left, extent.left);
@@ -3128,13 +3141,16 @@ void drawPatternToSide(const TwoDPiece& piece, PictureCorners corners, const Dra
     const float room = piece.reachLeft ? corners.topLeft.x + side : 640 + side - corners.topRight.x;
     const float step = piece.reachLeft ? -width : width;
     std::vector<game_window::Vertex> triangles;
+
     for (float filled = 0; filled < room; filled += width) {
         for (game_window::Vertex* corner :
              {&corners.topLeft, &corners.topRight, &corners.bottomLeft, &corners.bottomRight}) {
             corner->x += step;
         }
+
         addRectangle(corners, triangles);
     }
+
     drawLikePicture(setup.settings, std::move(triangles));
 }
 
@@ -3805,6 +3821,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
             // One vertex at a time, as each can change what the next reads.
             vertex_program::Constants constants = state.constants;
             vertex_program::Inputs inputs;
+
             for (std::size_t i = begin; i < end; ++i) {
                 inputs = state.attributeValues;
                 readInputs(toShade[i],
@@ -3813,6 +3830,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
                            });
                 shaded[i] = shadeVertex(*program, inputs, constants, setup);
             }
+
             return;
         }
 
@@ -3896,6 +3914,7 @@ void drawVertices(std::uint32_t primitive, std::uint32_t count, VertexNumber ver
     Timer timer(timeSpent.drawing);
     drawnFrom = GameCall::memory().read32(gameStack());
     drawnThisFrame = true;
+
     if ((state.vertexShader & 1u) != 0) {
         shadowLayerDrawn = false;
         drawWithVertexShader(primitive, count, vertexAt);

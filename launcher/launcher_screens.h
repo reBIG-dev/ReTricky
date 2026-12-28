@@ -153,6 +153,7 @@ class LauncherScreens {
         std::string key;  // The texts shown for what is pressed.
         std::string button;
     };
+
     // One line of the Presets tab.
     struct PresetRow {
         std::string name;
@@ -161,6 +162,7 @@ class LauncherScreens {
         bool replacing = false; // Save was pressed once: again replaces the preset.
         bool deleting = false;  // The same for Delete.
     };
+
     // One message at the bottom right.
     struct Notice {
         std::string text;
@@ -177,6 +179,7 @@ class LauncherScreens {
     static bool isCell(const std::string& name);
     settings::Control controlOf(const std::string& cell) const;
     void fillControls();
+
     // A control's picture on the chosen controller, for RmlSdlRenderer; "" if there is none.
     std::string iconOf(settings::Control control);
     void startCapture(const std::string& cell);
@@ -185,12 +188,16 @@ class LauncherScreens {
     void useDefaults();
     void changeProfile(int step);
     void fillPresets();
+
     // Shows the preset's settings. Like any change, they are not saved yet.
     void loadPreset(int preset);
+
     // Keeps the settings as shown. Asks first if that would lose the old ones.
     void savePreset(int preset);
+
     // Empties the preset. Always asks first.
     void deletePreset(int preset);
+
     // Makes the preset's Save or Delete button ask for a second press.
     void askToReplace(int preset);
     void askToDelete(int preset);

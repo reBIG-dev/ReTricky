@@ -125,6 +125,7 @@ void addSmallerLevels(TextureImage& image, std::uint32_t smallestWidth) {
         height /= 2;
         ++image.levels;
     }
+
     for (std::size_t level = image.smallerLevels.size(); level > 0; --level) {
         colourSeeThroughPixels(level == 1 ? image.pixels : image.smallerLevels[level - 2],
                                image.width >> (level - 1), image.smallerLevels[level - 1]);

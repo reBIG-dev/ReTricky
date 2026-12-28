@@ -91,27 +91,34 @@ target_include_directories(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_
 if(TARGET retricky_input)
     retricky_add_unit_test(input_input_names_test unit/input/input_names_test.cpp
         LIBRARIES retricky::input)
+
     retricky_add_unit_test(input_binding_capture_test unit/input/binding_capture_test.cpp
         LIBRARIES retricky::input)
+
     retricky_add_unit_test(input_button_icons_test unit/input/button_icons_test.cpp
         LIBRARIES retricky::input)
+
     retricky_add_unit_test(input_open_folder_test unit/input/open_folder_test.cpp
         LIBRARIES retricky::input)
+
     retricky_add_unit_test(launcher_bar_colours_test unit/launcher/bar_colours_test.cpp
         LIBRARIES SDL3::SDL3)
     target_sources(launcher_bar_colours_test PRIVATE
         "${PROJECT_SOURCE_DIR}/launcher/bar_colours.cpp")
     target_include_directories(launcher_bar_colours_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
     retricky_add_unit_test(game_input_test unit/game/game_input_test.cpp
         LIBRARIES retricky::input)
     target_sources(game_input_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/game_input.cpp")
     target_include_directories(game_input_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_controller_pictures_test unit/game/controller_pictures_test.cpp
         LIBRARIES retricky::input)
     target_sources(game_controller_pictures_test PRIVATE
         "${PROJECT_SOURCE_DIR}/game/main/controller_pictures.cpp")
     target_include_directories(game_controller_pictures_test PRIVATE
         "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_controller_sheets_test unit/game/controller_sheets_test.cpp
         LIBRARIES retricky::core retricky::input)
     target_sources(game_controller_sheets_test PRIVATE
@@ -123,16 +130,19 @@ if(TARGET retricky_input)
         "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")
     target_include_directories(game_controller_sheets_test PRIVATE
         "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_title_picture_test unit/game/title_picture_test.cpp
         LIBRARIES retricky::core retricky::settings SDL3::SDL3)
     target_sources(game_title_picture_test PRIVATE
         "${PROJECT_SOURCE_DIR}/game/main/texture_decoder.cpp"
         "${PROJECT_SOURCE_DIR}/game/main/title_picture.cpp")
     target_include_directories(game_title_picture_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_hd_textures_test unit/game/hd_textures_test.cpp
         LIBRARIES retricky::core retricky::textures SDL3::SDL3)
     target_sources(game_hd_textures_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/hd_textures.cpp")
     target_include_directories(game_hd_textures_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_own_pictures_test unit/game/own_pictures_test.cpp
         LIBRARIES retricky::core SDL3::SDL3)
     target_sources(game_own_pictures_test PRIVATE
@@ -141,6 +151,7 @@ if(TARGET retricky_input)
         "${PROJECT_SOURCE_DIR}/game/main/own_pictures.cpp"
         "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")
     target_include_directories(game_own_pictures_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
     retricky_add_unit_test(game_cheat_title_test unit/game/cheat_title_test.cpp
         LIBRARIES retricky::core SDL3::SDL3)
     target_sources(game_cheat_title_test PRIVATE
@@ -152,6 +163,7 @@ if(TARGET retricky_input)
     if(WIN32) # These draw with SDL's Direct3D 12 drawer.
         retricky_add_unit_test(game_many_textures_test unit/game/many_textures_test.cpp
             LIBRARIES SDL3::SDL3 d3dcompiler)
+
         retricky_add_unit_test(game_corner_beside_camera_test
             unit/game/corner_beside_camera_test.cpp LIBRARIES SDL3::SDL3 d3dcompiler)
         target_sources(game_corner_beside_camera_test PRIVATE
@@ -204,21 +216,27 @@ target_include_directories(game_frame_blender_test PRIVATE "${PROJECT_SOURCE_DIR
 
 retricky_add_unit_test(game_picture_pace_test unit/game/picture_pace_test.cpp)
 target_include_directories(game_picture_pace_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_steady_frame_rate_test unit/game/steady_frame_rate_test.cpp)
 target_include_directories(game_steady_frame_rate_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_button_prompts_test unit/game/button_prompts_test.cpp)
 target_sources(game_button_prompts_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main/button_prompts.cpp")
 target_include_directories(game_button_prompts_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_light_visibility_test unit/game/light_visibility_test.cpp)
 target_sources(game_light_visibility_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/light_visibility.cpp")
 target_include_directories(game_light_visibility_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_race_hud_test unit/game/race_hud_test.cpp)
 target_sources(game_race_hud_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/race_hud.cpp")
 target_include_directories(game_race_hud_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_vertex_store_test unit/game/vertex_store_test.cpp)
 target_sources(game_vertex_store_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/vertex_store.cpp")
 target_include_directories(game_vertex_store_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_large_picture_check_test unit/game/large_picture_check_test.cpp)
 target_include_directories(game_large_picture_check_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
@@ -229,27 +247,32 @@ target_sources(game_shoulder_grabs_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main
 target_include_directories(game_shoulder_grabs_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_intro_videos_test unit/game/intro_videos_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_intro_videos_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/intro_videos.cpp")
 target_include_directories(game_intro_videos_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_frame_counter_test unit/game/frame_counter_test.cpp
     LIBRARIES retricky::core)
 target_include_directories(game_frame_counter_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_race_menus_test unit/game/race_menus_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_race_menus_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/race_menus.cpp")
 target_include_directories(game_race_menus_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_hud_parts_test unit/game/hud_parts_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_hud_parts_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/hud_parts.cpp")
 target_include_directories(game_hud_parts_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_always_boost_test unit/game/always_boost_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_always_boost_test PRIVATE
@@ -258,6 +281,7 @@ target_sources(game_always_boost_test PRIVATE
 target_include_directories(game_always_boost_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_always_tricky_test unit/game/always_tricky_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_always_tricky_test PRIVATE
@@ -266,12 +290,14 @@ target_sources(game_always_tricky_test PRIVATE
 target_include_directories(game_always_tricky_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_game_cheats_test unit/game/game_cheats_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_game_cheats_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/game_cheats.cpp")
 target_include_directories(game_game_cheats_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
 retricky_add_unit_test(game_rider_stats_test unit/game/rider_stats_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_rider_stats_test PRIVATE

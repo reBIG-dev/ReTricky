@@ -60,6 +60,16 @@ constexpr int kLayoutHeight = 720;
 // Said when something needs ReTricky's files while an update replaces them.
 constexpr const char* kWaitForUpdate = "ReTricky is updating. Please wait until it is done.";
 
+// Said when the window to choose a disc image could not open. Windows and macOS
+// have one of their own. On Linux it comes from the desktop, or from Zenity.
+#ifdef __linux__
+constexpr const char* kNoFileWindow =
+    "The file window could not open. Install \"zenity\" with your "
+    "system's software app, then start the launcher again.";
+#else
+constexpr const char* kNoFileWindow = "The file window could not open. Please try again.";
+#endif
+
 std::vector<std::string> readLines(const std::filesystem::path& path) {
     std::vector<std::string> lines;
     std::ifstream file(path);
@@ -141,18 +151,31 @@ void saveScreenshot(SDL_Renderer* renderer, const std::string& path) {
 struct PickedPath {
     std::mutex lock;
     std::optional<std::filesystem::path> path;
+    bool couldNotOpen = false;
 
     // The choice, once, or nothing if none was made since the last time.
     std::optional<std::filesystem::path> take() {
         const std::lock_guard<std::mutex> guard(lock);
         return std::exchange(path, std::nullopt);
     }
+
+    // Whether the file window failed to open since the last time.
+    bool takeCouldNotOpen() {
+        const std::lock_guard<std::mutex> guard(lock);
+        return std::exchange(couldNotOpen, false);
+    }
 };
 
+// SDL gives no list at all when the window could not open, and an empty one when
+// the player closed it without a choice.
 void SDLCALL pathPicked(void* userData, const char* const* files, int) {
-    if (files && files[0]) {
-        auto* picked = static_cast<PickedPath*>(userData);
-        const std::lock_guard<std::mutex> guard(picked->lock);
+    auto* picked = static_cast<PickedPath*>(userData);
+    const std::lock_guard<std::mutex> guard(picked->lock);
+
+    if (!files) {
+        std::fprintf(stderr, "Could not open the file window: %s\n", SDL_GetError());
+        picked->couldNotOpen = true;
+    } else if (files[0]) {
         picked->path = std::filesystem::path(files[0]);
     }
 }
@@ -417,6 +440,10 @@ int main(int argc, char** argv) {
             screens.setStatus(kWaitForUpdate); // It began while the file window was open.
         } else if (image) {
             importer.start(*image);
+        }
+
+        if (pickedImage.takeCouldNotOpen()) {
+            screens.setStatus(kNoFileWindow);
         }
 
         // Once its files are there, the game's code is built from them.

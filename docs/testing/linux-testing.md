@@ -9,6 +9,8 @@ graphics cards have played it, so your report counts, also when everything works
   Fedora 36, SteamOS 3.5, or an up-to-date Arch.
 - A graphics card with a Vulkan driver.
 - Python 3.10 or newer (`python3 --version`). Most systems have it.
+- A desktop that can show a window for choosing files. Most can. If yours cannot, the
+  launcher asks you to install `zenity`.
 - The image (.iso) of your own SSX Tricky disc: Xbox, USA.
 - About 4 GB of free space.
 

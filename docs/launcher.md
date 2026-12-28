@@ -211,13 +211,25 @@ else stays until something replaces it.
 
 ## What's New
 
-The box on the home screen comes from `launcher\whats-new.txt` (its source is
-`launcher/ui/whats-new.txt`): a title, a line under it such as a date, and
-points written for players, sorted under headings. The file says how. Change it for each
-release.
+The box on the home screen shows the notes of ReTricky's latest release on GitHub: its
+title, the day it was published, and its text. They come with the answer to the question
+whether there is an update (see "Updates"), so a change to the notes on GitHub shows the
+next time a launcher opens. When a newer version is out, the box shows what is new in it.
 
-"Full release notes on GitHub" opens the web page in the file's `Notes` line, and is left
-out without one. Without the file or a title, the box is left out.
+The notes are written in Markdown, and the box shows plain text
+(`launcher/release_notes.cpp`). Headings, lists, numbered lists and paragraphs keep their
+shape. Bold, code and links keep only their words, and pictures are left out.
+
+GitHub's answer is kept in `user-data\latest-release.json`, so that the notes show at once
+and also without a network.
+
+Until there is such an answer, and in builds without `RETRICKY_SELF_UPDATE`, the box shows
+`launcher\whats-new.txt` instead (its source is `launcher/ui/whats-new.txt`): a title, a
+line under it such as a date, and points written for players, sorted under headings. The
+file says how. Change it for each release.
+
+"Full release notes on GitHub" opens the release's page, or the web page in the file's
+`Notes` line, and is left out without one. Without a title, the box is left out.
 
 Its frame and headings take their colours from the background, as the top bar does.
 
@@ -315,7 +327,8 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
 - `launcher/game_builder.cpp`: builds the game's code from it, in a release.
 - `launcher/updater.cpp`: finds, downloads and installs updates, with
-  `launcher/release_info.cpp` (versions and GitHub's answer) and
+  `launcher/release_info.cpp` (versions and GitHub's answer),
+  `launcher/release_notes.cpp` (its notes) and
   `launcher/update_files.cpp` (putting the files in place);
   `launcher/updater_none.cpp` stands in for it in builds without updates.
 - `launcher/launcher_input.cpp`: keys and controllers.

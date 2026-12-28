@@ -34,7 +34,7 @@
 
     <!-- Home: the background picture, and Play. -->
     <div id="home" data-if="page == 'home'">
-        <!-- What's New, from launcher/whats-new.txt. The outer box is its frame. -->
+        <!-- What's New, from the release on GitHub or launcher/whats-new.txt. The outer box is its frame. -->
         <div id="news" data-if="news_title != ''" data-class-above-quote="quote != ''">
             <div id="news-inside">
                 <h2>{{news_title}}</h2>
@@ -43,9 +43,11 @@
                     <div class="news-section" data-for="section : news_sections"
                          data-class-focused="focus == 'news' + it_index">
                         <p class="news-heading" data-if="section.heading != ''">{{section.heading}}</p>
-                        <div class="news-point" data-for="point : section.points">
-                            <p class="bullet">•</p>
-                            <p>{{point}}</p>
+                        <div class="news-point" data-for="point : section.points"
+                             data-class-paragraph="point.mark == ''"
+                             data-class-numbered="point.mark != '' && point.mark != '•'">
+                            <p class="bullet">{{point.mark}}</p>
+                            <p>{{point.text}}</p>
                         </div>
                     </div>
                     <div id="news-end"></div>

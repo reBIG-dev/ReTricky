@@ -53,7 +53,7 @@ class LauncherScreens {
     // The site buttons in the top bar. Call before connect.
     void setSiteLinks(std::vector<SiteLink> links);
 
-    // The What's New box on the home screen. Call before connect.
+    // The What's New box on the home screen. Can be called again with newer news.
     void setWhatsNew(WhatsNew news);
 
     // Makes the data the screens show. Call before loading launcher.rml.
@@ -266,6 +266,7 @@ class LauncherScreens {
     std::string updateButton_;
     std::vector<SiteLink> siteLinks_;
     WhatsNew whatsNew_;
+    bool newsChanged_ = false; // Since the last update().
     bool unsaved_ = false;
     bool updating_ = false;  // Inside update().
     bool tabChanged_ = true; // Since the last update().

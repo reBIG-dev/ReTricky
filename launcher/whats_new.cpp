@@ -23,7 +23,8 @@ WhatsNew whatsNewFromText(const std::string& text) {
                 news.sections.emplace_back();
             }
 
-            news.sections.back().points.emplace_back(trimmed(content.substr(1)));
+            news.sections.back().points.push_back(
+                {WhatsNew::kBullet, std::string(trimmed(content.substr(1)))});
             continue;
         }
 

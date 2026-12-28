@@ -482,7 +482,7 @@ FreeType on SDL3's 2D renderer.
 - A dark bar along the top, in the colour of the background on show. It holds the tabs (Home,
   Community and Mods, both greyed out for now, and Settings), the logo, and the site buttons with
   icons.
-- The home screen, with the What's New box (from `launcher/whats-new.txt`), Start Game and Quit.
+- The home screen, with the What's New box (the notes of the latest release on GitHub), Start Game and Quit.
 - The settings screen, on a dark see-through card over the background, with sliders, a Save button
   and a Controls tab for keys and controller. Its last tab is Presets.
 - Notices at the bottom right, and the snowflake icon.

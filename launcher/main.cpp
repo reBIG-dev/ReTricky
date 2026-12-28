@@ -19,6 +19,7 @@
 #include "launcher_screens.h"
 #include "mod_folders.h"
 #include "release_info.h"
+#include "release_notes.h"
 #include "rml_sdl_renderer.h"
 #include "rml_sdl_system.h"
 #include "site_links.h"
@@ -226,6 +227,16 @@ void showUpdateState(const Updater& updater, LauncherScreens& screens) {
     }
 }
 
+// Shows the latest release's notes in the What's New box. If there are none, the box
+// keeps what it has.
+void showReleaseNotes(const Updater& updater, LauncherScreens& screens) {
+    const std::optional<Release> release = updater.latestRelease();
+    WhatsNew news = release ? whatsNewFromRelease(*release) : WhatsNew{};
+    if (!news.title.empty()) {
+        screens.setWhatsNew(std::move(news));
+    }
+}
+
 // Adds style rules to the screens, over the ones in launcher.rcss.
 void addStyle(Rml::ElementDocument& document, const std::string& rules) {
     const Rml::SharedPtr<Rml::StyleSheetContainer> added =
@@ -338,6 +349,7 @@ int main(int argc, char** argv) {
          [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
+    showReleaseNotes(updater, screens); // From the last time, until GitHub answers.
 
     if (!screens.connect(*context)) {
         return fail("Could not set up the launcher's screens.");
@@ -375,6 +387,7 @@ int main(int argc, char** argv) {
     DiskImporter::State lastImportState = DiskImporter::State::kIdle;
     bool wasInstalling = false;
     bool saidUpToDate = false;
+    bool checkedForRelease = false;
     int framesDrawn = 0;
 
     while (!quit) {
@@ -424,6 +437,11 @@ int main(int argc, char** argv) {
 
         wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+
+        if (!checkedForRelease && updater.state() != Updater::State::kChecking) {
+            showReleaseNotes(updater, screens);
+            checkedForRelease = true;
+        }
 
         // Once updated, on with the new launcher. Settings that are not saved yet
         // would be lost, so then the player presses Restart.
@@ -486,8 +504,9 @@ int main(int argc, char** argv) {
         context->Render();
         rmlRenderer.endFrame();
 
-        // A few frames first, so pictures and fonts have loaded and the top bar fits.
-        if (!options.screenshot.empty() && ++framesDrawn == 8) {
+        // A few frames first, so pictures and fonts have loaded and the top bar fits,
+        // and only once the release notes are there.
+        if (!options.screenshot.empty() && checkedForRelease && ++framesDrawn == 8) {
             saveScreenshot(renderer, options.screenshot);
             quit = true;
         }

@@ -1,5 +1,6 @@
-// The What's New box on the launcher's home screen, read from
-// launcher/whats-new.txt beside the launcher (its source is
+// The What's New box on the launcher's home screen. It shows the notes of the latest
+// release on GitHub (release_notes.h). Until GitHub has answered for the first time it
+// shows launcher/whats-new.txt beside the launcher (its source is
 // launcher/ui/whats-new.txt, which says how it is written).
 #pragma once
 
@@ -10,10 +11,18 @@
 namespace retricky::launcher {
 
 struct WhatsNew {
+    static constexpr const char* kBullet = "\xE2\x80\xA2";
+
+    // One line of a list, or a paragraph.
+    struct Point {
+        std::string mark; // What stands before it: kBullet, a number such as "1.", or "".
+        std::string text;
+    };
+
     // Points that belong together, such as those about the graphics.
     struct Section {
         std::string heading; // Or "".
-        std::vector<std::string> points;
+        std::vector<Point> points;
     };
 
     std::string title;        // "" if there is nothing to show: the box is then left out.

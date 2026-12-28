@@ -96,6 +96,7 @@ Players' launchers find a release by themselves once it is on GitHub.
 2. Run `pack-release.bat`.
 3. On GitHub, make a release with the tag `v` and that same version, such as `v1.1`, and
    attach the zip without changing its name. Do not mark it as a pre-release.
+   The title and text you write there are what players see under What's New in the launcher.
    The Linux zip goes with the same release. It can be added later too: until then,
    launchers on Linux offer no update.
 
@@ -112,9 +113,10 @@ file and a zip of a newer version from a folder with `python -m http.server`. Th
 needs what GitHub's answer has:
 
 ```
-{"tag_name": "v9.0", "assets": [{"name": "ReTricky-9.0-windows-x64.zip",
+{"html_url": "http://localhost:8000", "tag_name": "v9.0", "name": "ReTricky 9.0", "assets": [{"name": "ReTricky-9.0-windows-x64.zip",
  "size": 123, "digest": "sha256:...",
- "browser_download_url": "http://localhost:8000/ReTricky-9.0-windows-x64.zip"}]}
+ "browser_download_url": "http://localhost:8000/ReTricky-9.0-windows-x64.zip"}],
+ "published_at": "2030-01-01T12:00:00Z", "body": "## New\n- A point"}
 ```
 
 Never publish such a build. The address stays in the build folder until it is

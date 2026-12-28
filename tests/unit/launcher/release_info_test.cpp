@@ -82,6 +82,27 @@ void refusesOtherAnswers() {
     CHECK(!readRelease(releaseWith("nightly", ""), "windows"));
 }
 
+void readsTheNotes() {
+    const std::string json = R"({"html_url": "https://github.example/v1.0",
+        "author": {"html_url": "https://github.example/someone"},
+        "tag_name": "v1.0", "name": "ReTricky \"1.0\"", "assets": [)" +
+                             file("ReTricky-1.0-windows-x64.zip", "\"sha256:11\"") +
+                             R"(], "published_at": "2026-12-28T23:06:22Z",
+        "body": "## One\r\n- a \"body\": \\ \u00e9 \u2022 \ud83c\udfc2"})";
+    const Release release = readRelease(json, "windows").value();
+    CHECK_EQUAL(release.name, "ReTricky \"1.0\"");
+    CHECK_EQUAL(release.page, "https://github.example/v1.0");
+    CHECK_EQUAL(release.published, "2026-12-28T23:06:22Z");
+    CHECK_EQUAL(release.notes, "## One\r\n- a \"body\": \\ \xC3\xA9 \xE2\x80\xA2 \xF0\x9F\x8F\x82");
+    CHECK(release.download.has_value());
+
+    // Answers that stop in the middle.
+    for (std::size_t length = 0; length < json.size(); ++length) {
+        readRelease(json.substr(0, length), "windows");
+    }
+    CHECK_EQUAL(readRelease(releaseWith("v1.0", ""), "windows")->notes, "");
+}
+
 int main() {
     RUN_TEST(readsVersions);
     RUN_TEST(refusesWhatIsNotAVersion);
@@ -89,5 +110,6 @@ int main() {
     RUN_TEST(findsTheDownloadForTheSystem);
     RUN_TEST(offersNothingThatCannotBeChecked);
     RUN_TEST(refusesOtherAnswers);
+    RUN_TEST(readsTheNotes);
     return simple_test::finish();
 }

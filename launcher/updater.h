@@ -81,11 +81,17 @@ class Updater {
     // The newer version, such as "1.1".
     std::string newVersion() const;
 
+    // The latest release, with its notes: as GitHub says, or as it said the last time
+    // if it has not answered (yet). Nothing if that is older than this build.
+    std::optional<Release> latestRelease() const;
+
     // What went wrong, when installing failed.
     std::string message() const;
 
   private:
     void check();
+    // Keeps a release for latestRelease, unless it is older than this build.
+    void setLatestRelease(const std::optional<Release>& release);
     void install();
     // Runs a program and waits for it, unless the launcher closes first.
     // Returns what it printed, or nothing if it did not run to its end.
@@ -100,8 +106,9 @@ class Updater {
     std::atomic<bool> stopping_ = false;
     std::atomic<int> percent_ = 0;
     bool justUpdated_ = false;
-    mutable std::mutex lock_; // For the two below.
-    Release newRelease_;      // When there is one, with its download.
+    mutable std::mutex lock_; // For the three below.
+    std::optional<Release> latestRelease_;
+    Release newRelease_; // When there is one, with its download.
     std::string message_;
 };
 

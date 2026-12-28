@@ -20,11 +20,11 @@ void readsEveryPart() {
     CHECK_EQUAL(news.sections.size(), 2u);
     CHECK_EQUAL(news.sections[0].heading, "");
     CHECK_EQUAL(news.sections[0].points.size(), 2u);
-    CHECK_EQUAL(news.sections[0].points[0], "First");
-    CHECK_EQUAL(news.sections[0].points[1], "Second - with a dash");
+    CHECK_EQUAL(news.sections[0].points[0].text, "First");
+    CHECK_EQUAL(news.sections[0].points[1].text, "Second - with a dash");
     CHECK_EQUAL(news.sections[1].heading, "Graphics");
     CHECK_EQUAL(news.sections[1].points.size(), 1u);
-    CHECK_EQUAL(news.sections[1].points[0], "Third");
+    CHECK_EQUAL(news.sections[1].points[0].text, "Third");
 }
 
 void leavesOutWhatIsNotThere() {

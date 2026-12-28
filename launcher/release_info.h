@@ -19,6 +19,10 @@ struct ReleaseDownload {
 
 struct Release {
     core::Version version;
+    std::string name;                        // Such as "ReTricky 1.0".
+    std::string page;                        // Its address on GitHub.
+    std::string published;                   // When, such as "2026-12-28T23:06:22Z".
+    std::string notes;                       // In Markdown (see release_notes.h).
     std::optional<ReleaseDownload> download; // Nothing if it has none for this system.
 };
 

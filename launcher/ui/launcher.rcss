@@ -293,6 +293,7 @@ h2, .button {
     font-size: 28dp;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 #news-date {
@@ -356,6 +357,14 @@ h2, .button {
     width: 16dp;
     font-size: 20dp;
     color: #ffb52e;
+}
+
+.news-point.paragraph {
+    padding-left: 0;
+}
+
+.news-point.numbered .bullet {
+    font-size: 14dp;
 }
 
 #news-more {

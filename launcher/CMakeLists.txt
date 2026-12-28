@@ -19,6 +19,7 @@ add_executable(retricky-launcher
     main.cpp
     mod_folders.cpp
     release_info.cpp
+    release_notes.cpp
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
     setting_previews.cpp

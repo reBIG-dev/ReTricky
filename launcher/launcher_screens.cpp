@@ -91,6 +91,12 @@ void LauncherScreens::setSiteLinks(std::vector<SiteLink> links) {
 
 void LauncherScreens::setWhatsNew(WhatsNew news) {
     whatsNew_ = std::move(news);
+    newsChanged_ = true;
+
+    // The part or button chosen with keys may be gone.
+    if (focus_.rfind("news", 0) == 0 || focus_ == "full-notes") {
+        focus_ = "play";
+    }
 }
 
 bool LauncherScreens::connect(Rml::Context& context) {
@@ -143,6 +149,12 @@ bool LauncherScreens::connect(Rml::Context& context) {
     }
     constructor.RegisterArray<std::vector<Notice>>();
     constructor.RegisterArray<std::vector<std::string>>();
+
+    if (auto point = constructor.RegisterStruct<WhatsNew::Point>()) {
+        point.RegisterMember("mark", &WhatsNew::Point::mark);
+        point.RegisterMember("text", &WhatsNew::Point::text);
+    }
+    constructor.RegisterArray<std::vector<WhatsNew::Point>>();
 
     if (auto section = constructor.RegisterStruct<WhatsNew::Section>()) {
         section.RegisterMember("heading", &WhatsNew::Section::heading);
@@ -320,6 +332,17 @@ void LauncherScreens::update(Rml::Context& context) {
         }
 
         tabChanged_ = false;
+    }
+
+    if (newsChanged_) {
+        // As with the rows: RmlUi would look for the lines of the old news in the new.
+        std::vector<WhatsNew::Section> sections;
+        sections.swap(whatsNew_.sections);
+        model_.DirtyVariable("news_sections");
+        context.Update();
+        sections.swap(whatsNew_.sections);
+        model_.DirtyAllVariables();
+        newsChanged_ = false;
     }
 
     context.Update();

@@ -22,6 +22,10 @@ std::string Updater::newVersion() const {
     return "";
 }
 
+std::optional<Release> Updater::latestRelease() const {
+    return std::nullopt;
+}
+
 std::string Updater::message() const {
     return "";
 }

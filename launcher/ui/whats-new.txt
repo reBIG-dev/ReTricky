@@ -1,16 +1,18 @@
-# The What's New box on the launcher's home screen. Lines with # are left out.
+# The What's New box on the launcher's home screen, for when the notes of the release on
+# GitHub are not there: before the launcher has reached GitHub for the first time, and in
+# builds that are not releases. Lines with # are left out.
+#
 # Title and Date are the two lines at its top; leave out Date to show none.
 # [Name] starts a part with that heading, and each line that starts with "-" is
 # one point in it. Long lists scroll.
 #
-# "Full release notes" opens the page in the Notes line (while the repository is
-# private, only its members can open that page). Without that line there is no such
-# button.
+# "Full release notes" opens the page in the Notes line. Without that line there is no
+# such button.
 #
 # Change all of this for each release: see docs/building/releases.md.
 
 Title = ReTricky 1.0 Release
-Date = 1 January 2027
+Date = 28 December 2026
 Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [Graphics]

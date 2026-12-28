@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <sstream>
 #include <system_error>
 #include <utility>
 
@@ -51,6 +52,19 @@ std::string systemProgram(const std::string& name) {
 // the files only have to be moved.
 std::filesystem::path updatesFolder(const std::filesystem::path& folder) {
     return folder / "user-data" / "updates";
+}
+
+// What GitHub said the last time. Its notes show at once when the launcher opens, and
+// also without a network.
+std::filesystem::path lastAnswerPath(const std::filesystem::path& folder) {
+    return folder / "user-data" / "latest-release.json";
+}
+
+std::string readFile(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
 }
 
 // Starts a program without a console window. Null if it could not be started.
@@ -106,6 +120,7 @@ Updater::~Updater() {
 
 void Updater::startChecking() {
     justUpdated_ = wasJustUpdated(folder_);
+    setLatestRelease(readRelease(readFile(lastAnswerPath(folder_)), kSystemName));
     state_ = State::kChecking;
     worker_ = std::thread(&Updater::check, this);
 }
@@ -133,6 +148,18 @@ void Updater::openLauncherAgain() {
 std::string Updater::newVersion() const {
     const std::lock_guard<std::mutex> guard(lock_);
     return versionText(newRelease_.version);
+}
+
+std::optional<Release> Updater::latestRelease() const {
+    const std::lock_guard<std::mutex> guard(lock_);
+    return latestRelease_;
+}
+
+void Updater::setLatestRelease(const std::optional<Release>& release) {
+    if (release && !isNewer(core::version(), release->version)) {
+        const std::lock_guard<std::mutex> guard(lock_);
+        latestRelease_ = release;
+    }
 }
 
 std::string Updater::message() const {
@@ -197,6 +224,12 @@ void Updater::check() {
                     "ReTricky-launcher", kLatestReleaseAddress});
 
     const std::optional<Release> latest = answer ? readRelease(*answer, kSystemName) : std::nullopt;
+    if (latest) {
+        setLatestRelease(latest);
+        std::filesystem::create_directories(folder_ / "user-data", ignored);
+        std::ofstream(lastAnswerPath(folder_), std::ios::binary) << *answer;
+    }
+
     if (!latest) {
         state_ = State::kUnknown;
     } else if (!isNewer(latest->version, core::version())) {

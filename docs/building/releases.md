@@ -19,6 +19,11 @@ CMake 3.24, Ninja, Python and the packages listed in `.github/workflows/linux-re
 Programs only start on a Linux as new as the one they were built on, or newer, so build
 what you publish on Ubuntu 22.04, as the workflow does.
 
+The Mac zip is packed on GitHub too, with **Mac release**. It is
+`ReTricky-<version>-macos.zip`, for Apple silicon and Intel. On a Mac, `./pack-release-mac.sh`
+makes it; that needs Xcode's command line tools, CMake 3.24 and Ninja. GitHub counts each
+minute on its Macs as ten.
+
 The repository can be in any folder. A release build leaves the path of that folder out of
 the programs (`cmake/HideBuildFolder.cmake`), so there is no need to build in a folder
 elsewhere. The programs of `build-game.bat` do hold it, which is one more reason not to
@@ -56,9 +61,13 @@ library again by itself, from the files already copied.
 On Linux the library is `game-code.so`, and the script runs with the system's own Python
 (3.10 or newer).
 
+On a Mac it is `game-code.dylib`. It goes with the player's other files into
+`~/Library/Application Support/ReTricky`, because nothing may be written into an app.
+
 It needs about 4 GB of free space. How many files it compiles at once depends on the free
-memory: 700 MB for each on Windows. On Linux it is 1200 MB for each, and 1.5 GB is left free,
-because the compiler there needs more.
+memory: 700 MB for each on Windows. On Linux and Macs it is 1200 MB for each, and 1.5 GB is
+left free, because the compiler there needs more. macOS does not say how much memory is free,
+so half of all of it is counted.
 
 ## What is in the zip
 
@@ -67,11 +76,14 @@ official downloads, pinned by address and SHA-256 at the top of that script and 
 `build\release-downloads`; only the parts the installer uses go in. Their licences are in
 the `licences` folder. THIRD_PARTY.md lists them.
 
-| | Windows | Linux |
-|---|---|---|
-| Compiler | Clang from llvm-mingw | Zig, started as a C compiler by `installer/compiler/bin/clang` |
-| Python | In the zip | The system's own |
-| Disassembler | In `installer\python` | In `installer/lifter`, beside the tools that use it |
+| | Windows | Linux | Mac |
+|---|---|---|---|
+| Compiler | Clang from llvm-mingw | Zig, started as a C compiler by `installer/compiler/bin/clang` | As on Linux |
+| Python | In the zip | The system's own | In the zip |
+| Disassembler | In `installer\python` | In `installer/lifter`, beside the tools that use it | As on Linux |
+
+The Mac zip holds one app, `ReTricky.app`. `tools/release/mac_app.py` makes it and shows what
+is where inside. Everything named here is in its `Contents/Resources`.
 
 Before it writes the zip, the script stops if
 
@@ -90,11 +102,11 @@ The three sheets of letters in `assets\letters` are packed in `mods\ui\letters\R
 ## RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) installs games like ReTricky from their releases. It reads
-`recomplauncher.json` at the top of the zip, beside the launcher. Without that file it cannot set
+`recomplauncher.json` at the top of the zip, beside the launcher or the Mac app. Without that file it cannot set
 ReTricky up.
 
 The file is in the top folder of the repository, and `pack_release.py` puts it in every zip. It is the
-same for Windows and Linux: RecompLauncher takes the program made for the player's system. Packing
+same for every system: RecompLauncher takes the program made for the player's system. Packing
 stops if the file is missing or wrong (`tools/ci/check_recomplauncher_file.py`, which GitHub runs for
 every change too). It says
 
@@ -109,6 +121,9 @@ and read the [guide](https://recomplauncher.com/sdk-files/guide.md). Keep the pl
 their order: RecompLauncher matches a player's older copies by it. `user-data/trickyhub` must
 never be one of them, because it holds the player's sign-in.
 
+On a Mac the player's files are then beside `ReTricky.app` and not in Application Support, so that
+the places in the file are right there too.
+
 RecompLauncher unpacks a new version over the old one and leaves the files that were not in the old
 zip, so nothing of the player's may ever be in a zip.
 
@@ -116,6 +131,7 @@ zip, so nothing of the player's may ever be in a zip.
 
 - Install it from the zip on a PC without Visual Studio, and play a race.
 - The programs are not signed (D-009), so Windows SmartScreen asks before the first start.
+  On a Mac the player has to allow the app in System Settings.
 - Check the packed `retricky-launcher.exe` with Windows Defender: it can download and
   replace programs, which antivirus programs may take for malware (docs/launcher.md,
   "Updates").
@@ -131,7 +147,7 @@ Players' launchers find a release by themselves once it is on GitHub.
    attach the zip without changing its name. Do not mark it as a pre-release.
    The title and text you write there are what players see under What's New in the launcher.
    The Linux zip goes with the same release. It can be added later too: until then,
-   launchers on Linux offer no update.
+   launchers on Linux offer no update. The same goes for the Mac zip.
 
 The tag and the version in `CMakeLists.txt` must be the same. With an older version in
 the programs, the launcher would offer the same update again and again.

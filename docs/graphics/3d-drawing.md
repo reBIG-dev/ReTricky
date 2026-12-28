@@ -278,8 +278,8 @@ their own shader. Setting the environment variable
 `RETRICKY_NO_PROGRAM_SHADERS` keeps every program on the general shader, to
 compare the two.
 
-Only Windows can compile shaders yet: it uses the shader compiler that is part
-of Windows (`d3dcompiler_47.dll`, loaded while running, so nothing more ships
+Linux has nothing to compile shaders with yet. Windows uses the shader compiler that is
+part of Windows (`d3dcompiler_47.dll`, loaded while running, so nothing more ships
 with ReTricky). It makes shader model 5.1 code, which SDL's Direct3D 12 driver
 takes as "DXBC".
 
@@ -288,9 +288,14 @@ shaders built into ReTricky, screen.frag.hlsl is compiled the same way when
 the game starts (its source is built into the program) and used for these
 pipelines; if that fails, no program gets its own shader.
 
-On Vulkan and Metal (Linux, macOS, or Windows set to Vulkan) every program
-keeps program.vert.hlsl for now; doing the same there needs a compiler for
-those, or writing SPIR-V or Metal directly.
+On a Mac, SDL's Metal driver takes shaders as text in Metal's own language, which macOS
+compiles. That language is close to HLSL, so `game/main/metal_shader.cpp` changes the text
+of these shaders to it. `tests/unit/game/metal_drawing_test.cpp` compares their pictures
+with those of the general shaders. Metal would let its compiler assume that no number is
+infinite; `cmake/ExactShaderMaths.cmake` turns that off in SDL.
+
+On Vulkan (Linux, or Windows set to Vulkan) every program keeps program.vert.hlsl for
+now; doing the same there needs a compiler for SPIR-V, or writing it directly.
 
 Checked: 300 random programs (about a million output values, every attribute
 type, odd addresses) give the same numbers through their own shaders as

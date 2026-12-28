@@ -148,6 +148,12 @@ retricky_add_unit_test(launcher_update_files_test unit/launcher/update_files_tes
 target_sources(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/update_files.cpp")
 target_include_directories(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
+# How a Mac app is updated. Only files are moved, so every system can check it.
+retricky_add_unit_test(launcher_update_files_mac_test unit/launcher/update_files_mac_test.cpp)
+target_sources(launcher_update_files_mac_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/update_files_mac.cpp")
+target_include_directories(launcher_update_files_mac_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
 # These use SDL, which only comes with the game and the launcher.
 if(TARGET retricky_input)
     retricky_add_unit_test(launcher_hub_account_test unit/launcher/hub_account_test.cpp
@@ -194,6 +200,9 @@ if(TARGET retricky_input)
         LIBRARIES retricky::input)
 
     retricky_add_unit_test(input_open_folder_test unit/input/open_folder_test.cpp
+        LIBRARIES retricky::input)
+
+    retricky_add_unit_test(input_program_folders_test unit/input/program_folders_test.cpp
         LIBRARIES retricky::input)
 
     retricky_add_unit_test(launcher_bar_colours_test unit/launcher/bar_colours_test.cpp
@@ -276,6 +285,19 @@ if(TARGET retricky_input)
         target_include_directories(game_corner_beside_camera_test PRIVATE
             "${PROJECT_SOURCE_DIR}/game/main")
     endif()
+    if(APPLE) # This one draws with SDL's Metal drawer.
+        retricky_add_unit_test(game_metal_drawing_test unit/game/metal_drawing_test.cpp
+            LIBRARIES SDL3::SDL3)
+        target_sources(game_metal_drawing_test PRIVATE
+            "${PROJECT_SOURCE_DIR}/game/main/combiner_shader.cpp"
+            "${PROJECT_SOURCE_DIR}/game/main/metal_shader.cpp"
+            "${PROJECT_SOURCE_DIR}/game/main/program_shader.cpp"
+            "${PROJECT_SOURCE_DIR}/game/main/vertex_program.cpp")
+        target_include_directories(game_metal_drawing_test PRIVATE
+            "${PROJECT_SOURCE_DIR}/game/main")
+        target_compile_definitions(game_metal_drawing_test PRIVATE
+            SHADERS_FOLDER="${PROJECT_SOURCE_DIR}/game/shaders")
+    endif()
 endif()
 
 retricky_add_unit_test(core_guest_memory_test unit/core/guest_memory_test.cpp
@@ -305,6 +327,12 @@ target_include_directories(game_program_shader_test PRIVATE "${PROJECT_SOURCE_DI
 retricky_add_unit_test(game_combiner_shader_test unit/game/combiner_shader_test.cpp)
 target_sources(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/combiner_shader.cpp")
 target_include_directories(game_combiner_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_metal_shader_test unit/game/metal_shader_test.cpp)
+target_sources(game_metal_shader_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main/combiner_shader.cpp"
+    "${PROJECT_SOURCE_DIR}/game/main/metal_shader.cpp")
+target_include_directories(game_metal_shader_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
 retricky_add_unit_test(game_xbox_texture_test unit/game/xbox_texture_test.cpp)
 target_sources(game_xbox_texture_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")

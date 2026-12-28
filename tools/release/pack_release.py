@@ -7,13 +7,13 @@ pack-release.bat builds the programs and then runs this. By hand:
     cmake --build --preset windows-release
     python tools/release/pack_release.py --build build/windows-release
 
-On Linux, pack-release.sh does the same with the linux-release preset. The zip is
-always for the system this runs on.
+On Linux, pack-release.sh does the same with the linux-release preset, and on a Mac
+pack-release-mac.sh with macos-release. The zip is always for the system this runs on.
 
 The zip holds the launcher, the game without any code from the disc, and an
 "installer" folder with everything that is needed to build the rest of the game
 from the player's own disc image: ReTricky's scripts, the lifter, a small C
-compiler and, on Windows, a small Python. See docs/building/releases.md.
+compiler and, except on Linux, a small Python. See docs/building/releases.md.
 
 Python and the compiler are official downloads, pinned by their SHA-256 below.
 Only the parts the installer uses are packed. Before the zip is written, every
@@ -22,18 +22,19 @@ may not say in which folder they were built either.
 """
 
 import argparse
-import fnmatch
-import hashlib
 import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import mac_app
+from packing import (ROOT, PackError, add_capstone, copy, copy_program, download, matches,
+                     unpack)
+
 ON_LINUX = sys.platform.startswith("linux")
+ON_MAC = sys.platform == "darwin"
 sys.path.insert(0, str(ROOT / "tools" / "lifter"))
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 import build_game_code  # noqa: E402
@@ -158,59 +159,18 @@ as a non-Steam game.""",
     library="game-code.so")
 
 
-class PackError(Exception):
-    """Packing stopped. The message says why."""
-
-
-def download(url: str, sha256: str, folder: Path) -> Path:
-    """Downloads a file, unless an earlier run already did, and checks its hash."""
-    path = folder / url.rsplit("/", 1)[1]
-    if not path.exists():
-        print(f"Downloading {path.name}...", flush=True)
-        folder.mkdir(parents=True, exist_ok=True)
-        unfinished = path.with_name(path.name + ".part")
-        with urllib.request.urlopen(url) as source, unfinished.open("wb") as target:
-            shutil.copyfileobj(source, target)
-        unfinished.replace(path)
-    actual = lift.file_hash(path)
-    if actual != sha256:
-        raise PackError(f"{path} is not the pinned download (SHA-256 {actual}). "
-                        "Delete it and run this again.")
-    return path
-
-
-def matches(name: str, patterns: list) -> bool:
-    return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
-
-
-def unpack(archive: Path, inside: str, target: Path, wanted) -> None:
-    """Unpacks the wanted files of one folder of a zip. The names given to
-    wanted() are relative to that folder."""
-    with zipfile.ZipFile(archive) as source:
-        for entry in source.infolist():
-            name = entry.filename
-            if entry.is_dir() or not name.startswith(inside) or not wanted(name[len(inside):]):
-                continue
-            path = target / name[len(inside):]
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(source.read(entry))
-
-
-def copy(source: Path, target: Path) -> None:
-    if not source.is_file():
-        raise PackError(f"{source} is missing. Was everything built?")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
-
-
-def copy_program(source: Path, target: Path) -> None:
-    """Copies a file that Linux has to be allowed to start."""
-    copy(source, target)
-    target.chmod(0o755)
-
-
 def program_name(name: str) -> str:
-    return name if ON_LINUX else f"{name}.exe"
+    return name if ON_LINUX or ON_MAC else f"{name}.exe"
+
+
+def programs_folder(release: Path) -> Path:
+    """Where the launcher and the game go."""
+    return release / mac_app.APP_NAME / "Contents" / "MacOS" if ON_MAC else release
+
+
+def files_folder(release: Path) -> Path:
+    """Where everything else goes."""
+    return release / mac_app.APP_NAME / "Contents" / "Resources" if ON_MAC else release
 
 
 def git(*arguments) -> list:
@@ -221,7 +181,7 @@ def git(*arguments) -> list:
 
 def check_build(build: Path) -> None:
     """Only the build without the disc's code can be released."""
-    preset = "linux-release" if ON_LINUX else "windows-release"
+    preset = f"{system_name()}-release"
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
     if not re.search(r"^RETRICKY_BUILD_RELEASE_GAME:BOOL=(ON|TRUE|1)$", cache, re.MULTILINE):
         raise PackError(f"{build} is not a release build. Use the {preset} preset.")
@@ -230,9 +190,12 @@ def check_build(build: Path) -> None:
                         f"Use the {preset} preset.")
 
 
-def add_programs(build: Path, target: Path) -> None:
+def add_programs(build: Path, release: Path) -> None:
     for folder, name in (("game", "retricky"), ("launcher", "retricky-launcher")):
-        copy_program(build / folder / program_name(name), target / program_name(name))
+        copy_program(build / folder / program_name(name),
+                     programs_folder(release) / program_name(name))
+
+    target = files_folder(release)
     shutil.copytree(build / "launcher" / "launcher", target / "launcher")
 
     # Only the controller pictures that are, or can be, in the repository: Git
@@ -252,11 +215,12 @@ def add_programs(build: Path, target: Path) -> None:
         copy(ROOT / "assets" / "letters" / f"{size}.png",
              target / "mods" / "ui" / "letters" / "ReTricky" / f"{size}.png")
 
-    (target / "README.txt").write_text(LINUX_README if ON_LINUX else WINDOWS_README,
-                                       encoding="utf-8", newline="\n" if ON_LINUX else "\r\n")
+    readme = mac_app.README if ON_MAC else LINUX_README if ON_LINUX else WINDOWS_README
+    (release / "README.txt").write_text(readme, encoding="utf-8",
+                                        newline="\n" if ON_LINUX or ON_MAC else "\r\n")
 
-    # For RecompLauncher, which looks for it beside the launcher.
-    copy(ROOT / check_recomplauncher_file.FILE_NAME, target / check_recomplauncher_file.FILE_NAME)
+    # For RecompLauncher, which looks for it at the top of the zip.
+    copy(ROOT / check_recomplauncher_file.FILE_NAME, release / check_recomplauncher_file.FILE_NAME)
 
     licences = target / "licences"
     copy(ROOT / "LICENSE", licences / "ReTricky.txt")
@@ -309,16 +273,14 @@ def add_linux_tools(installer: Path, licences: Path, downloads: Path) -> None:
                  installer / "lifter", licences)
 
 
-def add_capstone(wheel: Path, folder: Path, licences: Path) -> None:
-    unpack(wheel, "", folder, lambda name: name.startswith("capstone"))
-    copy(next(folder.glob("capstone-*.dist-info/**/LICENSE.TXT")), licences / "Capstone.txt")
-
-
-def add_installer(target: Path, downloads: Path) -> None:
+def add_installer(release: Path, downloads: Path) -> None:
+    target = files_folder(release)
     installer = target / "installer"
     licences = target / "licences"
 
-    if ON_LINUX:
+    if ON_MAC:
+        mac_app.add_tools(installer, licences, downloads)
+    elif ON_LINUX:
         add_linux_tools(installer, licences, downloads)
     else:
         add_windows_tools(installer, licences, downloads)
@@ -353,19 +315,20 @@ def game_pieces(game_data: Path) -> list:
     return [piece for piece in pieces if len(set(piece)) > 12]
 
 
-def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
+def check_for_game_data(release: Path, game_data: Path, version: str) -> None:
     """Stops if anything in the release came from the game disc, or is a picture that
     was removed because it is somebody else's."""
-    files = [path for path in target.rglob("*") if path.is_file()]
-    problems = [f"{path.relative_to(target)}: a file type of the game disc"
+    files = [path for path in release.rglob("*") if path.is_file()]
+    problems = [f"{path.relative_to(release)}: a file type of the game disc"
                 for path in files if path.suffix.lower() in FORBIDDEN_EXTENSIONS]
-    problems += [f"{path.relative_to(target)}: built from the disc" for path in files
+    problems += [f"{path.relative_to(release)}: built from the disc" for path in files
                  if path.stem == "game-code"]
-    problems += [f"{path.relative_to(target)}: this picture is not ReTricky's own"
+    problems += [f"{path.relative_to(release)}: this picture is not ReTricky's own"
                  for path in files if is_removed_picture(path)]
 
+    programs = programs_folder(release)
     game_name = program_name("retricky")
-    game = (target / game_name).read_bytes()
+    game = (programs / game_name).read_bytes()
     if version.encode("ascii") not in game:
         problems.append(f"{game_name}: does not go with the packed installer. Build it again")
 
@@ -378,11 +341,11 @@ def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
         for path in files:
             for original in sizes.get(path.stat().st_size, []):
                 if path.read_bytes() == original.read_bytes():
-                    problems.append(f"{path.relative_to(target)}: the same as {original.name} "
+                    problems.append(f"{path.relative_to(release)}: the same as {original.name} "
                                     "on the disc")
 
         for name in (game_name, program_name("retricky-launcher")):
-            program = (target / name).read_bytes()
+            program = (programs / name).read_bytes()
             if any(piece in program for piece in game_pieces(game_data)):
                 problems.append(f"{name}: holds a piece of the game's own program")
     else:
@@ -393,7 +356,7 @@ def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
         raise PackError("This must not be released:\n  " + "\n  ".join(problems))
 
 
-def check_for_build_folder(target: Path) -> None:
+def check_for_build_folder(release: Path) -> None:
     """Stops if one of our programs says where on this PC it was built."""
     folders = {str(ROOT), ROOT.as_posix(), str(Path.home()), Path.home().as_posix()}
     # Text in a program is stored with one byte or two for each letter.
@@ -401,7 +364,7 @@ def check_for_build_folder(target: Path) -> None:
               for encoding in ("utf-8", "utf-16-le")]
     problems = []
     for name in (program_name("retricky"), program_name("retricky-launcher")):
-        program = (target / name).read_bytes().lower()
+        program = (programs_folder(release) / name).read_bytes().lower()
         if any(folder in program for folder in hidden):
             problems.append(f"{name}: holds the path of a folder on this PC")
     if problems:
@@ -409,10 +372,10 @@ def check_for_build_folder(target: Path) -> None:
                         + "\nSee cmake/HideBuildFolder.cmake.")
 
 
-def check_recomplauncher(target: Path) -> None:
+def check_recomplauncher(release: Path) -> None:
     """Stops if RecompLauncher could not set this release up."""
-    problems = check_recomplauncher_file.problems_of(target / check_recomplauncher_file.FILE_NAME)
-    if not (target / program_name("retricky-launcher")).is_file():
+    problems = check_recomplauncher_file.problems_of(release / check_recomplauncher_file.FILE_NAME)
+    if not (programs_folder(release) / program_name("retricky-launcher")).is_file():
         problems.append("The launcher that it starts is missing")
     if problems:
         raise PackError("RecompLauncher could not use this:\n  " + "\n  ".join(problems))
@@ -427,6 +390,10 @@ def write_zip(folder: Path, path: Path) -> None:
     unfinished.replace(path)
 
 
+def system_name() -> str:
+    return "macos" if ON_MAC else "linux" if ON_LINUX else "windows"
+
+
 def project_version() -> str:
     text = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     return re.search(r"project\(ReTricky\s+VERSION (\S+)", text).group(1)
@@ -435,7 +402,7 @@ def project_version() -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--build", type=Path, required=True,
-                        help="the build folder of the windows-release or linux-release preset")
+                        help="the build folder of the release preset, such as windows-release")
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "release",
                         help="where the zip and its unpacked folder go")
     parser.add_argument("--downloads", type=Path, default=ROOT / "build" / "release-downloads",
@@ -444,8 +411,9 @@ def main() -> int:
                         help="the files from your disc, to check that none are packed")
     arguments = parser.parse_args()
 
-    system = "linux" if ON_LINUX else "windows"
-    name = f"ReTricky-{project_version()}-{system}-x64"
+    # The Mac programs are for both kinds of processor.
+    processor = "" if ON_MAC else "-x64"
+    name = f"ReTricky-{project_version()}-{system_name()}{processor}"
     folder = arguments.output / name
     try:
         check_build(arguments.build)
@@ -453,6 +421,10 @@ def main() -> int:
         folder.mkdir(parents=True)
         add_programs(arguments.build, folder)
         add_installer(folder, arguments.downloads.resolve())
+        if ON_MAC:
+            app = folder / mac_app.APP_NAME
+            mac_app.add_info(app / "Contents", project_version())
+            mac_app.sign(app)
         print("Checking that nothing comes from the disc...", flush=True)
         check_for_game_data(folder, arguments.game_data, build_game_code.game_code_version())
         check_for_build_folder(folder)

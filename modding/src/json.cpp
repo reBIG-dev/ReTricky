@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <system_error>
 
@@ -194,10 +195,16 @@ class Parser {
 
     bool parseNumber(Value& value) {
         value.kind = Value::Kind::kNumber;
-        const char* start = text_.data() + position_;
-        const auto [end, error] = std::from_chars(start, text_.data() + text_.size(), value.number);
-        position_ += static_cast<std::size_t>(end - start);
-        return error == std::errc();
+        const std::size_t length =
+            std::min(text_.find_first_not_of("+-.0123456789eE", position_), text_.size()) -
+            position_;
+
+        // Not std::from_chars: on a Mac it only reads whole numbers.
+        const std::string number(text_.substr(position_, length));
+        char* end = nullptr;
+        value.number = std::strtod(number.c_str(), &end);
+        position_ += static_cast<std::size_t>(end - number.c_str());
+        return end != number.c_str() && number[0] != '+' && std::isfinite(value.number);
     }
 
     std::string_view text_;

@@ -1,19 +1,11 @@
 #include "game_starter.h"
 
+#include "retricky/input/program_folders.h"
+
 #include <utility>
 #include <vector>
 
 namespace retricky::launcher {
-
-namespace {
-
-#ifdef _WIN32
-constexpr const char* kGameProgram = "retricky.exe";
-#else
-constexpr const char* kGameProgram = "retricky";
-#endif
-
-} // namespace
 
 GameStarter::GameStarter(std::filesystem::path folder) : folder_(std::move(folder)) {}
 
@@ -28,12 +20,12 @@ std::string GameStarter::start() {
     if (running()) {
         return "The game is already running.";
     }
-    const std::filesystem::path program = folder_ / kGameProgram;
+    const std::filesystem::path program = input::programFile("retricky");
     if (!std::filesystem::exists(program)) {
-        return std::string("Could not find ") + kGameProgram + " next to the launcher.";
+        return "Could not find " + program.filename().string() + " next to the launcher.";
     }
     if (!std::filesystem::exists(folder_ / "game-data" / "default.xbe")) {
-        return "The game-data folder from your disc is missing next to the launcher.";
+        return "The game-data folder from your disc is missing in " + folder_.string() + ".";
     }
 
     // The game reads its settings from user-data/game.toml, which the

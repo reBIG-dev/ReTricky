@@ -7,8 +7,9 @@
 // they are drawn.
 //
 // The window has a thread of its own, opened by the first Clear, draw or
-// Present. The game may draw from any of its threads: they hand finished frames
-// to the window thread, which shows them and handles the window's events.
+// Present. On a Mac that is the program's first thread (see playGame). The game may draw from any
+// of its threads: they hand finished frames to the window thread, which shows them and handles the
+// window's events.
 #pragma once
 
 #include <array>
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <memory>
 #include <vector>
@@ -311,6 +313,12 @@ void setShaderCacheFolder(const std::filesystem::path& folder);
 void setSettingsMenuFiles(const std::filesystem::path& settingsFile,
                           const std::filesystem::path& screenshotFolder,
                           const std::filesystem::path& gameData);
+
+// Runs the game, and returns when it has ended. Everything that is set before anything
+// is drawn comes before this. game: starts the game's threads and waits for them to end.
+// On a Mac, the calling thread has to be the program's first one, and becomes the
+// window thread.
+void playGame(const std::function<void()>& game);
 
 // Has the game play and measure itself instead of being played, write a report
 // and close (see benchmark.h). playersSettings: the settings the game starts

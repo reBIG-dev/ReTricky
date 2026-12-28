@@ -94,6 +94,9 @@ bool ProgramShaderCache::start() {
     retricky::core::logInfo("window", "The game's vertex programs and pixel shaders get shaders "
                                       "of their own, compiled by " +
                                           how);
+    if (compilerVersion_.empty()) {
+        saveFolder_.clear();
+    }
     if (!saveFolder_.empty()) {
         std::error_code error;
         std::filesystem::create_directories(saveFolder_, error);
@@ -218,7 +221,7 @@ void ProgramShaderCache::collectFinished() {
         anyFromDisk = anyFromDisk || entry->fromDisk;
 
         // The worker is done with the entry, so no lock is needed from here.
-        if (entry->state == Entry::State::kCompiled) {
+        if (entry->state == Entry::State::kCompiled && entry->shader == nullptr) {
             const SDL_GPUShaderStage stage = entry->kind == kPixelShader
                                                  ? SDL_GPU_SHADERSTAGE_FRAGMENT
                                                  : SDL_GPU_SHADERSTAGE_VERTEX;
@@ -342,7 +345,19 @@ void ProgramShaderCache::compile(const std::vector<std::uint32_t>& key, Entry& e
         }
     }
 
+    // Metal compiles the text when the shader is made. That is too slow for the window
+    // thread, so it happens here.
+    SDL_GPUShader* shader = nullptr;
+    if (compiledOk && compiled.format == SDL_GPU_SHADERFORMAT_MSL) {
+        shader = makeShader(compiled, stage, static_cast<Kind>(key[0]));
+        if (shader == nullptr) {
+            compiledOk = false;
+            error = SDL_GetError();
+        }
+    }
+
     std::lock_guard<std::mutex> lock(mutex_);
+    entry.shader = shader;
     entry.compiled = std::move(compiled);
     entry.error = std::move(error);
     entry.fromDisk = fromDisk;
@@ -423,7 +438,7 @@ SDL_GPUShader* ProgramShaderCache::makeShader(const shader_compiler::CompiledSha
     SDL_GPUShaderCreateInfo info{};
     info.code = compiled.code.data();
     info.code_size = compiled.code.size();
-    info.entrypoint = "main";
+    info.entrypoint = compiled.entryPoint;
     info.format = compiled.format;
     info.stage = stage;
     info.num_uniform_buffers = 1;

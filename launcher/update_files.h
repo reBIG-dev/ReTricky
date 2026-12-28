@@ -3,6 +3,9 @@
 // A file that is replaced is kept beside the new one, with ".before-update" added to
 // its name, because Windows can rename a running program but not delete it. They are
 // put back if the update fails, and deleted the next time the launcher opens.
+//
+// On a Mac all of ReTricky's own files are in one app, and that is replaced instead
+// (update_files_mac.cpp).
 #pragma once
 
 #include <filesystem>
@@ -10,7 +13,7 @@
 
 namespace retricky::launcher {
 
-// The launcher's own file name on this system.
+// The launcher's own file name on this system; on a Mac, the app's.
 extern const char* const kLauncherProgram;
 
 // Moves every file of `update` to the same place in `folder`. The player's own

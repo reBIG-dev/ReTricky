@@ -31,8 +31,8 @@ std::string readFirstLine(const std::filesystem::path& path) {
 }
 
 // A program that comes with the release, or the PC's own one if it does not.
-// Windows has neither, so its releases always have both. Linux always has Python,
-// so its releases have only the compiler.
+// Windows and macOS have neither, so their releases always have both. Linux always
+// has Python, so its releases have only the compiler.
 std::string program(const std::filesystem::path& bundled, const char* otherwise) {
 #if defined(_WIN32)
     (void)otherwise;
@@ -44,8 +44,9 @@ std::string program(const std::filesystem::path& bundled, const char* otherwise)
 
 } // namespace
 
-GameBuilder::GameBuilder(std::filesystem::path folder)
-    : folder_(std::move(folder)), installer_(folder_ / "installer"), needed_(!codeIsCurrent()) {}
+GameBuilder::GameBuilder(std::filesystem::path folder, const std::filesystem::path& programFolder)
+    : folder_(std::move(folder)), installer_(programFolder / "installer"),
+      needed_(!codeIsCurrent()) {}
 
 GameBuilder::~GameBuilder() {
     stopping_ = true;
@@ -91,8 +92,9 @@ SDL_Process* GameBuilder::startScript() const {
     const std::vector<std::string> arguments = {
         program(installer_ / "python" / "python", "python3"),
         // Python settings the PC may have are left out of it, and text is
-        // UTF-8, so folders can have any name.
-        "-E", "-s", "-u", "-X", "utf8", script.string(), "build", "--xbe",
+        // UTF-8, so folders can have any name. -B: it writes no files of its own
+        // beside the scripts, which would break the signature of a Mac app.
+        "-E", "-s", "-u", "-B", "-X", "utf8", script.string(), "build", "--xbe",
         (folder_ / "game-data" / "default.xbe").string(), "--output", folder_.string(), "--work",
         (folder_ / "game-code.building").string(), "--lifter-dir", (installer_ / "lifter").string(),
         "--compiler", program(installer_ / "compiler" / "bin" / "clang", "cc")};

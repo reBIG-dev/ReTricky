@@ -14,14 +14,14 @@
     }
   ],
   "prepare": {
-    "program": ["retricky-launcher.exe", "retricky-launcher"],
+    "program": ["retricky-launcher.exe", "retricky-launcher", "ReTricky.app"],
     "args": ["--install", "--disc={input:game}"],
     "label": "Copying the files from your disc and building the game from them",
     "done": ["{install}/game-data/default.xbe", "{install}/game-code-version.txt"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["retricky-launcher.exe", "retricky-launcher"],
+    "program": ["retricky-launcher.exe", "retricky-launcher", "ReTricky.app"],
     "opens": "launcher"
   },
   "saves": [
@@ -40,6 +40,7 @@
   "system": {
     "windows": { "version": "10", "graphics": { "d3d12": "11_0" } },
     "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.0" } },
+    "macos": { "version": "13" },
     "minimum": { "storage": "4 GB" },
     "notes": "On Linux, installing the game needs Python 3.10 or newer."
   }

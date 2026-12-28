@@ -16,7 +16,8 @@ FILE_NAME = "recomplauncher.json"
 KNOWN_PARTS = {"$schema", "format", "name", "repo", "inputs", "prepare", "start", "saves",
                "folders", "actions", "handles_discord_presence", "system"}
 NEEDED_PARTS = {"format", "repo", "inputs", "prepare", "start", "saves"}
-PROGRAMS = ["retricky-launcher.exe", "retricky-launcher"]  # Of Windows and Linux.
+# Of Windows, Linux and Macs: RecompLauncher starts the first one that is there.
+PROGRAMS = ["retricky-launcher.exe", "retricky-launcher", "ReTricky.app"]
 
 
 def places(value) -> list:

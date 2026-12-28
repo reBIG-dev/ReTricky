@@ -62,10 +62,15 @@ COMPILE_OPTIONS = [
     # The game reads the same memory as different types, and counts on numbers
     # going round at their limits, as the Xbox's processor does.
     "-fno-strict-aliasing", "-fwrapv",
+    # Multiply and add as two steps, each rounded, as on the Xbox. Apple's processors
+    # have one instruction for both, which gives slightly different numbers.
+    "-ffp-contract=off",
 ]
 LINK_OPTIONS = ["-shared"]
 if platform.system() == "Windows":
     LINK_OPTIONS += ["-unwindlib=none"]  # That library is for C++.
+elif platform.system() == "Darwin":
+    COMPILE_OPTIONS += ["-fvisibility=hidden"]
 else:
     # The registers are thread-local. This is the quick way to reach them, and
     # they fit in the room Linux keeps for libraries loaded later.
@@ -73,11 +78,11 @@ else:
     LINK_OPTIONS += ["-lm"]
 
 # Compiling the largest file takes about 550 MB of memory on Windows. The compiler in a
-# Linux release (Zig) needs up to 1200 MB for a file, and about 2100 MB for one of them.
+# Linux or Mac release (Zig) needs up to 1200 MB for a file, and about 2100 MB for one.
 # What is left free there is enough for that one file, and for the rest of the system.
 MEMORY_PER_COMPILER = 700 * 1024 * 1024
 MEMORY_LEFT_FREE = 0
-if platform.system() == "Linux":
+if platform.system() != "Windows":
     MEMORY_PER_COMPILER = 1200 * 1024 * 1024
     MEMORY_LEFT_FREE = 1536 * 1024 * 1024
 
@@ -130,8 +135,9 @@ class BundledLift(lift.Lift):
         return sys.executable
 
     def lifter_module(self, module: str, *arguments) -> list:
-        # -E and -s: whatever Python settings the PC has are not for this.
-        return [self.python(), "-E", "-s", "-X", "utf8", "-m", f"tools.{module}",
+        # -E and -s: whatever Python settings the PC has are not for this. -B: no files
+        # beside the scripts, which would break the signature of a Mac app.
+        return [self.python(), "-E", "-s", "-B", "-X", "utf8", "-m", f"tools.{module}",
                 *[str(argument) for argument in arguments]]
 
     # The script that packs a release checks the versions of the lifter and the
@@ -141,7 +147,7 @@ class BundledLift(lift.Lift):
         pass  # check_tools has seen that it is there.
 
     def set_up_python(self) -> None:
-        # In a Linux release it is beside the lifter's tools, which run from there.
+        # In a Linux or Mac release it is beside the lifter's tools, which run from there.
         if (importlib.util.find_spec("capstone") is None
                 and not (self.lifter_dir / "capstone").is_dir()):
             raise lift.LiftError("The disassembler (capstone) is missing from this copy of "
@@ -175,7 +181,11 @@ def free_memory() -> int:
             if line.startswith("MemAvailable:"):
                 return int(line.split()[1]) * 1024
     try:
-        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        if platform.system() == "Darwin":
+            # It does not say how much is free. Half of all memory is a safe guess.
+            return os.sysconf("SC_PHYS_PAGES") * page_size // 2
+        return os.sysconf("SC_AVPHYS_PAGES") * page_size
     except (ValueError, OSError):
         return 0
 
@@ -192,7 +202,7 @@ def compilers_at_once() -> int:
 
 def run_tool(command: list, log: Path) -> None:
     """Runs the compiler or the linker. Its output goes to a log file."""
-    # The compiler in a Linux release (Zig) keeps files for its next run. They go
+    # The compiler in a Linux or Mac release (Zig) keeps files for its next run. They go
     # beside the log, in the work folder, which is removed at the end.
     cache = str(log.parent / "compiler-cache")
     environment = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": cache, "ZIG_LOCAL_CACHE_DIR": cache}

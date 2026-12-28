@@ -330,6 +330,8 @@ void nothingLandsOutsideTheModsFolder() {
         const bool isAllowed = place == "mods" || place == "mods/ui" || place == "user-data" ||
                                place == "mods/ui/camera" || place.starts_with("mods/ui/mod") ||
                                place.starts_with("mods/ui/camera/mine") ||
+                               // Linux's unzip leaves the ".." out, and goes on.
+                               place.starts_with("mods/ui/camera/outside") ||
                                place == "user-data/community-mods.txt" ||
                                place.starts_with("user-data/download");
         CHECK(isAllowed);

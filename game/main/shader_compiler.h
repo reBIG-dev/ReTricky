@@ -1,13 +1,16 @@
 // Compiling HLSL shaders while the game runs.
 //
 // Used for the shaders written for each game vertex program and pixel shader
-// (see program_shader_cache.h). Only Windows has a shader compiler built in:
-// d3dcompiler_47.dll, part of Windows, which makes Direct3D shader model 5.1
-// code (DXBC) that SDL's Direct3D 12 driver takes. Elsewhere nothing can be
-// compiled yet, and every draw uses the general shaders.
+// (see program_shader_cache.h). This needs a shader compiler that is part of
+// the system:
+// - Windows has d3dcompiler_47.dll, which makes Direct3D shader model 5.1
+//   code (DXBC) that SDL's Direct3D 12 driver takes.
+// - macOS compiles Metal's language, which SDL's Metal driver takes as text.
+// - Linux has none: nothing can be compiled yet, and every draw uses the
+//   general shaders.
 //
-// shader_compiler_windows.cpp and shader_compiler_none.cpp each implement
-// this; the build picks one.
+// shader_compiler_windows.cpp, shader_compiler_mac.cpp and
+// shader_compiler_none.cpp each implement this; the build picks one.
 
 #pragma once
 
@@ -21,6 +24,7 @@ namespace shader_compiler {
 
 struct CompiledShader {
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
+    const char* entryPoint = "main";
     std::vector<std::uint8_t> code;
 };
 
@@ -34,7 +38,8 @@ bool compile(const std::string& source, SDL_GPUShaderStage stage, CompiledShader
              std::string& error);
 
 // Names the compiler and the settings it compiles with. Compiled shaders
-// saved on disk are only reused while this stays the same.
+// saved on disk are only reused while this stays the same. Empty if there is
+// nothing worth saving.
 std::string compilerVersion();
 
 } // namespace shader_compiler

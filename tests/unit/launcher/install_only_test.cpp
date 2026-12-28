@@ -33,7 +33,7 @@ void addDiscFiles(const fs::path& folder) {
 void needsADiscImageTheFirstTime() {
     const fs::path folder = emptyFolder("no-disc");
     std::ostringstream output;
-    CHECK_EQUAL(installOnly(folder, "", output), 1);
+    CHECK_EQUAL(installOnly(folder, folder, "", output), 1);
     CHECK(output.str().starts_with("Choose the image"));
 }
 
@@ -44,7 +44,7 @@ void anotherGamesDiscIsAWrongInput() {
     CHECK(test_disc::Builder(0).write(root, folder / "disc.iso"));
 
     std::ostringstream output;
-    CHECK_EQUAL(installOnly(folder, folder / "disc.iso", output), 1);
+    CHECK_EQUAL(installOnly(folder, folder, folder / "disc.iso", output), 1);
     CHECK(output.str().starts_with("progress 0.01 Checking your copy\nwrong-input game This disc"));
     CHECK(!fs::exists(folder / "game-data"));
     CHECK(!fs::exists(folder / "game-data.importing"));
@@ -54,7 +54,7 @@ void aFileThatIsNoDiscIsAWrongInput() {
     const fs::path folder = emptyFolder("no-image");
     std::ofstream(folder / "notes.iso") << "hello";
     std::ostringstream output;
-    CHECK_EQUAL(installOnly(folder, folder / "notes.iso", output), 1);
+    CHECK_EQUAL(installOnly(folder, folder, folder / "notes.iso", output), 1);
     CHECK(output.str().find("\nwrong-input game ") != std::string::npos);
 }
 
@@ -64,7 +64,7 @@ void anInstalledGameIsLeftAsItIs() {
     addDiscFiles(folder);
     for (const fs::path& image : {fs::path(), folder / "gone.iso"}) {
         std::ostringstream output;
-        CHECK_EQUAL(installOnly(folder, image, output), 0);
+        CHECK_EQUAL(installOnly(folder, folder, image, output), 0);
         CHECK_EQUAL(output.str(), std::string("progress 1 Already built\n"));
     }
 }

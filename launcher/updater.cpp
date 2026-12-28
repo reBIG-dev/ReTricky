@@ -5,6 +5,7 @@
 
 #include "retricky/core/build_info.h"
 #include "retricky/core/sha256.h"
+#include "retricky/input/program_folders.h"
 
 #include <SDL3/SDL.h>
 
@@ -30,19 +31,29 @@ constexpr const char* kSystemName = "macos";
 constexpr const char* kSystemName = "linux";
 #endif
 
+// What to do when the update cannot be put in place. macOS runs an app that was
+// never moved after downloading it from a place where it cannot be changed.
+#ifdef __APPLE__
+constexpr const char* kCouldNotReplace =
+    "ReTricky could not be replaced. Move it to the Applications folder and try again there.";
+#else
+constexpr const char* kCouldNotReplace =
+    "Some files could not be replaced. Close other programs and try again.";
+#endif
+
 // How long to wait before looking again whether a program is done.
 constexpr std::chrono::milliseconds kLookAgain{50};
 
 // Where an update is downloaded and unpacked. On the same drive as ReTricky, so that
 // the files only have to be moved.
-std::filesystem::path updatesFolder(const std::filesystem::path& folder) {
-    return folder / "user-data" / "updates";
+std::filesystem::path updatesFolder(const std::filesystem::path& playerFolder) {
+    return playerFolder / "user-data" / "updates";
 }
 
 // What GitHub said the last time. Its notes show at once when the launcher opens, and
 // also without a network.
-std::filesystem::path lastAnswerPath(const std::filesystem::path& folder) {
-    return folder / "user-data" / "latest-release.json";
+std::filesystem::path lastAnswerPath(const std::filesystem::path& playerFolder) {
+    return playerFolder / "user-data" / "latest-release.json";
 }
 
 std::string readFile(const std::filesystem::path& path) {
@@ -75,15 +86,10 @@ std::filesystem::path contentsOf(const std::filesystem::path& unpacked) {
     return singleFolder ? entries[0] : unpacked;
 }
 
-// Whether RecompLauncher started this launcher. It installs ReTricky's updates itself.
-bool updatedByRecompLauncher() {
-    const char* value = SDL_getenv("RECOMPLAUNCHER");
-    return value != nullptr && std::string(value) == "1";
-}
-
 } // namespace
 
-Updater::Updater(std::filesystem::path folder) : folder_(std::move(folder)) {}
+Updater::Updater(std::filesystem::path folder, std::filesystem::path playerFolder)
+    : folder_(std::move(folder)), playerFolder_(std::move(playerFolder)) {}
 
 Updater::~Updater() {
     stopping_ = true;
@@ -94,7 +100,7 @@ Updater::~Updater() {
 
 void Updater::startChecking() {
     justUpdated_ = wasJustUpdated(folder_);
-    setLatestRelease(readRelease(readFile(lastAnswerPath(folder_)), kSystemName));
+    setLatestRelease(readRelease(readFile(lastAnswerPath(playerFolder_)), kSystemName));
     state_ = State::kChecking;
     worker_ = std::thread(&Updater::check, this);
 }
@@ -113,7 +119,7 @@ void Updater::startInstalling() {
 
 void Updater::openLauncherAgain() {
     SDL_Process* process =
-        startProgram({(folder_ / kLauncherProgram).string()}, SDL_PROCESS_STDIO_NULL);
+        startProgram({input::programFile("retricky-launcher").string()}, SDL_PROCESS_STDIO_NULL);
     if (process) {
         SDL_DestroyProcess(process); // It keeps running.
     }
@@ -189,9 +195,10 @@ void Updater::check() {
 
     // A download that was stopped is of no more use.
     std::error_code ignored;
-    std::filesystem::remove_all(updatesFolder(folder_), ignored);
+    std::filesystem::remove_all(updatesFolder(playerFolder_), ignored);
 
-    if (updatedByRecompLauncher()) {
+    // It installs ReTricky's updates itself.
+    if (input::startedByRecompLauncher()) {
         state_ = State::kUnknown;
         return;
     }
@@ -205,8 +212,8 @@ void Updater::check() {
     const std::optional<Release> latest = answer ? readRelease(*answer, kSystemName) : std::nullopt;
     if (latest) {
         setLatestRelease(latest);
-        std::filesystem::create_directories(folder_ / "user-data", ignored);
-        std::ofstream(lastAnswerPath(folder_), std::ios::binary) << *answer;
+        std::filesystem::create_directories(playerFolder_ / "user-data", ignored);
+        std::ofstream(lastAnswerPath(playerFolder_), std::ios::binary) << *answer;
     }
 
     if (!latest) {
@@ -263,7 +270,7 @@ void Updater::install() {
         const std::lock_guard<std::mutex> guard(lock_);
         update = *newRelease_.download;
     }
-    const std::filesystem::path work = updatesFolder(folder_);
+    const std::filesystem::path work = updatesFolder(playerFolder_);
     const std::filesystem::path zip = work / "update.zip";
     const std::filesystem::path unpacked = work / "unpacked";
     std::error_code error;
@@ -293,9 +300,9 @@ void Updater::install() {
     std::filesystem::remove_all(work, error);
     if (!problem.empty()) {
         // The details are long and full of paths: they go in a log.
-        std::filesystem::create_directories(folder_ / "logs", error);
-        std::ofstream(folder_ / "logs" / "update.log") << problem << "\n";
-        fail("Some files could not be replaced. Close other programs and try again.");
+        std::filesystem::create_directories(playerFolder_ / "logs", error);
+        std::ofstream(playerFolder_ / "logs" / "update.log") << problem << "\n";
+        fail(kCouldNotReplace);
         return;
     }
 

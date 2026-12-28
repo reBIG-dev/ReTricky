@@ -3,7 +3,8 @@
 //
 // It expects to sit in the same folder as the game (retricky.exe), game-data
 // and user-data, with its screens in the launcher folder beside it, as
-// build-game.bat lays out the dist folder.
+// build-game.bat lays out the dist folder. In a Mac app they are in the places macOS
+// has for them (see retricky/input/program_folders.h).
 //
 // Usage: retricky-launcher [--page settings|mods|community] [--screenshot <file.bmp>]
 //        retricky-launcher --install [--disc=<image>]
@@ -38,6 +39,7 @@
 
 #include "retricky/core/build_info.h"
 #include "retricky/input/open_folder.h"
+#include "retricky/input/program_folders.h"
 #include "retricky/settings/game_settings.h"
 
 #include <RmlUi/Core.h>
@@ -336,17 +338,19 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (options.install) {
-        return installOnly(SDL_GetBasePath(), options.disc, std::cout);
+        return installOnly(input::playerFolder(), input::programFolder(), options.disc, std::cout);
     }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         return fail(std::string("Could not start SDL: ") + SDL_GetError());
     }
 
-    const std::filesystem::path folder = SDL_GetBasePath();
-    const std::filesystem::path userData = folder / "user-data";
+    // ReTricky's own files, and the player's. Only on a Mac are these two folders.
+    const std::filesystem::path folder = input::programFolder();
+    const std::filesystem::path playerFolder = input::playerFolder();
+    const std::filesystem::path userData = playerFolder / "user-data";
     const std::filesystem::path themeFolder = userData / "theme";
     const std::filesystem::path modPlaces = userData / "community-mods.txt";
-    makeModFolders(folder / "mods");
+    makeModFolders(playerFolder / "mods");
     movePresets(userData, modPlaces);
 
     SDL_Window* window = nullptr;
@@ -368,10 +372,10 @@ int main(int argc, char** argv) {
         SDL_DestroySurface(icon);
     }
 
-    input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
+    input::ButtonIcons icons(playerFolder / "game-data", input::iconsFolder());
     RmlSdlRenderer rmlRenderer(renderer, icons, userData, settings::modsFolder(userData),
                                userData / "community", userData / "trickyhub" / "avatar.jpg");
-    RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
+    RmlSdlSystem rmlSystem(playerFolder / "logs" / "launcher.log");
     rmlSystem.setWindow(window);
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
@@ -387,10 +391,10 @@ int main(int argc, char** argv) {
     Rml::Context* context = Rml::CreateContext("launcher", {pixelWidth, pixelHeight});
 
     bool quit = false;
-    GameStarter game(folder);
+    GameStarter game(playerFolder);
     GamePresence presence(userData);
-    DiskImporter importer(folder);
-    GameBuilder builder(folder);
+    DiskImporter importer(playerFolder);
+    GameBuilder builder(playerFolder, folder);
 
     // The disk is there but the game's code is not, or it is from before an
     // update of ReTricky: build it without being asked.
@@ -399,9 +403,10 @@ int main(int argc, char** argv) {
     }
 
     PickedPath pickedImage;
-    Updater updater(folder);
+    const std::filesystem::path app = input::appAround(folder);
+    Updater updater(app.empty() ? folder : app, playerFolder);
     updater.startChecking();
-    ModInstaller installer(folder / "mods", userData / "downloads", modPlaces);
+    ModInstaller installer(playerFolder / "mods", userData / "downloads", modPlaces);
     HubAccount account(userData / "trickyhub", openAddress);
     LauncherScreens screens(
         settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),

@@ -31,7 +31,11 @@ SDL_Process* startProgram(const std::vector<std::string>& arguments, SDL_Process
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, pointers.data());
     SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, output);
+#ifdef _WIN32
+    // No console window opens. Elsewhere none would, and SDL could not say whether a
+    // program in the background worked.
     SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+#endif
     SDL_Process* process = SDL_CreateProcessWithProperties(properties);
     SDL_DestroyProperties(properties);
     return process;

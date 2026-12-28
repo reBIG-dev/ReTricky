@@ -6,7 +6,8 @@
 
 namespace retricky::launcher {
 
-Updater::Updater(std::filesystem::path folder) : folder_(std::move(folder)) {}
+Updater::Updater(std::filesystem::path folder, std::filesystem::path playerFolder)
+    : folder_(std::move(folder)), playerFolder_(std::move(playerFolder)) {}
 
 Updater::~Updater() = default;
 

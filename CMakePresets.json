@@ -96,6 +96,23 @@
       "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+    },
+    {
+      "name": "macos-release",
+      "displayName": "macOS, Apple Clang, for a release",
+      "description": "The programs of a release, without any code from the disc, for both kinds of Mac. pack-release-mac.sh uses this one.",
+      "inherits": "macos",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_FLAGS_RELEASE": "-O2 -DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O2 -DNDEBUG",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "13.0",
+        "RETRICKY_BUILD_TESTS": "OFF",
+        "RETRICKY_BUILD_RELEASE_GAME": "ON",
+        "RETRICKY_BUILD_LAUNCHER": "ON",
+        "RETRICKY_SELF_UPDATE": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -106,7 +123,8 @@
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang", "configurePreset": "linux-clang" },
     { "name": "linux-release", "configurePreset": "linux-release" },
-    { "name": "macos", "configurePreset": "macos" }
+    { "name": "macos", "configurePreset": "macos" },
+    { "name": "macos-release", "configurePreset": "macos-release" }
   ],
   "testPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "output": { "outputOnFailure": true } },

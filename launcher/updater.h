@@ -42,8 +42,9 @@ class Updater {
         kFailed,     // Installing went wrong; message() says why.
     };
 
-    // folder: the launcher's own folder, where the update goes.
-    explicit Updater(std::filesystem::path folder);
+    // folder: ReTricky's own files, where the update goes. On a Mac, the app.
+    // playerFolder: the player's files, for the download and the log.
+    Updater(std::filesystem::path folder, std::filesystem::path playerFolder);
     // Stops a download that is not finished. ReTricky is then as it was.
     ~Updater();
 
@@ -104,6 +105,7 @@ class Updater {
     void fail(const std::string& why);
 
     std::filesystem::path folder_;
+    std::filesystem::path playerFolder_;
     std::thread worker_;
     std::atomic<State> state_ = State::kChecking;
     std::atomic<bool> stopping_ = false;

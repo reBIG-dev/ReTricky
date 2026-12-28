@@ -27,8 +27,9 @@ class GameBuilder {
   public:
     enum class State { kIdle, kWorking, kDone, kFailed };
 
-    // folder: the launcher's own folder, with retricky.exe and game-data.
-    explicit GameBuilder(std::filesystem::path folder);
+    // folder: the player's files, with game-data; the library goes there too.
+    // programFolder: ReTricky's own files, with the "installer" folder.
+    GameBuilder(std::filesystem::path folder, const std::filesystem::path& programFolder);
     // Stops the building if it is not finished. The next time it goes on from
     // the last step that was.
     ~GameBuilder();
@@ -67,7 +68,7 @@ class GameBuilder {
     void setMessage(const std::string& text);
 
     std::filesystem::path folder_;
-    std::filesystem::path installer_; // The "installer" folder in it.
+    std::filesystem::path installer_; // The "installer" folder that came with ReTricky.
     std::thread worker_;
     std::atomic<State> state_ = State::kIdle;
     std::atomic<bool> needed_ = false;

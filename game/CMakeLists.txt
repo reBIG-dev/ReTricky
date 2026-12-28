@@ -96,16 +96,21 @@ add_executable(retricky
     main/vertex_program.cpp
     main/vertex_store.cpp
     main/xbox_texture.cpp)
-# Only Windows has a shader compiler built in (see main/shader_compiler.h).
+# Windows and macOS have a shader compiler built in (see main/shader_compiler.h).
 # It is loaded while the game runs, so nothing more is linked. Only Windows
-# tells how full the graphics card's memory is, too (see main/card_memory.h).
-# The .rc file gives the program its icon.
+# tells how full the graphics card's memory is (see main/card_memory.h).
+# The .rc file gives the program its icon on Windows.
 if(WIN32)
     target_sources(retricky PRIVATE
         retricky.rc
         main/card_memory_windows.cpp
         main/shader_compiler_windows.cpp)
     target_link_libraries(retricky PRIVATE dxgi)
+elseif(APPLE)
+    target_sources(retricky PRIVATE
+        main/card_memory_none.cpp
+        main/metal_shader.cpp
+        main/shader_compiler_mac.cpp)
 else()
     target_sources(retricky PRIVATE
         main/card_memory_none.cpp

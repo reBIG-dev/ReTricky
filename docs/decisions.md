@@ -147,3 +147,15 @@ Linux needs a compiler of its own in the zip: many systems, such as the Steam De
 | Licence | MIT; the parts of Clang, LLVM and glibc in it: Apache-2.0 with LLVM exception, LGPL-2.1 and similar | Apache-2.0 with LLVM exception; glibc LGPL-2.1 |
 
 Chosen: Zig, from its official package on PyPI, pinned by SHA-256 in `tools/release/pack_release.py`. Python is not packed, because Linux systems have it.
+
+## D-014 The compiler and Python that come with the Mac release — Approved (2026-12-27)
+
+Macs have neither a compiler nor Python until the player installs Apple's developer tools, so both are packed. They are the ones already approved for the other systems, in their official builds for Macs:
+
+| | From | Licence |
+|---|---|---|
+| Zig 0.17.1, as in D-013, for Apple silicon and Intel | its packages on PyPI | MIT; the parts of Clang and LLVM in it: Apache-2.0 with LLVM exception; Apple's system headers in it: APSL-2.0 |
+| Python 3.14.11, as in D-012 | the installer for macOS on python.org, of which only the needed files are taken | PSF licence |
+| Capstone 5.0.9, as in D-001 | its package on PyPI | BSD-3-Clause |
+
+All are pinned by SHA-256 in `tools/release/mac_app.py`. The app is signed ad hoc, as D-009 says.

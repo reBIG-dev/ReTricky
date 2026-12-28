@@ -419,7 +419,8 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/updater.cpp`: finds, downloads and installs updates, with
   `launcher/release_info.cpp` (versions and GitHub's answer),
   `launcher/release_notes.cpp` (its notes) and
-  `launcher/update_files.cpp` (putting the files in place);
+  `launcher/update_files.cpp` (putting the files in place; on a Mac
+  `update_files_mac.cpp`, which replaces the whole app);
   `launcher/updater_none.cpp` stands in for it in builds without updates.
 - `launcher/launcher_input.cpp`: keys and controllers.
 - `launcher/top_bar.cpp`: makes the top bar's text fit beside the logo.

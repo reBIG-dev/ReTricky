@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <map>
 #include <mutex>
 #include <string>
@@ -416,6 +417,14 @@ class FrameShower {
     FrameCounter frameCounter_;
 };
 
+// How the window is opened. Macs with a Retina screen only give it all of the screen's
+// pixels when asked; elsewhere it has them already.
+#ifdef __APPLE__
+constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#else
+constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_RESIZABLE;
+#endif
+
 // The window thread: opens the window, then shows each frame the game hands
 // over and handles events until the window is closed.
 // With a benchmark, no key or button of the player's reaches the game or the
@@ -427,9 +436,8 @@ void runWindow() {
     }
 
     const SDL_WindowFlags fullScreen = borderlessFullScreen ? SDL_WINDOW_FULLSCREEN : 0;
-    SDL_Window* window =
-        SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale, kGameHeight * kStartScale,
-                         SDL_WINDOW_RESIZABLE | fullScreen);
+    SDL_Window* window = SDL_CreateWindow("ReTricky", pictureWidth() * kStartScale,
+                                          kGameHeight * kStartScale, kWindowFlags | fullScreen);
     if (window == nullptr) {
         windowFailedToOpen(SDL_GetError());
         return;
@@ -546,11 +554,82 @@ void runWindow() {
     }
 }
 
+#ifdef __APPLE__
+// macOS only lets a program's first thread open windows. That thread waits here in
+// playGame() until the game asks for the window.
+std::mutex stageMutex;
+std::condition_variable stageChanged;
+bool windowWanted = false; // These two are guarded by stageMutex.
+bool gameEnded = false;
+
+void startWindowThread() {
+    std::call_once(startOnce, [] {
+        {
+            std::lock_guard lock(stageMutex);
+            windowWanted = true;
+        }
+        stageChanged.notify_all();
+    });
+}
+
+// Ends a game that ran beside the window. Without a window, playGame() returns instead.
+void endGame(const std::exception_ptr& problem) {
+    std::lock_guard lock(stageMutex);
+    gameEnded = true;
+    stageChanged.notify_all();
+    if (!windowWanted) {
+        return;
+    }
+
+    try {
+        if (problem) {
+            std::rethrow_exception(problem);
+        }
+    } catch (const std::exception& error) {
+        retricky::core::logError("main", error.what());
+        std::_Exit(1);
+    }
+    std::_Exit(0); // At once, as in quit().
+}
+#else
 void startWindowThread() {
     std::call_once(startOnce, [] { std::thread(runWindow).detach(); });
 }
+#endif
 
 } // namespace
+
+void playGame(const std::function<void()>& game) {
+#ifdef __APPLE__
+    SDL_Init(SDL_INIT_EVENTS); // SDL takes the thread that calls it first for the main one.
+    std::exception_ptr problem;
+    std::thread gameThread([&game, &problem] {
+        try {
+            game();
+        } catch (...) {
+            problem = std::current_exception();
+        }
+        endGame(problem);
+    });
+
+    bool openWindow = false;
+    {
+        std::unique_lock lock(stageMutex);
+        stageChanged.wait(lock, [] { return windowWanted || gameEnded; });
+        openWindow = windowWanted;
+    }
+    if (openWindow) {
+        runWindow(); // Only returns if no window could be opened.
+    }
+
+    gameThread.join();
+    if (problem) {
+        std::rethrow_exception(problem);
+    }
+#else
+    game();
+#endif
+}
 
 void clear(std::uint32_t argbColour) {
     startWindowThread();

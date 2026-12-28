@@ -1,5 +1,7 @@
 #include "retricky/input/button_icons.h"
 
+#include "retricky/input/program_folders.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -328,8 +330,7 @@ ButtonIcons::Surface ButtonIcons::fromGame(const std::string& name) {
 }
 
 std::filesystem::path iconsFolder() {
-    const std::string beside = SDL_GetBasePath();
-    return std::filesystem::path(std::u8string(beside.begin(), beside.end())) / "icons";
+    return programFolder() / "icons";
 }
 
 void drawFitted(SDL_Surface* picture, SDL_Surface* target, const SDL_Rect& area) {

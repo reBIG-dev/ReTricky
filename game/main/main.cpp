@@ -118,6 +118,7 @@
 #include "retricky/core/guest_memory.h"
 #include "retricky/core/log.h"
 #include "retricky/input/button_icons.h"
+#include "retricky/input/program_folders.h"
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
@@ -633,9 +634,9 @@ int run(const Options& options) {
 
     game_window::setShaderCacheFolder(options.userData / "shader-cache");
     // ReTricky's letters come with the program, in its mods folder.
-    const std::filesystem::path programFolder = retricky::input::iconsFolder().parent_path();
     own_pictures::setFolders(options.gameData, options.userData / "pictures",
-                             programFolder / "mods" / "ui" / "letters" / "ReTricky");
+                             retricky::input::programFolder() / "mods" / "ui" / "letters" /
+                                 "ReTricky");
     cheat_title::setGameData(options.gameData);
     hd_textures::setFolders(settings::texturePacksFolder(options.userData),
                             options.userData / "texture-cache");
@@ -738,7 +739,7 @@ int run(const Options& options) {
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);
 
     core::logInfo("main", "Starting the game at " + core::hex32(image.entryPoint));
-    kernel::runGame(image.entryPoint);
+    game_window::playGame([&image] { kernel::runGame(image.entryPoint); });
     core::logInfo("main", "Every game thread has ended");
     return 0;
 }

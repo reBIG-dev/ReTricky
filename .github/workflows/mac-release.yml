@@ -1,0 +1,25 @@
+# Packs the Mac release. Started by hand: Actions, "Mac release", "Run workflow".
+# The zip is then at the bottom of the finished run's page, under Artifacts. GitHub
+# puts it in a zip of its own: unpack that one, and publish the zip inside it.
+#
+# Minutes on GitHub's Macs count ten times (see build.yml), so only start it for a zip
+# that is needed.
+name: Mac release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pack:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: brew install ninja
+      - name: Build and pack
+        run: ./pack-release-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReTricky-macos
+          path: build/release/*-macos.zip
+          if-no-files-found: error

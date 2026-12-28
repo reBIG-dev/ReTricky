@@ -1,4 +1,4 @@
-// Starts the game (retricky.exe beside the launcher) and notices when it ends.
+// Starts the game (retricky.exe, which comes with the launcher) and notices when it ends.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -10,7 +10,7 @@ namespace retricky::launcher {
 
 class GameStarter {
   public:
-    // folder: where the game, game-data and user-data are.
+    // folder: the player's files, with game-data and user-data.
     explicit GameStarter(std::filesystem::path folder);
     ~GameStarter();
 

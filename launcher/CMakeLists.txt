@@ -43,7 +43,12 @@ add_executable(retricky-launcher
 # Only published releases can update themselves. In other builds there is
 # nothing to update to, and the launcher has no code that downloads programs.
 if(RETRICKY_SELF_UPDATE)
-    target_sources(retricky-launcher PRIVATE update_files.cpp updater.cpp)
+    target_sources(retricky-launcher PRIVATE updater.cpp)
+    if(APPLE)
+        target_sources(retricky-launcher PRIVATE update_files_mac.cpp)
+    else()
+        target_sources(retricky-launcher PRIVATE update_files.cpp)
+    endif()
     # Another address is only for trying an update out (docs/building/releases.md).
     set(RETRICKY_LATEST_RELEASE_ADDRESS
         "https://api.github.com/repos/reBIG-dev/ReTricky/releases/latest"

@@ -60,10 +60,10 @@ template <typename Work> bool follow(const Work& work, int first, int last, std:
 
 } // namespace
 
-int installOnly(const std::filesystem::path& folder, const std::filesystem::path& image,
-                std::ostream& output) {
+int installOnly(const std::filesystem::path& folder, const std::filesystem::path& programFolder,
+                const std::filesystem::path& image, std::ostream& output) {
     DiskImporter importer(folder);
-    GameBuilder builder(folder);
+    GameBuilder builder(folder, programFolder);
     if (importer.diskImported() && !builder.needed()) {
         output << "progress 1 Already built" << std::endl;
         return 0;

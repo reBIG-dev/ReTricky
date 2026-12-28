@@ -14,8 +14,8 @@ Every dependency is listed here with its licence and obligations before it is us
 | [toml++](#toml) | MIT | Approved (D-007) |
 | [JSON library](#json-library) | to be chosen | Pending choice |
 | [llvm-mingw](#llvm-mingw) | Apache-2.0 with LLVM exception | Approved (D-012) |
-| [Zig](#zig) | MIT | Approved (D-013) |
-| [Python](#python) | PSF licence | Approved (D-012) |
+| [Zig](#zig) | MIT | Approved (D-013, D-014) |
+| [Python](#python) | PSF licence | Approved (D-012, D-014) |
 | [SMAA](#smaa) | MIT | Approved 2026-12-21, in use |
 | [Controller and key prompts](#controller-and-key-prompts) | CC0 1.0 | Chosen 2026-12-24, in use |
 | [Liberation Sans Bold](#liberation-sans-bold) | SIL Open Font License 1.1 | In use since 2026-12-25 |
@@ -42,7 +42,7 @@ Capstone 5.0.9 (Python package).
 
 SDL3 3.4.22.
 
-- **Used for:** Window, input, audio, GPU. Downloaded from SDL's official release and hash-checked by cmake/Sdl3.cmake when the game is built, then changed by cmake/KeepPicturesOnTheCard.cmake (marked in the source, as the licence asks). It is not part of the repository.
+- **Used for:** Window, input, audio, GPU. Downloaded from SDL's official release and hash-checked by cmake/Sdl3.cmake when the game is built, then changed by three scripts in the cmake folder: KeepPicturesOnTheCard, ReuseSamplers and ExactShaderMaths (marked in the source, as the licence asks). It is not part of the repository.
 - **Licence:** zlib.
 - **Obligations:** None beyond notice in docs.
 - **Status:** Approved (D-004), in use.
@@ -89,21 +89,21 @@ llvm-mingw 20261215 (Clang, LLD, mingw-w64 headers and libraries).
 
 ## Zig
 
-Zig 0.17.1 (with Clang, LLVM and the headers of glibc and Linux).
+Zig 0.17.1 (with Clang, LLVM and the headers of glibc, Linux and macOS).
 
-- **Used for:** The C compiler in the Linux release, which builds the game's code on the player's PC. Official package from PyPI, hash-checked by tools/release/pack_release.py. It is not part of the repository.
-- **Licence:** MIT; Clang and LLVM: Apache-2.0 with LLVM exception; glibc: LGPL-2.1-or-later.
+- **Used for:** The C compiler in the Linux and Mac releases, which builds the game's code on the player's computer. Official packages from PyPI, hash-checked by tools/release/pack_release.py. It is not part of the repository.
+- **Licence:** MIT; Clang and LLVM: Apache-2.0 with LLVM exception; glibc: LGPL-2.1-or-later; Apple's headers: APSL-2.0.
 - **Obligations:** Keep notices: its licence files are copied into the release's licences folder.
-- **Status:** Approved (D-013).
+- **Status:** Approved (D-013, D-014).
 
 ## Python
 
 Python 3.14.11.
 
-- **Used for:** Runs the lifter on the player's PC. Python's own NuGet package, hash-checked the same way. It is not part of the repository.
+- **Used for:** Runs the lifter on the player's PC. Python's own NuGet package on Windows and its own installer on Macs, hash-checked the same way. It is not part of the repository.
 - **Licence:** PSF licence.
 - **Obligations:** Keep licence: copied into the release's licences folder.
-- **Status:** Approved (D-012).
+- **Status:** Approved (D-012, D-014).
 
 ## SMAA
 

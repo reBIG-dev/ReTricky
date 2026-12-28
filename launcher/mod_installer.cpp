@@ -31,9 +31,14 @@ std::string unpackMod(const std::filesystem::path& archive, const std::filesyste
                       const std::filesystem::path& mods, const std::string& kind,
                       const std::string& id, ModPlaces& places, const std::atomic<bool>& stopping) {
     // Both programs keep what they unpack inside the folder, whatever the archive says.
-#if defined(_WIN32) || defined(__APPLE__)
+#ifdef _WIN32
     const bool done = runToEnd(
         {systemProgram("tar"), "-xf", archive.string(), "-C", unpacked.string()}, stopping);
+#elif defined(__APPLE__)
+    // Without the option, a Mac's tar gives up on some zips with a folder "__MACOSX".
+    const bool done = runToEnd({systemProgram("tar"), "--options", "zip:!mac-ext", "-xf",
+                                archive.string(), "-C", unpacked.string()},
+                               stopping);
 #else
     const bool done = runToEnd(
         {systemProgram("unzip"), "-q", "-o", archive.string(), "-d", unpacked.string()}, stopping);

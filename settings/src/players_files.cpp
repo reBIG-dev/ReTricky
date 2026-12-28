@@ -32,6 +32,10 @@ std::filesystem::path texturePacksFolder(const std::filesystem::path& userData) 
     return userData.parent_path() / "mods" / "texturepacks";
 }
 
+std::filesystem::path mapsFolder(const std::filesystem::path& userData) {
+    return userData.parent_path() / "mods" / "maps";
+}
+
 std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData) {
     return userData.parent_path() / "mods" / "ui" / "title";
 }

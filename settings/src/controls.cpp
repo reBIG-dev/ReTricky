@@ -33,7 +33,7 @@ const std::array<ControlDescription, kControlCount>& describeControls() {
         {Control::kRightStickLeft, "right_stick_left", "Right Stick Left", "", "-rightx"},
         {Control::kRightStickRight, "right_stick_right", "Right Stick Right", "", "+rightx"},
         {Control::kLeftStickClick, "left_stick_click", "Left Stick Click", "", "leftstick"},
-        {Control::kRightStickClick, "right_stick_click", "Right Stick Click", "", "rightstick"},
+        {Control::kRightStickClick, "right_stick_click", "Right Stick Click", "M", "rightstick"},
     }};
     return kControls;
 }

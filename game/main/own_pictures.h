@@ -15,6 +15,8 @@
 #include <memory>
 #include <optional>
 
+struct SDL_Surface;
+
 namespace own_pictures {
 
 // Where the game's files, the player's pictures and ReTricky's own letters
@@ -36,6 +38,11 @@ std::shared_ptr<const game_window::TextureImage> replacementFor(std::uint64_t co
 // used; the log says why.
 std::optional<game_window::TextureImage> read(const std::filesystem::path& file,
                                               std::uint32_t smallestWidth);
+
+// The same for a picture that has been read already, of any shape. picture must be
+// SDL_PIXELFORMAT_RGBA32.
+game_window::TextureImage withSmallerLevels(const SDL_Surface& picture,
+                                            std::uint32_t smallestWidth);
 
 // Saves the game's own pictures in the folder "originals" beside the player's,
 // under the names theirs need. Files already there are left alone. Returns

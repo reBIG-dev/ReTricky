@@ -59,6 +59,15 @@ std::vector<std::string> splitPath(std::string_view path) {
     return parts;
 }
 
+// What a replaced file is kept under: its device and the names after it.
+std::string replacementKey(const std::string& device, const std::vector<std::string>& names) {
+    std::string key = device;
+    for (const std::string& name : names) {
+        key += "\\" + toLowerAscii(name);
+    }
+    return key;
+}
+
 } // namespace
 
 std::string toLowerAscii(std::string_view text) {
@@ -173,7 +182,7 @@ std::optional<std::string> FileSystem::symbolicLinkTarget(std::string_view linkN
     return found->second;
 }
 
-std::optional<ResolvedPath> FileSystem::resolve(std::string_view guestPath) const {
+FileSystem::Place FileSystem::findPlace(std::string_view guestPath) const {
     std::string path(guestPath);
     std::replace(path.begin(), path.end(), '/', '\\');
 
@@ -193,16 +202,35 @@ std::optional<ResolvedPath> FileSystem::resolve(std::string_view guestPath) cons
     }
 
     // Find the device, preferring the longest match.
-    const std::pair<const std::string, Device>* device = nullptr;
-    std::string_view rest;
+    Place place;
     for (const auto& entry : devices_) {
         if (const auto after = afterPrefix(path, entry.first)) {
-            if (device == nullptr || entry.first.size() > device->first.size()) {
-                device = &entry;
-                rest = *after;
+            if (place.device == nullptr || entry.first.size() > place.device->first.size()) {
+                place.device = &entry;
+                place.rest = *after;
             }
         }
     }
+
+    return place;
+}
+
+void FileSystem::replaceFile(std::string_view guestPath, const std::filesystem::path& file) {
+    const Place place = findPlace(guestPath);
+    if (place.device != nullptr) {
+        replacements_[replacementKey(place.device->first, splitPath(place.rest))] = file;
+    }
+}
+
+void FileSystem::removeReplacement(std::string_view guestPath) {
+    const Place place = findPlace(guestPath);
+    if (place.device != nullptr) {
+        replacements_.erase(replacementKey(place.device->first, splitPath(place.rest)));
+    }
+}
+
+std::optional<ResolvedPath> FileSystem::resolve(std::string_view guestPath) const {
+    const auto [device, rest] = findPlace(guestPath);
     if (device == nullptr) {
         return std::nullopt;
     }
@@ -222,6 +250,12 @@ std::optional<ResolvedPath> FileSystem::resolve(std::string_view guestPath) cons
 
     const std::vector<std::string> parts = splitPath(rest);
     resolved.isDeviceRoot = parts.empty() && rest.empty();
+    if (const auto replacement = replacements_.find(replacementKey(device->first, parts));
+        replacement != replacements_.end()) {
+        resolved.hostPath = replacement->second;
+        return resolved;
+    }
+
     bool parentExists = true;
     for (const std::string& part : parts) {
         std::optional<std::filesystem::path> existing;

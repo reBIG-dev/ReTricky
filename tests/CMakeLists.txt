@@ -210,6 +210,23 @@ retricky_add_unit_test(game_archive_test unit/game/game_archive_test.cpp)
 target_sources(game_archive_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/game_archive.cpp")
 target_include_directories(game_archive_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
+retricky_add_unit_test(game_custom_map_packages_test unit/game/custom_map_packages_test.cpp
+    LIBRARIES retricky::core)
+target_sources(game_custom_map_packages_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main/custom_map_packages.cpp")
+target_include_directories(game_custom_map_packages_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_custom_map_records_test unit/game/custom_map_records_test.cpp
+    LIBRARIES retricky::core)
+target_sources(game_custom_map_records_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main/custom_map_records.cpp")
+target_include_directories(game_custom_map_records_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
+retricky_add_unit_test(game_custom_map_list_test unit/game/custom_map_list_test.cpp)
+target_sources(game_custom_map_list_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main/custom_map_list.cpp")
+target_include_directories(game_custom_map_list_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
+
 retricky_add_unit_test(game_frame_blender_test unit/game/frame_blender_test.cpp)
 target_sources(game_frame_blender_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/frame_blender.cpp")
 target_include_directories(game_frame_blender_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")

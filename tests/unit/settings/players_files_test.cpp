@@ -9,6 +9,7 @@
 #include <vector>
 
 using retricky::settings::findPlayersFiles;
+using retricky::settings::mapsFolder;
 using retricky::settings::PlayersFiles;
 using retricky::settings::titlePictureFor;
 
@@ -39,6 +40,10 @@ void findsPacksAndTitlePicturesInMods() {
     CHECK(files.titlePictures == std::vector<std::string>({"titlescreen.png", "Another.PNG"}));
 }
 
+void mapsAreInModsToo() {
+    CHECK(mapsFolder(userData).lexically_normal() == (game / "mods/maps").lexically_normal());
+}
+
 void theTitlePictureIsTheChosenOneOrTheFirst() {
     const std::vector<std::string> pictures = {"titlescreen.png", "two.png"};
     CHECK(titlePictureFor("", pictures) == "titlescreen.png");
@@ -55,6 +60,7 @@ int main() {
     std::filesystem::remove_all(game);
     RUN_TEST(nothingIsFoundAtFirst);
     RUN_TEST(findsPacksAndTitlePicturesInMods);
+    RUN_TEST(mapsAreInModsToo);
     RUN_TEST(theTitlePictureIsTheChosenOneOrTheFirst);
     std::filesystem::remove_all(game);
     return simple_test::finish();

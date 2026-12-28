@@ -444,6 +444,19 @@ void releaseFileObject(std::uint32_t object) {
     kernel.openFiles.erase(found);
 }
 
+void replaceFile(std::string_view guestPath, const std::filesystem::path& file) {
+    context().fileSystem.replaceFile(guestPath, file);
+}
+
+void removeFileReplacement(std::string_view guestPath) {
+    context().fileSystem.removeReplacement(guestPath);
+}
+
+std::optional<std::filesystem::path> hostPath(std::string_view guestPath) {
+    const std::optional<ResolvedPath> resolved = context().fileSystem.resolve(guestPath);
+    return resolved ? std::optional(resolved->hostPath) : std::nullopt;
+}
+
 void mountFolders(const std::filesystem::path& gameData, const std::filesystem::path& userData) {
     context().fileSystem.mount(gameData, userData);
 }

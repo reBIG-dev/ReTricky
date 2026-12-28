@@ -68,6 +68,10 @@ void retricky_rider_put_at_start(void) {
     g_host->rider_put_at_start();
 }
 
+void retricky_run_wrapped_function(uint32_t address, RetrickyGuestFunction original) {
+    g_host->run_wrapped_function(address, original);
+}
+
 /* The functions ReTricky supplies instead of the game's own: one number for
  * each, its place in the table, and one function that calls it. */
 enum {

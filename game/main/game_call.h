@@ -24,6 +24,11 @@ class GameCall {
         return memory().read32(registers_.esp + 4 + 4 * index);
     }
 
+    // Gives the game's own function another one. For wrapped functions.
+    void setArgument(std::uint32_t index, std::uint32_t value) const {
+        memory().write32(registers_.esp + 4 + 4 * index, value);
+    }
+
     // Where the game carries on afterwards, which tells who called.
     std::uint32_t returnAddress() const {
         return memory().read32(registers_.esp);

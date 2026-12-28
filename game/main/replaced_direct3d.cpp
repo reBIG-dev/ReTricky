@@ -21,6 +21,7 @@
 #include "content_hash.h"
 #include "controller_pictures.h"
 #include "controller_sheets.h"
+#include "custom_maps.h"
 #include "game_call.h"
 #include "game_cheats.h"
 #include "game_input.h"
@@ -770,6 +771,12 @@ std::shared_ptr<const game_window::TextureImage> hdTexture(std::uint32_t texture
     return cached->hdImage.lock();
 }
 
+// Where the pixels of the texture at this stage are.
+std::uint32_t texturePixels(std::uint32_t stage) {
+    constexpr std::uint32_t kPixels = 4; // In a texture's header.
+    return GameCall::memory().read32(state.textures[stage] + kPixels);
+}
+
 DrawSetup currentDrawSetup() {
     const bool hdTextures = game_window::hdTextures();
     DrawSetup setup;
@@ -804,6 +811,10 @@ DrawSetup currentDrawSetup() {
                     mipFilter =
                         std::max<std::uint32_t>(mipFilter, game_window::TextureSampling::kLinear);
                 }
+            }
+            if (auto preview = custom_maps::pictureInPlaceOf(texturePixels(stage))) {
+                setup.settings.textures[stage] = std::move(preview);
+                setup.settings.sampling[stage].mipFilter = game_window::TextureSampling::kLinear;
             }
         }
     }
@@ -2504,6 +2515,12 @@ constexpr float kBottomPanelInnerBottom = 456.0f;
 constexpr FlatExtent kButtonList = {495.0f, 600.0f, 370.0f, 450.0f};
 constexpr float kButtonListRight = 591.0f;
 constexpr float kButtonListLineHeight = 25.0f;
+// With "custom maps" as a fourth line, Select Venue's list reaches further than the
+// game's own: from x = 478 and down to y = 458. It is shown a little smaller still, and
+// from a point further up, so that all four lines fit under the line across the panel.
+constexpr FlatExtent kLongButtonList = {470.0f, 600.0f, 370.0f, 465.0f};
+constexpr float kLongButtonListShrink = 0.7f;
+constexpr float kLongButtonListMiddle = 422.7f;
 // The description and stats: text and bars from y = 384, starting at x = 83
 // or more. Text there always shrinks, even a long line. The widest picture that
 // shrinks is the bar for the highest stat, 204 wide for the Uberboard's speed;
@@ -2555,7 +2572,13 @@ bool courseScreenDrawn = false;  // The yellow one while a race loads, in this f
 // Shows the piece smaller if it lies in the bottom panel (see above).
 void shrinkIfInBottomPanel(TwoDPiece& piece, const PlaceInMenu& place, bool letters) {
     const FlatExtent& extent = place.extent;
-    if (inside(extent, kButtonList) && extent.bottom - extent.top <= kButtonListLineHeight) {
+    const bool isLongList = custom_maps::promptIsShown();
+    if (isLongList && inside(extent, kLongButtonList) &&
+        extent.bottom - extent.top <= kButtonListLineHeight) {
+        piece.shrink = kLongButtonListShrink;
+        piece.shrinkX = kButtonListRight;
+        piece.shrinkY = kLongButtonListMiddle + place.slide;
+    } else if (inside(extent, kButtonList) && extent.bottom - extent.top <= kButtonListLineHeight) {
         piece.shrink = kBottomPanelShrink;
         piece.shrinkX = kButtonListRight;
         piece.shrinkY = kBottomPanelInnerBottom + place.slide;
@@ -3027,6 +3050,16 @@ const TwoDPiece* placeTwoDPart(const vertex_program::Program& program, const Pro
     state.constants[kViewportOffset].x += currentPiece.moveX;
     state.constants[kViewportOffset].y += currentPiece.moveY;
     return &currentPiece;
+}
+
+// Whether a piece is the left stick on the sheet of menu pictures.
+bool isLeftStickOfMenus(const TwoDPiece& piece) {
+    constexpr FlatExtent kLeftStick = {95 / 256.0f, 133 / 256.0f, 175 / 256.0f, 214 / 256.0f};
+    if (piece.letters || !inside(piece.onTexture, kLeftStick)) {
+        return false;
+    }
+    return controller_pictures::sheetWithHash(textureContentHash(state.textures[0])) ==
+           controller_pictures::Sheet::kMenus;
 }
 
 // The corners of a picture where it is shown.
@@ -3736,6 +3769,13 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
             return true; // Left out.
         }
 
+        if (isLeftStickOfMenus(*piece)) {
+            if (auto sheet = custom_maps::promptSheet()) {
+                setup.settings.textures[0] = std::move(sheet);
+                setup.settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
+            }
+        }
+
         if (piece->besidePhoto == BesidePhoto::kPortrait ||
             piece->besidePhoto == BesidePhoto::kDvdRider) {
             const std::optional<PictureCorners> corners =
@@ -4233,6 +4273,7 @@ void replaced_Present(void) {
     showMenuButtons(inMenu);
     arrangeButtonPrompts();
     placeRaceHud();
+    custom_maps::drawList(game_window::menusCroppedLikeTv() ? kMenuZoomLikeTv : 1.0f);
     cheat_title::draw(courseScreenDrawn);
     endFrameTiming();
     logFrameRate();

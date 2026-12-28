@@ -38,6 +38,15 @@ void installKernel(core::GuestMemory& memory, const xbe::XbeFile& xbe);
 // the user's. Call after installKernel().
 void mountFolders(const std::filesystem::path& gameData, const std::filesystem::path& userData);
 
+// Lets the game read a file of the host's where it asks for one of its own, and ends
+// that again (see FileSystem::replaceFile). Call from the game's threads.
+void replaceFile(std::string_view guestPath, const std::filesystem::path& file);
+void removeFileReplacement(std::string_view guestPath);
+
+// Where a file of the game's is on the host, such as "\\??\\U:\\name" for one beside its
+// saves. Nothing if the path is on no device yet.
+std::optional<std::filesystem::path> hostPath(std::string_view guestPath);
+
 // The stand-in for the kernel function at this made-up address, or nullptr if
 // the address is not one of them.
 GuestFunction lookupKernelFunction(std::uint32_t address);

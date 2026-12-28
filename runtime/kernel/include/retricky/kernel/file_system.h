@@ -64,6 +64,12 @@ class FileSystem {
     bool deleteSymbolicLink(std::string_view linkName);
     std::optional<std::string> symbolicLinkTarget(std::string_view linkName) const;
 
+    // From now on the game reads this host file where it asks for guestPath, such as
+    // "\\Device\\CdRom0\\data\\models\\gari.big". Nothing on the disc changes. An
+    // earlier replacement for the same path is forgotten.
+    void replaceFile(std::string_view guestPath, const std::filesystem::path& file);
+    void removeReplacement(std::string_view guestPath);
+
     // Turns a full guest path (after any root directory has been joined to it)
     // into a host path. Follows symbolic links. Parts of the path that already
     // exist are matched without regard to case; parts that do not exist keep
@@ -78,9 +84,18 @@ class FileSystem {
         bool isRaw = false;
     };
 
+    // Where a guest path leads once its symbolic links are followed: the device, or
+    // nullptr if it is on none, and the names after it.
+    struct Place {
+        const std::pair<const std::string, Device>* device = nullptr;
+        std::string rest;
+    };
+    Place findPlace(std::string_view guestPath) const;
+
     // Keys are lower case, so lookups ignore case.
     std::map<std::string, Device> devices_;
     std::map<std::string, std::string> symbolicLinks_;
+    std::map<std::string, std::filesystem::path> replacements_; // By device and names.
 };
 
 // Lower-cases ASCII letters. Xbox paths are ASCII.

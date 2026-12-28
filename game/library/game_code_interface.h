@@ -49,6 +49,8 @@ typedef struct RetrickyHostFunctions {
     void (*before_first_screen)(void);
     /* See rider_stats.h. */
     void (*rider_put_at_start)(void);
+    /* See game/main/wrapped_functions.h. */
+    void (*run_wrapped_function)(uint32_t address, RetrickyGuestFunction original);
     /* The game functions ReTricky supplies itself, in the order of
      * RETRICKY_REPLACED_FUNCTIONS in the generated function list. */
     const RetrickyGuestFunction* replaced_functions;

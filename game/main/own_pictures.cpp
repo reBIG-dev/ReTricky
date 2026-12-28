@@ -335,15 +335,19 @@ std::optional<TextureImage> read(const std::filesystem::path& file, std::uint32_
                                                    "will look stretched");
     }
 
+    retricky::core::logInfo("pictures", "Showing " + utf8(file) + ", " + size);
+    return withSmallerLevels(*picture, smallestWidth);
+}
+
+TextureImage withSmallerLevels(const SDL_Surface& picture, std::uint32_t smallestWidth) {
     TextureImage image;
-    image.width = static_cast<std::uint32_t>(picture->w);
-    image.height = static_cast<std::uint32_t>(picture->h);
+    image.width = static_cast<std::uint32_t>(picture.w);
+    image.height = static_cast<std::uint32_t>(picture.h);
     image.redrawn = true;
     image.pixels.resize(static_cast<std::size_t>(image.width) * image.height);
-    SDL_ConvertPixels(picture->w, picture->h, picture->format, picture->pixels, picture->pitch,
-                      SDL_PIXELFORMAT_RGBA32, image.pixels.data(), picture->w * 4);
+    SDL_ConvertPixels(picture.w, picture.h, picture.format, picture.pixels, picture.pitch,
+                      SDL_PIXELFORMAT_RGBA32, image.pixels.data(), picture.w * 4);
     addSmallerLevels(image, smallestWidth);
-    retricky::core::logInfo("pictures", "Showing " + utf8(file) + ", " + size);
     return image;
 }
 

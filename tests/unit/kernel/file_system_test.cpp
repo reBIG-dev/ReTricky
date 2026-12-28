@@ -120,6 +120,24 @@ void partitionZeroIsARawFile() {
     CHECK(!fileSystem.resolve("\\Device\\Harddisk0\\Partition0\\x").has_value());
 }
 
+void readsAnotherFileInAFilesPlace() {
+    TestFolders folders;
+    FileSystem fileSystem;
+    fileSystem.mount(folders.disc, folders.userData);
+    const fs::path other = folders.root / "course.big";
+
+    // Whichever way the game writes the path.
+    fileSystem.replaceFile("\\??\\D:\\data/config/game.cfg", other);
+    const auto replaced = fileSystem.resolve("\\Device\\CdRom0\\Data\\CONFIG\\Game.cfg");
+    CHECK(replaced.has_value() && replaced->hostPath == other);
+    const auto beside = fileSystem.resolve("\\??\\D:\\default.xbe");
+    CHECK(beside.has_value() && beside->hostPath == folders.disc / "default.xbe");
+
+    fileSystem.removeReplacement("\\??\\d:\\DATA\\config\\game.cfg");
+    const auto itself = fileSystem.resolve("\\??\\D:\\data\\config\\game.cfg");
+    CHECK(itself.has_value() && itself->hostPath == folders.disc / "Data" / "Config" / "Game.cfg");
+}
+
 int main() {
     RUN_TEST(matchesWildcards);
     RUN_TEST(resolvesDiscPathsIgnoringCase);
@@ -127,5 +145,6 @@ int main() {
     RUN_TEST(followsLinksTheGameCreates);
     RUN_TEST(findsDeviceRoots);
     RUN_TEST(partitionZeroIsARawFile);
+    RUN_TEST(readsAnotherFileInAFilesPlace);
     return simple_test::finish();
 }

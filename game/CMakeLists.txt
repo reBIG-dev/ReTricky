@@ -61,6 +61,10 @@ add_executable(retricky
     main/combiner_shader.cpp
     main/controller_pictures.cpp
     main/controller_sheets.cpp
+    main/custom_map_list.cpp
+    main/custom_map_packages.cpp
+    main/custom_map_records.cpp
+    main/custom_maps.cpp
     main/frame_blender.cpp
     main/game_archive.cpp
     main/game_cheats.cpp
@@ -93,6 +97,7 @@ add_executable(retricky
     main/title_picture.cpp
     main/vertex_program.cpp
     main/vertex_store.cpp
+    main/wrapped_functions.cpp
     main/xbox_texture.cpp)
 # Only Windows has a shader compiler built in (see main/shader_compiler.h).
 # It is loaded while the game runs, so nothing more is linked. Only Windows

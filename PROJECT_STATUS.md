@@ -527,15 +527,21 @@ FreeType on SDL3's 2D renderer.
 | Textures | Designed | Texture format unverified |
 | Models | Designed | Model format unverified |
 | JUKEBOX | Designed | Music hook unverified |
-| Maps | Designed | Course loading unverified |
+| Maps | In progress, for 2.0 | See below |
 | GameBanana downloads | Planned | See below |
 | GameLink IPC | Designed | — |
 | Discord presence | Designed | Needs the Discord app id, and probes |
 
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
 ([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,
-and `ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace.
+`ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace, and `maps` holds custom
+maps.
 The other folders are not read yet.
+
+**Maps:** maps made in Slopesmith and converted with the map converter can be picked on Select Venue
+with R3 and raced in the place of a venue, with records of their own
+([docs/game/custom-maps.md](docs/game/custom-maps.md)). Raced on Linux with a software renderer; not
+yet tested on Windows.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
 (planned since 2026-12-15).

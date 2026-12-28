@@ -205,6 +205,31 @@ UNINTERRUPTED_FUNCTIONS = {
     "0x001297D0": "adds a file to the list of files to load",
 }
 
+# Game functions that ReTricky runs something before or after, by their address in the
+# USA default.xbe. The game's own is still translated, under another name, and is given
+# to retricky_run_wrapped_function in game/main/wrapped_functions.cpp, which decides
+# when to run it. That goes for every call, direct or through a pointer. Changing this
+# list also redoes the translate step.
+WRAPPED_FUNCTIONS = {
+    # For custom maps (game/main/custom_maps.cpp).
+    "0x00031980": "whether a rider has come to rest after the finish",
+    "0x00049960": "gives a prop of a course an effect",
+    "0x0006C9A0": "writes the results of a race into the records",
+    "0x000812D0": "draws a venue's screen on Select Venue",
+    "0x00085000": "shows a menu's button prompts",
+    "0x00085D50": "a menu's update of each frame",
+    "0x00086170": "makes a menu's button prompts",
+    "0x000987A0": "Select Venue: a venue is accepted",
+    "0x00099530": "Select Venue is entered",
+    "0x000995E0": "Select Venue comes back",
+    "0x00099600": "Select Venue: another venue is in view",
+    "0x000A68B0": "draws a line of text in a menu",
+    "0x000E5990": "saves the game",
+    "0x0014FEC0": "finds a text of the language file by its number",
+}
+WRAPPED_FUNCTION_RUNNER = \
+    "void retricky_run_wrapped_function(uint32_t address, void (*original)(void));"
+
 # Where the game reads a rider's detailed stats while it works out how the rider
 # rides: by function, in the USA default.xbe, and by stat (the byte's place after
 # the start of what the game keeps for a rider in a race). These reads call
@@ -450,6 +475,7 @@ class Lift:
             self.lifter_dir, self.logs_dir / "translate.log")
         self.change_header()
         self.remove_loop_checks()
+        self.wrap_functions()
         self.redirect_rider_stat_reads()
         self.redirect_rider_speeds()
         self.write_summary()
@@ -474,6 +500,17 @@ class Lift:
             return function
 
         self.change_functions(UNINTERRUPTED_FUNCTIONS, without_checks)
+
+    def wrap_functions(self) -> None:
+        """Puts a function that calls ReTricky in the place of the WRAPPED_FUNCTIONS."""
+        def wrapped(address: str, function: str) -> str:
+            name = f"sub_{int(address, 16):08X}"
+            original = function.replace(f"void {name}(void)", f"static void original_{name}(void)", 1)
+            return (f"\n{WRAPPED_FUNCTION_RUNNER}{original}\n}}\n\n"
+                    f"void {name}(void)\n{{\n"
+                    f"    retricky_run_wrapped_function({address}u, original_{name});")
+
+        self.change_functions(WRAPPED_FUNCTIONS, wrapped)
 
     def redirect_rider_stat_reads(self) -> None:
         """Makes the RIDER_STAT_READS call ReTricky, which can answer with more."""
@@ -554,6 +591,7 @@ class Lift:
             "extra_function_starts": EXTRA_FUNCTION_STARTS,
             "header_changes": header_changes_hash(),
             "uninterrupted_functions": UNINTERRUPTED_FUNCTIONS,
+            "wrapped_functions": WRAPPED_FUNCTIONS,
             "rider_stat_reads": RIDER_STAT_READS,
             "rider_speeds": rider_speeds_hash(),
             "capstone": CAPSTONE_VERSION,
@@ -568,7 +606,7 @@ class Lift:
 
     def translate_is_current(self) -> bool:
         """True if the C files were written with today's TRANSLATE_OPTIONS,
-        REPLACED_FUNCTIONS, HEADER_CHANGES, UNINTERRUPTED_FUNCTIONS,
+        REPLACED_FUNCTIONS, HEADER_CHANGES, UNINTERRUPTED_FUNCTIONS, WRAPPED_FUNCTIONS,
         RIDER_STAT_READS and RIDER_SPEEDS."""
         summary = self.output / "lift.json"
         if not summary.exists():
@@ -578,6 +616,7 @@ class Lift:
                 and recorded.get("replaced_functions", {}) == REPLACED_FUNCTIONS
                 and recorded.get("header_changes") == header_changes_hash()
                 and recorded.get("uninterrupted_functions", {}) == UNINTERRUPTED_FUNCTIONS
+                and recorded.get("wrapped_functions", {}) == WRAPPED_FUNCTIONS
                 and recorded.get("rider_stat_reads", {}) == RIDER_STAT_READS
                 and recorded.get("rider_speeds") == rider_speeds_hash())
 

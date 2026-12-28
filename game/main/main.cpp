@@ -96,6 +96,7 @@
 #include "cheat_title.h"
 #include "controller_pictures.h"
 #include "controller_sheets.h"
+#include "custom_maps.h"
 #include "game_cheats.h"
 #include "game_code.h"
 #include "game_input.h"
@@ -605,6 +606,11 @@ int run(const Options& options) {
     own_pictures::setFolders(options.gameData, options.userData / "pictures",
                              programFolder / "mods" / "ui" / "letters" / "ReTricky");
     cheat_title::setGameData(options.gameData);
+    if (!options.benchmark) {
+        custom_maps::prepare({settings::mapsFolder(options.userData),
+                              retricky::input::iconsFolder() / "custom_maps", options.gameData,
+                              options.userData / "custom-map" / "course.big"});
+    }
     hd_textures::setFolders(settings::texturePacksFolder(options.userData),
                             options.userData / "texture-cache");
     game_window::setAspectRatio(options.aspectRatio);

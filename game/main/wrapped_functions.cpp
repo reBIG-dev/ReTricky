@@ -15,7 +15,9 @@ extern "C" void retricky_run_wrapped_function(std::uint32_t address,
         return;
     }
 
-    if (address == game_menus::kShowPrompts) {
+    if (address == game_menus::kUpdateMenu) {
+        r3_menu::menuRuns(GameCall().ecx());
+    } else if (address == game_menus::kShowPrompts) {
         const std::uint32_t menu = GameCall().ecx();
         r3_menu::hidePrompt(menu);
         custom_maps::menuIsShown(menu);

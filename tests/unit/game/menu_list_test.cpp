@@ -75,7 +75,7 @@ void textIsInTheMiddle() {
 }
 
 void notesGetSmallerThenBreak() {
-    // Between 16 and 554 across, and from the bottom up: 0.7 and at least 0.45 of the size.
+    // Between 38 and 554 across, and from the bottom up: 0.7 and at least 0.45 of the size.
     const std::string fits(53, 'a');
     const std::string small(80, 'a');
     const std::string broken = std::string(70, 'a') + " " + std::string(60, 'a');
@@ -93,6 +93,23 @@ void notesGetSmallerThenBreak() {
     for (std::size_t i = 1; i < lines.size(); ++i) {
         CHECK(lines[i].top > lines[i - 1].top);
     }
+}
+
+void onlyTheEndOfALongNoteIsCut() {
+    std::string note = "ab";
+    for (int i = 0; i < 100; ++i) {
+        note += " aaaa";
+    }
+    const auto lines = menu_list::layOutNotes(makeFont(), {note}, 1.0f);
+    CHECK_EQUAL(lines.size(), std::size_t{3});
+    if (lines.size() != 3) {
+        return;
+    }
+    // makeFont's space has no width, so 1146 pixels are 28 words of 40.
+    CHECK_EQUAL(lines[0].text.size(), std::size_t{2 + 27 * 5});
+    CHECK_EQUAL(lines[1].text.size(), std::size_t{28 * 5 - 1});
+    CHECK(!lines[0].text.ends_with(".") && !lines[1].text.ends_with("."));
+    CHECK(lines[2].text.ends_with("..."));
 }
 
 void notesTakeTheRoomOfTitles() {
@@ -123,6 +140,7 @@ int main() {
     RUN_TEST(showsTheMarkedTitle);
     RUN_TEST(textIsInTheMiddle);
     RUN_TEST(notesGetSmallerThenBreak);
+    RUN_TEST(onlyTheEndOfALongNoteIsCut);
     RUN_TEST(notesTakeTheRoomOfTitles);
     RUN_TEST(drawsTheListLarger);
     return simple_test::finish();

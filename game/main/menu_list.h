@@ -40,7 +40,8 @@ struct NoteLine {
     float top = 0;
 };
 // The notes from the band's bottom up. One that is too wide is made smaller, then broken
-// in two at a space, and only then cut short. letterSize: that of the titles.
+// in two at a space, then in three, and only then cut short at its end. letterSize: that of the
+// titles.
 std::vector<NoteLine> layOutNotes(const game_pictures::Font& font,
                                   const std::vector<std::string>& notes, float letterSize);
 

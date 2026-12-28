@@ -35,6 +35,10 @@ bool setUpPrompt(std::uint32_t menu, std::string_view words);
 // A menu is about to show its prompts: the one with R3 is not shown until it is set up again.
 void hidePrompt(std::uint32_t menu);
 
+// Call each frame of a menu, as going back to an earlier one does not show its prompts
+// again: the prompt of the menu before is gone then.
+void menuRuns(std::uint32_t menu);
+
 // Shows these prompts of the menu, as the game itself does.
 void showPrompts(std::uint32_t menu, std::uint32_t prompts);
 

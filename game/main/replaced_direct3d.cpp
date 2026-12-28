@@ -2507,15 +2507,17 @@ void noteMenuSlide(const FlatExtent& extent) {
 
     if (near(height, 33.0f)) {
         const float out = extent.bottom - kPanelBottom;
-        if (out >= -1.0f && out <= kBottomSlide + 1.0f) {
-            menuSlide.bottom = std::max(out, 0.0f);
+        // With a fourth button prompt, the game has this panel 4 pixels higher.
+        constexpr float kHigherWithFour = -5.0f;
+        if (out >= kHigherWithFour && out <= kBottomSlide + 1.0f) {
+            menuSlide.bottom = std::abs(out) <= 1.0f ? 0.0f : out;
         }
     } else if (near(height, 35.4f) && !menuSlide.bottom && menuSlideLastFrame.bottom) {
         // The panel's piece above that one is drawn first. Where it was in the
         // frame before would leave a gap below it.
         constexpr float kPieceBottom = 425.3f;
         constexpr float kFurthestInAFrame = 15.0f;
-        const float out = std::max(extent.bottom - kPieceBottom, 0.0f);
+        const float out = extent.bottom - kPieceBottom;
         if (std::abs(out - *menuSlideLastFrame.bottom) <= kFurthestInAFrame) {
             menuSlide.bottom = out;
         }

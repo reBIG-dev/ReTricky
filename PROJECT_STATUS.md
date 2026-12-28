@@ -544,8 +544,8 @@ yet tested on Windows.
 
 **Custom textures:** packages made with the texture tool replace outfits, boards and menu pictures.
 Outfits and boards are picked with R3 on their own screens
-([docs/game/custom-textures.md](docs/game/custom-textures.md)). The parts have unit tests; not yet
-tested on Windows.
+([docs/game/custom-textures.md](docs/game/custom-textures.md)). Tried on Windows with the
+software drawer; not yet on a real graphics card.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
 (planned since 2026-12-15).

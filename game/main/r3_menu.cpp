@@ -61,7 +61,8 @@ struct Letters {
 
 std::filesystem::path picturesFolder;
 std::filesystem::path gameDataFolder;
-std::array<bool, game_menus::kPlayers> hasPrompt{}; // For each player.
+// The menu that shows the prompt with R3, for each player, or 0.
+std::array<std::uint32_t, game_menus::kPlayers> menuWithPrompt{};
 
 void warn(const std::string& text) {
     retricky::core::logWarning("r3-menu", text);
@@ -130,7 +131,7 @@ bool setUpPrompt(std::uint32_t menu, std::string_view words) {
     if (prompt == 0) {
         return false;
     }
-    hasPrompt[game_menus::playerOf(menu).value_or(0)] = true;
+    menuWithPrompt[game_menus::playerOf(menu).value_or(0)] = menu;
 
     constexpr std::size_t kMostLetters = 19;
     game_menus::writeOwnText(OwnText::kPrompt, words.substr(0, kMostLetters));
@@ -154,9 +155,16 @@ bool setUpPrompt(std::uint32_t menu, std::string_view words) {
 
 void hidePrompt(std::uint32_t menu) {
     if (const std::optional<std::size_t> player = game_menus::playerOf(menu)) {
-        hasPrompt[*player] = false;
+        menuWithPrompt[*player] = 0;
     } else {
-        hasPrompt.fill(false);
+        menuWithPrompt.fill(0);
+    }
+}
+
+void menuRuns(std::uint32_t menu) {
+    const std::uint32_t shownBy = menuWithPrompt[game_menus::playerOf(menu).value_or(0)];
+    if (shownBy != 0 && shownBy != menu) {
+        hidePrompt(menu);
     }
 }
 
@@ -165,7 +173,7 @@ void showPrompts(std::uint32_t menu, std::uint32_t prompts) {
 }
 
 bool promptIsShown() {
-    return std::ranges::find(hasPrompt, true) != hasPrompt.end();
+    return std::ranges::any_of(menuWithPrompt, [](std::uint32_t menu) { return menu != 0; });
 }
 
 Image promptSheet() {

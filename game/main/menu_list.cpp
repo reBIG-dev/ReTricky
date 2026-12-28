@@ -28,8 +28,9 @@ constexpr float kTrackMargin = 6.0f;  // Between an arrow and the track.
 constexpr float kTrackWidth = 6.0f;
 constexpr float kSliderHeight = 22.0f;
 
-// The notes, between the band's left side and the slider.
-constexpr float kNotesLeft = 16.0f;
+// The notes, between the band's left side and the slider. Shown larger like a TV, the
+// menus lose about 25 pixels at each side.
+constexpr float kNotesLeft = 38.0f;
 constexpr float kNotesRight = kArrowLeft - 14.0f;
 constexpr float kNotesMargin = 10.0f;      // To the band's bottom.
 constexpr float kNoteLineHeight = 37.0f;   // For letters of the font's own size.
@@ -161,6 +162,29 @@ std::string cutToFit(const game_pictures::Font& font, std::string text, float wi
     return text.append(kCut);
 }
 
+// As many words on each line as fit. The last line there can be is cut short.
+std::vector<std::string> wrapped(const game_pictures::Font& font, std::string_view text,
+                                 float width) {
+    constexpr std::size_t kMostLines = 3;
+    std::vector<std::string> lines;
+    while (!text.empty() && lines.size() + 1 < kMostLines) {
+        std::size_t end = 0; // Of the words that fit.
+        for (std::size_t next = 0; next != std::string_view::npos && end == next;) {
+            next = text.find(' ', end == 0 ? 0 : end + 1);
+            const std::string_view words = text.substr(0, next);
+            if (widthOf(font, words) <= width || end == 0) {
+                end = words.size();
+            }
+        }
+        lines.push_back(cutToFit(font, std::string(text.substr(0, end)), width));
+        text.remove_prefix(std::min(end + 1, text.size()));
+    }
+    if (!text.empty()) {
+        lines.push_back(cutToFit(font, std::string(text), width));
+    }
+    return lines;
+}
+
 } // namespace
 
 int firstShown(int before, int marked, int count, int rows) {
@@ -198,11 +222,21 @@ std::vector<NoteLine> layOutNotes(const game_pictures::Font& font,
             continue;
         }
 
+        const auto fits = [&font, smallest](const std::string& line) {
+            return widthOf(font, line) * smallest <= kRoom;
+        };
         const std::string halves[] = {note.substr(0, space), note.substr(space + 1)};
+        if (!fits(halves[0]) || !fits(halves[1])) {
+            for (std::string& line : wrapped(font, note, kRoom / smallest)) {
+                lines.push_back({std::move(line), smallest, 0});
+            }
+            continue;
+        }
+
         const float wider = std::max(widthOf(font, halves[0]), widthOf(font, halves[1]));
         const float size = std::clamp(kRoom / std::max(wider, 1.0f), smallest, largest);
         for (const std::string& half : halves) {
-            lines.push_back({cutToFit(font, half, kRoom / size), size, 0});
+            lines.push_back({half, size, 0});
         }
     }
 

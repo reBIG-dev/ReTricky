@@ -538,8 +538,7 @@ and `ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace
 The other folders are not read yet.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
-(requested 2026-12-15; see
-[docs/phase0/06-modding-architecture.md](docs/phase0/06-modding-architecture.md), section 8).
+(planned since 2026-12-15).
 
 ## CI/CD and packaging
 
@@ -577,7 +576,3 @@ documented.
   switches it on.
 - **SSX 1 in-game cameras**: explore whether the camera views of the first SSX can
   be offered as camera choices. Not started.
-
-## Open questions blocking progress
-
-See `docs/phase0/README.md` → "Open questions".

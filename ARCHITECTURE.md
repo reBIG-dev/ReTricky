@@ -75,7 +75,7 @@ The first launcher, `retricky-launcher` beside the game `retricky` (the names ab
 
 ### 3.2 Game ↔ launcher: GameLink IPC
 
-A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON. Full spec: `docs/phase0/07-discord-rich-presence.md` §3.
+A small, versioned protocol over a local socket (named pipe on Windows, Unix domain socket on Linux and macOS). Messages are newline-delimited JSON.
 
 * **Game → launcher:** `hello` (protocol and build version), `state` (menu / mode / course / character / players), `log` (warnings the launcher should surface), `bye`.
 * **Launcher → game:** `hello`, `ping`, and later, settings that are safe to change live (for example volumes).
@@ -83,7 +83,7 @@ A small, versioned protocol over a local socket (named pipe on Windows, Unix dom
 
 ### 3.3 Launcher → Discord
 
-The launcher's presence service is the only code that talks to Discord. It turns GameLink `state` messages into Rich Presence activity, using Discord's local IPC socket. When the GameLink connection closes (the game exits or crashes), the activity is cleared. The game process never loads Discord code. Details: `docs/phase0/07-discord-rich-presence.md`.
+The launcher's presence service is the only code that talks to Discord. It turns GameLink `state` messages into Rich Presence activity, using Discord's local IPC socket. When the GameLink connection closes (the game exits or crashes), the activity is cleared. The game process never loads Discord code.
 
 ### 3.4 Game → files: the virtual file system and mod loader
 
@@ -177,5 +177,4 @@ They are written in HLSL. `tools/shaders/compile_shaders.py` compiles them with 
 ## 7. Related documents
 
 * `PROJECT_STATUS.md`: what exists, what works, what has been tested.
-* `docs/phase0/`: the Phase 0 deliverables 2–10.
 * `docs/decisions.md`: architecture decisions, proposed and approved.

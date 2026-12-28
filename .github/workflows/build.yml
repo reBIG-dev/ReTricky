@@ -1,7 +1,7 @@
 # Builds ReTricky and runs the unit tests on Windows, Linux and macOS.
 #
 # A green build means "it compiles and the unit tests pass" and nothing more.
-# Platform support is only claimed after testers have played it (docs/phase0/08).
+# Platform support is only claimed after testers have played it.
 #
 # Cost note: the repository is private, so Actions minutes count against the
 # account's free allowance. Windows minutes count double and macOS minutes ten

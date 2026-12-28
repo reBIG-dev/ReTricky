@@ -8,7 +8,7 @@ namespace retricky::iso {
 
 namespace {
 
-// Only the USA Xbox release is supported (docs/phase0/04, section 1).
+// Only the USA Xbox release is supported.
 // Hash checked against a real disc on 2026-12-14
 // (title ID 45410004, version 1, built 2001-11-15).
 constexpr std::array<KnownDisc, 1> kKnownDiscs = {{

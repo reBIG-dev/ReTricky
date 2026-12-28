@@ -1,6 +1,5 @@
 # retricky_kernel: stands in for the Xbox kernel. Loads the game's XBE into
 # guest memory, connects its kernel imports and runs the kernel functions it calls.
-# See docs/phase0/04, section 3.1.
 
 add_library(retricky_kernel
     src/address_allocator.cpp

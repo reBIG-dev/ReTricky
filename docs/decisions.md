@@ -24,7 +24,7 @@ Any third-party code must have its licence and obligations listed here before it
 
 The runtime is where nearly all of ReTricky's features, platform support and mod hooks live, so owning it is what makes ReTricky independent. Keep the lifter behind a `tools/lifter` interface so it can be replaced with our own later without touching the runtime.
 
-**The hybrid was chosen on 2026-12-14, subject to the Phase 0.5 spike. Must be verified in the spike:**
+**The hybrid was chosen on 2026-12-14, subject to a feasibility test. Must be verified in the spike:**
 1. Does the lifter's output depend on its runtime's ABI, or can it target ours? (Read its output format; do not copy its runtime.)
 2. Does the output use 32-bit guest addresses into a memory arena (portable) or host pointers (Windows x86-only)?
 3. Can it lift SSX Tricky's XBE to compilable C at all?
@@ -37,7 +37,7 @@ OpenTricky is GPL-3.0. Its code is not used in either option.
 
 Nothing from the original disc ships: not code (original or recompiled), not art, audio, video, models, text or quotes. CI never has access to a disc image. Builds that contain recompiled game code are produced on the user's machine and must not be shared.
 
-The launcher's character art and quotes are loaded at runtime from the user's extracted game data or from user-supplied files (see `docs/phase0/05-launcher-architecture.md`).
+The launcher's character art and quotes are loaded at runtime from the user's extracted game data or from user-supplied files.
 
 Consequence: the game executable is built at install time on the user's machine. See D-003.
 
@@ -50,7 +50,7 @@ Because the recompiled game cannot be distributed (D-002), the user's machine mu
 * **A (recommended): bundle a pinned, portable C compiler** with the launcher (candidates: an LLVM/clang distribution, or `zig cc`, which is a single portable download on all three platforms). The user needs no developer tools. Download size grows (estimate 50–150 MB, unverified).
 * B: require the user to install a compiler (MSYS2 / Xcode tools / gcc), as OpenTricky does. Simpler for us, harder for players.
 
-Spike (docs/phase0/11): ~895k lines of C; -O0 full build 58 s on 4 cores; -O2 needs ~1 GB RAM per parallel job. Clang / zig cc not yet measured.
+Spike: ~895k lines of C; -O0 full build 58 s on 4 cores; -O2 needs ~1 GB RAM per parallel job. Clang / zig cc not yet measured.
 
 ---
 
@@ -75,7 +75,7 @@ Note: OpenTricky's launcher also uses RmlUi. Using the same library does not mak
 
 ## D-006 Discord presence lives in the launcher — Approved (2026-12-14)
 
-See `docs/phase0/07-discord-rich-presence.md`. The game reports state over GameLink; the launcher talks to Discord. Keeps networking and third-party code out of the game process.
+The game reports state over GameLink; the launcher talks to Discord. Keeps networking and third-party code out of the game process.
 
 ---
 
@@ -113,7 +113,7 @@ ReTricky will not pay for an Apple Developer account or a Windows certificate.
 
 ## D-010 Read the existing OpenTricky mod formats — Approved (2026-12-14)
 
-ReTricky's mod core reads, through its own code, the package formats from SlawSimulation's OpenTricky branches (`texture.json` packageFormat 1/2, Slopesmith map folders, music packs), so existing mods work without repackaging. A `retricky-mod.toml` manifest is optional for these "legacy" packages: missing metadata is derived from their own JSON. See docs/phase0/11.
+ReTricky's mod core reads, through its own code, the package formats from SlawSimulation's OpenTricky branches (`texture.json` packageFormat 1/2, Slopesmith map folders, music packs), so existing mods work without repackaging. A `retricky-mod.toml` manifest is optional for these "legacy" packages: missing metadata is derived from their own JSON.
 
 ---
 

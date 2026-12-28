@@ -1,4 +1,4 @@
-# retricky_xbe: reads the layout of Xbox executables (docs/phase0/04, stage 4).
+# retricky_xbe: reads the layout of Xbox executables.
 
 add_library(retricky_xbe
     src/xbe_file.cpp)

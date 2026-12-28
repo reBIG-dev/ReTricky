@@ -7,8 +7,7 @@
 // its name takes the place of the game's. Packages for the menus are used without choosing
 // them in the game. Nothing on the disc changes: the pictures are swapped as they are drawn.
 //
-// Only packages that are on in the launcher are there. Those that take turns are put on the
-// riders one after the other, another one each time the game starts.
+// Only packages that are on in the launcher are there.
 //
 // Without any packages, the game is left as it is. See docs/game/custom-textures.md.
 #pragma once

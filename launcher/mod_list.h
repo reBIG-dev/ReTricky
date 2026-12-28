@@ -61,6 +61,12 @@ class ModList {
     // Switches a mod on or off.
     void toggle(int row);
 
+    // Whether the mods on this tab can take turns. Only those for the menus can, as only one
+    // of them can be on.
+    bool canRotate() const {
+        return canRotate_;
+    }
+
     // Highlights a mod for the rotation, or no longer. If mods take turns already, those are
     // highlighted with the first one, to add to them.
     void highlight(int row);
@@ -124,6 +130,7 @@ class ModList {
     std::vector<Row> rows_;
     std::string summary_;
     std::string emptyText_;
+    bool canRotate_ = false;
     bool isRotating_ = false;
     bool isRandom_ = false;
 };

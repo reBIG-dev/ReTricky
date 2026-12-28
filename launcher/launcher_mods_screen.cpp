@@ -50,6 +50,7 @@ void LauncherScreens::bindMods(Rml::DataModelConstructor& constructor) {
     constructor.Bind("mods", &modsShown_.rows);
     constructor.Bind("mods_summary", &modsShown_.summary);
     constructor.Bind("mods_empty", &modsShown_.emptyText);
+    constructor.Bind("mods_can_rotate", &modsShown_.canRotate);
     constructor.Bind("mods_highlighting", &modsShown_.isHighlighting);
     constructor.Bind("mods_rotating", &modsShown_.isRotating);
     constructor.Bind("mods_random", &modsShown_.isRandom);
@@ -74,10 +75,12 @@ void LauncherScreens::bindMods(Rml::DataModelConstructor& constructor) {
 }
 
 void LauncherScreens::showMods() {
-    modsShown_ = {mods_.tab(),       mods_.tabs(),           mods_.rows(),       mods_.summary(),
-                  mods_.emptyText(), mods_.isHighlighting(), mods_.isRotating(), mods_.isRandom()};
-    for (const char* name : {"mod_tab", "mod_tabs", "mods", "mods_summary", "mods_empty",
-                             "mods_highlighting", "mods_rotating", "mods_random"}) {
+    modsShown_ = {mods_.tab(),       mods_.tabs(),      mods_.rows(),           mods_.summary(),
+                  mods_.emptyText(), mods_.canRotate(), mods_.isHighlighting(), mods_.isRotating(),
+                  mods_.isRandom()};
+    for (const char* name :
+         {"mod_tab", "mod_tabs", "mods", "mods_summary", "mods_empty", "mods_can_rotate",
+          "mods_highlighting", "mods_rotating", "mods_random"}) {
         model_.DirtyVariable(name);
     }
     if (!mods_.isSaved()) {
@@ -88,14 +91,17 @@ void LauncherScreens::showMods() {
 std::vector<std::vector<std::string>> LauncherScreens::focusLinesOfMods() const {
     std::vector<std::vector<std::string>> lines = {{"mod-tabs"}};
     for (std::size_t i = 0; i < mods_.rows().size(); ++i) {
-        lines.push_back({"modbox" + std::to_string(i), "modrow" + std::to_string(i)});
+        lines.push_back({"modbox" + std::to_string(i)});
+        if (mods_.canRotate()) {
+            lines.back().push_back("modrow" + std::to_string(i));
+        }
     }
 
     if (mods_.isHighlighting()) {
         lines.push_back({"cancel-rotation", "set-rotation"});
     } else if (mods_.isRotating()) {
         lines.push_back({"numbered", "random", "end-rotation"});
-    } else if (!mods_.rows().empty()) {
+    } else if (mods_.canRotate()) {
         lines.push_back({"set-rotation"});
     }
     lines.push_back({"open-mods", "refresh", "play"});
@@ -106,7 +112,12 @@ void LauncherScreens::pressOnMods(const std::string& name) {
     if (const std::optional<int> box = numberAfter(name, "modbox")) {
         mods_.toggle(*box);
     } else if (const std::optional<int> row = numberAfter(name, "modrow")) {
-        mods_.highlight(*row);
+        // Where nothing takes turns, the whole row is the switch.
+        if (mods_.canRotate()) {
+            mods_.highlight(*row);
+        } else {
+            mods_.toggle(*row);
+        }
     } else if (name == "mod-tabs") {
         press(Move::kNextTab);
     } else if (name == "set-rotation") {

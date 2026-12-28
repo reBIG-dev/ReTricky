@@ -70,6 +70,9 @@ void switchesModsOnAndOff() {
     list.chooseTab("skins");
     list.toggle(0);
     list.toggle(5);
+    CHECK(!list.canRotate());
+    list.highlight(0);
+    CHECK(!list.isHighlighting());
 
     ModList again(kUserData);
     again.chooseTab("skins");

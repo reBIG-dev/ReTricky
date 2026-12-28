@@ -81,10 +81,6 @@ struct Package {
 bool isFor(const Item& item, const Place& place);
 bool isFor(const Package& package, const Place& place);
 
-// Whether this one was drawn, not just the rider's head that goes with every outfit. A
-// package with only a head is made for all of the rider's outfits.
-bool isMadeFor(const Package& package, const Place& place);
-
 // What the game shows as the name of that outfit or board with this package.
 std::string nameFor(const Package& package, const Place& place);
 

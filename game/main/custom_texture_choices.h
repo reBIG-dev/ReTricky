@@ -26,8 +26,6 @@ class Choices {
     // Returns whether that worked; the log says so if not.
     bool choose(const custom_texture_packages::Place& place,
                 const std::optional<std::string>& folder);
-    // The same for several places at once.
-    bool choose(const std::map<custom_texture_packages::Place, std::string>& folders);
 
   private:
     void read();

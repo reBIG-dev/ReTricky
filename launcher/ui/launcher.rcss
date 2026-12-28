@@ -680,7 +680,7 @@ h3 {
     left: 28dp;
     width: 560dp;
     top: 80dp;
-    bottom: 160dp;
+    bottom: 118dp;
     overflow: hidden auto;
 }
 
@@ -788,13 +788,22 @@ h3 {
     position: absolute;
     left: 28dp;
     width: 560dp;
-    bottom: 128dp;
+    bottom: 86dp;
     height: 20dp;
     line-height: 20dp;
     overflow: hidden;
     white-space: nowrap;
     font-size: 14dp;
     font-weight: bold;
+}
+
+/* Room for the buttons of a rotation. */
+#mods-card.rotates #mod-rows {
+    bottom: 160dp;
+}
+
+#mods-card.rotates #mods-summary {
+    bottom: 128dp;
 }
 
 #rotation {

@@ -1,4 +1,4 @@
-// Which mods are on, and which of them take turns. The launcher's Mods screen changes
+// Which mods are on, and which mods for the menus take turns. The launcher's Mods screen changes
 // this, and the game reads it when it starts. It is kept in user-data/mods.json.
 //
 // A mod is known by the name of its folder. "found" is always the folders there are in the
@@ -31,7 +31,7 @@ struct Rotation {
 // there is only one. "" if there are none.
 std::string nextInRotation(const Rotation& rotation);
 
-// Only one mod for the menus can be on at a time.
+// Only one mod for the menus can be on at a time. So these are the ones that can take turns.
 constexpr bool onlyOneIsOn(ModCategory category) {
     return category == ModCategory::kUi;
 }
@@ -54,18 +54,15 @@ class Choices {
     // takes turns either.
     void setOn(ModCategory category, const std::string& folder, bool on, const Folders& found);
 
-    // The mods that take turns, as far as they are found.
+    // The mods that take turns, as far as they are found. Only where one can be on.
     Rotation rotation(ModCategory category, const Folders& found) const;
     void setRotation(ModCategory category, Folders mods, bool isRandom);
 
-    // The mods stay on. Where only one can be on, that is the one whose turn it was last.
+    // The one whose turn it was last stays on.
     void endRotation(ModCategory category);
 
     // For the game when it starts: the mods to use this time. Where mods take turns, that is
-    // only the next one of them, which is written to the file.
-    //
-    // Outfits and boards take turns for each rider's outfit and board, which only the game
-    // can tell (custom_textures.cpp). So this has all of those.
+    // the next one of them, which is written to the file.
     std::set<std::string> startWith(ModCategory category, const Folders& found);
 
   private:

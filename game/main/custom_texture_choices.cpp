@@ -81,13 +81,6 @@ bool Choices::choose(const Place& place, const std::optional<std::string>& folde
     return write();
 }
 
-bool Choices::choose(const std::map<Place, std::string>& folders) {
-    for (const auto& [place, folder] : folders) {
-        folders_[place] = folder;
-    }
-    return write();
-}
-
 bool Choices::write() const {
     const auto listOf = [this](Kind kind) {
         std::string list;

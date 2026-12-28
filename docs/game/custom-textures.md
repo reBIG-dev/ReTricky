@@ -22,7 +22,7 @@ package. The same packages work in OpenTricky and in ReTricky.
 - Each outfit and board of a **pack** is offered on its own screen, under its own name.
 - Packages for the **menus** need no choosing in the game. One is on at a time: which one is chosen on
   the launcher's Mods screen.
-- The Mods screen can also switch outfits and boards off, or have them take turns
+- The Mods screen can also switch outfits and boards off
   ([the mods folder](mods.md#which-mods-are-on)).
 
 What you pick is kept in `custom_texture_choices.json`, beside the game's saves. New packages are

@@ -486,7 +486,7 @@ FreeType on SDL3's 2D renderer.
 - The settings screen, on a dark see-through card over the background, with sliders, a Save button
   and a Controls tab for keys and controller. Its last tab is Presets.
 - The Mods screen, for 2.0 or later: switches maps, outfits, boards, packs and UI mods on and off, and
-  sets them in rotation ([docs/launcher.md](docs/launcher.md)). Not yet tested on Windows.
+  sets UI mods in rotation ([docs/launcher.md](docs/launcher.md)). Not yet tested on Windows.
 - Notices at the bottom right, and the snowflake icon.
 
 **What works: starting and installing**

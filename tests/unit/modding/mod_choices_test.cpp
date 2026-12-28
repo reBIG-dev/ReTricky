@@ -67,12 +67,11 @@ void takesTurnsInOrder() {
 
 void takesTurnsAtRandom() {
     Choices choices(kFile);
-    choices.setRotation(ModCategory::kMaps, {"a", "b", "c"}, true);
+    choices.setRotation(ModCategory::kUi, {"a", "b", "c"}, true);
     Used seen;
     std::string last;
     for (int i = 0; i < 200; ++i) {
-        Used used = choices.startWith(ModCategory::kMaps, kFound);
-        CHECK(used.erase(kFound[3]) == 1); // On, and not one of those that take turns.
+        const Used used = choices.startWith(ModCategory::kUi, kFound);
         CHECK(used.size() == 1 && *used.begin() != last);
         last = *used.begin();
         seen.insert(last);
@@ -107,12 +106,16 @@ void endingItKeepsTheLastOne() {
     CHECK(choices.startWith(ModCategory::kUi, kFound) == Used{"b"});
 }
 
-void outfitsAreAllThere() {
+void onlyModsForTheMenusTakeTurns() {
     Choices choices(kFile);
-    choices.setOn(ModCategory::kSkins, "a", false, kFound);
-    choices.setOn(ModCategory::kSkins, "c", false, kFound);
     choices.setRotation(ModCategory::kSkins, {"a", "b"}, false);
-    CHECK((choices.startWith(ModCategory::kSkins, kFound) == Used{"a", "b", kFound[3]}));
+    CHECK(choices.rotation(ModCategory::kSkins, kFound).mods.empty());
+
+    // From a file that says otherwise, too.
+    std::filesystem::create_directories(kFile.parent_path());
+    std::ofstream(kFile) << R"({"maps": {"rotation": ["a", "b"], "off": ["c"]}})";
+    choices.read();
+    CHECK((choices.startWith(ModCategory::kMaps, kFound) == Used{"a", "b", kFound[3]}));
 }
 
 void aDamagedFileCountsAsNone() {
@@ -138,7 +141,7 @@ int main() {
     RUN_TEST([] { run(takesTurnsAtRandom); });
     RUN_TEST([] { run(switchingOffLeavesTheRotation); });
     RUN_TEST([] { run(endingItKeepsTheLastOne); });
-    RUN_TEST([] { run(outfitsAreAllThere); });
+    RUN_TEST([] { run(onlyModsForTheMenusTakeTurns); });
     RUN_TEST([] { run(aDamagedFileCountsAsNone); });
     return simple_test::finish();
 }

@@ -182,6 +182,7 @@ class LauncherScreens {
         std::vector<ModList::Row> rows;
         std::string summary;
         std::string emptyText;
+        bool canRotate = false;
         bool isHighlighting = false;
         bool isRotating = false;
         bool isRandom = false;

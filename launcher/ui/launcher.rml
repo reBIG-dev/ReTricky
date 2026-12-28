@@ -68,9 +68,10 @@
         </div>
     </div>
 
-    <!-- The player's mods (launcher/mod_list.cpp). A click on a mod's box switches it on or
-         off; a click on the rest of its row highlights it, to set it in rotation. -->
-    <div id="mods-card" class="card" data-if="page == 'mods'">
+    <!-- The player's mods (launcher/mod_list.cpp). A click on a mod switches it on or off.
+         On the UI tab only its box does; a click on the rest of the row highlights it, to set it
+         in rotation. -->
+    <div id="mods-card" class="card" data-if="page == 'mods'" data-class-rotates="mods_can_rotate">
         <div id="mod-tabs" data-class-focused="focus == 'mod-tabs'">
             <p class="mod-tab" data-for="kind : mod_tabs" data-class-chosen="mod_tab == kind.name"
                data-event-click="choose_mod_tab(kind.name)">{{kind.label}}</p>
@@ -90,7 +91,7 @@
         </div>
 
         <p id="mods-summary">{{mods_summary}}</p>
-        <div id="rotation" data-if="mods.size > 0">
+        <div id="rotation" data-if="mods_can_rotate">
             <p class="rotation-button" data-if="mods_highlighting" data-class-focused="focus == 'cancel-rotation'"
                data-event-click="press_mods('cancel-rotation')">Cancel</p>
             <p class="rotation-button set" data-if="mods_highlighting || !mods_rotating"
@@ -109,7 +110,7 @@
 
         <div id="mods-buttons">
             <p id="open-mods" class="button" data-class-focused="focus == 'open-mods'"
-               data-event-click="press_mods('open-mods')">Open Mods Folder</p>
+               data-event-click="press_mods('open-mods')">Open Folder</p>
             <p id="refresh" class="button" data-class-focused="focus == 'refresh'"
                data-event-click="press_mods('refresh')">Refresh</p>
             <p class="button main" data-class-focused="focus == 'play'"

@@ -203,16 +203,6 @@ bool isFor(const Package& package, const Place& place) {
                                [&place](const Item& item) { return isFor(item, place); });
 }
 
-bool isMadeFor(const Package& package, const Place& place) {
-    const bool isDrawn = std::ranges::any_of(package.items, [&place](const Item& item) {
-        return isFor(item, place) && item.number == place.number;
-    });
-    const bool hasOthers = std::ranges::any_of(package.items, [&place](const Item& item) {
-        return item.kind == place.kind && item.rider == place.rider && item.number != 0;
-    });
-    return isDrawn || (!hasOthers && isFor(package, place));
-}
-
 std::string nameFor(const Package& package, const Place& place) {
     const auto named = std::ranges::find_if(package.items, [&place](const Item& item) {
         return isFor(item, place) && item.number == place.number && !item.name.empty();

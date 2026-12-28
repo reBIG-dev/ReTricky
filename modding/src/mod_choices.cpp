@@ -105,8 +105,10 @@ void Choices::read() {
         if (const json::Value* on = values->find("on")) {
             choices.on = on->text;
         }
-        choices.rotation = {textsIn(*values, "rotation"), values->textOf("order") == kRandom,
-                            values->textOf("last")};
+        if (onlyOneIsOn(category)) {
+            choices.rotation = {textsIn(*values, "rotation"), values->textOf("order") == kRandom,
+                                values->textOf("last")};
+        }
     }
 }
 
@@ -194,8 +196,7 @@ void Choices::setOn(ModCategory category, const std::string& folder, bool on,
         choices.off.insert(folder);
     } else if (!tookTurns) {
         choices.on = "";
-    }
-    if (tookTurns) {
+    } else {
         std::erase(takeTurns, folder);
         choices.rotation.mods = takeTurns;
         if (takeTurns.size() < 2) {
@@ -216,45 +217,37 @@ Rotation Choices::rotation(ModCategory category, const Folders& found) const {
 }
 
 void Choices::setRotation(ModCategory category, Folders mods, bool isRandom) {
-    OfCategory& choices = choices_[category];
-    for (const std::string& folder : mods) {
-        choices.off.erase(folder);
+    if (onlyOneIsOn(category)) {
+        choices_[category].rotation = {std::move(mods), isRandom, ""};
     }
-    choices.rotation = {std::move(mods), isRandom, ""};
 }
 
 void Choices::endRotation(ModCategory category) {
     OfCategory& choices = choices_[category];
     const Rotation ended = std::exchange(choices.rotation, {});
-    if (onlyOneIsOn(category) && !ended.mods.empty()) {
+    if (!ended.mods.empty()) {
         choices.on = contains(ended.mods, ended.last) ? ended.last : ended.mods.front();
     }
 }
 
 std::set<std::string> Choices::startWith(ModCategory category, const Folders& found) {
-    std::set<std::string> used;
-    for (const std::string& folder : found) {
-        if (isOn(category, folder, found)) {
-            used.insert(folder);
-        }
-    }
-
-    const bool isOfTheRiders = category != ModCategory::kMaps && category != ModCategory::kUi;
     const Rotation takeTurns = rotation(category, found);
-    if (isOfTheRiders || takeTurns.mods.empty()) {
+    if (takeTurns.mods.empty()) {
+        std::set<std::string> used;
+        for (const std::string& folder : found) {
+            if (isOn(category, folder, found)) {
+                used.insert(folder);
+            }
+        }
         return used;
     }
 
-    for (const std::string& folder : takeTurns.mods) {
-        used.erase(folder);
-    }
     const std::string next = nextInRotation(takeTurns);
-    used.insert(next);
     choices_[category].rotation.last = next;
     write();
     retricky::core::logInfo("mods", "Rotation of " + std::string(modFolderName(category)) +
                                         ": this time it is the turn of " + next);
-    return used;
+    return {next};
 }
 
 std::filesystem::path choicesFile(const std::filesystem::path& userData) {

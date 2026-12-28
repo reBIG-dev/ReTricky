@@ -20,7 +20,7 @@ with a step-by-step guide. The same packages work in OpenTricky and in ReTricky.
 - Maps can be raced in **Single Event** (race, showoff and time challenge) and in **Practice**. They
   are not offered in **World Circuit** or the trick tutorial.
 
-Maps can be switched off, and can take turns, on the launcher's Mods screen
+Maps can be switched off on the launcher's Mods screen
 ([the mods folder](mods.md#which-mods-are-on)). New maps are found when the game starts. The log lists them, and says why one is left out.
 
 ## Map packages

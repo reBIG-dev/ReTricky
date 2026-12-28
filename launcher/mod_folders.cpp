@@ -44,8 +44,8 @@ ui/letters     ReTricky's own letters for the menus and the race HUD, in the fol
 
 music          For a later version of ReTricky, which does not read it yet.
 
-Switch mods on and off in the launcher, under Mods. There you can also set several in
-rotation, so that another one is used each time the game starts.
+Switch mods on and off in the launcher, under Mods. There you can also set several UI
+mods in rotation, so that another one is used each time the game starts.
 
 Updates of ReTricky leave your own mods alone.
 )";

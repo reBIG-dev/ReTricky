@@ -113,7 +113,7 @@ void ModList::toggle(int row) {
 
 void ModList::highlight(int row) {
     const Mod* mod = modAt(row);
-    if (mod == nullptr) {
+    if (mod == nullptr || !canRotate()) {
         return;
     }
     if (highlighted_.empty()) {
@@ -174,16 +174,7 @@ std::string ModList::describe(const Category& category, std::size_t on,
         return active;
     }
 
-    const std::string turns = std::to_string(rotation.mods.size());
-    const bool isOfTheRiders =
-        category.category != ModCategory::kMaps && category.category != ModCategory::kUi;
-    if (isOfTheRiders) {
-        return active + ", " + turns + " taking turns on the riders";
-    }
-
-    std::string text = mod_choices::onlyOneIsOn(*category.category)
-                           ? turns + " of " + all + " taking turns"
-                           : active + ", " + turns + " taking turns";
+    std::string text = std::to_string(rotation.mods.size()) + " of " + all + " taking turns";
     if (!rotation.isRandom) {
         const std::string next = nextInRotation(rotation);
         text += ". Next: " + std::ranges::find(category.mods, next, &Mod::folder)->title;
@@ -206,6 +197,7 @@ void ModList::fill() {
     rows_.clear();
     summary_.clear();
     emptyText_.clear();
+    canRotate_ = false;
     isRotating_ = false;
     const Category& category = chosen();
     if (!category.category) {
@@ -221,6 +213,7 @@ void ModList::fill() {
 
     const mod_choices::Folders found = foldersOf(category);
     const mod_choices::Rotation rotation = choices_.rotation(*category.category, found);
+    canRotate_ = mod_choices::onlyOneIsOn(*category.category);
     isRotating_ = !rotation.mods.empty();
     isRandom_ = rotation.isRandom;
 

@@ -19,12 +19,12 @@ The Mods screen lists the player's mods, with a tab for each kind: Maps, Skins, 
 there are any), Soundtracks (not read by the game yet) and UI. Every change is saved at once
 (docs/game/mods.md says what it does in the game).
 
-- The **box** of a mod switches it on or off. Of the UI mods only one can be on, so the others go off.
-- A click on the rest of the row **highlights** it. Highlight two or more, in the order you want, and
+- A click on a mod switches it on or off. Of the UI mods only one can be on, so the others go off.
+- **On the UI tab**, only the box does that, and a click on the rest of the row **highlights** the mod. Highlight two or more, in the order you want, and
   press **Set Mods in Rotation**. Then choose **In order 1 2 3** or **Random**. **Stop rotation** ends it.
 - To add to a rotation or take from it, click another row: those in the rotation are highlighted
   with it. Switching a mod off takes it out too.
-- **Open Mods Folder** opens the folder, and **Refresh** looks again what is in it. The launcher also
+- **Open Folder** opens the mods folder, and **Refresh** looks again what is in it. The launcher also
   does that when the player comes back to its window.
 
 ## The settings screen
@@ -63,7 +63,8 @@ The launcher works without a mouse:
 
 The top bar is the first line on every screen: go up to it, then left and right.
 
-On the Mods screen the frame starts on a mod's box; to the right is the row itself, to highlight it.
+On the Mods screen the frame starts on a mod's box; on the UI tab, to the right is
+the row itself, to highlight it.
 
 The first key or button only shows which button is chosen (with an amber
 frame). Moving the mouse hides the frame again. This is in

@@ -5,7 +5,7 @@ in the **menus**, the race HUD and the loading screens. Nothing on the disc is c
 are swapped as they are drawn.
 
 The **texture tool** that makes the packages is in
-[OpenTricky Tools](https://github.com/SlawSimulation/OpenTricky-Tools/tree/Custom-Texture-Tool). It
+[ReTricky Tools](https://github.com/SlawSimulation/ReTricky-Tools/tree/main/Custom-Texture-Tool). It
 opens the textures of your own disc, exports them to edit, imports your pictures and saves the
 package. The same packages work in OpenTricky and in ReTricky.
 

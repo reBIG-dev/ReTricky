@@ -4,7 +4,7 @@ ReTricky can race maps made in [Slopesmith](https://github.com/swax/OpenSlope), 
 editor. A map is converted once and put in `mods\maps`. The game does not have to be built again.
 
 The **map converter** is in
-[OpenTricky Tools](https://github.com/SlawSimulation/OpenTricky-Tools/tree/Custom-Maps-Converter),
+[ReTricky Tools](https://github.com/SlawSimulation/ReTricky-Tools/tree/main/Custom-Maps-Converter),
 with a step-by-step guide. The same packages work in OpenTricky and in ReTricky.
 
 ## In the game

@@ -45,8 +45,9 @@ ReTricky is a game project first, a launcher second and a modding platform third
 | **Game code library** | `game/library/` | The translated code as a library built on the player's PC, so a release holds nothing from the disc | Loaded by `retricky.exe` through `game_code_interface.h` (docs/building/releases.md) |
 | **Runtime** | `runtime/` | Everything the Xbox provided: memory, kernel calls, Direct3D 8 / GPU, audio, input, file system | Linked into the game executable |
 | **Game layer** | `game/` | Game-specific glue: function patches, PC improvements, state probes, mod hook points | Runtime, mod loader, GameLink |
-| **Mod core** | `modding/core/` | Manifests, validation, dependencies, conflicts, load order, the load plan | Used by launcher (to manage) and game (to load) |
-| **Mod types** | `modding/types/` | Models, textures, JUKEBOX music, maps: each a plugin to mod core | Mod core |
+| **Modding, now** | `modding/` | Finds the maps, outfits, boards and menu pictures in the mods folder; which are on and which take turns (`user-data/mods.json`, docs/game/mods.md) | Launcher (shows and changes), game (uses) |
+| **Mod core** (planned) | `modding/core/` | Manifests, validation, dependencies, conflicts, load order, the load plan | Used by launcher (to manage) and game (to load) |
+| **Mod types** (planned) | `modding/types/` | Models, textures, JUKEBOX music, maps: each a plugin to mod core | Mod core |
 | **Textures** | `textures/` | Find and read HD texture packs; read and write BC7 pictures | Settings (finds), game (reads) |
 | **Settings** | `settings/` | One schema for every option; read, validate, migrate | Launcher (edits), game (reads) |
 | **Input names** | `input/` | Names and texts for keys and controller buttons; waiting for the player to press one | Launcher, game |

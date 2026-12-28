@@ -61,11 +61,9 @@ add_executable(retricky
     main/combiner_shader.cpp
     main/controller_pictures.cpp
     main/controller_sheets.cpp
-    main/custom_map_packages.cpp
     main/custom_map_records.cpp
     main/custom_maps.cpp
     main/custom_texture_choices.cpp
-    main/custom_texture_packages.cpp
     main/custom_texture_pictures.cpp
     main/custom_textures.cpp
     main/frame_blender.cpp
@@ -77,10 +75,8 @@ add_executable(retricky
     main/game_window.cpp
     main/gpu_drawer.cpp
     main/gpu_timer.cpp
-    main/json.cpp
     main/main.cpp
     main/menu_list.cpp
-    main/mod_texts.cpp
     main/live_settings.cpp
     main/hd_textures.cpp
     main/own_pictures.cpp
@@ -157,7 +153,7 @@ else()
 endif()
 
 target_link_libraries(retricky PRIVATE
-    retricky::input retricky::kernel retricky::settings retricky::textures
+    retricky::input retricky::kernel retricky::modding retricky::settings retricky::textures
     SDL3::SDL3-static)
 target_include_directories(retricky PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 retricky_set_warnings(retricky)

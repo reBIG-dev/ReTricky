@@ -5,11 +5,11 @@
 #include "game_input.h"
 #include "game_menus.h"
 #include "game_pictures.h"
-#include "mod_texts.h"
 #include "own_pictures.h"
 
 #include "retricky/core/log.h"
 #include "retricky/input/button_icons.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <SDL3/SDL.h>
 

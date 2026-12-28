@@ -4,8 +4,9 @@
 // Call all of this on the game's threads only, one of which runs at a time.
 #pragma once
 
-#include "custom_texture_packages.h"
 #include "game_window.h"
+
+#include "retricky/modding/custom_texture_packages.h"
 
 #include <cstdint>
 #include <memory>

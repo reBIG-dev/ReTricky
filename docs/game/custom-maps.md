@@ -20,7 +20,8 @@ with a step-by-step guide. The same packages work in OpenTricky and in ReTricky.
 - Maps can be raced in **Single Event** (race, showoff and time challenge) and in **Practice**. They
   are not offered in **World Circuit** or the trick tutorial.
 
-New maps are found when the game starts. The log lists them, and says why one is left out.
+Maps can be switched off, and can take turns, on the launcher's Mods screen
+([the mods folder](mods.md#which-mods-are-on)). New maps are found when the game starts. The log lists them, and says why one is left out.
 
 ## Map packages
 
@@ -60,7 +61,7 @@ The code is in `game/main`:
 | File | What it does |
 |---|---|
 | `custom_maps.cpp` | Select Venue: the prompt, the map picked, its texts and picture, and its records |
-| `custom_map_packages.cpp` | Finds the maps and reads their files |
+| `custom_map_packages.cpp` (in `modding/src`) | Finds the maps and reads their files |
 | `custom_map_records.cpp` | Reads and writes the records |
 | `r3_menu.cpp`, `menu_list.cpp` | The prompt and the list, shared with [custom textures](custom-textures.md) |
 | `game_menus.cpp` | Reads and changes the game's menus, shared too |

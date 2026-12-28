@@ -4,8 +4,11 @@
 // On the outfit and the board screen, a fourth prompt with R3 opens a list of the packages
 // for the outfit or board in view (r3_menu.h). Moving through the list shows each one on
 // the rider at once. The one picked is used from then on, in the menus and in races, and
-// its name takes the place of the game's. Packages for the menus are always used. Nothing
-// on the disc changes: the pictures are swapped as they are drawn.
+// its name takes the place of the game's. Packages for the menus are used without choosing
+// them in the game. Nothing on the disc changes: the pictures are swapped as they are drawn.
+//
+// Only packages that are on in the launcher are there. Those that take turns are put on the
+// riders one after the other, another one each time the game starts.
 //
 // Without any packages, the game is left as it is. See docs/game/custom-textures.md.
 #pragma once
@@ -13,6 +16,7 @@
 #include "game_window.h"
 
 #include "retricky/kernel/lifted_code_hooks.h"
+#include "retricky/modding/mod_choices.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -21,7 +25,7 @@
 namespace custom_textures {
 
 // Looks for the packages in the mods folder. Call once, before the game starts.
-void prepare(const std::filesystem::path& mods);
+void prepare(const std::filesystem::path& mods, mod_choices::Choices& modChoices);
 
 // For the functions of the game that ReTricky runs something around (see
 // wrapped_functions.h). Returns false if this is not for custom textures, and the game's

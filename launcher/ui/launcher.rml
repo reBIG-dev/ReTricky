@@ -16,9 +16,11 @@
         <div id="nav">
             <p class="nav-tab" data-class-chosen="page == 'home'" data-class-focused="focus == 'home'"
                data-event-click="show('home')"><img src="icons/home.png"/><span>HOME</span></p>
-            <!-- Not made yet: these two do nothing. -->
+            <!-- Not made yet: this one does nothing. -->
             <p class="nav-tab off"><img src="icons/community.png"/><span>COMMUNITY</span></p>
-            <p class="nav-tab off"><img src="icons/mods.png"/><span>MODS</span></p>
+            <p class="nav-tab" data-class-chosen="page == 'mods'"
+               data-class-focused="focus == 'mods'"
+               data-event-click="show('mods')"><img src="icons/mods.png"/><span>MODS</span></p>
             <p class="nav-tab" data-class-chosen="page == 'settings'"
                data-class-focused="focus == 'settings'"
                data-event-click="show('settings')"><img src="icons/settings.png"/><span>SETTINGS</span></p>
@@ -63,6 +65,55 @@
                data-event-click="play">{{play_label}}</p>
             <p id="quit" class="button" data-class-focused="focus == 'quit'"
                data-event-click="quit">Quit</p>
+        </div>
+    </div>
+
+    <!-- The player's mods (launcher/mod_list.cpp). A click on a mod's box switches it on or
+         off; a click on the rest of its row highlights it, to set it in rotation. -->
+    <div id="mods-card" class="card" data-if="page == 'mods'">
+        <div id="mod-tabs" data-class-focused="focus == 'mod-tabs'">
+            <p class="mod-tab" data-for="kind : mod_tabs" data-class-chosen="mod_tab == kind.name"
+               data-event-click="choose_mod_tab(kind.name)">{{kind.label}}</p>
+        </div>
+        <div id="mod-rows">
+            <div class="mod" data-for="mod : mods" data-class-highlighted="mod.highlighted"
+                 data-class-focused="focus == 'modrow' + it_index"
+                 data-event-click="press_mods('modrow' + it_index)">
+                <p class="mod-box" data-class-on="mod.on" data-class-focused="focus == 'modbox' + it_index"
+                   data-event-click="press_mods('modbox' + it_index)"><img data-if="mod.on"
+                   src="icons/check.png"/></p>
+                <p class="mod-title" data-class-short="mod.turn != ''">{{mod.title}}</p>
+                <p class="mod-details" data-class-short="mod.turn != ''">{{mod.details}}</p>
+                <p class="mod-turn" data-if="mod.turn != ''">{{mod.turn}}</p>
+            </div>
+            <p id="no-mods" data-if="mods_empty != ''">{{mods_empty}}</p>
+        </div>
+
+        <p id="mods-summary">{{mods_summary}}</p>
+        <div id="rotation" data-if="mods.size > 0">
+            <p class="rotation-button" data-if="mods_highlighting" data-class-focused="focus == 'cancel-rotation'"
+               data-event-click="press_mods('cancel-rotation')">Cancel</p>
+            <p class="rotation-button set" data-if="mods_highlighting || !mods_rotating"
+               data-class-ready="mods_highlighting" data-class-focused="focus == 'set-rotation'"
+               data-event-click="press_mods('set-rotation')">Set Mods in Rotation</p>
+            <p class="rotation-button" data-if="mods_rotating &amp;&amp; !mods_highlighting"
+               data-class-chosen="!mods_random" data-class-focused="focus == 'numbered'"
+               data-event-click="press_mods('numbered')">In order 1 2 3</p>
+            <p class="rotation-button" data-if="mods_rotating &amp;&amp; !mods_highlighting"
+               data-class-chosen="mods_random" data-class-focused="focus == 'random'"
+               data-event-click="press_mods('random')">Random</p>
+            <p class="rotation-button" data-if="mods_rotating &amp;&amp; !mods_highlighting"
+               data-class-focused="focus == 'end-rotation'"
+               data-event-click="press_mods('end-rotation')">Stop rotation</p>
+        </div>
+
+        <div id="mods-buttons">
+            <p id="open-mods" class="button" data-class-focused="focus == 'open-mods'"
+               data-event-click="press_mods('open-mods')">Open Mods Folder</p>
+            <p id="refresh" class="button" data-class-focused="focus == 'refresh'"
+               data-event-click="press_mods('refresh')">Refresh</p>
+            <p class="button main" data-class-focused="focus == 'play'"
+               data-event-click="play">{{play_label}}</p>
         </div>
     </div>
 

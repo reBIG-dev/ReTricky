@@ -119,6 +119,7 @@
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
+#include "retricky/modding/mod_choices.h"
 #include "retricky/settings/game_settings.h"
 #include "retricky/settings/players_files.h"
 #include "retricky/xbe/xbe_file.h"
@@ -611,9 +612,11 @@ int run(const Options& options) {
     if (!options.benchmark) {
         const std::filesystem::path pictures = retricky::input::iconsFolder() / "custom_maps";
         r3_menu::setFolders(pictures, options.gameData);
+        mod_choices::Choices modChoices(mod_choices::choicesFile(options.userData));
         custom_maps::prepare({settings::mapsFolder(options.userData), pictures,
-                              options.userData / "custom-map" / "course.big"});
-        custom_textures::prepare(settings::modsFolder(options.userData));
+                              options.userData / "custom-map" / "course.big"},
+                             modChoices);
+        custom_textures::prepare(settings::modsFolder(options.userData), modChoices);
     }
     hd_textures::setFolders(settings::texturePacksFolder(options.userData),
                             options.userData / "texture-cache");

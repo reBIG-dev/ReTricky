@@ -480,11 +480,13 @@ FreeType on SDL3's 2D renderer.
 
 - A window of 16:9, at most two thirds of the screen's height.
 - A dark bar along the top, in the colour of the background on show. It holds the tabs (Home,
-  Community and Mods, both greyed out for now, and Settings), the logo, and the site buttons with
+  Community, greyed out for now, Mods and Settings), the logo, and the site buttons with
   icons.
 - The home screen, with the What's New box (from `launcher/whats-new.txt`), Start Game and Quit.
 - The settings screen, on a dark see-through card over the background, with sliders, a Save button
   and a Controls tab for keys and controller. Its last tab is Presets.
+- The Mods screen, for 2.0 or later: switches maps, outfits, boards, packs and UI mods on and off, and
+  sets them in rotation ([docs/launcher.md](docs/launcher.md)). Not yet tested on Windows.
 - Notices at the bottom right, and the snowflake icon.
 
 **What works: starting and installing**
@@ -507,7 +509,7 @@ FreeType on SDL3's 2D renderer.
 - One press of Update downloads it, checks its SHA-256, puts it in place and restarts. If that fails,
   everything is put back.
 
-**Still missing:** the Community and Mods tabs, and Discord.
+**Still missing:** the Community tab, soundtracks on the Mods screen, and Discord.
 
 **Tested**
 

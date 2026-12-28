@@ -14,6 +14,7 @@
 #include "game_window.h"
 
 #include "retricky/kernel/lifted_code_hooks.h"
+#include "retricky/modding/mod_choices.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -27,8 +28,8 @@ struct Folders {
     std::filesystem::path copy;     // Where the map being raced is prepared for the game.
 };
 
-// Looks for the player's maps. Call once, before the game starts.
-void prepare(const Folders& folders);
+// Looks for the player's maps that are on. Call once, before the game starts.
+void prepare(const Folders& folders, mod_choices::Choices& modChoices);
 
 // For the functions of the game that ReTricky runs something around (see
 // wrapped_functions.h). Returns false if this is none of those for custom maps, and the

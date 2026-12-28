@@ -28,7 +28,7 @@ constexpr const char* kNoController =
 LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
                                  std::string quote, Actions actions)
     : settingsPath_(std::move(settingsPath)), presets_(settingsPath_), icons_(icons),
-      actions_(std::move(actions)), quote_(std::move(quote)) {
+      actions_(std::move(actions)), mods_(settingsPath_.parent_path()), quote_(std::move(quote)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
     saved_ = values_;
     lookForFiles();
@@ -39,8 +39,10 @@ LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::Butt
 void LauncherScreens::lookForFiles() {
     settings_ = settings::describeSettings(settings::findPlayersFiles(settingsPath_.parent_path()));
     fillRows();
+    mods_.refresh();
     if (model_) {
         model_.DirtyVariable("rows");
+        showMods();
     }
 }
 
@@ -150,6 +152,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     }
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
+    bindMods(constructor);
     constructor.Bind("page", &page_);
     constructor.Bind("tab", &tab_);
     constructor.Bind("rows", &rows_);
@@ -322,6 +325,15 @@ void LauncherScreens::update(Rml::Context& context) {
         tabChanged_ = false;
     }
 
+    if (modTabChanged_) {
+        if (Rml::ElementDocument* document = context.GetDocument(0)) {
+            if (Rml::Element* rows = document->GetElementById("mod-rows")) {
+                rows->SetScrollTop(0);
+            }
+        }
+        modTabChanged_ = false;
+    }
+
     context.Update();
     updating_ = false;
 }
@@ -377,9 +389,13 @@ void LauncherScreens::showPage(const std::string& page) {
     pointedAt_.clear();
     showPreview();
     stopAsking();
+    if (page_ == "mods") {
+        mods_.clearHighlights();
+        mods_.refresh();
+    }
 
     if (!focus_.empty()) {
-        focus_ = page_ == "home" ? "play" : "tabs";
+        focus_ = firstFocus();
     }
 
     model_.DirtyAllVariables();
@@ -780,7 +796,7 @@ void LauncherScreens::showPreview() {
 
 std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     std::vector<std::vector<std::string>> lines;
-    std::vector<std::string> topBar = {"home", "settings"};
+    std::vector<std::string> topBar = {"home", "mods", "settings"};
     for (std::size_t i = 0; i < siteLinks_.size(); ++i) {
         topBar.push_back("link" + std::to_string(i));
     }
@@ -800,6 +816,11 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
             lines.back().push_back("update");
         }
 
+        return lines;
+    }
+    if (page_ == "mods") {
+        const std::vector<std::vector<std::string>> ofMods = focusLinesOfMods();
+        lines.insert(lines.end(), ofMods.begin(), ofMods.end());
         return lines;
     }
 
@@ -829,6 +850,10 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     }
 
     return lines;
+}
+
+std::string LauncherScreens::firstFocus() const {
+    return page_ == "home" ? "play" : page_ == "mods" ? "mod-tabs" : "tabs";
 }
 
 void LauncherScreens::setFocus(const std::string& name) {
@@ -866,7 +891,7 @@ void LauncherScreens::press(Move move) {
 
     // The first key only shows which button is chosen.
     if (line < 0) {
-        setFocus(page_ == "home" ? "play" : "tabs");
+        setFocus(firstFocus());
         return;
     }
 
@@ -902,6 +927,10 @@ void LauncherScreens::press(Move move) {
         const int step = move == Move::kLeft ? -1 : 1;
         if (focus_ == "tabs") {
             nextTab(step);
+        } else if (focus_ == "mod-tabs") {
+            mods_.nextTab(step);
+            modTabChanged_ = true;
+            showMods();
         } else if (onRow) {
             change(std::stoi(focus_.substr(3)), step);
         } else if (focus_ == "profile") {
@@ -915,7 +944,10 @@ void LauncherScreens::press(Move move) {
         pressFocused();
         break;
     case Move::kBack:
-        if (page_ == "settings") {
+        if (page_ == "mods" && mods_.isHighlighting()) {
+            mods_.clearHighlights();
+            showMods();
+        } else if (page_ != "home") {
             showPage("home");
         }
         break;
@@ -929,6 +961,11 @@ void LauncherScreens::press(Move move) {
         if (page_ == "settings") {
             nextTab(move == Move::kPreviousTab ? -1 : 1);
             setFocus("tabs");
+        } else if (page_ == "mods") {
+            mods_.nextTab(move == Move::kPreviousTab ? -1 : 1);
+            modTabChanged_ = true;
+            showMods();
+            setFocus("mod-tabs");
         }
         break;
     }
@@ -939,8 +976,8 @@ void LauncherScreens::pressFocused() {
         play();
     } else if (focus_ == "home") {
         showPage("home");
-    } else if (focus_ == "settings") {
-        showPage("settings");
+    } else if (focus_ == "settings" || focus_ == "mods") {
+        showPage(focus_);
     } else if (focus_ == "full-notes") {
         openFullNotes();
     } else if (focus_ == "update") {
@@ -972,6 +1009,8 @@ void LauncherScreens::pressFocused() {
         useDefaults();
     } else if (focus_ == "save") {
         save();
+    } else {
+        pressOnMods(focus_);
     }
 }
 

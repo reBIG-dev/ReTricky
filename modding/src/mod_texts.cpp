@@ -1,6 +1,6 @@
 // See mod_texts.h.
 
-#include "mod_texts.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <cstddef>

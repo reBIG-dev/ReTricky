@@ -2,10 +2,10 @@
 
 #include "custom_texture_pictures.h"
 
-#include "mod_texts.h"
 #include "texture_bank.h"
 
 #include "retricky/core/log.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <iterator>

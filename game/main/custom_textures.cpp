@@ -7,19 +7,21 @@
 #include "custom_textures.h"
 
 #include "custom_texture_choices.h"
-#include "custom_texture_packages.h"
 #include "custom_texture_pictures.h"
 #include "game_call.h"
 #include "game_menus.h"
-#include "mod_texts.h"
 #include "r3_menu.h"
 
 #include "retricky/core/log.h"
+#include "retricky/modding/custom_texture_packages.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -83,6 +85,7 @@ struct OpenList {
 
 std::vector<Package> packages;
 std::optional<Choices> choices;
+mod_choices::Rotation takeTurns; // The packages that take turns on the riders.
 std::array<Screen, game_menus::kPlayers> screens;
 std::optional<OpenList> list;
 
@@ -213,6 +216,44 @@ void useWhatIsChosen() {
     custom_texture_pictures::use(items);
 }
 
+// Those that take turns are chosen for the outfits and boards they were made for: for each,
+// the one after what was chosen before.
+void chooseNext() {
+    if (takeTurns.mods.empty()) {
+        return;
+    }
+
+    std::map<Place, std::string> next;
+    const auto chooseFor = [&next](const Place& place) {
+        mod_choices::Rotation ofPlace = takeTurns;
+        std::erase_if(ofPlace.mods, [&place](const std::string& folder) {
+            return std::ranges::none_of(packages, [&](const Package& package) {
+                return package.folder == folder && isMadeFor(package, place);
+            });
+        });
+        if (ofPlace.mods.empty()) {
+            return;
+        }
+
+        const auto before = choices->all().find(place);
+        ofPlace.last = before != choices->all().end() ? before->second : "";
+        next[place] = nextInRotation(ofPlace);
+        log("Rotation: " + describe(place) + " is \"" + next[place] + "\" this time");
+    };
+
+    for (int rider = 0; rider < static_cast<int>(custom_texture_packages::kRiders); ++rider) {
+        for (int outfit = 1; outfit <= custom_texture_packages::kOutfits; ++outfit) {
+            chooseFor({Kind::kOutfit, rider, outfit});
+        }
+        for (int board = 1; board <= custom_texture_packages::kBoards; ++board) {
+            chooseFor({Kind::kBoard, rider, board});
+        }
+    }
+    if (!next.empty()) {
+        choices->choose(next);
+    }
+}
+
 // The choices are beside the game's saves, whose folder is known once the game has started.
 void readChoices() {
     if (choices || packages.empty()) {
@@ -220,6 +261,7 @@ void readChoices() {
     }
     if (auto file = retricky::kernel::hostPath("\\??\\U:\\custom_texture_choices.json")) {
         choices.emplace(std::move(*file));
+        chooseNext();
         useWhatIsChosen();
     }
 }
@@ -449,10 +491,44 @@ bool drawListInstead(std::uint32_t line) {
     return true;
 }
 
+// Takes out the packages that are off.
+void useWhatIsOn(ModCategory category, mod_choices::Choices& modChoices) {
+    std::vector<const Package*> inCategory;
+    for (const Package& package : packages) {
+        if (package.category == category) {
+            inCategory.push_back(&package);
+        }
+    }
+    // As the launcher shows them.
+    std::ranges::stable_sort(inCategory, {}, [](const Package* package) {
+        return mod_texts::inSmallLetters(package->title);
+    });
+    mod_choices::Folders found;
+    for (const Package* package : inCategory) {
+        found.push_back(package->folder);
+    }
+
+    const std::set<std::string> on = modChoices.startWith(category, found);
+    std::erase_if(packages, [&](const Package& package) {
+        return package.category == category && !on.contains(package.folder);
+    });
+
+    if (category != ModCategory::kUi) {
+        const mod_choices::Rotation rotation = modChoices.rotation(category, found);
+        takeTurns.mods.insert(takeTurns.mods.end(), rotation.mods.begin(), rotation.mods.end());
+        takeTurns.isRandom = takeTurns.isRandom || rotation.isRandom;
+    }
+}
+
 } // namespace
 
-void prepare(const std::filesystem::path& mods) {
+void prepare(const std::filesystem::path& mods, mod_choices::Choices& modChoices) {
     packages = custom_texture_packages::findPackages(mods);
+    takeTurns = {};
+    for (const ModCategory category :
+         {ModCategory::kSkins, ModCategory::kBoards, ModCategory::kPacks, ModCategory::kUi}) {
+        useWhatIsOn(category, modChoices);
+    }
     for (const Package& package : packages) {
         log("Found \"" + package.title + "\" in " + package.folder +
             ", items: " + std::to_string(package.items.size()));

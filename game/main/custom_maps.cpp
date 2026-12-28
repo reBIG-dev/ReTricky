@@ -7,13 +7,13 @@
 
 #include "custom_maps.h"
 
-#include "custom_map_packages.h"
 #include "custom_map_records.h"
 #include "game_call.h"
 #include "game_menus.h"
 #include "r3_menu.h"
 
 #include "retricky/core/log.h"
+#include "retricky/modding/custom_map_packages.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +22,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <system_error>
@@ -738,9 +739,16 @@ void saveGame(RetrickyGuestFunction original) {
 
 } // namespace
 
-void prepare(const Folders& given) {
+void prepare(const Folders& given, mod_choices::Choices& modChoices) {
     folders = given;
     maps = custom_map_packages::findMaps(folders.maps);
+    mod_choices::Folders found;
+    for (const Map& map : maps) {
+        found.push_back(map.folder);
+    }
+    const std::set<std::string> on = modChoices.startWith(ModCategory::kMaps, found);
+    std::erase_if(maps, [&on](const Map& map) { return !on.contains(map.folder); });
+
     for (const Map& map : maps) {
         log("Found \"" + map.title + "\" by " + map.author + " in " + map.folder);
     }

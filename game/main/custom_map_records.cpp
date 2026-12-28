@@ -2,10 +2,9 @@
 
 #include "custom_map_records.h"
 
-#include "json.h"
-#include "mod_texts.h"
-
 #include "retricky/core/log.h"
+#include "retricky/modding/json.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <cstddef>

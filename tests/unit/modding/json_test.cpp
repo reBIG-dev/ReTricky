@@ -1,5 +1,5 @@
-#include "json.h"
-#include "mod_texts.h"
+#include "retricky/modding/json.h"
+#include "retricky/modding/mod_texts.h"
 
 #include "simple_test.h"
 

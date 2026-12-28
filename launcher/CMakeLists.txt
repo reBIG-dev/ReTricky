@@ -15,9 +15,11 @@ add_executable(retricky-launcher
     launcher_art.cpp
     launcher_fonts.cpp
     launcher_input.cpp
+    launcher_mods_screen.cpp
     launcher_screens.cpp
     main.cpp
     mod_folders.cpp
+    mod_list.cpp
     release_info.cpp
     rml_sdl_renderer.cpp
     rml_sdl_system.cpp
@@ -52,7 +54,7 @@ if(MSVC)
 endif()
 
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::input retricky::settings retricky::iso
+    retricky::input retricky::settings retricky::modding retricky::iso
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 

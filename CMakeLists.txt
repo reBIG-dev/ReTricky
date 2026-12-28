@@ -33,6 +33,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 
 add_subdirectory(runtime)
+add_subdirectory(modding)
 add_subdirectory(settings)
 add_subdirectory(textures)
 add_subdirectory(tools)

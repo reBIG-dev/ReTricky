@@ -1,4 +1,4 @@
-#include "custom_texture_packages.h"
+#include "retricky/modding/custom_texture_packages.h"
 
 #include "simple_test.h"
 
@@ -65,6 +65,9 @@ void readsAPack() {
     CHECK(isFor(mine, {Kind::kBoard, zoe, 12}));
     CHECK(!isFor(mine, {Kind::kBoard, zoe, 11}));
     CHECK(!mine.items[4].rider);
+    CHECK(mine.category == ModCategory::kPacks);
+    CHECK(isMadeFor(mine, {Kind::kOutfit, brodi, 1}));
+    CHECK(!isMadeFor(mine, {Kind::kOutfit, brodi, 5}));
 }
 
 void readsTheFirstFormat() {

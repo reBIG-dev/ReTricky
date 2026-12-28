@@ -31,7 +31,7 @@ boards         Boards, chosen in the same way on the board screen.
 packs          Packages with several outfits and boards.
 
 ui             Pictures for the menus and the race HUD, each package in a folder of
-               its own with texture.json in it. They are always used.
+               its own with texture.json in it. One is on at a time.
 
 ui/title       Your own title screen: put a PNG picture here, such as
                titlescreen.png. A picture in the shape of your screen fills it,
@@ -43,6 +43,9 @@ ui/letters     ReTricky's own letters for the menus and the race HUD, in the fol
                medium.png and small.png in user-data/pictures/letters instead.
 
 music          For a later version of ReTricky, which does not read it yet.
+
+Switch mods on and off in the launcher, under Mods. There you can also set several in
+rotation, so that another one is used each time the game starts.
 
 Updates of ReTricky leave your own mods alone.
 )";

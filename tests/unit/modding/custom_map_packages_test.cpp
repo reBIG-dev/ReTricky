@@ -1,4 +1,4 @@
-#include "custom_map_packages.h"
+#include "retricky/modding/custom_map_packages.h"
 
 #include "simple_test.h"
 

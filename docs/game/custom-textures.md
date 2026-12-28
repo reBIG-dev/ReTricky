@@ -20,7 +20,10 @@ package. The same packages work in OpenTricky and in ReTricky.
 - The **board** screen has the same, with **board mods**.
 - Once picked, the package's name for that outfit or board is shown in place of the game's own.
 - Each outfit and board of a **pack** is offered on its own screen, under its own name.
-- Packages for the **menus** are always used. Take the folder out to stop using one.
+- Packages for the **menus** need no choosing in the game. One is on at a time: which one is chosen on
+  the launcher's Mods screen.
+- The Mods screen can also switch outfits and boards off, or have them take turns
+  ([the mods folder](mods.md#which-mods-are-on)).
 
 What you pick is kept in `custom_texture_choices.json`, beside the game's saves. New packages are
 found when the game starts. The log lists them, and says why one is left out.
@@ -69,7 +72,7 @@ The code is in `game/main`:
 | File | What it does |
 |---|---|
 | `custom_textures.cpp` | The outfit and board screens: the prompt, the list, and the name of what is picked |
-| `custom_texture_packages.cpp` | Finds the packages and reads `texture.json` |
+| `custom_texture_packages.cpp` (in `modding/src`) | Finds the packages and reads `texture.json` |
 | `custom_texture_choices.cpp` | Reads and writes what the player has picked |
 | `custom_texture_pictures.cpp` | Finds the picture in place of one of the game's |
 | `texture_bank.cpp` | Reads the pictures in an `.xsh` file |

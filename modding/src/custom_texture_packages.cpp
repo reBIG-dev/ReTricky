@@ -1,9 +1,9 @@
 // See custom_texture_packages.h.
 
-#include "custom_texture_packages.h"
+#include "retricky/modding/custom_texture_packages.h"
 
-#include "json.h"
-#include "mod_texts.h"
+#include "retricky/modding/json.h"
+#include "retricky/modding/mod_texts.h"
 
 #include "retricky/core/log.h"
 
@@ -156,8 +156,9 @@ std::optional<Package> readPackage(const std::filesystem::path& folder,
     return package;
 }
 
-void findIn(const std::filesystem::path& folder, std::optional<Kind> kind,
+void findIn(const std::filesystem::path& mods, ModCategory category, std::optional<Kind> kind,
             std::vector<Package>& packages) {
+    const std::filesystem::path folder = mods / modFolderName(category);
     std::vector<std::filesystem::path> found;
     std::error_code error;
     std::filesystem::directory_iterator entries(folder, error);
@@ -171,6 +172,7 @@ void findIn(const std::filesystem::path& folder, std::optional<Kind> kind,
     std::ranges::sort(found);
     for (const std::filesystem::path& path : found) {
         if (std::optional<Package> package = readPackage(path, kind)) {
+            package->category = category;
             packages.push_back(std::move(*package));
         }
     }
@@ -201,6 +203,16 @@ bool isFor(const Package& package, const Place& place) {
                                [&place](const Item& item) { return isFor(item, place); });
 }
 
+bool isMadeFor(const Package& package, const Place& place) {
+    const bool isDrawn = std::ranges::any_of(package.items, [&place](const Item& item) {
+        return isFor(item, place) && item.number == place.number;
+    });
+    const bool hasOthers = std::ranges::any_of(package.items, [&place](const Item& item) {
+        return item.kind == place.kind && item.rider == place.rider && item.number != 0;
+    });
+    return isDrawn || (!hasOthers && isFor(package, place));
+}
+
 std::string nameFor(const Package& package, const Place& place) {
     const auto named = std::ranges::find_if(package.items, [&place](const Item& item) {
         return isFor(item, place) && item.number == place.number && !item.name.empty();
@@ -210,10 +222,10 @@ std::string nameFor(const Package& package, const Place& place) {
 
 std::vector<Package> findPackages(const std::filesystem::path& mods) {
     std::vector<Package> packages;
-    findIn(mods / "skins", Kind::kOutfit, packages);
-    findIn(mods / "boards", Kind::kBoard, packages);
-    findIn(mods / "ui", Kind::kMenus, packages);
-    findIn(mods / "packs", std::nullopt, packages);
+    findIn(mods, ModCategory::kSkins, Kind::kOutfit, packages);
+    findIn(mods, ModCategory::kBoards, Kind::kBoard, packages);
+    findIn(mods, ModCategory::kPacks, std::nullopt, packages);
+    findIn(mods, ModCategory::kUi, Kind::kMenus, packages);
     return packages;
 }
 

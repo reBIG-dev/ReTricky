@@ -6,6 +6,8 @@
 // See docs/game/custom-textures.md.
 #pragma once
 
+#include "retricky/modding/mod_category.h"
+
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -66,6 +68,7 @@ struct Item {
 
 // The texts are in the characters of the game's letters (see mod_texts.h).
 struct Package {
+    ModCategory category = ModCategory::kSkins; // Which folder of the mods folder it is in.
     std::string folder; // The name of its folder, in UTF-8, which tells packages apart.
     std::string title;
     std::string author; // Can be empty, and so can the next two.
@@ -78,10 +81,15 @@ struct Package {
 bool isFor(const Item& item, const Place& place);
 bool isFor(const Package& package, const Place& place);
 
+// Whether this one was drawn, not just the rider's head that goes with every outfit. A
+// package with only a head is made for all of the rider's outfits.
+bool isMadeFor(const Package& package, const Place& place);
+
 // What the game shows as the name of that outfit or board with this package.
 std::string nameFor(const Package& package, const Place& place);
 
-// The packages in these folders of the mods folder. The log says why one is left out.
+// The packages in these folders of the mods folder, those for the menus last. The log says
+// why one is left out.
 std::vector<Package> findPackages(const std::filesystem::path& mods);
 
 } // namespace custom_texture_packages

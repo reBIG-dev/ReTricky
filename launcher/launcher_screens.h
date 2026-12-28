@@ -1,12 +1,13 @@
 // The launcher's screens and what they show: the bar along the top, the home
-// screen with its Play button, and the settings screen, whose rows change the
-// game's settings file.
+// screen with its Play button, the Mods screen, and the settings screen, whose rows
+// change the game's settings file.
 //
 // The layout and look are in ui/launcher.rml and ui/launcher.rcss; this class
 // fills in their data ("page", "rows", "note" and so on) and answers their
 // clicks, keys and controller buttons.
 #pragma once
 
+#include "mod_list.h"
 #include "site_links.h"
 #include "whats_new.h"
 
@@ -73,7 +74,7 @@ class LauncherScreens {
     // really asked.
     void showUpToDate();
 
-    // Shows a screen: "home" or "settings".
+    // Shows a screen: "home", "mods" or "settings".
     void showPage(const std::string& page);
 
     // How far the game is installed, for the disk part of the Misc tab.
@@ -93,7 +94,7 @@ class LauncherScreens {
     // leads to the disk part of the Misc tab.
     void showInstallation(const Installation& installation);
 
-    // Looks again which texture packs and pictures of the player's there are to choose
+    // Looks again which mods, texture packs and pictures of the player's there are to choose
     // from. Call when the player comes back to the window.
     void lookForFiles();
 
@@ -163,6 +164,29 @@ class LauncherScreens {
         bool deleting = false;  // The same for Delete.
     };
 
+    // The Mods screen (launcher_mods_screen.cpp): its data and its clicks.
+    void bindMods(Rml::DataModelConstructor& constructor);
+
+    // Shows the Mods screen as it is after a change, and says so if that was not saved.
+    void showMods();
+    void setModsInRotation();
+    void openModsFolder();
+    void refreshMods();
+    std::vector<std::vector<std::string>> focusLinesOfMods() const;
+    void pressOnMods(const std::string& name);
+
+    // What of mods_ is on the screen.
+    struct ModsShown {
+        std::string tab;
+        std::vector<ModList::Tab> tabs;
+        std::vector<ModList::Row> rows;
+        std::string summary;
+        std::string emptyText;
+        bool isHighlighting = false;
+        bool isRotating = false;
+        bool isRandom = false;
+    };
+
     // One message at the bottom right.
     struct Notice {
         std::string text;
@@ -224,6 +248,8 @@ class LauncherScreens {
     // Moving round the screen with keys: the buttons on the current screen,
     // as lines from top to bottom, each with its buttons from left to right.
     std::vector<std::vector<std::string>> focusLines() const;
+    // The button that is chosen first on the current screen.
+    std::string firstFocus() const;
     void setFocus(const std::string& name);
     void pressFocused();
 
@@ -244,6 +270,8 @@ class LauncherScreens {
     std::vector<Row> rows_;
     std::vector<ControlRow> controls_;
     std::vector<PresetRow> presetRows_;
+    ModList mods_;
+    ModsShown modsShown_;
     std::string profile_; // The controller profile's name.
     input::BindingCapture capture_;
     std::string waitingCell_; // The cell a key or button is waited for, or "".
@@ -269,6 +297,7 @@ class LauncherScreens {
     bool unsaved_ = false;
     bool updating_ = false;  // Inside update().
     bool tabChanged_ = true; // Since the last update().
+    bool modTabChanged_ = false;
 
     // The button chosen with keys or a controller, such as "play", "row2",
     // "key3" or "save"; "" while the mouse is used.

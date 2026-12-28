@@ -5,9 +5,8 @@
 
 #include "custom_texture_choices.h"
 
-#include "json.h"
-
 #include "retricky/core/log.h"
+#include "retricky/modding/json.h"
 
 #include <algorithm>
 #include <charconv>
@@ -78,6 +77,13 @@ bool Choices::choose(const Place& place, const std::optional<std::string>& folde
         folders_[place] = *folder;
     } else {
         folders_.erase(place);
+    }
+    return write();
+}
+
+bool Choices::choose(const std::map<Place, std::string>& folders) {
+    for (const auto& [place, folder] : folders) {
+        folders_[place] = folder;
     }
     return write();
 }

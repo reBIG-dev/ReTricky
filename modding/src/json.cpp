@@ -1,8 +1,8 @@
 // See json.h.
 
-#include "json.h"
+#include "retricky/modding/json.h"
 
-#include "mod_texts.h"
+#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <charconv>

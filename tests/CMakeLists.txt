@@ -56,6 +56,18 @@ retricky_add_unit_test(settings_controls_test unit/settings/controls_test.cpp
 retricky_add_unit_test(textures_texture_pack_test unit/textures/texture_pack_test.cpp
     LIBRARIES retricky::textures)
 
+retricky_add_unit_test(modding_json_test unit/modding/json_test.cpp
+    LIBRARIES retricky::modding)
+
+retricky_add_unit_test(modding_custom_map_packages_test unit/modding/custom_map_packages_test.cpp
+    LIBRARIES retricky::modding)
+
+retricky_add_unit_test(modding_custom_texture_packages_test unit/modding/custom_texture_packages_test.cpp
+    LIBRARIES retricky::modding)
+
+retricky_add_unit_test(modding_mod_choices_test unit/modding/mod_choices_test.cpp
+    LIBRARIES retricky::modding)
+
 retricky_add_unit_test(launcher_site_links_test unit/launcher/site_links_test.cpp
     LIBRARIES retricky::core)
 target_sources(launcher_site_links_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/site_links.cpp")
@@ -82,6 +94,11 @@ target_include_directories(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_
 retricky_add_unit_test(launcher_mod_folders_test unit/launcher/mod_folders_test.cpp)
 target_sources(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_folders.cpp")
 target_include_directories(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
+retricky_add_unit_test(launcher_mod_list_test unit/launcher/mod_list_test.cpp
+    LIBRARIES retricky::modding retricky::settings)
+target_sources(launcher_mod_list_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp")
+target_include_directories(launcher_mod_list_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
 retricky_add_unit_test(launcher_update_files_test unit/launcher/update_files_test.cpp)
 target_sources(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/update_files.cpp")
@@ -210,27 +227,11 @@ retricky_add_unit_test(game_archive_test unit/game/game_archive_test.cpp)
 target_sources(game_archive_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/game_archive.cpp")
 target_include_directories(game_archive_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
-retricky_add_unit_test(game_custom_map_packages_test unit/game/custom_map_packages_test.cpp
-    LIBRARIES retricky::core)
-target_sources(game_custom_map_packages_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/game/main/custom_map_packages.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/json.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/mod_texts.cpp")
-target_include_directories(game_custom_map_packages_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
-
 retricky_add_unit_test(game_custom_map_records_test unit/game/custom_map_records_test.cpp
-    LIBRARIES retricky::core)
+    LIBRARIES retricky::modding)
 target_sources(game_custom_map_records_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/game/main/custom_map_records.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/json.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/mod_texts.cpp")
+    "${PROJECT_SOURCE_DIR}/game/main/custom_map_records.cpp")
 target_include_directories(game_custom_map_records_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
-
-retricky_add_unit_test(game_json_test unit/game/json_test.cpp)
-target_sources(game_json_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/game/main/json.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/mod_texts.cpp")
-target_include_directories(game_json_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
 retricky_add_unit_test(game_texture_bank_test unit/game/texture_bank_test.cpp)
 target_sources(game_texture_bank_test PRIVATE
@@ -239,21 +240,10 @@ target_sources(game_texture_bank_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")
 target_include_directories(game_texture_bank_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
-retricky_add_unit_test(game_custom_texture_packages_test unit/game/custom_texture_packages_test.cpp
-    LIBRARIES retricky::core)
-target_sources(game_custom_texture_packages_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/game/main/custom_texture_packages.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/json.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/mod_texts.cpp")
-target_include_directories(game_custom_texture_packages_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
-
 retricky_add_unit_test(game_custom_texture_choices_test unit/game/custom_texture_choices_test.cpp
-    LIBRARIES retricky::core)
+    LIBRARIES retricky::modding)
 target_sources(game_custom_texture_choices_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/game/main/custom_texture_choices.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/custom_texture_packages.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/json.cpp"
-    "${PROJECT_SOURCE_DIR}/game/main/mod_texts.cpp")
+    "${PROJECT_SOURCE_DIR}/game/main/custom_texture_choices.cpp")
 target_include_directories(game_custom_texture_choices_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main")
 
 retricky_add_unit_test(game_menu_list_test unit/game/menu_list_test.cpp)

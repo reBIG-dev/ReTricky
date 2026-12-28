@@ -61,25 +61,33 @@ add_executable(retricky
     main/combiner_shader.cpp
     main/controller_pictures.cpp
     main/controller_sheets.cpp
-    main/custom_map_list.cpp
     main/custom_map_packages.cpp
     main/custom_map_records.cpp
     main/custom_maps.cpp
+    main/custom_texture_choices.cpp
+    main/custom_texture_packages.cpp
+    main/custom_texture_pictures.cpp
+    main/custom_textures.cpp
     main/frame_blender.cpp
     main/game_archive.cpp
     main/game_cheats.cpp
     main/game_input.cpp
+    main/game_menus.cpp
     main/game_pictures.cpp
     main/game_window.cpp
     main/gpu_drawer.cpp
     main/gpu_timer.cpp
+    main/json.cpp
     main/main.cpp
+    main/menu_list.cpp
+    main/mod_texts.cpp
     main/live_settings.cpp
     main/hd_textures.cpp
     main/own_pictures.cpp
     main/program_shader.cpp
     main/program_shader_cache.cpp
     main/light_visibility.cpp
+    main/r3_menu.cpp
     main/race_hud.cpp
     main/hud_parts.cpp
     main/intro_videos.cpp
@@ -92,6 +100,7 @@ add_executable(retricky
     main/settings_menu.cpp
     main/shoulder_grabs.cpp
     main/software_drawer.cpp
+    main/texture_bank.cpp
     main/texture_decoder.cpp
     main/title_filler.cpp
     main/title_picture.cpp

@@ -22,6 +22,7 @@
 #include "controller_pictures.h"
 #include "controller_sheets.h"
 #include "custom_maps.h"
+#include "custom_textures.h"
 #include "game_call.h"
 #include "game_cheats.h"
 #include "game_input.h"
@@ -30,6 +31,7 @@
 #include "hud_parts.h"
 #include "light_visibility.h"
 #include "own_pictures.h"
+#include "r3_menu.h"
 #include "race_hud.h"
 #include "race_menus.h"
 #include "rider_stats.h"
@@ -313,6 +315,7 @@ class Timer {
 struct CachedTexture {
     xbox_texture::Description description;
     std::uint64_t contentHash = 0;
+    std::uint64_t fullSizeHash = 0; // Without the smaller mip levels, for custom_textures.h.
     std::uint64_t samplesHash = 0;
     std::uint64_t checkedAt = 0;
     std::uint64_t fullyCheckedAt = 0;
@@ -482,6 +485,10 @@ std::shared_ptr<const game_window::TextureImage> textureImage(std::uint32_t text
 
             cached.description = found;
             cached.contentHash = hash;
+            cached.fullSizeHash = hash;
+            if (found.levels > 1 && custom_textures::hasPackages()) {
+                cached.fullSizeHash = hashOfContents(content.first(found.dataSize()));
+            }
         }
 
         cached.samplesHash = samples;
@@ -771,6 +778,20 @@ std::shared_ptr<const game_window::TextureImage> hdTexture(std::uint32_t texture
     return cached->hdImage.lock();
 }
 
+// The picture of the player's own mods for the game's (see custom_textures.h), or null.
+std::shared_ptr<const game_window::TextureImage> customTexture(std::uint32_t texture) {
+    if (!custom_textures::hasPackages()) {
+        return nullptr;
+    }
+    // The buttons of the chosen controller are drawn over the game's own picture of them.
+    const CachedTexture* cached = cachedTexture(texture);
+    if (cached == nullptr || (cached->sheet && controller_pictures::isRedrawn(*cached->sheet))) {
+        return nullptr;
+    }
+    const xbox_texture::Description& game = cached->description;
+    return custom_textures::replacementFor(cached->fullSizeHash, game.width, game.height);
+}
+
 // Where the pixels of the texture at this stage are.
 std::uint32_t texturePixels(std::uint32_t stage) {
     constexpr std::uint32_t kPixels = 4; // In a texture's header.
@@ -801,12 +822,16 @@ DrawSetup currentDrawSetup() {
 
         if (setup.settings.textures[stage]) {
             setup.settings.sampling[stage] = textureSampling(stage);
-            if (hdTextures) {
-                if (auto hd = hdTexture(state.textures[stage])) {
-                    setup.settings.textures[stage] = std::move(hd);
+            if (hdTextures || custom_textures::hasPackages()) {
+                auto larger = customTexture(state.textures[stage]);
+                if (!larger && hdTextures) {
+                    larger = hdTexture(state.textures[stage]);
+                }
+                if (larger) {
+                    setup.settings.textures[stage] = std::move(larger);
 
                     // The game's own may have no smaller levels. Shown smaller
-                    // than it is, an HD texture would flicker without them.
+                    // than it is, a larger picture would flicker without them.
                     std::uint32_t& mipFilter = setup.settings.sampling[stage].mipFilter;
                     mipFilter =
                         std::max<std::uint32_t>(mipFilter, game_window::TextureSampling::kLinear);
@@ -1976,7 +2001,7 @@ constexpr GameCode kPicture = {0x001009D0, 0x00100AC0}; // Draws a picture.
 void useOwnPicture(game_window::DrawSettings& settings) {
     const std::shared_ptr<const game_window::TextureImage> own =
         own_pictures::replacementFor(textureContentHash(state.textures[0]));
-    if (!settings.textures[0] || !own) {
+    if (!settings.textures[0] || !own || customTexture(state.textures[0])) {
         return;
     }
     settings.textures[0] = own;
@@ -2297,7 +2322,8 @@ void noteForButtonPrompts(TwoDPiece& piece, const DrawSetup& setup) {
 
         const FlatExtent& onTexture = piece.onTexture;
         const auto& shown = setup.settings.textures[0];
-        const bool ownSheet = shown != nullptr && shown == own_pictures::replacementFor(hash);
+        const bool ownSheet = shown != nullptr && (shown == own_pictures::replacementFor(hash) ||
+                                                   shown == customTexture(state.textures[0]));
         const std::optional<controller_pictures::Button> button =
             controller_pictures::buttonAt(*sheet, areaOf(onTexture), shown, ownSheet);
         if (!button) {
@@ -2572,7 +2598,7 @@ bool courseScreenDrawn = false;  // The yellow one while a race loads, in this f
 // Shows the piece smaller if it lies in the bottom panel (see above).
 void shrinkIfInBottomPanel(TwoDPiece& piece, const PlaceInMenu& place, bool letters) {
     const FlatExtent& extent = place.extent;
-    const bool isLongList = custom_maps::promptIsShown();
+    const bool isLongList = r3_menu::promptIsShown();
     if (isLongList && inside(extent, kLongButtonList) &&
         extent.bottom - extent.top <= kButtonListLineHeight) {
         piece.shrink = kLongButtonListShrink;
@@ -3770,7 +3796,7 @@ bool drawWithVertexShader(std::uint32_t primitive, std::uint32_t count, VertexNu
         }
 
         if (isLeftStickOfMenus(*piece)) {
-            if (auto sheet = custom_maps::promptSheet()) {
+            if (auto sheet = r3_menu::promptSheet()) {
                 setup.settings.textures[0] = std::move(sheet);
                 setup.settings.sampling[0].mipFilter = game_window::TextureSampling::kLinear;
             }
@@ -4273,7 +4299,9 @@ void replaced_Present(void) {
     showMenuButtons(inMenu);
     arrangeButtonPrompts();
     placeRaceHud();
-    custom_maps::drawList(game_window::menusCroppedLikeTv() ? kMenuZoomLikeTv : 1.0f);
+    const float menuZoom = game_window::menusCroppedLikeTv() ? kMenuZoomLikeTv : 1.0f;
+    custom_maps::drawList(menuZoom);
+    custom_textures::drawList(menuZoom);
     cheat_title::draw(courseScreenDrawn);
     endFrameTiming();
     logFrameRate();

@@ -524,7 +524,7 @@ FreeType on SDL3's 2D renderer.
 |---|---|---|
 | Mods folder | Working | See below |
 | Mod core | Designed | — |
-| Textures | Designed | Texture format unverified |
+| Textures | Working | See below |
 | Models | Designed | Model format unverified |
 | JUKEBOX | Designed | Music hook unverified |
 | Maps | In progress, for 2.0 | See below |
@@ -534,14 +534,18 @@ FreeType on SDL3's 2D renderer.
 
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
 ([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,
-`ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace, and `maps` holds custom
-maps.
-The other folders are not read yet.
+`ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace, `maps` holds custom
+maps, and `skins`, `boards`, `ui` and `packs` hold custom textures. `music` is not read yet.
 
 **Maps:** maps made in Slopesmith and converted with the map converter can be picked on Select Venue
 with R3 and raced in the place of a venue, with records of their own
 ([docs/game/custom-maps.md](docs/game/custom-maps.md)). Raced on Linux with a software renderer; not
 yet tested on Windows.
+
+**Custom textures:** packages made with the texture tool replace outfits, boards and menu pictures.
+Outfits and boards are picked with R3 on their own screens
+([docs/game/custom-textures.md](docs/game/custom-textures.md)). The parts have unit tests; not yet
+tested on Windows.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
 (planned since 2026-12-15).

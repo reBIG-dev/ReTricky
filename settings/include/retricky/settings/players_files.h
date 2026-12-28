@@ -20,8 +20,9 @@ struct PlayersFiles {
     std::vector<std::string> titlePictures;
 };
 
-// Where the texture packs, the maps and the title pictures are. The mods folder is beside
-// the user-data folder.
+// The mods folder is beside the user-data folder. In it are the texture packs, the maps,
+// the title pictures and the custom textures.
+std::filesystem::path modsFolder(const std::filesystem::path& userData);
 std::filesystem::path texturePacksFolder(const std::filesystem::path& userData);
 std::filesystem::path mapsFolder(const std::filesystem::path& userData);
 std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData);

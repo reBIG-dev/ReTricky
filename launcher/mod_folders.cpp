@@ -8,7 +8,8 @@ namespace retricky::launcher {
 namespace {
 
 // In small letters everywhere, as Linux tells "UI" from "ui".
-constexpr const char* kFolders[] = {"texturepacks", "maps", "skins", "boards", "music", "ui/title"};
+constexpr const char* kFolders[] = {"texturepacks", "maps",  "skins",   "boards",
+                                    "packs",        "music", "ui/title"};
 
 constexpr const char* kReadme =
     R"(ReTricky mods
@@ -21,6 +22,17 @@ maps           Custom maps, each in a folder of its own, such as maps/SLAW-TRACK
                with custom.big, Slopesmith.json and preview.png in it. To race one,
                press the right stick (R3) on Select Venue, or M on the keyboard.
 
+skins          Outfits for the riders, each in a folder of its own with texture.json
+               in it. To choose one, press the right stick (R3) on the outfit
+               screen, or M on the keyboard.
+
+boards         Boards, chosen in the same way on the board screen.
+
+packs          Packages with several outfits and boards.
+
+ui             Pictures for the menus and the race HUD, each package in a folder of
+               its own with texture.json in it. They are always used.
+
 ui/title       Your own title screen: put a PNG picture here, such as
                titlescreen.png. A picture in the shape of your screen fills it,
                such as 1920 x 1080 on a 16:9 screen. If there are several, choose
@@ -30,11 +42,7 @@ ui/letters     ReTricky's own letters for the menus and the race HUD, in the fol
                ReTricky. Updates replace them. To show others, put your large.png,
                medium.png and small.png in user-data/pictures/letters instead.
 
-These are for later versions of ReTricky, which does not read them yet:
-
-skins          Outfits for the riders
-boards         Boards
-music          Music
+music          For a later version of ReTricky, which does not read it yet.
 
 Updates of ReTricky leave your own mods alone.
 )";

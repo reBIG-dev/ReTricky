@@ -211,7 +211,7 @@ UNINTERRUPTED_FUNCTIONS = {
 # when to run it. That goes for every call, direct or through a pointer. Changing this
 # list also redoes the translate step.
 WRAPPED_FUNCTIONS = {
-    # For custom maps (game/main/custom_maps.cpp).
+    # For custom maps and custom textures (game/main/custom_maps.cpp, custom_textures.cpp).
     "0x00031980": "whether a rider has come to rest after the finish",
     "0x00049960": "gives a prop of a course an effect",
     "0x0006C9A0": "writes the results of a race into the records",

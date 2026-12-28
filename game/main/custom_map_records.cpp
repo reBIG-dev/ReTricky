@@ -2,6 +2,9 @@
 
 #include "custom_map_records.h"
 
+#include "json.h"
+#include "mod_texts.h"
+
 #include "retricky/core/log.h"
 
 #include <algorithm>
@@ -17,6 +20,9 @@
 
 namespace custom_map_records {
 namespace {
+
+using json::inQuotes;
+using mod_texts::toUtf8;
 
 constexpr std::size_t kBoards = 3;
 constexpr std::size_t kBoardSize = 0x6C;
@@ -42,33 +48,6 @@ std::uint32_t readNumber(const Block& block, std::size_t position) {
     std::uint32_t number = 0;
     std::memcpy(&number, block.data() + position, sizeof(number));
     return number;
-}
-
-// The game's letters are Latin-1.
-std::string toUtf8(std::string_view text) {
-    std::string converted;
-    for (const char character : text) {
-        const auto code = static_cast<unsigned char>(character);
-        if (code < 0x80) {
-            converted += character;
-        } else {
-            converted += static_cast<char>(0xC0 | code >> 6);
-            converted += static_cast<char>(0x80 | (code & 0x3F));
-        }
-    }
-    return converted;
-}
-
-// The text in the file, with its quotes.
-std::string inQuotes(std::string_view text) {
-    std::string written = "\"";
-    for (const char character : text) {
-        if (character == '"' || character == '\\') {
-            written += '\\';
-        }
-        written += static_cast<unsigned char>(character) < 0x20 ? '?' : character;
-    }
-    return written + "\"";
 }
 
 // The text that starts at position, up to its closing quote.

@@ -1,11 +1,13 @@
-// See custom_map_list.h.
+// See menu_list.h.
 
-#include "custom_map_list.h"
+#include "menu_list.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdlib>
 #include <utility>
 
-namespace custom_map_list {
+namespace menu_list {
 namespace {
 
 using game_window::Vertex;
@@ -26,11 +28,21 @@ constexpr float kTrackMargin = 6.0f;  // Between an arrow and the track.
 constexpr float kTrackWidth = 6.0f;
 constexpr float kSliderHeight = 22.0f;
 
+// The notes, between the band's left side and the slider.
+constexpr float kNotesLeft = 16.0f;
+constexpr float kNotesRight = kArrowLeft - 14.0f;
+constexpr float kNotesMargin = 10.0f;      // To the band's bottom.
+constexpr float kNoteLineHeight = 37.0f;   // For letters of the font's own size.
+constexpr float kNoteSize = 0.7f;          // Of the titles' letters.
+constexpr float kSmallestNoteSize = 0.45f; // The same.
+constexpr float kTitleHeight = 36.0f;
+
 constexpr float kShadowMove = 2.0f; // Of the titles, to the right and down.
 
 constexpr std::uint32_t kShadow = 0xFF000000;
 constexpr std::uint32_t kBandColour = 0xA6000000; // Black, 65%.
 constexpr std::uint32_t kWhite = 0xFFFFFFFF;
+constexpr std::uint32_t kLightGrey = 0xFFD9D9D9;
 constexpr std::uint32_t kGold = 0xFFF3BA1B; // That of what is marked in the menus.
 
 struct Area {
@@ -101,7 +113,7 @@ class Drawing {
 };
 
 // The arrows, the track between them and the slider on it, which is at the top for the
-// first map and at the bottom for the last. They are always there, as a frame.
+// first title and at the bottom for the last. They are always there, as a frame.
 void drawSlider(const Drawing& drawing, const View& view, const Pictures& pictures) {
     const float arrowRight = kArrowLeft + kArrowSize;
     const float upperArrow = kBandTop + kArrowMargin;
@@ -123,11 +135,91 @@ void drawSlider(const Drawing& drawing, const View& view, const Pictures& pictur
     drawing.addPicture(pictures.slider, {left, sliderTop, right, sliderTop + kSliderHeight});
 }
 
+// The place of the space nearest to the middle, or npos.
+std::size_t middleSpace(std::string_view text) {
+    const auto fromMiddle = [&text](std::size_t place) {
+        return std::abs(static_cast<int>(place) - static_cast<int>(text.size() / 2));
+    };
+    std::size_t nearest = text.find(' ');
+    for (std::size_t place = nearest; place != std::string_view::npos;
+         place = text.find(' ', place + 1)) {
+        if (fromMiddle(place) < fromMiddle(nearest)) {
+            nearest = place;
+        }
+    }
+    return nearest;
+}
+
+std::string cutToFit(const game_pictures::Font& font, std::string text, float width) {
+    constexpr std::string_view kCut = "...";
+    if (widthOf(font, text) <= width) {
+        return text;
+    }
+    while (!text.empty() && (text.back() == ' ' || widthOf(font, text + "...") > width)) {
+        text.pop_back();
+    }
+    return text.append(kCut);
+}
+
 } // namespace
 
-int firstShown(int before, int marked, int count) {
-    const int withMarked = std::clamp(before, marked - kRows + 1, marked);
-    return std::clamp(withMarked, 0, std::max(count - kRows, 0));
+int firstShown(int before, int marked, int count, int rows) {
+    const int withMarked = std::clamp(before, marked - rows + 1, marked);
+    return std::clamp(withMarked, 0, std::max(count - rows, 0));
+}
+
+float widthOf(const game_pictures::Font& font, std::string_view text) {
+    float width = 0;
+    for (const char character : text) {
+        const auto letter = std::ranges::find(font.letters, static_cast<unsigned char>(character),
+                                              &game_pictures::Letter::character);
+        width += letter != font.letters.end() ? static_cast<float>(letter->advance) : 0.0f;
+    }
+    return width;
+}
+
+std::vector<NoteLine> layOutNotes(const game_pictures::Font& font,
+                                  const std::vector<std::string>& notes, float letterSize) {
+    constexpr float kRoom = kNotesRight - kNotesLeft;
+    const float largest = kNoteSize * letterSize;
+    const float smallest = kSmallestNoteSize * letterSize;
+
+    std::vector<NoteLine> lines;
+    for (const std::string& note : notes) {
+        if (note.empty()) {
+            continue;
+        }
+
+        const float width = widthOf(font, note);
+        const std::size_t space = middleSpace(note);
+        if (width * smallest <= kRoom || space == std::string::npos) {
+            const float size = std::clamp(kRoom / std::max(width, 1.0f), smallest, largest);
+            lines.push_back({cutToFit(font, note, kRoom / size), size, 0});
+            continue;
+        }
+
+        const std::string halves[] = {note.substr(0, space), note.substr(space + 1)};
+        const float wider = std::max(widthOf(font, halves[0]), widthOf(font, halves[1]));
+        const float size = std::clamp(kRoom / std::max(wider, 1.0f), smallest, largest);
+        for (const std::string& half : halves) {
+            lines.push_back({cutToFit(font, half, kRoom / size), size, 0});
+        }
+    }
+
+    float top = kBandBottom - kNotesMargin;
+    for (auto line = lines.rbegin(); line != lines.rend(); ++line) {
+        top -= kNoteLineHeight * line->letterSize;
+        line->top = top;
+    }
+    return lines;
+}
+
+int rowsAbove(const std::vector<NoteLine>& notes, int most) {
+    if (notes.empty()) {
+        return most;
+    }
+    const float room = notes.front().top - kFirstLine - kTitleHeight;
+    return std::clamp(static_cast<int>(room / kLineHeight) + 1, 1, most);
 }
 
 std::vector<Vertex> layOut(const game_pictures::Font& font, std::string_view text,
@@ -161,7 +253,7 @@ std::vector<Vertex> layOut(const game_pictures::Font& font, std::string_view tex
     return triangles;
 }
 
-void draw(const View& view, const game_pictures::Font& font, const Pictures& pictures) {
+int draw(const View& view, const game_pictures::Font& font, const Pictures& pictures) {
     const Drawing drawing(view.zoom);
     std::vector<Vertex> band;
     addArea(band, {kMiddleX - kBandReach, kBandTop, kMiddleX + kBandReach, kBandBottom}, {},
@@ -169,29 +261,45 @@ void draw(const View& view, const game_pictures::Font& font, const Pictures& pic
     drawing.add(nullptr, std::move(band));
 
     std::vector<Vertex> lines;
-    const int count = static_cast<int>(view.titles.size());
-    for (int row = 0; row < kRows && view.first + row < count; ++row) {
-        const int map = view.first + row;
-        Line line;
-        line.top = kFirstLine + kLineHeight * static_cast<float>(row);
-        line.letterSize = view.letterSize;
-        line.colour = map == view.marked ? kGold : kWhite;
-
-        const std::string& title = view.titles[static_cast<std::size_t>(map)];
+    const auto addText = [&](std::string_view text, const Line& line) {
         Line shadow = line;
         shadow.middle += kShadowMove;
         shadow.top += kShadowMove;
         shadow.colour = kShadow;
         for (const Line& drawn : {shadow, line}) {
-            const std::vector<Vertex> letters = layOut(font, title, drawn);
+            const std::vector<Vertex> letters = layOut(font, text, drawn);
             lines.insert(lines.end(), letters.begin(), letters.end());
         }
+    };
+
+    const std::vector<NoteLine> notes = layOutNotes(font, view.notes, view.letterSize);
+    const int rows = rowsAbove(notes, view.mostRows);
+    const int count = static_cast<int>(view.titles.size());
+    const int first = firstShown(view.first, view.marked, count, rows);
+    for (int row = 0; row < rows && first + row < count; ++row) {
+        const int title = first + row;
+        Line line;
+        line.middle = view.middle;
+        line.top = kFirstLine + kLineHeight * static_cast<float>(row);
+        line.letterSize = view.letterSize;
+        line.colour = title == view.marked ? kGold : kWhite;
+        addText(view.titles[static_cast<std::size_t>(title)], line);
+    }
+
+    for (const NoteLine& note : notes) {
+        Line line;
+        line.middle = (kNotesLeft + kNotesRight) / 2;
+        line.top = note.top;
+        line.letterSize = note.letterSize;
+        line.colour = kLightGrey;
+        addText(note.text, line);
     }
     if (!lines.empty()) {
         drawing.add(pictures.letters, std::move(lines));
     }
 
     drawSlider(drawing, view, pictures);
+    return first;
 }
 
-} // namespace custom_map_list
+} // namespace menu_list

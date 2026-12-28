@@ -1,14 +1,16 @@
-#include "custom_map_list.h"
+#include "menu_list.h"
 
 #include "simple_test.h"
 
+#include <cstddef>
+#include <string>
 #include <utility>
 #include <vector>
 
-using custom_map_list::firstShown;
-using custom_map_list::layOut;
-using custom_map_list::Line;
 using game_window::Vertex;
+using menu_list::firstShown;
+using menu_list::layOut;
+using menu_list::Line;
 
 namespace {
 
@@ -40,7 +42,7 @@ game_pictures::Font makeFont() {
     return font;
 }
 
-void showsTheMarkedMap() {
+void showsTheMarkedTitle() {
     CHECK_EQUAL(firstShown(0, 0, 3), 0);
     CHECK_EQUAL(firstShown(0, 2, 3), 0);
 
@@ -50,6 +52,9 @@ void showsTheMarkedMap() {
     CHECK_EQUAL(firstShown(1, 1, 9), 1);
     CHECK_EQUAL(firstShown(1, 0, 9), 0);
     CHECK_EQUAL(firstShown(0, 8, 9), 3);
+
+    // With room for fewer.
+    CHECK_EQUAL(firstShown(0, 2, 3, 2), 1);
 }
 
 void textIsInTheMiddle() {
@@ -69,11 +74,39 @@ void textIsInTheMiddle() {
     CHECK_EQUAL(triangles[8].colour, 7u);
 }
 
+void notesGetSmallerThenBreak() {
+    // Between 16 and 554 across, and from the bottom up: 0.7 and at least 0.45 of the size.
+    const std::string fits(53, 'a');
+    const std::string small(80, 'a');
+    const std::string broken = std::string(70, 'a') + " " + std::string(60, 'a');
+    const auto lines = menu_list::layOutNotes(makeFont(), {"", fits, small, broken + " b"}, 1.0f);
+    CHECK_EQUAL(lines.size(), std::size_t{4});
+    if (lines.size() != 4) {
+        return;
+    }
+
+    CHECK_EQUAL(lines[0].letterSize, 0.7f);
+    CHECK_EQUAL(lines[1].text, small);
+    CHECK(lines[1].letterSize < 0.7f && lines[1].letterSize > 0.6f);
+    CHECK_EQUAL(lines[2].text, std::string(70, 'a'));
+    CHECK_EQUAL(lines[3].text, std::string(60, 'a') + " b");
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        CHECK(lines[i].top > lines[i - 1].top);
+    }
+}
+
+void notesTakeTheRoomOfTitles() {
+    CHECK_EQUAL(menu_list::rowsAbove({}, 5), 5);
+    const auto lines = menu_list::layOutNotes(makeFont(), {"a", "b"}, 1.0f);
+    CHECK(menu_list::rowsAbove(lines, 6) < 6);
+    CHECK(menu_list::rowsAbove(lines, 6) >= 4);
+}
+
 void drawsTheListLarger() {
-    custom_map_list::View view;
+    menu_list::View view;
     view.titles = {"a", "b"};
     view.zoom = 1.5f;
-    custom_map_list::draw(view, makeFont(), {});
+    menu_list::draw(view, makeFont(), {});
 
     // The band and the titles, each title with its shadow. There are no pictures here.
     CHECK_EQUAL(drawn.size(), std::size_t{2});
@@ -87,8 +120,10 @@ void drawsTheListLarger() {
 } // namespace
 
 int main() {
-    RUN_TEST(showsTheMarkedMap);
+    RUN_TEST(showsTheMarkedTitle);
     RUN_TEST(textIsInTheMiddle);
+    RUN_TEST(notesGetSmallerThenBreak);
+    RUN_TEST(notesTakeTheRoomOfTitles);
     RUN_TEST(drawsTheListLarger);
     return simple_test::finish();
 }

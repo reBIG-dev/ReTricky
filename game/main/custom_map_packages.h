@@ -34,7 +34,7 @@ std::vector<Map> findMaps(const std::filesystem::path& mapsFolder);
 // The text with this name in a JSON file, in the characters of the game's letters.
 // Only looks at the file's outermost names: other parts of Slopesmith's files use
 // some of the same ones. Empty if there is none.
-std::string readText(std::string_view json, std::string_view name);
+std::string readText(std::string_view text, std::string_view name);
 
 // The game looks for the files in a course's archive by the course's own name, such as
 // "gari". The converter names them "custom", so that a map can take the place of any

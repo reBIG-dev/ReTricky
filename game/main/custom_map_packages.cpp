@@ -2,10 +2,12 @@
 
 #include "custom_map_packages.h"
 
+#include "json.h"
+#include "mod_texts.h"
+
 #include "retricky/core/log.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <fstream>
 #include <iterator>
@@ -14,118 +16,13 @@
 namespace custom_map_packages {
 namespace {
 
+using mod_texts::inSmallLetters;
+using mod_texts::utf8;
 using Bytes = std::vector<std::uint8_t>;
-
-std::string utf8(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {text.begin(), text.end()};
-}
 
 template <typename Contents> Contents readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
-
-// ---- Slopesmith.json ----
-
-bool isSpace(char character) {
-    return character == ' ' || character == '\t' || character == '\r' || character == '\n';
-}
-
-std::size_t skipSpaces(std::string_view json, std::size_t position) {
-    while (position < json.size() && isSpace(json[position])) {
-        ++position;
-    }
-    return position;
-}
-
-// The end of the text whose opening quote is at start: the place of its closing quote.
-std::size_t endOfText(std::string_view json, std::size_t start) {
-    for (std::size_t i = start + 1; i < json.size(); ++i) {
-        if (json[i] == '\\') {
-            ++i;
-        } else if (json[i] == '"') {
-            return i;
-        }
-    }
-    return std::string_view::npos;
-}
-
-// Where the value with this name starts, among the outermost names.
-std::size_t findValue(std::string_view json, std::string_view name) {
-    int depth = 0;
-    for (std::size_t i = 0; i < json.size(); ++i) {
-        if (json[i] == '{' || json[i] == '[') {
-            ++depth;
-        } else if (json[i] == '}' || json[i] == ']') {
-            --depth;
-        } else if (json[i] == '"') {
-            const std::size_t end = endOfText(json, i);
-            if (end == std::string_view::npos) {
-                return end;
-            }
-
-            const std::size_t after = skipSpaces(json, end + 1);
-            const bool isName = after < json.size() && json[after] == ':';
-            if (depth == 1 && isName && json.substr(i + 1, end - i - 1) == name) {
-                return skipSpaces(json, after + 1);
-            }
-            i = end;
-        }
-    }
-
-    return std::string_view::npos;
-}
-
-void addCharacter(std::string& text, std::uint32_t character) {
-    if (character < 0x20) {
-        text += ' '; // Such as a new line.
-    } else if (character < 0x7F || (character >= 0xA0 && character <= 0xFF)) {
-        text += static_cast<char>(character);
-    } else {
-        text += '?';
-    }
-}
-
-// Reads the character at position, of one or more bytes, and moves past it.
-std::uint32_t readUtf8(std::string_view text, std::size_t& position) {
-    const auto first = static_cast<std::uint8_t>(text[position++]);
-    std::uint32_t character = first;
-    if (first >= 0xF0) {
-        character = first & 0x07;
-    } else if (first >= 0xE0) {
-        character = first & 0x0F;
-    } else if (first >= 0xC0) {
-        character = first & 0x1F;
-    }
-
-    while (first >= 0xC0 && position < text.size() &&
-           (static_cast<std::uint8_t>(text[position]) & 0xC0) == 0x80) {
-        character = character << 6 | (static_cast<std::uint8_t>(text[position++]) & 0x3F);
-    }
-    return character;
-}
-
-// Reads what follows a backslash, and moves past it.
-std::uint32_t readEscaped(std::string_view text, std::size_t& position) {
-    if (position >= text.size()) {
-        return '?';
-    }
-
-    const char kind = text[position++];
-    if (kind == 'u') {
-        std::uint32_t character = 0;
-        for (int i = 0; i < 4 && position < text.size() &&
-                        std::isxdigit(static_cast<unsigned char>(text[position])) != 0;
-             ++i) {
-            const std::string digit(1, text[position++]);
-            character = character << 4 | static_cast<std::uint32_t>(std::stoi(digit, nullptr, 16));
-        }
-        return character;
-    }
-
-    const bool isBlank = kind == 'n' || kind == 'r' || kind == 't' || kind == 'b' || kind == 'f';
-    return isBlank ? ' ' : static_cast<std::uint8_t>(kind);
 }
 
 // ---- The archive ----
@@ -267,37 +164,11 @@ std::optional<Map> readMap(const std::filesystem::path& folder) {
     return map;
 }
 
-std::string inSmallLetters(std::string text) {
-    std::ranges::transform(text, text.begin(), [](unsigned char character) {
-        return static_cast<char>(std::tolower(character));
-    });
-    return text;
-}
-
 } // namespace
 
-std::string readText(std::string_view json, std::string_view name) {
-    const std::size_t start = findValue(json, name);
-    if (start >= json.size() || json[start] != '"') {
-        return "";
-    }
-
-    const std::size_t end = endOfText(json, start);
-    if (end == std::string_view::npos) {
-        return "";
-    }
-
-    const std::string_view written = json.substr(start + 1, end - start - 1);
-    std::string text;
-    for (std::size_t i = 0; i < written.size();) {
-        if (written[i] == '\\') {
-            ++i;
-            addCharacter(text, readEscaped(written, i));
-        } else {
-            addCharacter(text, readUtf8(written, i));
-        }
-    }
-    return text;
+std::string readText(std::string_view text, std::string_view name) {
+    const std::optional<json::Value> values = json::parse(text);
+    return values ? mod_texts::toGameLetters(values->textOf(name)) : "";
 }
 
 std::optional<Bytes> renamedFor(std::string_view course, std::span<const std::uint8_t> archive) {

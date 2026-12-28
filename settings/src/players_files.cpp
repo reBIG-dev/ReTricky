@@ -28,16 +28,20 @@ bool isPng(const std::filesystem::path& file) {
 
 } // namespace
 
+std::filesystem::path modsFolder(const std::filesystem::path& userData) {
+    return userData.parent_path() / "mods";
+}
+
 std::filesystem::path texturePacksFolder(const std::filesystem::path& userData) {
-    return userData.parent_path() / "mods" / "texturepacks";
+    return modsFolder(userData) / "texturepacks";
 }
 
 std::filesystem::path mapsFolder(const std::filesystem::path& userData) {
-    return userData.parent_path() / "mods" / "maps";
+    return modsFolder(userData) / "maps";
 }
 
 std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData) {
-    return userData.parent_path() / "mods" / "ui" / "title";
+    return modsFolder(userData) / "ui" / "title";
 }
 
 PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {

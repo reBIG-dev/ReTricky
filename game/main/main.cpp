@@ -97,6 +97,7 @@
 #include "controller_pictures.h"
 #include "controller_sheets.h"
 #include "custom_maps.h"
+#include "custom_textures.h"
 #include "game_cheats.h"
 #include "game_code.h"
 #include "game_input.h"
@@ -105,6 +106,7 @@
 #include "intro_videos.h"
 #include "live_settings.h"
 #include "own_pictures.h"
+#include "r3_menu.h"
 #include "rider_stats.h"
 #include "title_filler.h"
 #include "title_picture.h"
@@ -607,9 +609,11 @@ int run(const Options& options) {
                              programFolder / "mods" / "ui" / "letters" / "ReTricky");
     cheat_title::setGameData(options.gameData);
     if (!options.benchmark) {
-        custom_maps::prepare({settings::mapsFolder(options.userData),
-                              retricky::input::iconsFolder() / "custom_maps", options.gameData,
+        const std::filesystem::path pictures = retricky::input::iconsFolder() / "custom_maps";
+        r3_menu::setFolders(pictures, options.gameData);
+        custom_maps::prepare({settings::mapsFolder(options.userData), pictures,
                               options.userData / "custom-map" / "course.big"});
+        custom_textures::prepare(settings::modsFolder(options.userData));
     }
     hd_textures::setFolders(settings::texturePacksFolder(options.userData),
                             options.userData / "texture-cache");

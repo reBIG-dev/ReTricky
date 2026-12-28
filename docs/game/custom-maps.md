@@ -60,9 +60,10 @@ The code is in `game/main`:
 | File | What it does |
 |---|---|
 | `custom_maps.cpp` | Select Venue: the prompt, the map picked, its texts and picture, and its records |
-| `custom_map_list.cpp` | Draws the list |
 | `custom_map_packages.cpp` | Finds the maps and reads their files |
 | `custom_map_records.cpp` | Reads and writes the records |
+| `r3_menu.cpp`, `menu_list.cpp` | The prompt and the list, shared with [custom textures](custom-textures.md) |
+| `game_menus.cpp` | Reads and changes the game's menus, shared too |
 | `wrapped_functions.cpp` | Called in place of the game's functions listed below |
 
 **The game's functions.** `tools/lifter/lift.py` lists the functions that ReTricky has to run

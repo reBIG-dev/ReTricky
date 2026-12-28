@@ -60,6 +60,13 @@ constexpr std::uint32_t kGlareStrength = 0x50D8;
 constexpr float kXboxGlareStrength = 2.0f;
 constexpr float kPs2GlareStrength = 1.0f; // As the PS2 version sets it.
 
+// In the glare: the glare of the sun, once for each of two frames of two players.
+// Each starts with a byte that says whether it was drawn, so that the game asks
+// the graphics chip how much of the sun was in view.
+constexpr std::uint32_t kGlareSuns = 0x4040;
+constexpr std::uint32_t kGlareSunSize = 0x420;
+constexpr std::uint32_t kGlareSunCount = 4;
+
 // In the race object: the address of the course's glare settings. Their first
 // number says whether the course's sun has glare (0: it has none, as at
 // night). Flares and lamps do not go by it.
@@ -104,6 +111,23 @@ bool snowsIn(std::uint32_t race) {
     return rules != 0 && memory.read32(rules + kRulesPlayers) <= 1;
 }
 
+// The address of the race's glare, or 0 if there is none (yet).
+std::uint32_t glareOf(std::uint32_t race) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t glare = race != 0 ? memory.read32(race + kRaceGlare) : 0;
+    return glare != 0 && memory.read32(glare) == kGlareClass ? glare : 0;
+}
+
+// The game leaves the sun's glare alone in thick fog, and never fills it in if a
+// race starts that way. Once the fog clears it would ask about a sun it never
+// drew, and crash. So the sun counts as not drawn until the game draws it.
+void forgetDrawnSuns(std::uint32_t race) {
+    const std::uint32_t glare = glareOf(race);
+    for (std::uint32_t i = 0; glare != 0 && i < kGlareSunCount; ++i) {
+        GameCall::memory().write8(glare + kGlareSuns + i * kGlareSunSize, 0);
+    }
+}
+
 // Has the game set the course's fog again, after what it depends on changed.
 void setCourseFogAgain(std::uint32_t drawing) {
     RetrickyRegisters before{};
@@ -146,6 +170,7 @@ void applyWeather(std::uint32_t race, std::uint32_t drawing) {
     }
 
     if (fogChanges && drawing != 0) {
+        forgetDrawnSuns(race);
         setCourseFogAgain(drawing);
     }
 }
@@ -177,14 +202,13 @@ void showSunGlare(std::uint32_t race, bool shown) {
 }
 
 void applySunGlare(std::uint32_t race) {
-    auto& memory = GameCall::memory();
-    const std::uint32_t glare = race != 0 ? memory.read32(race + kRaceGlare) : 0;
-    if (glare == 0 || memory.read32(glare) != kGlareClass) {
+    const std::uint32_t glare = glareOf(race);
+    if (glare == 0) {
         return;
     }
     const SunGlare chosen = chosenSunGlare;
     const float strength = chosen == SunGlare::kPs2 ? kPs2GlareStrength : kXboxGlareStrength;
-    memory.write32(glare + kGlareStrength, std::bit_cast<std::uint32_t>(strength));
+    GameCall::memory().write32(glare + kGlareStrength, std::bit_cast<std::uint32_t>(strength));
     showSunGlare(race, chosen != SunGlare::kOff);
 }
 

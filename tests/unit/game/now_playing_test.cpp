@@ -41,7 +41,8 @@ constexpr std::uint32_t kCircuitRace = 4;
 constexpr std::uint32_t kLesson = 6;
 constexpr std::uint32_t kMoby = 4;
 constexpr std::uint32_t kZoe = 5;
-constexpr std::uint32_t kBeforeTheStart = 3; // What the race is doing.
+constexpr std::uint32_t kShowingTheCourse = 1; // What the race is doing.
+constexpr std::uint32_t kBeforeTheStart = 3;
 constexpr std::uint32_t kRunning = 4;
 constexpr std::uint8_t kRival = 0xFF;
 
@@ -157,6 +158,8 @@ void theTimeOfARace() {
         return NowPlaying{"Race, Garibaldi", who, "Single Player", "Garibaldi", "Moby"};
     };
     startRace(kGaribaldi, kPlainRace);
+    gameMemory->write32(kRiders + 0x1C, kShowingTheCourse); // The clock is at 0.
+    CHECK(tells(moby("Moby")));
     gameMemory->write32(kRiders + 0x1C, kBeforeTheStart);
     setClock(-2);
     CHECK(tells(moby("Moby")));

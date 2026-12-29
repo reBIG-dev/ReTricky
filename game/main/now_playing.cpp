@@ -98,11 +98,12 @@ constexpr std::array<std::uint32_t, 3> kTimedEvents = {2, 4, 7};
 constexpr std::array<std::uint32_t, 2> kPointsEvents = {3, 5};
 
 // In the race object: the address of what its riders share. In that, the race's clock in
-// seconds and what the race is doing.
+// seconds and what the race is doing. It counts up: 1 shows the course, 3 counts down to
+// the start, 4 is the race itself and 5 comes after the finish.
 constexpr std::uint32_t kRaceRiders = 0x1C;
 constexpr std::uint32_t kClock = 0x14;
 constexpr std::uint32_t kRaceState = 0x1C;
-constexpr std::uint32_t kBeforeTheStart = 3;
+constexpr std::uint32_t kRunning = 4;
 
 // In a rider's object: the time at the finish in hundredths of a second, -1 until then,
 // and the points.
@@ -204,7 +205,7 @@ std::string pointsText(std::int32_t points) {
 std::string describeResult(std::uint32_t race, const race_riders::PlayersRider& rider) {
     auto& memory = GameCall::memory();
     const std::uint32_t shared = memory.read32(race + kRaceRiders);
-    if (memory.read32(shared + kRaceState) == kBeforeTheStart || showsReplay(race)) {
+    if (memory.read32(shared + kRaceState) < kRunning || showsReplay(race)) {
         return "";
     }
 

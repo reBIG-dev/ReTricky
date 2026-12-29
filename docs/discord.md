@@ -78,7 +78,8 @@ Read from the game's code (2026-12-29), at the addresses in `game/main/now_playi
 - **A replay** is shown while the state of the race's replay object is from 1 to 9.
 - **The rider** is a number at +0x50 in each of the riders of the race (0x001DE900).
 - **The time** is the clock of the race, a float in seconds at +0x14 of what its riders share (+0x1C of
-  the race object). At +0x1C there is what the race is doing: 3 is before the start. In a showoff that
+  the race object). At +0x1C there is what the race is doing: 1 shows the course, 3
+  counts down to the start, 4 is the race and 5 comes after the finish. In a showoff that
   clock counts down. A rider's time at the finish is at +0x448 of the rider's object, in hundredths of
   a second, and -1 until then.
 - **The points** are at +0x5710 of the rider's object.

@@ -114,8 +114,16 @@ from the `logs` folder.
 
 ## Windows, Linux and macOS
 
-Version 1.0 is for Windows only. The code also builds on Linux and macOS, but nobody has
-tested the game there yet, so there is no download for them.
+Version 1.0 is for Windows.
+
+There is also a **Linux test version**, `ReTricky-1.0-linux-x64.zip`, on the
+[same page](https://github.com/reBIG-dev/ReTricky/releases/latest). Nobody has played it on
+a real Linux PC or a Steam Deck yet, so parts of it may not work.
+[Testing ReTricky on Linux](docs/testing/linux-testing.md) says what you need, how to
+install it and what to report.
+
+The code also builds on macOS, but nobody has tested the game there yet, so there is no
+download for it.
 
 ## What comes next
 

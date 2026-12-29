@@ -554,7 +554,7 @@ documented.
 | Platform | Status | Testers |
 |---|---|---|
 | Windows x64 | Released from 1.0 on | The project |
-| Linux x64 / Steam Deck | Builds (CI, GCC + Clang) | None yet |
+| Linux x64 / Steam Deck | Test version with 1.0, not played on a real PC yet | None yet |
 | macOS arm64 | Builds (CI) | None yet |
 
 ## Game modes (original content)

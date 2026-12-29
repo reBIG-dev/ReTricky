@@ -359,5 +359,4 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: an Audio tab, the Community and Mods tabs (mods from TrickyHUB)
-and Discord.
+Still to come: an Audio tab, and the Community and Mods tabs (mods from TrickyHUB).

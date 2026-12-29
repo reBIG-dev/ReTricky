@@ -56,6 +56,22 @@ retricky_add_unit_test(settings_controls_test unit/settings/controls_test.cpp
 retricky_add_unit_test(textures_texture_pack_test unit/textures/texture_pack_test.cpp
     LIBRARIES retricky::textures)
 
+retricky_add_unit_test(ipc_now_playing_test unit/ipc/now_playing_test.cpp
+    LIBRARIES retricky::ipc)
+
+retricky_add_unit_test(discord_messages_test unit/discord/messages_test.cpp
+    LIBRARIES retricky::discord)
+if(NOT WIN32) # Its stand-in for Discord uses a Unix socket.
+    retricky_add_unit_test(discord_presence_test unit/discord/presence_test.cpp
+        LIBRARIES retricky::discord)
+endif()
+
+retricky_add_unit_test(launcher_game_presence_test unit/launcher/game_presence_test.cpp
+    LIBRARIES retricky::discord retricky::ipc retricky::settings)
+target_sources(launcher_game_presence_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/game_presence.cpp")
+target_include_directories(launcher_game_presence_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
 retricky_add_unit_test(launcher_site_links_test unit/launcher/site_links_test.cpp
     LIBRARIES retricky::core)
 target_sources(launcher_site_links_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/site_links.cpp")
@@ -137,6 +153,15 @@ if(TARGET retricky_input)
         "${PROJECT_SOURCE_DIR}/game/main/xbox_texture.cpp")
     target_include_directories(game_controller_sheets_test PRIVATE
         "${PROJECT_SOURCE_DIR}/game/main")
+
+    retricky_add_unit_test(game_now_playing_test unit/game/now_playing_test.cpp
+        LIBRARIES retricky::core retricky::ipc retricky::xbe SDL3::SDL3)
+    target_sources(game_now_playing_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/game/main/now_playing.cpp"
+        "${PROJECT_SOURCE_DIR}/game/main/race_riders.cpp")
+    target_include_directories(game_now_playing_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/game/main"
+        "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
 
     retricky_add_unit_test(game_title_picture_test unit/game/title_picture_test.cpp
         LIBRARIES retricky::core retricky::settings SDL3::SDL3)

@@ -162,6 +162,10 @@ struct GameSettings {
     // Goes straight to the title screen when the game starts.
     bool skipIntroVideos = false;
 
+    // Shows on Discord which track, event and rider the player is playing. Off until the
+    // player chooses it, as others can see it.
+    bool discord = false;
+
     // The controller button for each of the Xbox controller's, for every
     // profile, in the order of controllerProfiles().
     std::array<Bindings, kProfileCount> controllers = defaultControllers();

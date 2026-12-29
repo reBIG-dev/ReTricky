@@ -43,7 +43,7 @@ Discord come after 1.0.
 | [HD textures](#hd-textures) | In progress |
 | [Settings](#settings) | In progress |
 | [Launcher](#launcher) | In progress |
-| [Mods and Discord](#mods-and-discord) | Folder: working. The rest: designed |
+| [Mods and Discord](#mods-and-discord) | Folder and Discord: working. The rest: designed |
 | [CI/CD and packaging](#cicd-and-packaging) | In progress |
 
 Not started: the game layer's patches and its state probes. The probes need reverse
@@ -507,7 +507,7 @@ FreeType on SDL3's 2D renderer.
 - One press of Update downloads it, checks its SHA-256, puts it in place and restarts. If that fails,
   everything is put back.
 
-**Still missing:** the Community and Mods tabs, and Discord.
+**Still missing:** the Community and Mods tabs.
 
 **Tested**
 
@@ -530,8 +530,8 @@ FreeType on SDL3's 2D renderer.
 | JUKEBOX | Designed | Music hook unverified |
 | Maps | Designed | Course loading unverified |
 | GameBanana downloads | Planned | See below |
-| GameLink IPC | Designed | — |
-| Discord presence | Designed | Needs the Discord app id, and probes |
+| GameLink IPC | Started | One file that says what is being played ([docs/discord.md](docs/discord.md)) |
+| Discord presence | Working | Off until the player turns it on ([docs/discord.md](docs/discord.md)) |
 
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
 ([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,

@@ -7,6 +7,7 @@
 #include "game_window.h"
 #include "hd_textures.h"
 #include "intro_videos.h"
+#include "now_playing.h"
 #include "own_pictures.h"
 #include "rider_stats.h"
 #include "title_picture.h"
@@ -238,6 +239,7 @@ void applyChanges(const GameSettings& before, const GameSettings& now) {
     applyViewChanges(before, now);
     applyWorldChanges(before, now);
     intro_videos::setSkipped(now.skipIntroVideos);
+    now_playing::setOn(now.discord);
     if (now.keyboard != before.keyboard || now.controller() != before.controller()) {
         game_input::setBindings(now.keyboard, now.controller());
     }

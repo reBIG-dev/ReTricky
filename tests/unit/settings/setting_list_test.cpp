@@ -1,3 +1,4 @@
+#include "retricky/settings/discord_application.h"
 #include "retricky/settings/setting_list.h"
 
 #include "simple_test.h"
@@ -30,10 +31,6 @@ void everyDefaultIsAChoice() {
 // Each choice must be kept by the settings, and by the file they are saved in.
 void everyChoiceReadsBackTheSame() {
     for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
-        if (setting.name == "Discord Rich Presence") {
-            continue; // Not ready yet: always shows Off.
-        }
-
         for (const Choice& choice : setting.choices) {
             GameSettings settings;
             settings.unlockEverything = true; // Full stats and broken stats
@@ -62,7 +59,7 @@ void everyRowIsComplete() {
 void shadowSoftnessNeedsSoftShadows() {
     for (const Setting& setting : retricky::settings::describeSettings(kFiles)) {
         if (setting.name == "Discord Rich Presence") {
-            continue; // Not ready yet: see discordCannotBeChangedYet.
+            continue; // See discordNeedsAnApplication.
         }
 
         GameSettings settings;
@@ -153,12 +150,13 @@ void alwaysTrickyAndAlwaysBoostWorkByThemselves() {
     CHECK(!boost.experimental);
 }
 
-void discordCannotBeChangedYet() {
+void discordNeedsAnApplication() {
     const Setting discord =
         settingNamed(retricky::settings::describeSettings(kFiles), "Discord Rich Presence");
     CHECK_EQUAL(discord.tab, std::string("misc"));
-    CHECK(!discord.canBeChanged(GameSettings{}));
-    CHECK_EQUAL(discord.read(GameSettings{}), std::string("off"));
+    CHECK_EQUAL(discord.canBeChanged(GameSettings{}),
+                !retricky::settings::kDiscordApplicationId.empty());
+    CHECK_EQUAL(discord.read(GameSettings{}), std::string("off")); // The player's choice.
 }
 
 void cameraViewIsLeftOutUntilFirstPersonIsReady() {
@@ -260,7 +258,7 @@ int main() {
     RUN_TEST(theScreenShapesGetWider);
     RUN_TEST(statsCheatsNeedUnlockEverything);
     RUN_TEST(alwaysTrickyAndAlwaysBoostWorkByThemselves);
-    RUN_TEST(discordCannotBeChangedYet);
+    RUN_TEST(discordNeedsAnApplication);
     RUN_TEST(cameraViewIsLeftOutUntilFirstPersonIsReady);
     RUN_TEST(theCheatsShareOneHeading);
     RUN_TEST(texturePacksAreOfferedByName);

@@ -71,6 +71,7 @@ add_executable(retricky
     main/gpu_timer.cpp
     main/main.cpp
     main/live_settings.cpp
+    main/now_playing.cpp
     main/hd_textures.cpp
     main/own_pictures.cpp
     main/program_shader.cpp
@@ -143,7 +144,7 @@ else()
 endif()
 
 target_link_libraries(retricky PRIVATE
-    retricky::input retricky::kernel retricky::settings retricky::textures
+    retricky::input retricky::ipc retricky::kernel retricky::settings retricky::textures
     SDL3::SDL3-static)
 target_include_directories(retricky PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 retricky_set_warnings(retricky)

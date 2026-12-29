@@ -1,7 +1,7 @@
 # ReTricky Architecture
 
 > This is the plan of 2026-12-14 that ReTricky was built from. Version 1.0 has the game, the
-> launcher and the updater. The mod, music and Discord parts are not built yet.
+> launcher and the updater. The mod and music parts are not built yet.
 > [PROJECT_STATUS.md](PROJECT_STATUS.md) says what works.
 
 ReTricky is a game project first, a launcher second and a modding platform third. The three are designed together here and built in that order.
@@ -79,6 +79,7 @@ A small, versioned protocol over a local socket (named pipe on Windows, Unix dom
 
 * **Game → launcher:** `hello` (protocol and build version), `state` (menu / mode / course / character / players), `log` (warnings the launcher should surface), `bye`.
 * **Launcher → game:** `hello`, `ping`, and later, settings that are safe to change live (for example volumes).
+* For now, only the part of `state` that Discord needs exists: the game writes it to a small file, `user-data/now-playing.toml`, and the launcher looks at it while the game runs (docs/discord.md).
 * The game sends state **only when it changes**, from a background thread, through a lock-free queue. The game thread never waits on IPC. If the launcher is not listening, messages are dropped and the game carries on.
 
 ### 3.3 Launcher → Discord

@@ -12,6 +12,7 @@
 
 #include "disk_importer.h"
 #include "game_builder.h"
+#include "game_presence.h"
 #include "game_starter.h"
 #include "launcher_art.h"
 #include "launcher_fonts.h"
@@ -330,6 +331,7 @@ int main(int argc, char** argv) {
 
     bool quit = false;
     GameStarter game(folder);
+    GamePresence presence(userData);
     DiskImporter importer(folder);
     GameBuilder builder(folder);
 
@@ -494,6 +496,7 @@ int main(int argc, char** argv) {
             openControllers(); // Those connected in the meantime.
         }
         gameWasRunning = gameRunning;
+        presence.update(gameRunning);
         if (gameRunning) {
             continue;
         }

@@ -11,6 +11,7 @@ add_executable(retricky-launcher
     bar_colours.cpp
     disk_importer.cpp
     game_builder.cpp
+    game_presence.cpp
     game_starter.cpp
     launcher_art.cpp
     launcher_fonts.cpp
@@ -54,7 +55,7 @@ if(MSVC)
 endif()
 
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::input retricky::settings retricky::iso
+    retricky::discord retricky::input retricky::ipc retricky::iso retricky::settings
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 

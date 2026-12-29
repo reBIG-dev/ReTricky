@@ -9,7 +9,7 @@ tabs:
 | Graphics | Performance, Texture Replacement (menus, text, texture pack and title screen), Visuals/Environment (sun, snow and weather), and Other: sharper textures and soft shadows |
 | Gameplay | The cheats |
 | Controls | The button that goes back in the menus, and every key and button |
-| Misc | Discord (not ready yet), the intro videos, the frame rate, and buttons that open the folders with screenshots, saved games and logs |
+| Misc | Discord, the intro videos, the frame rate, and buttons that open the folders with screenshots, saved games and logs |
 | Presets | Three sets of all the settings, to save, load and delete |
 
 Saved games opens `user-data/harddisk/partition1/UDATA/45410004`, where the game keeps

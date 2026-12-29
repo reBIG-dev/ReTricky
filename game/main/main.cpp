@@ -103,6 +103,7 @@
 #include "hd_textures.h"
 #include "intro_videos.h"
 #include "live_settings.h"
+#include "now_playing.h"
 #include "own_pictures.h"
 #include "rider_stats.h"
 #include "title_filler.h"
@@ -195,6 +196,7 @@ struct Options {
     std::string controllerProfile;
     bool swapMenuBack = false;
     bool skipIntroVideos = false;
+    bool discord = false;
 };
 
 // Reads a whole number from lowest to highest, such as a percentage.
@@ -416,6 +418,7 @@ void readSettings(Options& options) {
     options.controllerProfile = values.controllerProfile;
     options.swapMenuBack = values.swapMenuBack;
     options.skipIntroVideos = values.skipIntroVideos;
+    options.discord = values.discord;
 }
 
 // Logs every display and game option the game goes by, from the settings
@@ -682,6 +685,8 @@ int run(const Options& options) {
 
     // The benchmark starts the same way for everyone.
     intro_videos::setSkipped(options.skipIntroVideos && !options.benchmark);
+    now_playing::setFolder(options.userData);
+    now_playing::setOn(options.discord);
     logSettingsInUse(options);
     logControlsInUse(options);
     game_input::setBindings(options.keyboard, options.controller);

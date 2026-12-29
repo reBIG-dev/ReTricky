@@ -28,6 +28,7 @@
 #include "hd_textures.h"
 #include "hud_parts.h"
 #include "light_visibility.h"
+#include "now_playing.h"
 #include "own_pictures.h"
 #include "race_hud.h"
 #include "race_menus.h"
@@ -4264,6 +4265,7 @@ void replaced_Present(void) {
     always_boost::applyEachFrame();
     hud_parts::applyEachFrame();
     shoulder_grabs::applyEachFrame();
+    now_playing::applyEachFrame();
     keepScreenShape();
     startFrameTiming();
     call.finish(4);

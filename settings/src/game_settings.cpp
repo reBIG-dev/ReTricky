@@ -64,6 +64,7 @@ const std::vector<std::string> kKnownNames = {
     "game.controller_profile",
     "game.swap_menu_back",
     "game.skip_intro_videos",
+    "game.discord",
     "game.controls_version",
 };
 
@@ -381,6 +382,10 @@ std::string GameSettings::fileText() const {
     text += "# Goes straight to the title screen when the game starts.\n";
     text += "skip_intro_videos = " + trueOrFalse(skipIntroVideos) + "\n";
 
+    text += "# Shows on Discord which track, event and rider you are playing. Only when the\n";
+    text += "# game was started with the launcher.\n";
+    text += "discord = " + trueOrFalse(discord) + "\n";
+
     text += "# In the menus, Triangle goes back with a PS2 controller and B with the others.\n";
     text += "# true swaps Triangle with Circle, and B with Y.\n";
     text += "swap_menu_back = " + trueOrFalse(swapMenuBack) + "\n";
@@ -528,6 +533,7 @@ ReadResult gameSettingsFromText(std::string_view text) {
         file.yesOrNo("display.show_frame_rate").value_or(settings.showFrameRate);
     settings.skipIntroVideos =
         file.yesOrNo("game.skip_intro_videos").value_or(settings.skipIntroVideos);
+    settings.discord = file.yesOrNo("game.discord").value_or(settings.discord);
     settings.showScreenEdge =
         file.yesOrNo("display.show_screen_edge").value_or(settings.showScreenEdge);
     settings.softShadows = file.yesOrNo("display.soft_shadows").value_or(settings.softShadows);

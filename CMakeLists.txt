@@ -34,6 +34,8 @@ include(CompilerWarnings)
 
 add_subdirectory(runtime)
 add_subdirectory(settings)
+add_subdirectory(ipc)
+add_subdirectory(integrations/discord)
 add_subdirectory(textures)
 add_subdirectory(tools)
 

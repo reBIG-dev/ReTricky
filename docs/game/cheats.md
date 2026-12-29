@@ -151,7 +151,7 @@ race counts from the next one or after Restart.
 
 For that the game only puts the riders back at the start (0x00034E80), so ReTricky
 then has it work out the players' stats again (0x00072BD0). The game leaves the cheat
-out in one of its modes (number 6 at 0x001DEC94; not yet known which).
+out in the lessons (number 6 at 0x001DEC94).
 
 The code is in game/main/rider_stats.cpp.
 

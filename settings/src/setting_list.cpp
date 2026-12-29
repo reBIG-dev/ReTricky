@@ -1,5 +1,7 @@
 #include "retricky/settings/setting_list.h"
 
+#include "retricky/settings/discord_application.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -417,12 +419,12 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
         return under("Preferences", std::move(setting));
     };
 
-    list.push_back(
-        preference(Setting{"misc", "Discord Rich Presence",
-                           "Not ready yet: will show on Discord that you are playing ReTricky.",
-                           onOff, [](const GameSettings&) { return std::string("off"); },
-                           [](GameSettings&, const std::string&) {}}));
-    list.back().matters = [](const GameSettings&) { return false; };
+    list.push_back(preference(onOffSetting(
+        "misc", "Discord Rich Presence",
+        "Shows your friends on Discord that you are playing ReTricky, with the track, the event "
+        "and your rider. Needs the Discord app, and the game started with the launcher.",
+        &GameSettings::discord)));
+    list.back().matters = [](const GameSettings&) { return !kDiscordApplicationId.empty(); };
 
     list.push_back(preference(onOffSetting("misc", "Skip Intro Videos",
                                            "On: the game goes straight to the title screen. "

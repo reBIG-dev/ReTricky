@@ -1,0 +1,57 @@
+# Discord
+
+With **Discord Rich Presence** on (Misc, in the launcher or in the game's own menu, F1), a player's
+friends see on Discord that they are playing ReTricky:
+
+| The player is | Discord shows |
+|---|---|
+| In a race | "Showoff, Garibaldi", and below it "Moby (Single Player)", or "Moby and Zoe (Two Players)" in split screen |
+| Watching a replay | "Replay, Garibaldi", and the rider |
+| In the lessons | "Trick Tutorial", and the rider |
+| Anywhere else | "In the menus" |
+
+With it goes ReTricky's icon and how long the game has been running.
+
+It is off until the player turns it on, and can be switched while playing. It needs the Discord app on
+the same computer, not Discord in a web browser, and the game has to be started with the launcher.
+Discord has a switch of its own, under Activity Privacy in its settings.
+
+## How it works
+
+1. **The game** looks once a frame at what is being played (`game/main/now_playing.cpp`). When that
+   changes, it writes `user-data/now-playing.toml` on a thread of its own. With the setting off there
+   is no such file.
+2. **The launcher** reads that file once a second while the game runs (`launcher/game_presence.cpp`)
+   and makes what Discord shows from it. Once the game has ended, by itself or with a crash, there is
+   nothing to show.
+3. **`integrations/discord`** passes it on to the Discord app, on a thread of its own. Discord listens
+   on a named pipe (`discord-ipc-0` to `9`) on Windows and on a Unix socket elsewhere. If Discord is
+   not running, it is looked for again every 15 seconds.
+
+The code is ReTricky's own, and none of it is in the game's program. ReTricky itself opens no
+connection to the internet for this; the Discord app does the rest.
+
+## The application on Discord
+
+Discord takes the name after "Playing" from an application, made at
+[discord.com/developers/applications](https://discord.com/developers/applications). Its number, the
+Application ID, is in `settings/include/retricky/settings/discord_application.h`. It is not a secret.
+Without a number the setting is greyed out.
+
+The icon is `assets/branding/retricky-icon.png` on the main branch on GitHub. Discord fetches it by its
+address, so moving that file takes the icon away.
+
+## Where the game keeps it
+
+Read from the game's code (2026-12-29), at the addresses in `game/main/now_playing.cpp`:
+
+- **The course** is a number at 0x001DEC90, in the order of the table at 0x001B6470. 9 is Big Air Dome,
+  which no menu offers, and 10 is the course of the lessons.
+- **The kind of event** is a number at 0x001DEC94: 1 freeride, 2 race, 3 showoff, 4 World Circuit race,
+  5 World Circuit showoff, 6 the lessons, 7 time challenge. The game's own list of names (0x001B9DD0)
+  also has 0, 8 and 9, which nothing seems to set. Two players have no number of their own.
+- **A replay** is shown while the state of the race's replay object is from 1 to 9.
+- **The rider** is a number at +0x50 in each of the riders of the race (0x001DE900).
+
+In the menus the course and the event keep the values of the last race, so they only count while there
+is a race object.

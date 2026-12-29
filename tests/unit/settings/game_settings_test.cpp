@@ -29,6 +29,7 @@ void theWrittenFileReadsBackTheSame() {
     settings.swapMenuBack = true;
     settings.showFrameRate = true;
     settings.skipIntroVideos = true;
+    settings.discord = true;
     settings.cinematicBars = false;
     settings.sharperTextures = true;
     settings.drawDistance = "max";

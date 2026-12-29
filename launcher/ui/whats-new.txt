@@ -16,7 +16,7 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [New]
 - Discord Rich Presence: show your friends the event, the track and your rider. Turn it on under Misc
-- The Mods tab is open: it shows where UI mods, skins, maps, boards and music will go. Loading them comes in a later version
+- The Mods tab is open: it shows where maps, skins, boards, music and UI mods will go. Loading them comes in a later version
 
 [Fixes]
 - The game no longer crashes when the snow fog clears during a race

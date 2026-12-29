@@ -24,16 +24,16 @@ struct ModTab {
 
 // In the order of the tabs.
 constexpr std::array kModTabs = {
+    ModTab{"maps", "Maps will go here. They come to a later version of ReTricky."},
+    ModTab{"skins", "Outfits for the riders will go here. They come to a later version of "
+                    "ReTricky."},
+    ModTab{"boards", "Boards will go here. They come to a later version of ReTricky."},
+    ModTab{"music", "Music will go here. It comes to a later version of ReTricky, together with "
+                    "the jukebox."},
     ModTab{"ui",
            "Mods for the menus and the race HUD will go here. They come to a later version of "
            "ReTricky.\nYour own title screen works already: put titlescreen.png in the "
            "folder title, and choose it in the settings, under Graphics."},
-    ModTab{"skins", "Outfits for the riders will go here. They come to a later version of "
-                    "ReTricky."},
-    ModTab{"maps", "Maps will go here. They come to a later version of ReTricky."},
-    ModTab{"boards", "Boards will go here. They come to a later version of ReTricky."},
-    ModTab{"music", "Music will go here. It comes to a later version of ReTricky, together with "
-                    "the jukebox."},
 };
 
 } // namespace

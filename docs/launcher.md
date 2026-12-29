@@ -15,7 +15,7 @@ starting the game. The launcher hides until the game closes.
 
 ## The Mods screen
 
-The Mods screen has a tab for each kind of mod: UI, Skins, Maps, Boards and Music. Each says what goes
+The Mods screen has a tab for each kind of mod: Maps, Skins, Boards, Music and UI. Each says what goes
 in its folder, and **Open Folder** opens that folder, such as `mods/maps` (docs/game/mods.md).
 
 So far that is all it does. ReTricky does not load these mods yet, so there is nothing to switch on or

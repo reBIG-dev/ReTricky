@@ -73,16 +73,16 @@
     <!-- Mods (launcher_mods_screen.cpp). Only the page is there: the game does not load them yet. -->
     <div id="mods-card" class="card" data-if="page == 'mods'">
         <div id="mod-tabs" data-class-focused="focus == 'mod-tabs'">
-            <p class="mod-tab" data-class-chosen="mod_tab == 'ui'"
-               data-event-click="choose_mod_tab('ui')">UI</p>
-            <p class="mod-tab" data-class-chosen="mod_tab == 'skins'"
-               data-event-click="choose_mod_tab('skins')">Skins</p>
             <p class="mod-tab" data-class-chosen="mod_tab == 'maps'"
                data-event-click="choose_mod_tab('maps')">Maps</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'skins'"
+               data-event-click="choose_mod_tab('skins')">Skins</p>
             <p class="mod-tab" data-class-chosen="mod_tab == 'boards'"
                data-event-click="choose_mod_tab('boards')">Boards</p>
             <p class="mod-tab" data-class-chosen="mod_tab == 'music'"
                data-event-click="choose_mod_tab('music')">Music</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'ui'"
+               data-event-click="choose_mod_tab('ui')">UI</p>
         </div>
 
         <p id="mod-text">{{mod_text}}</p>

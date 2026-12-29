@@ -34,7 +34,7 @@ LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::Butt
     lookForFiles();
     fillControls();
     fillPresets();
-    chooseModTab("ui");
+    chooseModTab("maps");
 }
 
 void LauncherScreens::lookForFiles() {

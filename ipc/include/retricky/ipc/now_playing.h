@@ -15,6 +15,10 @@ struct NowPlaying {
     std::string doing; // Such as "Showoff, Garibaldi" or "In the menus".
     std::string who;   // Such as "Moby (Single Player)". Empty outside races.
 
+    // For the pictures. Empty outside races. The lessons have a rider but no course.
+    std::string course{}; // Such as "Garibaldi".
+    std::string rider{};  // Such as "Moby": the first player's.
+
     bool operator==(const NowPlaying&) const = default;
 };
 

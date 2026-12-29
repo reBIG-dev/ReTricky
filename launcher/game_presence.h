@@ -1,6 +1,6 @@
-// Shows on Discord what the player is doing in the game, while the launcher waits for the
-// game to end. The game says what that is, and only if the player wants it shown (see
-// ipc/include/retricky/ipc/now_playing.h).
+// Shows on Discord that the launcher is open, and while the game runs what the player is
+// doing in it. The game says what that is (see ipc/include/retricky/ipc/now_playing.h).
+// Both only if the player wants it shown.
 #pragma once
 
 #include "retricky/discord/activity.h"
@@ -14,21 +14,22 @@
 
 namespace retricky::launcher {
 
-// What Discord shows for it. start: when the game started, in seconds since 1970.
+// What Discord shows for it. start: when it began, in seconds since 1970.
 discord::Activity activityFor(const ipc::NowPlaying& playing, std::int64_t start);
 
 class GamePresence {
   public:
     explicit GamePresence(const std::filesystem::path& userData);
 
-    // Call often, and right after the game started. It looks at the game's file once a
-    // second.
+    // Call often, and right after the game started. It looks at the files once a second.
     void update(bool gameRunning);
 
   private:
-    std::filesystem::path file_;
+    std::filesystem::path file_; // What the game writes.
+    std::filesystem::path settingsFile_;
     bool gameWasRunning_ = false;
-    std::int64_t start_ = 0; // Of the game that is running.
+    bool gameHasSpoken_ = false; // Since it started.
+    std::int64_t start_ = 0;     // Of the game, or of the launcher while no game runs.
     std::chrono::steady_clock::time_point nextLook_;
     std::optional<discord::Presence> discord_; // Nothing without an application.
 };

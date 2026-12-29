@@ -9,6 +9,7 @@
 #include "retricky/core/log.h"
 #include "retricky/ipc/now_playing.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -27,6 +28,27 @@ using retricky::ipc::NowPlaying;
 // outside races).
 constexpr std::uint32_t kGame = 0x001E3C7C;
 constexpr std::uint32_t kGameRace = 0x72C;
+
+// In the main object too: the address of the menus (0 outside them). They hold a list of
+// the open menus. This is where it keeps the newest one, which starts with the address of
+// its table of functions. That tells which menu it is.
+constexpr std::uint32_t kGameMenus = 0x730;
+constexpr std::uint32_t kNewestMenu = 0xBC;
+
+// In a menu: the address of the one opened before it. The end of the list has its own.
+constexpr std::uint32_t kOlderMenu = 8;
+
+// The menus in which a player chooses a character and gets it ready.
+constexpr std::array<std::uint32_t, 8> kCharacterMenus = {
+    0x001985D0, // Choosing a character.
+    0x00198208, // Accepting it.
+    0x00198198, // Its own menu, which leads to the ones below.
+    0x00198358, // Outfits.
+    0x001986B0, // Boards.
+    0x001982E8, // Profile.
+    0x00198278, // Trick book.
+    0x001984A8, // Its name.
+};
 
 // The numbers of the course and of the kind of event. In the menus they are still those
 // of the last race, or half chosen.
@@ -89,6 +111,19 @@ BackgroundWorker& writer() {
     return *only;
 }
 
+bool choosesCharacter(std::uint32_t game) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t menus = memory.read32(game + kGameMenus);
+    if (menus == 0) {
+        return false;
+    }
+    const std::uint32_t menu = memory.read32(menus + kNewestMenu);
+    if (menu == 0 || memory.read32(menu + kOlderMenu) == menu) {
+        return false; // None is open.
+    }
+    return std::ranges::find(kCharacterMenus, memory.read32(menu)) != kCharacterMenus.end();
+}
+
 bool showsReplay(std::uint32_t race) {
     auto& memory = GameCall::memory();
     const std::uint32_t replay = memory.read32(race + kRaceReplay);
@@ -99,10 +134,18 @@ bool showsReplay(std::uint32_t race) {
     return state >= kFirstShownState && state <= kLastShownState;
 }
 
+// Empty in the lessons.
+std::string courseName() {
+    return nameOf(kCourseNames, GameCall::memory().read32(kCourse));
+}
+
+std::string riderName(const race_riders::PlayersRider& rider) {
+    return nameOf(kRiderNames, GameCall::memory().read32(rider.racer + kRacerNumber));
+}
+
 // Such as "Showoff, Garibaldi".
 std::string describeRace(std::uint32_t race) {
-    auto& memory = GameCall::memory();
-    const std::uint32_t event = memory.read32(kEvent);
+    const std::uint32_t event = GameCall::memory().read32(kEvent);
     if (event == kLessons) {
         return "Trick Tutorial";
     }
@@ -111,7 +154,7 @@ std::string describeRace(std::uint32_t race) {
     if (doing.empty()) {
         doing = "Riding";
     }
-    const std::string course = nameOf(kCourseNames, memory.read32(kCourse));
+    const std::string course = courseName();
     return course.empty() ? doing : doing + ", " + course;
 }
 
@@ -119,8 +162,7 @@ std::string describeRace(std::uint32_t race) {
 std::string describePlayers(const std::vector<race_riders::PlayersRider>& riders) {
     std::string names;
     for (const race_riders::PlayersRider& rider : riders) {
-        const std::string name =
-            nameOf(kRiderNames, GameCall::memory().read32(rider.racer + kRacerNumber));
+        const std::string name = riderName(rider);
         if (!name.empty()) {
             names += (names.empty() ? "" : " and ") + name;
         }
@@ -135,14 +177,16 @@ std::optional<NowPlaying> look() {
     const std::uint32_t game = memory.read32(kGame);
     const std::uint32_t race = game != 0 ? memory.read32(game + kGameRace) : 0;
     if (race == 0) {
-        return NowPlaying{"In the menus", ""};
+        const bool choosing = game != 0 && choosesCharacter(game);
+        return NowPlaying{choosing ? "Character Select" : "In the menus", ""};
     }
 
     const std::vector<race_riders::PlayersRider> riders = race_riders::ofPlayers();
     if (riders.empty()) {
         return std::nullopt;
     }
-    return NowPlaying{describeRace(race), describePlayers(riders)};
+    return NowPlaying{describeRace(race), describePlayers(riders), courseName(),
+                      riderName(riders.front())};
 }
 
 } // namespace

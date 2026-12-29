@@ -24,6 +24,8 @@ constexpr std::uint32_t kGame = 0x00300000;
 constexpr std::uint32_t kRace = 0x00301000;
 constexpr std::uint32_t kRiders = 0x00302000;
 constexpr std::uint32_t kReplay = 0x00303000;
+constexpr std::uint32_t kMenus = 0x00304000;
+constexpr std::uint32_t kMenu = 0x00305000;
 constexpr std::uint32_t kFirstRider = 0x00308000;
 constexpr std::uint32_t kSecondRider = 0x00310000;
 constexpr std::uint32_t kRacers = 0x001DE900;
@@ -74,6 +76,21 @@ void leaveRace() {
     gameMemory->write32(kGame + 0x72C, 0);
 }
 
+// The open menu, by its table of functions.
+void openMenu(std::uint32_t table) {
+    leaveRace();
+    gameMemory->write32(kGame + 0x730, kMenus);
+    gameMemory->write32(kMenus + 0xBC, kMenu);
+    gameMemory->write32(kMenu, table);
+    gameMemory->write32(kMenu + 8, kMenus + 0xA4);
+}
+
+// The list then starts with its own end.
+void closeAllMenus() {
+    gameMemory->write32(kMenus + 0xBC, kMenus + 0xA4);
+    gameMemory->write32(kMenus + 0xA4 + 8, kMenus + 0xA4);
+}
+
 // Whether the launcher gets to read this after the next frame. The file is written on
 // another thread.
 bool tells(const std::optional<NowPlaying>& expected) {
@@ -99,31 +116,44 @@ void offTellsNothing() {
 void aRaceAndTheMenus() {
     now_playing::setOn(true);
     startRace(kGaribaldi, kShowoff);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)"}));
+    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
     leaveRace(); // The course and the event keep their numbers.
     CHECK(tells(NowPlaying{"In the menus", ""}));
     startRace(kAlaska, kCircuitRace);
-    CHECK(tells(NowPlaying{"World Circuit Race, Alaska", "Moby (Single Player)"}));
+    CHECK(
+        tells(NowPlaying{"World Circuit Race, Alaska", "Moby (Single Player)", "Alaska", "Moby"}));
+}
+
+void characterSelect() {
+    openMenu(0x001985D0);
+    CHECK(tells(NowPlaying{"Character Select", ""}));
+    openMenu(0x00198438); // Select Venue.
+    CHECK(tells(NowPlaying{"In the menus", ""}));
+    openMenu(0x00198358); // Outfits.
+    CHECK(tells(NowPlaying{"Character Select", ""}));
+    closeAllMenus();
+    CHECK(tells(NowPlaying{"In the menus", ""}));
 }
 
 void twoPlayers() {
     startRace(kGaribaldi, kShowoff);
     gameMemory->write8(kRacers + 0x7D, 1);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Zoe and Moby (Two Players)"}));
+    CHECK(
+        tells(NowPlaying{"Showoff, Garibaldi", "Zoe and Moby (Two Players)", "Garibaldi", "Zoe"}));
 }
 
 void aReplay() {
     startRace(kGaribaldi, kShowoff);
     gameMemory->write32(kReplay + 0x20, 1);
-    CHECK(tells(NowPlaying{"Replay, Garibaldi", "Moby (Single Player)"}));
+    CHECK(tells(NowPlaying{"Replay, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
     gameMemory->write32(kReplay + 0x20, 10);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)"}));
+    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
 }
 
 void theLessons() {
     startRace(10, kLesson);
     gameMemory->write32(kRace + 0x40, 0); // They have no replay.
-    CHECK(tells(NowPlaying{"Trick Tutorial", "Moby (Single Player)"}));
+    CHECK(tells(NowPlaying{"Trick Tutorial", "Moby (Single Player)", "", "Moby"}));
 }
 
 void numbersTheGameDoesNotHave() {
@@ -145,7 +175,7 @@ void switchedOffTheFileGoes() {
     CHECK(tells(std::nullopt));
     now_playing::setOn(true);
     startRace(kGaribaldi, kShowoff);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)"}));
+    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
 }
 
 int main() {
@@ -158,6 +188,7 @@ int main() {
 
     RUN_TEST(offTellsNothing);
     RUN_TEST(aRaceAndTheMenus);
+    RUN_TEST(characterSelect);
     RUN_TEST(twoPlayers);
     RUN_TEST(aReplay);
     RUN_TEST(theLessons);

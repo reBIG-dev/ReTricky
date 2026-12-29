@@ -8,9 +8,16 @@ friends see on Discord that they are playing ReTricky:
 | In a race | "Showoff, Garibaldi", and below it "Moby (Single Player)", or "Moby and Zoe (Two Players)" in split screen |
 | Watching a replay | "Replay, Garibaldi", and the rider |
 | In the lessons | "Trick Tutorial", and the rider |
-| Anywhere else | "In the menus" |
+| Choosing a character, an outfit or a board | "Character Select" |
+| Anywhere else in the game | "In the menus" |
+| In the launcher, with no game running | "In the launcher" |
 
-With it goes ReTricky's icon and how long the game has been running.
+With it goes ReTricky's icon and how long the game, or the launcher, has been open, and:
+
+- **Two buttons**, Download ReTricky and Join our Discord. Discord shows them to everybody but the
+  player.
+- **The line in the list of members**: "Race, Garibaldi" while riding. Elsewhere it is the name
+  ReTricky, as "In the menus" alone would not say of which game.
 
 It is off until the player turns it on, and can be switched while playing. It needs the Discord app on
 the same computer, not Discord in a web browser, and the game has to be started with the launcher.
@@ -22,8 +29,8 @@ Discord has a switch of its own, under Activity Privacy in its settings.
    changes, it writes `user-data/now-playing.toml` on a thread of its own. With the setting off there
    is no such file.
 2. **The launcher** reads that file once a second while the game runs (`launcher/game_presence.cpp`)
-   and makes what Discord shows from it. Once the game has ended, by itself or with a crash, there is
-   nothing to show.
+   and makes what Discord shows from it. While no game runs, also after a crash, it shows that the
+   launcher is open, if the saved settings (`game.toml`) say so.
 3. **`integrations/discord`** passes it on to the Discord app, on a thread of its own. Discord listens
    on a named pipe (`discord-ipc-0` to `9`) on Windows and on a Unix socket elsewhere. If Discord is
    not running, it is looked for again every 15 seconds.
@@ -52,6 +59,9 @@ Read from the game's code (2026-12-29), at the addresses in `game/main/now_playi
   also has 0, 8 and 9, which nothing seems to set. Two players have no number of their own.
 - **A replay** is shown while the state of the race's replay object is from 1 to 9.
 - **The rider** is a number at +0x50 in each of the riders of the race (0x001DE900).
+- **The open menu** is the first in a list. The menus are at +0x730 of the game's main object, and the
+  newest one at +0xBC of that. It starts with the address of its table of functions, which is
+  different for each kind of menu: 0x001985D0 is the one that chooses a character.
 
 In the menus the course and the event keep the values of the last race, so they only count while there
 is a race object.

@@ -46,7 +46,9 @@ bool writeNowPlaying(const NowPlaying& playing, const std::filesystem::path& pat
         file << "# What you are doing in the game, for the launcher to show on Discord.\n"
              << "[now_playing]\n"
              << "doing = \"" << playing.doing << "\"\n"
-             << "who = \"" << playing.who << "\"\n";
+             << "who = \"" << playing.who << "\"\n"
+             << "course = \"" << playing.course << "\"\n"
+             << "rider = \"" << playing.rider << "\"\n";
         file.close();
         if (!file) {
             return false;
@@ -63,7 +65,9 @@ std::optional<NowPlaying> readNowPlaying(const std::filesystem::path& path) {
         return std::nullopt;
     }
     return NowPlaying{file->text("now_playing.doing").value_or(""),
-                      file->text("now_playing.who").value_or("")};
+                      file->text("now_playing.who").value_or(""),
+                      file->text("now_playing.course").value_or(""),
+                      file->text("now_playing.rider").value_or("")};
 }
 
 void removeNowPlaying(const std::filesystem::path& path) {

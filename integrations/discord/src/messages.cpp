@@ -16,6 +16,9 @@ constexpr std::uint32_t kLongestText = 1024 * 1024;
 constexpr std::size_t kLongestLine = 128;
 constexpr std::size_t kShortestLine = 2;
 
+// What Discord calls the first line, as what the list of members shows.
+constexpr int kDetails = 2;
+
 void addNumber(std::string& bytes, std::uint32_t number) {
     for (int shift = 0; shift < 32; shift += 8) {
         bytes += static_cast<char>((number >> shift) & 0xFF);
@@ -72,10 +75,34 @@ std::string object(const std::vector<std::string>& members) {
     return json + "}";
 }
 
+// Adds a picture and its text to the members of an activity's "assets".
+void addPicture(std::vector<std::string>& members, const std::string& size,
+                const std::string& address, const std::string& text) {
+    if (address.empty()) {
+        return;
+    }
+    members.push_back("\"" + size + "_image\":" + quoted(address));
+    if (text.size() >= kShortestLine) {
+        members.push_back("\"" + size + "_text\":" + quoted(shortened(text)));
+    }
+}
+
+std::string buttonsText(const std::vector<Button>& buttons) {
+    std::string json = "[";
+    for (const Button& button : buttons) {
+        json += (json.size() > 1 ? "," : "") +
+                object({"\"label\":" + quoted(button.label), "\"url\":" + quoted(button.address)});
+    }
+    return json + "]";
+}
+
 std::string activityText(const Activity& activity) {
     std::vector<std::string> members;
     if (activity.details.size() >= kShortestLine) {
         members.push_back("\"details\":" + quoted(shortened(activity.details)));
+        if (activity.detailsInMemberList) {
+            members.push_back("\"status_display_type\":" + std::to_string(kDetails));
+        }
     }
     if (activity.state.size() >= kShortestLine) {
         members.push_back("\"state\":" + quoted(shortened(activity.state)));
@@ -84,12 +111,14 @@ std::string activityText(const Activity& activity) {
         members.push_back("\"timestamps\":{\"start\":" + std::to_string(activity.start) + "}");
     }
 
-    if (!activity.picture.empty()) {
-        std::vector<std::string> picture = {"\"large_image\":" + quoted(activity.picture)};
-        if (activity.pictureText.size() >= kShortestLine) {
-            picture.push_back("\"large_text\":" + quoted(shortened(activity.pictureText)));
-        }
-        members.push_back("\"assets\":" + object(picture));
+    std::vector<std::string> pictures;
+    addPicture(pictures, "large", activity.picture, activity.pictureText);
+    addPicture(pictures, "small", activity.smallPicture, activity.smallPictureText);
+    if (!pictures.empty()) {
+        members.push_back("\"assets\":" + object(pictures));
+    }
+    if (!activity.buttons.empty()) {
+        members.push_back("\"buttons\":" + buttonsText(activity.buttons));
     }
 
     return object(members);

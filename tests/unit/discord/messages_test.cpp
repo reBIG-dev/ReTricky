@@ -44,13 +44,46 @@ void onlyDiscordsAnswerMeansReady() {
 }
 
 void anActivityHasAllItsParts() {
-    const Activity activity{"Showoff, Garibaldi", "Moby", "https://a/b.png", "ReTricky", 1700};
+    Activity activity;
+    activity.details = "Showoff, Garibaldi";
+    activity.state = "Moby";
+    activity.picture = "https://a/b.png";
+    activity.pictureText = "ReTricky";
+    activity.start = 1700;
     CHECK_EQUAL(showActivity(activity, 42, 7).text,
                 std::string(R"({"cmd":"SET_ACTIVITY","args":{"pid":42,"activity":{)"
                             R"("details":"Showoff, Garibaldi","state":"Moby",)"
                             R"("timestamps":{"start":1700},)"
                             R"("assets":{"large_image":"https://a/b.png","large_text":"ReTricky"}})"
                             R"(},"nonce":"7"})"));
+}
+
+void aSmallPictureGoesWithTheBigOne() {
+    Activity activity;
+    activity.picture = "https://a/course.png";
+    activity.smallPicture = "https://a/moby.png";
+    activity.smallPictureText = "Moby";
+    CHECK(showActivity(activity, 1, 1)
+              .text.find(R"("assets":{"large_image":"https://a/course.png",)"
+                         R"("small_image":"https://a/moby.png","small_text":"Moby"})") !=
+          std::string::npos);
+}
+
+void buttonsHaveALabelAndAnAddress() {
+    Activity activity;
+    activity.buttons = {{"One", "https://a"}, {"Two", "https://b"}};
+    CHECK(showActivity(activity, 1, 1)
+              .text.find(R"("buttons":[{"label":"One","url":"https://a"},)"
+                         R"({"label":"Two","url":"https://b"}])") != std::string::npos);
+}
+
+void theMemberListCanShowTheFirstLine() {
+    Activity activity;
+    activity.details = "Race, Garibaldi";
+    CHECK(showActivity(activity, 1, 1).text.find("status_display_type") == std::string::npos);
+    activity.detailsInMemberList = true;
+    CHECK(showActivity(activity, 1, 1).text.find(R"("status_display_type":2)") !=
+          std::string::npos);
 }
 
 void noActivityTakesItAway() {
@@ -82,6 +115,9 @@ int main() {
     RUN_TEST(helloSaysWhichApplicationItIs);
     RUN_TEST(onlyDiscordsAnswerMeansReady);
     RUN_TEST(anActivityHasAllItsParts);
+    RUN_TEST(aSmallPictureGoesWithTheBigOne);
+    RUN_TEST(buttonsHaveALabelAndAnAddress);
+    RUN_TEST(theMemberListCanShowTheFirstLine);
     RUN_TEST(noActivityTakesItAway);
     RUN_TEST(textsCannotBreakTheMessage);
     RUN_TEST(linesFitWhatDiscordTakes);

@@ -15,7 +15,8 @@ const NowPlaying kMenus{"In the menus", ""};
 } // namespace
 
 void whatIsWrittenReadsBackTheSame() {
-    const NowPlaying race{"Showoff, Tokyo Megaplex", "Moby"};
+    const NowPlaying race{"Showoff, Tokyo Megaplex", "Moby (Single Player)", "Tokyo Megaplex",
+                          "Moby"};
     CHECK(retricky::ipc::writeNowPlaying(race, kFile));
     CHECK(retricky::ipc::readNowPlaying(kFile) == race);
 }

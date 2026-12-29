@@ -19,7 +19,7 @@ struct Activity {
     std::string details; // The first line. Empty: left out, like the others.
     std::string state;   // The second line.
 
-    std::string picture;     // Its web address (https).
+    std::string picture;     // Its web address (https), or its name on the application's page.
     std::string pictureText; // Shown with the mouse on the picture.
 
     std::string smallPicture; // In the corner of the picture.

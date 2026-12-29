@@ -19,6 +19,21 @@ void withoutARiderThereIsOneLine() {
     CHECK(activity.state.empty());
 }
 
+void aRaceShowsTheRiderAndTheCourse() {
+    const auto activity = activityFor({"Race, Aloha Ice Jam", "JP", "Aloha Ice Jam", "JP"}, 0);
+    CHECK_EQUAL(activity.picture, std::string("rider_jp"));
+    CHECK_EQUAL(activity.pictureText, std::string("JP"));
+    CHECK_EQUAL(activity.smallPicture, std::string("track_aloha_ice_jam"));
+    CHECK_EQUAL(activity.smallPictureText, std::string("Aloha Ice Jam"));
+}
+
+void whatHasNoPictureGetsNone() {
+    const auto activity = activityFor({"Race, My Own Map", "Nobody", "My Own Map", "Nobody"}, 0);
+    CHECK(activity.picture.ends_with("retricky-icon.png"));
+    CHECK_EQUAL(activity.pictureText, std::string("ReTricky"));
+    CHECK(activity.smallPicture.empty());
+}
+
 void theMemberListShowsRacesOnly() {
     CHECK(activityFor({"Race, Garibaldi", "Moby"}, 0).detailsInMemberList);
     CHECK(!activityFor({"In the menus", ""}, 0).detailsInMemberList);
@@ -36,6 +51,8 @@ void thereAreTwoButtons() {
 int main() {
     RUN_TEST(aRaceShowsWhatWhereAndWho);
     RUN_TEST(withoutARiderThereIsOneLine);
+    RUN_TEST(aRaceShowsTheRiderAndTheCourse);
+    RUN_TEST(whatHasNoPictureGetsNone);
     RUN_TEST(theMemberListShowsRacesOnly);
     RUN_TEST(thereAreTwoButtons);
     return simple_test::finish();

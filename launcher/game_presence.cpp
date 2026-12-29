@@ -3,14 +3,42 @@
 #include "retricky/settings/discord_application.h"
 #include "retricky/settings/game_settings.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <string>
+#include <string_view>
 
 namespace retricky::launcher {
 
 namespace {
 
-constexpr const char* kPicture =
+constexpr const char* kIcon =
     "https://raw.githubusercontent.com/reBIG-dev/ReTricky/main/assets/branding/retricky-icon.png";
+
+// Those with a picture on the application's page at Discord. A name without one there
+// shows a question mark.
+constexpr std::array<std::string_view, 12> kRiders = {"Eddie",  "Kaori",  "Luther", "Mac",
+                                                      "Moby",   "Zoe",    "JP",     "Elise",
+                                                      "Psymon", "Seeiah", "Brodi",  "Marisol"};
+constexpr std::array<std::string_view, 10> kCourses = {
+    "Garibaldi",     "Snowdream", "Elysium Alps", "Mesablanca",     "Merqury City",
+    "Aloha Ice Jam", "Pipedream", "Untracked",    "Tokyo Megaplex", "Alaska"};
+
+template <std::size_t Count>
+bool isOneOf(const std::array<std::string_view, Count>& names, std::string_view name) {
+    return std::ranges::find(names, name) != names.end();
+}
+
+// Such as track_aloha_ice_jam for Aloha Ice Jam.
+std::string pictureName(std::string_view kind, std::string_view name) {
+    std::string picture = std::string(kind) + "_";
+    for (const char letter : name) {
+        const bool isCapital = letter >= 'A' && letter <= 'Z';
+        picture += letter == ' ' ? '_' : isCapital ? static_cast<char>(letter - 'A' + 'a') : letter;
+    }
+    return picture;
+}
 
 std::int64_t secondsSince1970() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -25,8 +53,18 @@ discord::Activity activityFor(const ipc::NowPlaying& playing, std::int64_t start
     activity.details = playing.doing;
     activity.state = playing.who;
     activity.start = start;
-    activity.picture = kPicture;
-    activity.pictureText = "ReTricky";
+
+    if (isOneOf(kRiders, playing.rider)) {
+        activity.picture = pictureName("rider", playing.rider);
+        activity.pictureText = playing.rider;
+    } else {
+        activity.picture = kIcon;
+        activity.pictureText = "ReTricky";
+    }
+    if (isOneOf(kCourses, playing.course)) {
+        activity.smallPicture = pictureName("track", playing.course);
+        activity.smallPictureText = playing.course;
+    }
 
     // "In the menus" alone would not say of which game, so that shows the name.
     activity.detailsInMemberList = !playing.who.empty();

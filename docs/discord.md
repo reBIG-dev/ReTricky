@@ -12,8 +12,11 @@ friends see on Discord that they are playing ReTricky:
 | Anywhere else in the game | "In the menus" |
 | In the launcher, with no game running | "In the launcher" |
 
-With it goes ReTricky's icon and how long the game, or the launcher, has been open, and:
+With it goes how long the game, or the launcher, has been open, and:
 
+- **A picture of the rider** in races, replays and lessons, in split screen the first player's.
+  Elsewhere it is ReTricky's icon.
+- **The icon of the course** in the corner of that picture. Its name shows with the mouse on it.
 - **Two buttons**, Download ReTricky and Join our Discord. Discord shows them to everybody but the
   player.
 - **The line in the list of members**: "Race, Garibaldi" while riding. Elsewhere it is the name
@@ -47,6 +50,15 @@ Without a number the setting is greyed out.
 
 The icon is `assets/branding/retricky-icon.png` on the main branch on GitHub. Discord fetches it by its
 address, so moving that file takes the icon away.
+
+The pictures of the riders and courses are not in the repository. They are on the application's page,
+under Rich Presence, Art Assets, and the launcher only knows their names:
+
+- `rider_` and the rider, such as `rider_moby`
+- `track_` and the course, such as `track_aloha_ice_jam`
+
+So they can be replaced there without a new version of ReTricky. A new rider or course also needs its
+name in the lists in `launcher/game_presence.cpp`.
 
 ## Where the game keeps it
 

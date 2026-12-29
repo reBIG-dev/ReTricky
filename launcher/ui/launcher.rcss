@@ -97,13 +97,6 @@ h2, .button {
     image-color: #ffb52e;
 }
 
-/* Tabs that are not made yet. */
-.nav-tab.off, .nav-tab.off:hover {
-    color: #d8d3d6;
-    opacity: 0.4;
-    cursor: arrow;
-}
-
 .link {
     flex: 0 0 auto;
     box-sizing: border-box;
@@ -647,6 +640,26 @@ h3 {
 .preset-button.asking {
     color: #ffb52e;
     border-color: #ffb52e;
+}
+
+/* The Community screen: two dark see-through panels that fill the window below the
+   top bar. In a wider window the left one grows. */
+.community-panel {
+    position: absolute;
+    top: 62dp;
+    bottom: 11dp;
+    background-color: #00000075;
+    border-radius: 6dp;
+}
+
+#community-main {
+    left: 14dp;
+    right: 304dp;
+}
+
+#community-side {
+    right: 13dp;
+    width: 280dp;
 }
 
 /* The Mods screen. */

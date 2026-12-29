@@ -5,6 +5,10 @@
 // instead where they exist: those in theme/backgrounds take turns in the same
 // way, and characters.png stands at the bottom right. Without any picture, an
 // orange sky with light streaks and big faint snowflakes is drawn by code.
+//
+// The Community page has pictures of its own, without riders
+// (assets/backgrounds/community): the one whose colour is nearest to that of the
+// background on the other pages.
 #pragma once
 
 #include "bar_colours.h"
@@ -19,7 +23,9 @@ class LauncherArt {
   public:
     // background: the picture to fill the window with, or empty to draw the
     // launcher's own.
+    // communityBackgrounds: the folder with the pictures for the Community page.
     LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
+                const std::filesystem::path& communityBackgrounds,
                 const std::filesystem::path& themeFolder);
     ~LauncherArt();
 
@@ -28,6 +34,10 @@ class LauncherArt {
 
     // Draws the background over the whole window (width x height pixels).
     void draw(float width, float height);
+
+    // Draws the Community page's background below the top bar, which ends at
+    // barHeight. Without a picture for it, draws the one of the other pages.
+    void drawCommunity(float width, float height, float barHeight);
 
     // The colour the background mostly has.
     MainColour mainColour() const {
@@ -42,6 +52,7 @@ class LauncherArt {
     SDL_Renderer* renderer_;
     MainColour mainColour_ = {28, 1};   // Of the launcher's own orange background.
     SDL_Texture* background_ = nullptr; // Empty to draw one by code.
+    SDL_Texture* community_ = nullptr;  // For the Community page, if there.
     SDL_Texture* characters_ = nullptr; // From the theme folder, if there.
 };
 

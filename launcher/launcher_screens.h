@@ -1,5 +1,5 @@
 // The launcher's screens and what they show: the bar along the top, the home
-// screen with its Play button, the Mods screen, and the settings screen, whose rows
+// screen with its Play button, the Community and Mods screens, and the settings screen, whose rows
 // change the game's settings file.
 //
 // The layout and look are in ui/launcher.rml and ui/launcher.rcss; this class
@@ -73,8 +73,13 @@ class LauncherScreens {
     // really asked.
     void showUpToDate();
 
-    // Shows a screen: "home", "mods" or "settings".
+    // Shows a screen: "home", "community", "mods" or "settings".
     void showPage(const std::string& page);
+
+    // The screen on show.
+    const std::string& page() const {
+        return page_;
+    }
 
     // How far the game is installed, for the disk part of the Misc tab.
     struct Installation {

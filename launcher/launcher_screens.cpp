@@ -805,7 +805,7 @@ void LauncherScreens::showPreview() {
 
 std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     std::vector<std::vector<std::string>> lines;
-    std::vector<std::string> topBar = {"home", "mods", "settings"};
+    std::vector<std::string> topBar = {"home", "community", "mods", "settings"};
     for (std::size_t i = 0; i < siteLinks_.size(); ++i) {
         topBar.push_back("link" + std::to_string(i));
     }
@@ -826,6 +826,10 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
         }
 
         return lines;
+    }
+
+    if (page_ == "community") {
+        return lines; // Nothing in its panels to choose yet.
     }
 
     if (page_ == "mods") {
@@ -863,7 +867,13 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
 }
 
 std::string LauncherScreens::firstFocus() const {
-    return page_ == "home" ? "play" : page_ == "mods" ? "mod-tabs" : "tabs";
+    if (page_ == "home") {
+        return "play";
+    }
+    if (page_ == "community") {
+        return "community"; // Its tab in the top bar.
+    }
+    return page_ == "mods" ? "mod-tabs" : "tabs";
 }
 
 void LauncherScreens::setFocus(const std::string& name) {
@@ -979,7 +989,7 @@ void LauncherScreens::pressFocused() {
         play();
     } else if (focus_ == "home") {
         showPage("home");
-    } else if (focus_ == "settings" || focus_ == "mods") {
+    } else if (focus_ == "settings" || focus_ == "mods" || focus_ == "community") {
         showPage(focus_);
     } else if (focus_ == "mod-tabs") {
         nextModTab(1);

@@ -16,8 +16,9 @@
         <div id="nav">
             <p class="nav-tab" data-class-chosen="page == 'home'" data-class-focused="focus == 'home'"
                data-event-click="show('home')"><img src="icons/home.png"/><span>HOME</span></p>
-            <!-- Not made yet: this one does nothing. -->
-            <p class="nav-tab off"><img src="icons/community.png"/><span>COMMUNITY</span></p>
+            <p class="nav-tab" data-class-chosen="page == 'community'"
+               data-class-focused="focus == 'community'"
+               data-event-click="show('community')"><img src="icons/community.png"/><span>COMMUNITY</span></p>
             <p class="nav-tab" data-class-chosen="page == 'mods'"
                data-class-focused="focus == 'mods'"
                data-event-click="show('mods')"><img src="icons/mods.png"/><span>MODS</span></p>
@@ -68,6 +69,13 @@
             <p id="quit" class="button" data-class-focused="focus == 'quit'"
                data-event-click="quit">Quit</p>
         </div>
+    </div>
+
+    <!-- Community: a wide panel and a narrow one, over a background without riders
+         (launcher/launcher_art.cpp). There is nothing in them yet. -->
+    <div id="community" data-if="page == 'community'">
+        <div id="community-main" class="community-panel"></div>
+        <div id="community-side" class="community-panel"></div>
     </div>
 
     <!-- Mods (launcher_mods_screen.cpp). Only the page is there: the game does not load them yet. -->

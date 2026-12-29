@@ -4,7 +4,6 @@
 
 A dark bar along the top is always there: the tabs (Home, Community, Mods, Settings)
 on the left, the ReTricky logo in the middle and the site buttons on the right.
-Community is greyed out and does nothing yet.
 
 The home screen shows the background picture with the What's New box, Start Game and
 Quit on the left.
@@ -12,6 +11,16 @@ Quit on the left.
 The settings screen changes the game's settings. Save writes them to the settings file,
 `user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too before
 starting the game. The launcher hides until the game closes.
+
+## The Community screen
+
+The Community screen has two dark see-through panels, a wide one and a narrow one. There is nothing in
+them yet.
+
+While it shows, the background is one without riders, from `launcher\backgrounds\community`
+(`assets/backgrounds/community` in the repository). There is a blue and an orange one, and the
+launcher takes the one nearest in colour to the background of the other screens, also when that is a
+picture of the player's own. It starts below the top bar.
 
 ## The Mods screen
 
@@ -324,7 +333,7 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 ## How it is built
 
 - `launcher/main.cpp`: the window, the loop and the command line
-  (`--page settings` or `--page mods` opens on that screen, `--screenshot <file.bmp>`
+  (`--page settings`, `--page mods` or `--page community` opens on that screen, `--screenshot <file.bmp>`
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
@@ -359,4 +368,4 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: an Audio tab, and the Community and Mods tabs (mods from TrickyHUB).
+Still to come: an Audio tab, what goes in the Community screen's panels, and mods from TrickyHUB.

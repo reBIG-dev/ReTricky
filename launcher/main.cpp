@@ -5,8 +5,8 @@
 // and user-data, with its screens in the launcher folder beside it, as
 // build-game.bat lays out the dist folder.
 //
-// Usage: retricky-launcher [--page settings|mods] [--screenshot <file.bmp>]
-//   --page        Open on the settings or the Mods screen instead of the home screen
+// Usage: retricky-launcher [--page settings|mods|community] [--screenshot <file.bmp>]
+//   --page        Open on that screen instead of the home screen
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
 
@@ -57,6 +57,9 @@ namespace {
 // smaller if the screen is small (see windowSize).
 constexpr int kLayoutWidth = 1280;
 constexpr int kLayoutHeight = 720;
+
+// How high the top bar is in that layout, as in launcher.rcss.
+constexpr float kBarHeight = 52.0f;
 
 // Said when something needs ReTricky's files while an update replaces them.
 constexpr const char* kWaitForUpdate = "ReTricky is updating. Please wait until it is done.";
@@ -113,7 +116,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
             // Made absolute now, as the launcher moves to its own folder later.
             options.screenshot = std::filesystem::absolute(argv[++i]).string();
         } else {
-            std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods] "
+            std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods|community] "
                                  "[--screenshot <file.bmp>]\n");
             return false;
         }
@@ -403,7 +406,7 @@ int main(int argc, char** argv) {
     LauncherArt art(renderer,
                     nextBackground(themeFolder, folder / "launcher" / "backgrounds",
                                    userData / "launcher.toml"),
-                    themeFolder);
+                    folder / "launcher" / "backgrounds" / "community", themeFolder);
     addStyle(*document, matchingStyle(art.mainColour()));
     bool gameWasRunning = false;
     LauncherInput input;
@@ -529,7 +532,12 @@ int main(int argc, char** argv) {
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        art.draw(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight));
+        if (screens.page() == "community") {
+            art.drawCommunity(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight),
+                              kBarHeight * context->GetDensityIndependentPixelRatio());
+        } else {
+            art.draw(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight));
+        }
         rmlRenderer.beginFrame();
         context->Render();
         rmlRenderer.endFrame();

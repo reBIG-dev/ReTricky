@@ -19,6 +19,11 @@ CMake 3.24, Ninja, Python and the packages listed in `.github/workflows/linux-re
 Programs only start on a Linux as new as the one they were built on, or newer, so build
 what you publish on Ubuntu 22.04, as the workflow does.
 
+The repository can be in any folder. A release build leaves the path of that folder out of
+the programs (`cmake/HideBuildFolder.cmake`), so there is no need to build in a folder
+elsewhere. The programs of `build-game.bat` do hold it, which is one more reason not to
+share them.
+
 ## Why the game is finished on the player's PC
 
 The game's own code has to be translated from the disc, and nothing from the disc may be
@@ -73,7 +78,8 @@ Before it writes the zip, the script stops if
 - a file has a type used on the game disc, or is a `game-code` library,
 - a file is the same as one in your `game-data` folder,
 - a piece of the game's program is inside one of our programs,
-- the programs were not built for a release, or not from the same sources as the scripts.
+- the programs were not built for a release, or not from the same sources as the scripts,
+- one of our programs holds the path of the folder it was built in, or of your user folder.
 
 Controller pictures that Git ignores, as they come from a game disc, are left out.
 

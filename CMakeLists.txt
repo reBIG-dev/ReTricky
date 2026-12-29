@@ -32,6 +32,10 @@ option(RETRICKY_SELF_UPDATE "Let the launcher download and install new releases 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 
+if(RETRICKY_BUILD_RELEASE_GAME)
+    include(HideBuildFolder)
+endif()
+
 add_subdirectory(runtime)
 add_subdirectory(settings)
 add_subdirectory(ipc)

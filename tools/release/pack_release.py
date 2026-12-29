@@ -17,7 +17,8 @@ compiler and, on Windows, a small Python. See docs/building/releases.md.
 
 Python and the compiler are official downloads, pinned by their SHA-256 below.
 Only the parts the installer uses are packed. Before the zip is written, every
-file in it is checked: nothing may come from the game disc.
+file in it is checked: nothing may come from the game disc. ReTricky's own programs
+may not say in which folder they were built either.
 """
 
 import argparse
@@ -385,6 +386,22 @@ def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
         raise PackError("This must not be released:\n  " + "\n  ".join(problems))
 
 
+def check_for_build_folder(target: Path) -> None:
+    """Stops if one of our programs says where on this PC it was built."""
+    folders = {str(ROOT), ROOT.as_posix(), str(Path.home()), Path.home().as_posix()}
+    # Text in a program is stored with one byte or two for each letter.
+    hidden = [folder.lower().encode(encoding) for folder in folders
+              for encoding in ("utf-8", "utf-16-le")]
+    problems = []
+    for name in (program_name("retricky"), program_name("retricky-launcher")):
+        program = (target / name).read_bytes().lower()
+        if any(folder in program for folder in hidden):
+            problems.append(f"{name}: holds the path of a folder on this PC")
+    if problems:
+        raise PackError("This must not be released:\n  " + "\n  ".join(problems)
+                        + "\nSee cmake/HideBuildFolder.cmake.")
+
+
 def write_zip(folder: Path, path: Path) -> None:
     unfinished = path.with_name(path.name + ".part")
     with zipfile.ZipFile(unfinished, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -422,6 +439,7 @@ def main() -> int:
         add_installer(folder, arguments.downloads.resolve())
         print("Checking that nothing comes from the disc...", flush=True)
         check_for_game_data(folder, arguments.game_data, build_game_code.game_code_version())
+        check_for_build_folder(folder)
         print("Writing the zip...", flush=True)
         archive = arguments.output / f"{name}.zip"
         write_zip(folder, archive)

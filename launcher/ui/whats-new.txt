@@ -11,38 +11,15 @@
 #
 # Change all of this for each release: see docs/building/releases.md.
 
-Title = ReTricky 1.0 Release
-Date = 28 December 2026
+Title = ReTricky 1.1 Release
 Notes = https://github.com/reBIG-dev/ReTricky/releases
 
-[Graphics]
-- Sharp at any size: render quality up to 200%, with smooth edges
-- Up to 240 frames a second, or no limit at all
-- Wide screens up to 32:9, with menus and loading screens that fill them
-- Soft shadows, and a choice of Xbox or PS2 snow, weather and sun glare
-- HD texture packs: put a pack, such as the PS2 one by Bl4ckH4nd, in the mods folder under texturepacks, and choose it in the settings
-- Redrawn HD letters in the menus and the race HUD
-- Put your own HD pictures in the menus and the race HUD
-- Your own title screen: put titlescreen.png in the mods folder, under ui, title
-
-[Controls]
-- L1 and R1 grab as on the PS2, so all 15 grabs can be reached
-- Change every key and button
-- Profiles for Xbox, Xbox 360, PS2, GameCube and Switch controllers, with their own buttons shown in the game
-
-[While you play]
-- F1 opens the settings without leaving the game
-- Three presets keep all your settings, one for each screen or controller you play with
-- Switch the race HUD off, all of it or only the countdown, the score or the timer
-- F2 saves a screenshot
-- Cheats: unlock everything, full stats, broken stats, always TRICKY and always boost
-- Go straight to the title screen by skipping the intro videos
-- When a new version is out, one press on Update installs it
+[New]
+- The Mods tab is open: it shows where UI mods, skins, maps, boards and music will go. Loading them comes in a later version
 
 [Fixes]
-- Steadier fog, mist and sun glare in races
-- No more missing pieces in busy scenes
-- Photos in the Trick Book and rider profile are no longer stretched on wide screens
+- The game no longer crashes when the snow fog clears during a race
+- Linux: the launcher says what to do when the file window cannot open
 
 [Known issues]
 - Aloha Ice Jam: the roof above the start can glitch in replays. A later update will fix it
@@ -52,4 +29,3 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - The Community tab
 - Jukebox Editor: in-game menu track selector
 - TrickyHub integration: direct mod support
-- Discord Rich Presence: live status updating while you play

@@ -1,20 +1,27 @@
 #include "rml_sdl_renderer.h"
 
+#include "jpeg_picture.h"
+
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
 namespace retricky::launcher {
 
 RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
-                               std::filesystem::path titlePictures)
+                               std::filesystem::path titlePictures,
+                               std::filesystem::path communityPictures)
     : renderer_(renderer), icons_(icons), titlePictures_(std::move(titlePictures)),
+      communityPictures_(std::move(communityPictures)),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -158,17 +165,48 @@ static SDL_Surface* withoutClearEdges(SDL_Surface* picture) {
 }
 
 // The picture, or a smaller copy in its place if it is wider than it is ever shown.
-static SDL_Surface* noWiderThanShown(SDL_Surface* picture) {
-    constexpr int kWidest = 2048; // Beside the settings, on a 5120 x 1440 screen.
+static SDL_Surface* noWiderThan(int widest, SDL_Surface* picture) {
     // Halved step by step: in one go, pixels would be skipped.
-    while (picture != nullptr && picture->w > kWidest) {
-        const int width = std::max(kWidest, picture->w / 2);
+    while (picture != nullptr && picture->w > widest) {
+        const int width = std::max(widest, picture->w / 2);
         const int height = std::max(1, picture->h * width / picture->w);
         SDL_Surface* smaller = SDL_ScaleSurface(picture, width, height, SDL_SCALEMODE_LINEAR);
         SDL_DestroySurface(picture);
         picture = smaller;
     }
     return picture;
+}
+
+// The middle of the picture, as wide as it is high. Takes the place of the picture it is given.
+static SDL_Surface* middleSquare(SDL_Surface* picture) {
+    if (picture == nullptr || picture->w == picture->h) {
+        return picture;
+    }
+    const int side = std::min(picture->w, picture->h);
+    const SDL_Rect middle{(picture->w - side) / 2, (picture->h - side) / 2, side, side};
+    SDL_Surface* square = SDL_CreateSurface(side, side, SDL_PIXELFORMAT_RGBA32);
+    if (square != nullptr) {
+        SDL_SetSurfaceBlendMode(picture, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
+        SDL_BlitSurface(picture, &middle, square, nullptr);
+    }
+    SDL_DestroySurface(picture);
+    return square;
+}
+
+// A picture from the web, a JPEG or a PNG. Null if it cannot be read.
+static SDL_Surface* loadFromWeb(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file), {}};
+    if (const std::optional<JpegPicture> jpeg = readJpeg(bytes)) {
+        SDL_Surface* picture = SDL_CreateSurface(jpeg->width, jpeg->height, SDL_PIXELFORMAT_RGB24);
+        for (int y = 0; picture != nullptr && y < jpeg->height; ++y) {
+            const auto rowBytes = static_cast<std::ptrdiff_t>(jpeg->width) * 3;
+            std::copy_n(jpeg->pixels.begin() + y * rowBytes, rowBytes,
+                        static_cast<std::uint8_t*>(picture->pixels) + y * picture->pitch);
+        }
+        return picture;
+    }
+    return SDL_LoadSurface_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true);
 }
 
 SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
@@ -186,7 +224,17 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         const std::u8string path =
             (titlePictures_ / std::u8string(name.begin(), name.end())).u8string();
         SDL_Surface* picture = SDL_LoadSurface(std::string(path.begin(), path.end()).c_str());
-        return noWiderThanShown(withoutClearEdges(picture));
+        constexpr int kWidestTitle = 2048; // Beside the settings, on a 5120 x 1440 screen.
+        return noWiderThan(kWidestTitle, withoutClearEdges(picture));
+    }
+
+    constexpr std::string_view kCommunity = "community:";
+    if (source.rfind(kCommunity, 0) == 0) {
+        constexpr int kWidestCard = 512;
+        const std::string name = source.substr(kCommunity.size());
+        SDL_Surface* picture = loadFromWeb(communityPictures_ / name);
+        // The mods' pictures stand side by side, so they all get the same shape.
+        return noWiderThan(kWidestCard, name.starts_with("mod-") ? middleSquare(picture) : picture);
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

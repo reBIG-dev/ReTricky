@@ -15,6 +15,9 @@ namespace retricky::launcher {
 // and pictures are left out.
 std::vector<WhatsNew::Section> sectionsFromMarkdown(const std::string& markdown);
 
+// "2026-12-28T23:06:22Z" as "28 December 2026", or "" if it is no such time.
+std::string dateText(const std::string& time);
+
 // The What's New box for a release. Its title is "" if the release has no notes.
 WhatsNew whatsNewFromRelease(const Release& release);
 

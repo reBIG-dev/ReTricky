@@ -1,15 +1,12 @@
 #include "updater.h"
 
+#include "system_programs.h"
 #include "update_files.h"
 
 #include "retricky/core/build_info.h"
 #include "retricky/core/sha256.h"
 
 #include <SDL3/SDL.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 #include <algorithm>
 #include <chrono>
@@ -36,18 +33,6 @@ constexpr const char* kSystemName = "linux";
 // How long to wait before looking again whether a program is done.
 constexpr std::chrono::milliseconds kLookAgain{50};
 
-// A program that comes with the system. On Windows that is the one in the
-// system's own folder: another tar on the PC (such as Git's) may not open zips.
-std::string systemProgram(const std::string& name) {
-#ifdef _WIN32
-    char folder[MAX_PATH] = {};
-    const UINT length = GetSystemDirectoryA(folder, MAX_PATH);
-    return std::string(folder, length) + "\\" + name + ".exe";
-#else
-    return name;
-#endif
-}
-
 // Where an update is downloaded and unpacked. On the same drive as ReTricky, so that
 // the files only have to be moved.
 std::filesystem::path updatesFolder(const std::filesystem::path& folder) {
@@ -65,23 +50,6 @@ std::string readFile(const std::filesystem::path& path) {
     std::ostringstream text;
     text << file.rdbuf();
     return text.str();
-}
-
-// Starts a program without a console window. Null if it could not be started.
-SDL_Process* startProgram(const std::vector<std::string>& arguments, SDL_ProcessIO output) {
-    std::vector<const char*> pointers;
-    for (const std::string& argument : arguments) {
-        pointers.push_back(argument.c_str());
-    }
-    pointers.push_back(nullptr);
-
-    const SDL_PropertiesID properties = SDL_CreateProperties();
-    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, pointers.data());
-    SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, output);
-    SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
-    SDL_Process* process = SDL_CreateProcessWithProperties(properties);
-    SDL_DestroyProperties(properties);
-    return process;
 }
 
 std::string sha256OfFile(const std::filesystem::path& path) {

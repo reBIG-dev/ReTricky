@@ -163,6 +163,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     }
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
+    bindCommunity(constructor);
     bindMods(constructor);
     constructor.Bind("page", &page_);
     constructor.Bind("tab", &tab_);
@@ -829,7 +830,10 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     }
 
     if (page_ == "community") {
-        return lines; // Nothing in its panels to choose yet.
+        for (std::vector<std::string>& line : communityLines()) {
+            lines.push_back(std::move(line));
+        }
+        return lines;
     }
 
     if (page_ == "mods") {
@@ -871,7 +875,7 @@ std::string LauncherScreens::firstFocus() const {
         return "play";
     }
     if (page_ == "community") {
-        return "community"; // Its tab in the top bar.
+        return "hub";
     }
     return page_ == "mods" ? "mod-tabs" : "tabs";
 }
@@ -991,6 +995,8 @@ void LauncherScreens::pressFocused() {
         showPage("home");
     } else if (focus_ == "settings" || focus_ == "mods" || focus_ == "community") {
         showPage(focus_);
+    } else if (page_ == "community" && openCommunity(focus_)) {
+        return;
     } else if (focus_ == "mod-tabs") {
         nextModTab(1);
     } else if (focus_ == "open-mods") {

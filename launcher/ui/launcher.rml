@@ -71,11 +71,48 @@
         </div>
     </div>
 
-    <!-- Community: a wide panel and a narrow one, over a background without riders
-         (launcher/launcher_art.cpp). There is nothing in them yet. -->
+    <!-- Community, over a background without riders (launcher/launcher_art.cpp): TrickyHub in
+         the wide panel, creators in the narrow one (launcher_community_screen.cpp). -->
     <div id="community" data-if="page == 'community'">
-        <div id="community-main" class="community-panel"></div>
-        <div id="community-side" class="community-panel"></div>
+        <div id="community-main" class="community-panel">
+            <h2><img src="icons/trickyhub.png"/>TrickyHub</h2>
+            <p id="hub-text">Outfits, boards and more for SSX Tricky, made by its players. Find a mod
+                you like, download it from its page, and share your own.</p>
+            <p id="hub-soon">Installing mods straight from the launcher comes in a later version.</p>
+            <p id="open-hub" class="button main" data-class-focused="focus == 'hub'"
+               data-event-click="open_community('hub')">Open TrickyHub</p>
+
+            <p class="community-heading">Newest mods</p>
+            <p id="hub-empty" data-if="hub_mods.size == 0">{{hub_complete ? 'TrickyHub could not be reached. Its newest mods show here when you are online.' : 'Looking for the newest mods...'}}</p>
+            <div id="hub-mods" data-if="hub_mods.size > 0">
+                <div class="community-card hub-mod" data-for="mod : hub_mods"
+                     data-class-focused="focus == 'hubmod' + it_index"
+                     data-event-click="open_community('hubmod' + it_index)">
+                    <div class="hub-picture"><img data-if="mod.picture != ''" data-attr-src="mod.picture"/></div>
+                    <p class="card-title">{{mod.title}}</p>
+                    <p class="card-note">{{mod.author}}</p>
+                </div>
+            </div>
+        </div>
+        <div id="community-side" class="community-panel">
+            <div class="creator" data-for="creator, c : creators">
+                <p class="community-heading community-card creator-name"
+                   data-class-focused="focus == 'creator' + c"
+                   data-event-click="open_community('creator' + c)">{{creator.name}}</p>
+                <div class="community-card video" data-for="video, v : creator.videos"
+                     data-class-first="v == 0"
+                     data-class-focused="focus == 'video' + c + '-' + v"
+                     data-event-click="open_community('video' + c + '-' + v)">
+                    <!-- Without a network there may be no picture: then only the text shows. -->
+                    <div class="video-picture" data-if="video.picture != '' || !hub_complete"><img data-if="video.picture != ''"
+                         data-attr-src="video.picture"/></div>
+                    <div class="video-text">
+                        <p class="card-title">{{video.title}}</p>
+                        <p class="card-note" data-if="video.date != ''">{{video.date}}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Mods (launcher_mods_screen.cpp). Only the page is there: the game does not load them yet. -->

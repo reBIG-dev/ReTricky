@@ -10,6 +10,7 @@
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
 
+#include "community_feed.h"
 #include "disk_importer.h"
 #include "game_builder.h"
 #include "game_presence.h"
@@ -317,7 +318,8 @@ int main(int argc, char** argv) {
     }
 
     input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
-    RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData));
+    RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData),
+                               userData / "community");
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
@@ -408,6 +410,7 @@ int main(int argc, char** argv) {
                                    userData / "launcher.toml"),
                     folder / "launcher" / "backgrounds" / "community", themeFolder);
     addStyle(*document, matchingStyle(art.mainColour()));
+    CommunityFeed community(folder / "launcher" / "community.txt", userData / "community");
     bool gameWasRunning = false;
     LauncherInput input;
     TopBar topBar;
@@ -469,6 +472,13 @@ int main(int argc, char** argv) {
 
         wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+
+        if (screens.page() == "community") {
+            community.open();
+        }
+        if (std::optional<CommunityNews> news = community.takeNews()) {
+            screens.setCommunity(std::move(*news));
+        }
 
         if (!checkedForRelease && updater.state() != Updater::State::kChecking) {
             showReleaseNotes(updater, screens);
@@ -543,8 +553,10 @@ int main(int argc, char** argv) {
         rmlRenderer.endFrame();
 
         // A few frames first, so pictures and fonts have loaded and the top bar fits,
-        // and only once the release notes are there.
-        if (!options.screenshot.empty() && checkedForRelease && ++framesDrawn == 8) {
+        // and only once the release notes and the Community screen's videos are there.
+        const bool filled =
+            checkedForRelease && (screens.page() != "community" || community.finished());
+        if (!options.screenshot.empty() && filled && ++framesDrawn == 8) {
             saveScreenshot(renderer, options.screenshot);
             quit = true;
         }

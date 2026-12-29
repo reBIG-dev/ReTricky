@@ -508,7 +508,12 @@ FreeType on SDL3's 2D renderer.
 - One press of Update downloads it, checks its SHA-256, puts it in place and restarts. If that fails,
   everything is put back.
 
-**Still missing:** what goes in the two panels of the Community tab, and loading mods from the Mods tab.
+**What works: the Community tab**
+
+- TrickyHub's newest mods and the creators' newest videos about the game, opened in the web browser.
+- What was fetched is kept, so the tab also works without a network.
+
+**Still missing:** loading mods from the Mods tab, and installing them from the Community tab.
 
 **Tested**
 

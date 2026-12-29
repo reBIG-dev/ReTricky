@@ -14,8 +14,24 @@ starting the game. The launcher hides until the game closes.
 
 ## The Community screen
 
-The Community screen has two dark see-through panels, a wide one and a narrow one. There is nothing in
-them yet.
+The wide panel is about TrickyHub, with a button that opens it and its four newest mods for ReTricky. The
+narrow one has creators on YouTube, each with three videos about the game. Everything opens in the
+player's web browser. Downloading mods from here comes later.
+
+**Creators** are in `launcher\community.txt` (its source is `launcher/ui/community.txt`, which says how it is
+written): a name, the id of the YouTube channel, and a few videos to fall back on. To add one, add a part to
+that file.
+
+**Videos** are the newest with SSX, ReTricky or OpenTricky in their title. They come from the channel's
+public feed, which has the last 15 videos and needs no account or key. When fewer than three of those
+are about the game, the ones in the file fill the space. Of videos with the same title, such as streams,
+only the newest shows. Emoji and tags at the end of a title are left out.
+
+**When it asks.** Nothing is asked before the player opens the screen for the first time after starting the
+launcher. Then `launcher/community_feed.cpp` asks YouTube and TrickyHub in the background, with the system's
+curl. The answers and pictures are kept in `user-data\community` and show at once the next time, also
+without a network. The very first time without a network, the videos in the file show without pictures, and
+a line says that TrickyHub could not be reached.
 
 While it shows, the background is one without riders, from `launcher\backgrounds\community`
 (`assets/backgrounds/community` in the repository). There is a blue and an orange one, and the
@@ -338,6 +354,10 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
 - `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
+- `launcher/launcher_community_screen.cpp`: the same for the Community screen, with
+  `launcher/community_feed.cpp` (gets the answers and pictures),
+  `launcher/community_content.cpp` (reads them) and `launcher/jpeg_picture.cpp` (YouTube's
+  pictures are JPEGs, which SDL cannot read).
 - `launcher/setting_previews.cpp`: which picture goes with which choice.
 - `settings/src/setting_list.cpp`: each setting's name, note and choices. The
   settings menu in the game (docs/game/settings-menu.md) shows the same list.
@@ -368,4 +388,4 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: an Audio tab, what goes in the Community screen's panels, and mods from TrickyHUB.
+Still to come: an Audio tab, and installing mods from TrickyHub on the Community screen.

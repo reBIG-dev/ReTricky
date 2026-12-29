@@ -9,11 +9,16 @@ include(RmlUi)
 
 add_executable(retricky-launcher
     bar_colours.cpp
+    community_content.cpp
+    community_feed.cpp
     disk_importer.cpp
     game_builder.cpp
     game_presence.cpp
     game_starter.cpp
+    jpeg_picture.cpp
+    json_value.cpp
     launcher_art.cpp
+    launcher_community_screen.cpp
     launcher_fonts.cpp
     launcher_input.cpp
     launcher_mods_screen.cpp
@@ -26,6 +31,7 @@ add_executable(retricky-launcher
     rml_sdl_system.cpp
     setting_previews.cpp
     site_links.cpp
+    system_programs.cpp
     top_bar.cpp
     whats_new.cpp)
 # Only published releases can update themselves. In other builds there is
@@ -67,6 +73,7 @@ add_custom_target(retricky-launcher-screens ALL
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rml"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/launcher.rcss"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/links.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/community.txt"
         "${CMAKE_CURRENT_SOURCE_DIR}/ui/whats-new.txt"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-logo.png"
         "${PROJECT_SOURCE_DIR}/assets/branding/retricky-icon.png"

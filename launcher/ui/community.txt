@@ -1,0 +1,23 @@
+# The creators on the launcher's Community screen, top to bottom.
+#
+# [Name] starts a creator. Channel is the id of their YouTube channel: open the channel,
+# then "more", "Share channel", "Copy channel ID". It starts with UC.
+#
+# The launcher asks YouTube for the channel's newest videos and shows those with SSX,
+# ReTricky or OpenTricky in their title. YouTube only lists the last 15, so each Video
+# line here fills the space when there are too few, or without a network. The code is what
+# comes after "watch?v=" in the video's address.
+#
+# Lines with # are left out.
+
+[VooseGames]
+Channel = UCfUdte3YoYiDKBeupgLQ4lw
+Video = VugPEF4wHh4 | I am one of the FIRST people in the WORLD to play SSX Tricky Online!
+Video = o_txtH4kzEA | SSX Tricky: I FINALLY Hit 1 Million Points on Garibaldi!
+Video = nqKy77Dhgng | SSX Tricky: Tokyo Megaplex Under 30 Seconds (Glitch Tutorial)
+
+[SlawSimulation]
+Channel = UCGckDIAqKW0aGlY2BWhHOjA
+Video = o59MpGhmEG0 | SSX Tricky - Pipedream 5x Points Deluxe
+Video = IQ5iRQXtyOc | SSX Tricky - Trick So Crazy it spits out '???'
+Video = nRrpANMjEfQ | [SSX Tricky] JP | (RA:Hardcore) Hunting (VOD)

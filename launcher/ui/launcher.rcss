@@ -426,12 +426,18 @@ h2, .button {
     background-color: #3b3340e0;
 }
 
-#rows scrollbarvertical, #news-points scrollbarvertical {
+#rows scrollbarvertical, #news-points scrollbarvertical, #community-side scrollbarvertical {
     width: 6dp;
     margin-left: 6dp;
 }
 
-#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar {
+/* Clear of the panel's round corners. */
+#community-side scrollbarvertical {
+    margin: 8dp 4dp 8dp 0;
+}
+
+#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar,
+#community-side scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
 }
@@ -660,6 +666,176 @@ h3 {
 #community-side {
     right: 13dp;
     width: 280dp;
+    overflow: hidden auto;
+}
+
+.community-heading {
+    font-size: 17dp;
+    font-weight: bold;
+    color: #ffb52e;
+}
+
+/* Something to click, with a frame when it is pointed at. */
+.community-card {
+    box-sizing: border-box;
+    border: 2dp #00000000;
+    border-radius: 6dp;
+    cursor: pointer;
+}
+
+.community-card:hover {
+    background-color: #ffffff14;
+}
+
+.card-title {
+    font-size: 13dp;
+    line-height: 17dp;
+    font-weight: bold;
+}
+
+.card-note {
+    padding-top: 2dp;
+    font-size: 11dp;
+    color: #ffffffb0;
+}
+
+/* The wide panel: TrickyHub. */
+#community-main h2 {
+    margin: 26dp 32dp 0 32dp;
+    font-size: 40dp;
+    line-height: 48dp;
+}
+
+#community-main h2 img {
+    width: 38dp;
+    height: 38dp;
+    margin-right: 12dp;
+    vertical-align: middle;
+}
+
+#hub-text, #hub-soon {
+    margin: 8dp 32dp 0 32dp;
+    max-width: 640dp;
+    font-size: 16dp;
+    line-height: 23dp;
+}
+
+#hub-soon {
+    font-size: 13dp;
+    line-height: 18dp;
+    color: #ffffffb0;
+}
+
+#open-hub.button {
+    width: 256dp;
+    height: 56dp;
+    line-height: 52dp;
+    margin: 16dp 32dp 0 32dp;
+    padding: 0;
+    border: 2dp #ffd27a;
+    font-size: 25dp;
+    decorator: vertical-gradient(#ffc64f #ff9d1c);
+}
+
+#open-hub.button:hover {
+    decorator: vertical-gradient(#ffd878 #ffb038);
+}
+
+#open-hub.button.focused {
+    border-color: #ffffff;
+}
+
+#community-main .community-heading {
+    margin: 26dp 32dp 8dp 32dp;
+}
+
+#hub-empty {
+    margin: 0 32dp;
+    font-size: 14dp;
+    color: #ffffffb0;
+}
+
+/* Four in a row, as wide as the panel lets them. */
+#hub-mods {
+    margin: 0 26dp;
+    display: flex;
+}
+
+.hub-mod {
+    flex: 1 1 0;
+    max-width: 300dp;
+    margin-right: 6dp;
+    padding: 5dp;
+}
+
+.hub-picture {
+    position: relative;
+    width: 100%;
+    min-height: 150dp;
+    margin-bottom: 7dp;
+    border-radius: 4dp;
+    background-color: #00000050;
+}
+
+.hub-picture img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* The narrow panel: creators, each with a large video and smaller ones. */
+.creator {
+    padding: 10dp 10dp 4dp 10dp;
+}
+
+.creator-name {
+    padding: 3dp 5dp;
+}
+
+.video {
+    display: flex;
+    padding: 5dp;
+}
+
+.video.first {
+    display: block;
+}
+
+.video-picture {
+    flex: 0 0 auto;
+    width: 104dp;
+    height: 58dp;
+    margin-right: 9dp;
+    background-color: #00000050;
+}
+
+.video.first .video-picture {
+    width: 100%;
+    height: 136dp;
+    margin: 0 0 6dp 0;
+}
+
+.video-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.video-text {
+    flex: 1 1 0;
+}
+
+.video .card-title {
+    font-size: 12dp;
+    line-height: 15dp;
+    max-height: 45dp;
+    overflow: hidden;
+}
+
+.video.first .card-title {
+    font-size: 14dp;
+    line-height: 18dp;
+    max-height: 54dp;
 }
 
 /* The Mods screen. */

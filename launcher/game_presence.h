@@ -29,6 +29,7 @@ class GamePresence {
     std::filesystem::path settingsFile_;
     bool gameWasRunning_ = false;
     bool gameHasSpoken_ = false; // Since it started.
+    int looksWithoutFile_ = 0;   // In a row.
     std::int64_t start_ = 0;     // Of the game, or of the launcher while no game runs.
     std::chrono::steady_clock::time_point nextLook_;
     std::optional<discord::Presence> discord_; // Nothing without an application.

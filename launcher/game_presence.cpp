@@ -40,6 +40,9 @@ std::string pictureName(std::string_view kind, std::string_view name) {
     return picture;
 }
 
+// Without the file of the game, before Discord shows nothing.
+constexpr int kLooksUntilGone = 3;
+
 std::int64_t secondsSince1970() {
     return std::chrono::duration_cast<std::chrono::seconds>(
                std::chrono::system_clock::now().time_since_epoch())
@@ -98,6 +101,7 @@ void GamePresence::update(bool gameRunning) {
         if (gameRunning) {
             ipc::removeNowPlaying(file_); // From an earlier game: this one is still loading.
             gameHasSpoken_ = false;
+            looksWithoutFile_ = 0;
         }
     }
 
@@ -115,9 +119,18 @@ void GamePresence::update(bool gameRunning) {
 
     // While the game loads, Discord goes on showing the launcher.
     const std::optional<ipc::NowPlaying> playing = ipc::readNowPlaying(file_);
-    gameHasSpoken_ = gameHasSpoken_ || playing;
-    if (gameHasSpoken_) {
-        discord_->show(playing ? std::optional(activityFor(*playing, start_)) : std::nullopt);
+    if (playing) {
+        gameHasSpoken_ = true;
+        looksWithoutFile_ = 0;
+        discord_->show(activityFor(*playing, start_));
+        return;
+    }
+
+    // Gone because the player switched it off. A single look can also fail because the
+    // game is just replacing the file.
+    ++looksWithoutFile_;
+    if (gameHasSpoken_ && looksWithoutFile_ >= kLooksUntilGone) {
+        discord_->show(std::nullopt);
     }
 }
 

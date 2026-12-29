@@ -4,7 +4,7 @@
 
 A dark bar along the top is always there: the tabs (Home, Community, Mods, Settings)
 on the left, the ReTricky logo in the middle and the site buttons on the right.
-Community and Mods are greyed out and do nothing yet.
+Community is greyed out and does nothing yet.
 
 The home screen shows the background picture with the What's New box, Start Game and
 Quit on the left.
@@ -12,6 +12,14 @@ Quit on the left.
 The settings screen changes the game's settings. Save writes them to the settings file,
 `user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too before
 starting the game. The launcher hides until the game closes.
+
+## The Mods screen
+
+The Mods screen has a tab for each kind of mod: UI, Skins, Maps, Boards and Music. Each says what goes
+in its folder, and **Open Folder** opens that folder, such as `mods/maps` (docs/game/mods.md).
+
+So far that is all it does. ReTricky does not load these mods yet, so there is nothing to switch on or
+off. What it does load, title pictures and texture packs, is chosen on the settings screen.
 
 ## The settings screen
 
@@ -45,7 +53,7 @@ The launcher works without a mouse:
 | Enter, Space | A, Start | Press the chosen button |
 | Escape, Backspace | B, Y | Back to the home screen |
 | Delete | X | On the Controls tab: leave the chosen control without a key or button |
-| Page Up / Page Down, Tab | Left / right shoulder | Previous / next settings tab |
+| Page Up / Page Down, Tab | Left / right shoulder | Previous / next tab of the settings or the mods |
 
 The top bar is the first line on every screen: go up to it, then left and right.
 
@@ -316,10 +324,11 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 ## How it is built
 
 - `launcher/main.cpp`: the window, the loop and the command line
-  (`--page settings` opens on the settings screen, `--screenshot <file.bmp>`
+  (`--page settings` or `--page mods` opens on that screen, `--screenshot <file.bmp>`
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
+- `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
 - `launcher/setting_previews.cpp`: which picture goes with which choice.
 - `settings/src/setting_list.cpp`: each setting's name, note and choices. The
   settings menu in the game (docs/game/settings-menu.md) shows the same list.

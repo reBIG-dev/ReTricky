@@ -16,9 +16,11 @@
         <div id="nav">
             <p class="nav-tab" data-class-chosen="page == 'home'" data-class-focused="focus == 'home'"
                data-event-click="show('home')"><img src="icons/home.png"/><span>HOME</span></p>
-            <!-- Not made yet: these two do nothing. -->
+            <!-- Not made yet: this one does nothing. -->
             <p class="nav-tab off"><img src="icons/community.png"/><span>COMMUNITY</span></p>
-            <p class="nav-tab off"><img src="icons/mods.png"/><span>MODS</span></p>
+            <p class="nav-tab" data-class-chosen="page == 'mods'"
+               data-class-focused="focus == 'mods'"
+               data-event-click="show('mods')"><img src="icons/mods.png"/><span>MODS</span></p>
             <p class="nav-tab" data-class-chosen="page == 'settings'"
                data-class-focused="focus == 'settings'"
                data-event-click="show('settings')"><img src="icons/settings.png"/><span>SETTINGS</span></p>
@@ -65,6 +67,32 @@
                data-event-click="play">{{play_label}}</p>
             <p id="quit" class="button" data-class-focused="focus == 'quit'"
                data-event-click="quit">Quit</p>
+        </div>
+    </div>
+
+    <!-- Mods (launcher_mods_screen.cpp). Only the page is there: the game does not load them yet. -->
+    <div id="mods-card" class="card" data-if="page == 'mods'">
+        <div id="mod-tabs" data-class-focused="focus == 'mod-tabs'">
+            <p class="mod-tab" data-class-chosen="mod_tab == 'ui'"
+               data-event-click="choose_mod_tab('ui')">UI</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'skins'"
+               data-event-click="choose_mod_tab('skins')">Skins</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'maps'"
+               data-event-click="choose_mod_tab('maps')">Maps</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'boards'"
+               data-event-click="choose_mod_tab('boards')">Boards</p>
+            <p class="mod-tab" data-class-chosen="mod_tab == 'music'"
+               data-event-click="choose_mod_tab('music')">Music</p>
+        </div>
+
+        <p id="mod-text">{{mod_text}}</p>
+        <p id="mod-folder">mods/{{mod_tab}}</p>
+
+        <div id="mods-buttons">
+            <p id="open-mods" class="button" data-class-focused="focus == 'open-mods'"
+               data-event-click="open_mods">Open Folder</p>
+            <p class="button main" data-class-focused="focus == 'play'"
+               data-event-click="play">{{play_label}}</p>
         </div>
     </div>
 

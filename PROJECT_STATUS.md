@@ -1,6 +1,6 @@
 # ReTricky — Project status
 
-Last updated: 2026-12-27 · **Version 1.0, planned for 1 January 2027, for Windows**
+Last updated: 2026-12-29 · **Version 1.0 is out, for Windows. Next: 1.1**
 
 What the status words mean:
 
@@ -523,6 +523,7 @@ FreeType on SDL3's 2D renderer.
 | Part | Status | Notes |
 |---|---|---|
 | Mods folder | Working | See below |
+| Mods screen in the launcher | Only the page | Tabs and folders. It loads nothing yet |
 | Mod core | Designed | — |
 | Textures | Designed | Texture format unverified |
 | Models | Designed | Model format unverified |

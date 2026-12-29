@@ -15,6 +15,7 @@ add_executable(retricky-launcher
     launcher_art.cpp
     launcher_fonts.cpp
     launcher_input.cpp
+    launcher_mods_screen.cpp
     launcher_screens.cpp
     main.cpp
     mod_folders.cpp

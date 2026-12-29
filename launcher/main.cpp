@@ -5,8 +5,8 @@
 // and user-data, with its screens in the launcher folder beside it, as
 // build-game.bat lays out the dist folder.
 //
-// Usage: retricky-launcher [--page settings] [--screenshot <file.bmp>]
-//   --page        Open on the settings screen instead of the home screen
+// Usage: retricky-launcher [--page settings|mods] [--screenshot <file.bmp>]
+//   --page        Open on the settings or the Mods screen instead of the home screen
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
 
@@ -112,7 +112,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
             // Made absolute now, as the launcher moves to its own folder later.
             options.screenshot = std::filesystem::absolute(argv[++i]).string();
         } else {
-            std::fprintf(stderr, "Usage: retricky-launcher [--page settings] "
+            std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods] "
                                  "[--screenshot <file.bmp>]\n");
             return false;
         }

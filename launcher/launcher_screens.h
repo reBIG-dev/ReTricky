@@ -1,6 +1,6 @@
 // The launcher's screens and what they show: the bar along the top, the home
-// screen with its Play button, and the settings screen, whose rows change the
-// game's settings file.
+// screen with its Play button, the Mods screen, and the settings screen, whose rows
+// change the game's settings file.
 //
 // The layout and look are in ui/launcher.rml and ui/launcher.rcss; this class
 // fills in their data ("page", "rows", "note" and so on) and answers their
@@ -73,7 +73,7 @@ class LauncherScreens {
     // really asked.
     void showUpToDate();
 
-    // Shows a screen: "home" or "settings".
+    // Shows a screen: "home", "mods" or "settings".
     void showPage(const std::string& page);
 
     // How far the game is installed, for the disk part of the Misc tab.
@@ -163,6 +163,12 @@ class LauncherScreens {
         bool deleting = false;  // The same for Delete.
     };
 
+    // The Mods screen (launcher_mods_screen.cpp).
+    void bindMods(Rml::DataModelConstructor& constructor);
+    void chooseModTab(const std::string& name);
+    void nextModTab(int step);
+    void openModsFolder();
+
     // One message at the bottom right.
     struct Notice {
         std::string text;
@@ -224,6 +230,8 @@ class LauncherScreens {
     // Moving round the screen with keys: the buttons on the current screen,
     // as lines from top to bottom, each with its buttons from left to right.
     std::vector<std::vector<std::string>> focusLines() const;
+    // The button that is chosen first on the current screen.
+    std::string firstFocus() const;
     void setFocus(const std::string& name);
     void pressFocused();
 
@@ -244,6 +252,8 @@ class LauncherScreens {
     std::vector<Row> rows_;
     std::vector<ControlRow> controls_;
     std::vector<PresetRow> presetRows_;
+    std::string modTab_; // The chosen tab of the Mods screen, and its text.
+    std::string modText_;
     std::string profile_; // The controller profile's name.
     input::BindingCapture capture_;
     std::string waitingCell_; // The cell a key or button is waited for, or "".

@@ -42,6 +42,13 @@ std::string bareText(const std::string& text) {
     return bare;
 }
 
+std::string lowerCase(std::string text) {
+    std::ranges::transform(text, text.begin(), [](char letter) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+    });
+    return text;
+}
+
 bool isAboutTheGame(const std::string& title) {
     const std::string bare = bareText(title);
     return bare.find("ssx") != std::string::npos || bare.find("retricky") != std::string::npos ||
@@ -125,15 +132,29 @@ std::string tidyTitle(const std::string& title) {
 } // namespace
 
 std::string CommunityVideo::address() const {
-    return "https://www.youtube.com/watch?v=" + id;
-}
-
-std::string CommunityCreator::address() const {
-    return "https://www.youtube.com/channel/" + channel;
+    return (isShort ? "https://www.youtube.com/shorts/" : "https://www.youtube.com/watch?v=") + id;
 }
 
 std::string CommunityMod::address() const {
     return std::string(kTrickyHub) + "mod?id=" + id;
+}
+
+std::string CommunityMod::downloadAddress() const {
+    return std::string(kTrickyHub) + "api/v1/mods/" + id + "/download";
+}
+
+std::string CommunityMod::folder() const {
+    static const std::pair<std::string_view, const char*> kFolders[] = {{"Maps", "maps"},
+                                                                        {"Outfits", "skins"},
+                                                                        {"Boards", "boards"},
+                                                                        {"Soundtracks", "music"},
+                                                                        {"UI", "ui"}};
+    for (const auto& [name, place] : kFolders) {
+        if (category == name) {
+            return place;
+        }
+    }
+    return "";
 }
 
 std::vector<CommunityCreator> creatorsFromText(const std::string& text) {
@@ -164,8 +185,11 @@ std::vector<CommunityCreator> creatorsFromText(const std::string& text) {
             const std::size_t bar = value.find('|');
             const std::string id(trimmed(value.substr(0, bar)));
             if (bar != std::string_view::npos && isVideoId(id)) {
-                creators.back().videos.push_back(
-                    {id, std::string(trimmed(value.substr(bar + 1))), "", ""});
+                CommunityVideo video;
+                video.id = id;
+                video.title = trimmed(value.substr(bar + 1));
+                video.creator = creators.back().name;
+                creators.back().videos.push_back(std::move(video));
             }
         }
     }
@@ -187,50 +211,158 @@ std::vector<CommunityVideo> videosFromFeed(const std::string& feed) {
         const std::string id = insideTag(entry, "yt:videoId");
         const std::string title = withoutXmlCodes(insideTag(entry, "title"));
         if (isVideoId(id) && isAboutTheGame(title)) {
-            videos.push_back({id, tidyTitle(title), dateText(insideTag(entry, "published")), ""});
+            CommunityVideo video;
+            video.id = id;
+            video.title = tidyTitle(title);
+            video.published = insideTag(entry, "published");
+            video.isShort = entry.find("youtube.com/shorts/" + id) != std::string::npos;
+            videos.push_back(std::move(video));
         }
     }
     return videos;
 }
 
-std::vector<CommunityVideo> chooseVideos(const std::vector<CommunityVideo>& newest,
-                                         const std::vector<CommunityVideo>& others,
-                                         std::size_t most) {
-    std::vector<CommunityVideo> chosen;
-    std::set<std::string> taken; // Ids and bare titles.
-    for (const std::vector<CommunityVideo>* videos : {&newest, &others}) {
-        for (const CommunityVideo& video : *videos) {
+std::vector<CommunityVideo> newestVideos(const std::vector<CommunityCreator>& creators) {
+    std::vector<CommunityVideo> newest;
+    for (const CommunityCreator& creator : creators) {
+        std::vector<CommunityVideo> videos = creator.videos;
+        std::ranges::stable_sort(videos, std::ranges::greater{}, &CommunityVideo::published);
+
+        std::set<std::string> taken; // Ids and bare titles.
+        for (CommunityVideo& video : videos) {
             const std::string title = bareText(video.title);
-            if (chosen.size() < most && !taken.contains(video.id) && !taken.contains(title)) {
-                chosen.push_back(video);
+            if (!taken.contains(video.id) && !taken.contains(title)) {
                 taken.insert(video.id);
                 taken.insert(title);
+                newest.push_back(std::move(video));
             }
         }
+    }
+    std::ranges::stable_sort(newest, std::ranges::greater{}, &CommunityVideo::published);
+    return newest;
+}
+
+std::vector<CommunityMod> modsFromAnswer(const std::string& json) {
+    std::vector<CommunityMod> mods;
+    for (const std::string& entry : objectsIn(json, "mods")) {
+        const auto text = [&entry](const char* key) {
+            std::size_t start = 0;
+            return nextValue(entry, key, start).value_or("");
+        };
+        const auto number = [&text](const char* key) {
+            return static_cast<std::uint64_t>(std::strtoull(text(key).c_str(), nullptr, 10));
+        };
+
+        CommunityMod mod;
+        mod.id = text("id");
+        mod.title = tidyTitle(text("title"));
+        if (!isPlainId(mod.id) || mod.title.empty()) {
+            continue;
+        }
+
+        mod.version = text("version");
+        mod.category = text("category");
+        for (const std::string& type : textsIn(entry, "types")) {
+            mod.types += (mod.types.empty() ? "" : ", ") + type;
+        }
+        mod.ports = textsIn(entry, "ports");
+        mod.author = text("username");
+        mod.description = tidyTitle(text("description"));
+        mod.longDescription = tidyTitle(text("longDescription"));
+        mod.tags = textsIn(entry, "tags");
+        mod.fileName = text("fileName");
+        mod.size = number("sizeBytes");
+        mod.downloads = number("downloads");
+        mod.likes = number("likes");
+        mod.favourites = number("favourites");
+        mod.created = text("createdAt");
+        mod.updated = text("updatedAt");
+
+        std::vector<std::string> pictures = textsIn(entry, "imageUrls");
+        pictures.insert(pictures.begin(), text("thumbnailUrl"));
+        for (const std::string& address : pictures) {
+            // Only from TrickyHub itself, and each once.
+            const bool known = std::ranges::find(mod.pictures, address, &ModPicture::address) !=
+                               mod.pictures.end();
+            if (address.starts_with(kTrickyHub) && !known) {
+                mod.pictures.push_back({address, ""});
+            }
+        }
+        mods.push_back(std::move(mod));
+    }
+    return mods;
+}
+
+std::vector<CommunityMod> chooseMods(const std::vector<CommunityMod>& mods,
+                                     const std::string& folder, const std::string& search,
+                                     ModOrder order) {
+    std::vector<CommunityMod> chosen;
+    for (const CommunityMod& mod : mods) {
+        if (!folder.empty() && mod.folder() != folder) {
+            continue;
+        }
+
+        std::string searched = mod.title + " " + mod.author + " " + mod.category + " " + mod.types;
+        for (const std::string& tag : mod.tags) {
+            searched += " " + tag;
+        }
+        searched = lowerCase(searched);
+
+        std::istringstream words(lowerCase(search));
+        std::string word;
+        bool found = true;
+        while (words >> word) {
+            found = found && searched.find(word) != std::string::npos;
+        }
+        if (found) {
+            chosen.push_back(mod);
+        }
+    }
+
+    const auto sortBy = [&chosen](auto field) {
+        std::ranges::stable_sort(chosen, std::ranges::greater{}, field);
+    };
+    sortBy(&CommunityMod::created); // Also the order of those with as many downloads or likes.
+    if (order == ModOrder::kUpdated) {
+        sortBy(&CommunityMod::updated);
+    } else if (order == ModOrder::kDownloads) {
+        sortBy(&CommunityMod::downloads);
+    } else if (order == ModOrder::kLikes) {
+        sortBy(&CommunityMod::likes);
     }
     return chosen;
 }
 
-std::vector<CommunityMod> modsFromAnswer(const std::string& json) {
-    // TrickyHub gives these fields of each mod in this order.
-    std::vector<CommunityMod> mods;
-    std::size_t position = json.find("\"mods\"");
-    while (position != std::string::npos) {
-        const auto id = nextValue(json, "id", position);
-        const auto title = nextValue(json, "title", position);
-        const auto author = nextValue(json, "username", position);
-        const auto picture = nextValue(json, "thumbnailUrl", position);
-        if (!id || !title || !author || !picture) {
-            break;
-        }
-
-        // Pictures only from TrickyHub itself.
-        const bool safePicture = picture->rfind(kTrickyHub, 0) == 0;
-        if (isPlainId(*id) && !title->empty()) {
-            mods.push_back({*id, tidyTitle(*title), *author, safePicture ? *picture : "", ""});
-        }
+std::string sizeText(std::uint64_t bytes) {
+    constexpr std::uint64_t kKilobyte = 1024;
+    constexpr std::uint64_t kMegabyte = 1024 * kKilobyte;
+    if (bytes < kMegabyte) {
+        return std::to_string((bytes + kKilobyte - 1) / kKilobyte) + " KB";
     }
-    return mods;
+    const std::uint64_t tenths = (bytes * 10 + kMegabyte / 2) / kMegabyte;
+    return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " MB";
+}
+
+std::string shortDate(const std::string& date) {
+    std::istringstream parts(dateText(date)); // Such as "23 December 2026".
+    std::string day;
+    std::string month;
+    std::string year;
+    parts >> day >> month >> year;
+    return year.empty() ? "" : day + " " + month.substr(0, 3) + " " + year;
+}
+
+std::string shortened(const std::string& text, std::size_t most) {
+    std::istringstream words(text);
+    std::string word;
+    std::string line;
+    while (words >> word) {
+        if (line.size() + 1 + word.size() > most) {
+            return line.empty() ? word.substr(0, most) : line + "...";
+        }
+        line += (line.empty() ? "" : " ") + word;
+    }
+    return line;
 }
 
 } // namespace retricky::launcher

@@ -11,6 +11,7 @@ add_executable(retricky-launcher
     bar_colours.cpp
     community_content.cpp
     community_feed.cpp
+    community_screen.cpp
     disk_importer.cpp
     game_builder.cpp
     game_presence.cpp
@@ -18,13 +19,13 @@ add_executable(retricky-launcher
     jpeg_picture.cpp
     json_value.cpp
     launcher_art.cpp
-    launcher_community_screen.cpp
     launcher_fonts.cpp
     launcher_input.cpp
     launcher_mods_screen.cpp
     launcher_screens.cpp
     main.cpp
     mod_folders.cpp
+    mod_installer.cpp
     release_info.cpp
     release_notes.cpp
     rml_sdl_renderer.cpp

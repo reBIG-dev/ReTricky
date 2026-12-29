@@ -20,6 +20,7 @@
 #include "launcher_input.h"
 #include "launcher_screens.h"
 #include "mod_folders.h"
+#include "mod_installer.h"
 #include "release_info.h"
 #include "release_notes.h"
 #include "rml_sdl_renderer.h"
@@ -30,6 +31,7 @@
 #include "whats_new.h"
 
 #include "retricky/core/build_info.h"
+#include "retricky/input/open_folder.h"
 #include "retricky/settings/game_settings.h"
 
 #include <RmlUi/Core.h>
@@ -275,6 +277,11 @@ void addStyle(Rml::ElementDocument& document, const std::string& rules) {
     }
 }
 
+// Opens a web address in the player's browser.
+void openAddress(const std::string& address) {
+    SDL_OpenURL(address.c_str());
+}
+
 // Says what went wrong in a message box (the launcher has no console).
 int fail(const std::string& message) {
     std::fprintf(stderr, "%s\n", message.c_str());
@@ -321,6 +328,7 @@ int main(int argc, char** argv) {
     RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData),
                                userData / "community");
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
+    rmlSystem.setWindow(window);
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
     Rml::Initialise();
@@ -349,6 +357,7 @@ int main(int argc, char** argv) {
     PickedPath pickedImage;
     Updater updater(folder);
     updater.startChecking();
+    ModInstaller installer(folder / "mods", userData / "downloads");
     LauncherScreens screens(
         settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),
         {[&]() -> std::string { return updater.replacingFiles() ? kWaitForUpdate : game.start(); },
@@ -376,7 +385,12 @@ int main(int argc, char** argv) {
              updater.openLauncherAgain();
              quit = true;
          },
-         [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
+         openAddress,
+         {openAddress, [&](const CommunityMod& mod) { installer.install(mod); },
+          [&](const CommunityMod& mod) { return installer.progressOf(mod); },
+          [&](const CommunityMod& mod) {
+              screens.setStatus(input::openFolder(installer.folderOf(mod)));
+          }}});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
     showReleaseNotes(updater, screens); // From the last time, until GitHub answers.
@@ -428,6 +442,8 @@ int main(int argc, char** argv) {
         while (haveEvent) {
             if (event.type == SDL_EVENT_QUIT) {
                 quit = true;
+            } else if (!gameWasRunning && passTextEvent(*context, event)) {
+                // It was for the search field.
             } else if (!gameWasRunning && input.handle(event, screens)) {
                 scrollToChosen = true;
             } else {
@@ -477,7 +493,17 @@ int main(int argc, char** argv) {
             community.open();
         }
         if (std::optional<CommunityNews> news = community.takeNews()) {
-            screens.setCommunity(std::move(*news));
+            screens.community().setNews(std::move(*news));
+        }
+        if (installer.takeChanged()) {
+            screens.community().showProgress();
+        }
+        if (const auto message = installer.takeMessage()) {
+            if (message->good) {
+                screens.showDone(message->text);
+            } else {
+                screens.setStatus(message->text);
+            }
         }
 
         if (!checkedForRelease && updater.state() != Updater::State::kChecking) {

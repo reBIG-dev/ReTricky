@@ -1,5 +1,7 @@
 #include "rml_sdl_system.h"
 
+#include <RmlUi/Core/Element.h>
+
 #include <cstdio>
 
 namespace retricky::launcher {
@@ -43,6 +45,24 @@ void RmlSdlSystem::SetMouseCursor(const Rml::String& name) {
     SDL_SetCursor(name == "pointer" ? hand_ : arrow_);
 }
 
+void RmlSdlSystem::SetClipboardText(const Rml::String& text) {
+    SDL_SetClipboardText(text.c_str());
+}
+
+void RmlSdlSystem::GetClipboardText(Rml::String& text) {
+    char* copied = SDL_GetClipboardText();
+    text = copied != nullptr ? copied : "";
+    SDL_free(copied);
+}
+
+void RmlSdlSystem::ActivateKeyboard(Rml::Vector2f, float) {
+    SDL_StartTextInput(window_);
+}
+
+void RmlSdlSystem::DeactivateKeyboard() {
+    SDL_StopTextInput(window_);
+}
+
 void passMouseEvent(Rml::Context& context, const SDL_Event& event, float pixelsPerPoint) {
     auto pixels = [pixelsPerPoint](float value) {
         return static_cast<int>(value * pixelsPerPoint);
@@ -79,6 +99,69 @@ void passMouseEvent(Rml::Context& context, const SDL_Event& event, float pixelsP
         break;
     default:
         break;
+    }
+}
+
+bool passTextEvent(Rml::Context& context, const SDL_Event& event) {
+    Rml::Element* field = context.GetFocusElement();
+    if (field == nullptr || field->GetTagName() != "input" ||
+        field->GetAttribute<Rml::String>("type", "") != "text" || !field->IsVisible(true)) {
+        return false;
+    }
+
+    if (event.type == SDL_EVENT_TEXT_INPUT) {
+        context.ProcessTextInput(Rml::String(event.text.text));
+        return true;
+    }
+    if (event.type != SDL_EVENT_KEY_DOWN) {
+        return false;
+    }
+
+    int modifiers = 0;
+    if ((event.key.mod & SDL_KMOD_SHIFT) != 0) {
+        modifiers |= Rml::Input::KM_SHIFT;
+    }
+    if ((event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
+        modifiers |= Rml::Input::KM_CTRL;
+    }
+
+    const auto pass = [&](Rml::Input::KeyIdentifier key) {
+        context.ProcessKeyDown(key, modifiers);
+        return true;
+    };
+    switch (event.key.key) {
+    case SDLK_BACKSPACE:
+        return pass(Rml::Input::KI_BACK);
+    case SDLK_DELETE:
+        return pass(Rml::Input::KI_DELETE);
+    case SDLK_LEFT:
+        return pass(Rml::Input::KI_LEFT);
+    case SDLK_RIGHT:
+        return pass(Rml::Input::KI_RIGHT);
+    case SDLK_HOME:
+        return pass(Rml::Input::KI_HOME);
+    case SDLK_END:
+        return pass(Rml::Input::KI_END);
+    case SDLK_A:
+        return pass(Rml::Input::KI_A);
+    case SDLK_C:
+        return pass(Rml::Input::KI_C);
+    case SDLK_V:
+        return pass(Rml::Input::KI_V);
+    case SDLK_X:
+        return pass(Rml::Input::KI_X);
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+    case SDLK_ESCAPE:
+        field->Blur();
+        return true;
+    case SDLK_TAB:
+    case SDLK_UP:
+    case SDLK_DOWN:
+        field->Blur();
+        return false; // On to the next button.
+    default:
+        return true; // Its letter comes as typed text.
     }
 }
 

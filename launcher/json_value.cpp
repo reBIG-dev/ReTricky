@@ -62,7 +62,73 @@ void addEscaped(std::string& text, const std::string& json, std::size_t& positio
     }
 }
 
+// Reads the text whose opening " is at `position`, and leaves `position` at its closing one.
+std::string readText(const std::string& json, std::size_t& position) {
+    std::string text;
+    for (++position; position < json.size() && json[position] != '"'; ++position) {
+        if (json[position] == '\\' && position + 1 < json.size()) {
+            addEscaped(text, json, ++position);
+        } else {
+            text += json[position];
+        }
+    }
+    return text;
+}
+
+// Where the list "key": [ starts: just after its [. npos if there is none.
+std::size_t startOfList(const std::string& json, const std::string& key) {
+    const std::string quotedKey = "\"" + key + "\"";
+    std::size_t at = json.find(quotedKey);
+    while (at != std::string::npos) {
+        std::size_t next = at + quotedKey.size();
+        while (next < json.size() && (isSpace(json[next]) || json[next] == ':')) {
+            ++next;
+        }
+        if (next < json.size() && json[next] == '[') {
+            return next + 1;
+        }
+        at = json.find(quotedKey, at + 1);
+    }
+    return std::string::npos;
+}
+
 } // namespace
+
+std::vector<std::string> objectsIn(const std::string& json, const std::string& key) {
+    std::vector<std::string> objects;
+    std::size_t start = 0; // Of the object being read.
+    int depth = 0;         // How many { and [ are open.
+    for (std::size_t i = startOfList(json, key); i < json.size(); ++i) {
+        const char letter = json[i];
+        if (letter == '"') {
+            readText(json, i); // What is in a text does not count.
+        } else if (letter == '{' || letter == '[') {
+            if (depth == 0) {
+                start = i;
+            }
+            ++depth;
+        } else if (letter == '}' || letter == ']') {
+            if (depth == 0) {
+                break; // The end of the list.
+            }
+            --depth;
+            if (depth == 0) {
+                objects.push_back(json.substr(start, i - start + 1));
+            }
+        }
+    }
+    return objects;
+}
+
+std::vector<std::string> textsIn(const std::string& json, const std::string& key) {
+    std::vector<std::string> texts;
+    for (std::size_t i = startOfList(json, key); i < json.size() && json[i] != ']'; ++i) {
+        if (json[i] == '"') {
+            texts.push_back(readText(json, i));
+        }
+    }
+    return texts;
+}
 
 void addLetter(std::string& text, std::uint32_t letter) {
     if (letter < 0x80) {
@@ -97,13 +163,7 @@ std::optional<std::string> nextValue(const std::string& json, const std::string&
 
             std::string value;
             if (next < json.size() && json[next] == '"') {
-                for (++next; next < json.size() && json[next] != '"'; ++next) {
-                    if (json[next] == '\\' && next + 1 < json.size()) {
-                        addEscaped(value, json, ++next);
-                    } else {
-                        value += json[next];
-                    }
-                }
+                value = readText(json, next);
             } else {
                 for (; next < json.size() && isDigit(json[next]); ++next) {
                     value += json[next];

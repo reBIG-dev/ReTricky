@@ -510,10 +510,13 @@ FreeType on SDL3's 2D renderer.
 
 **What works: the Community tab**
 
-- TrickyHub's newest mods and the creators' newest videos about the game, opened in the web browser.
+- TrickyHub's mods for ReTricky, with search, kinds, sorting and details. Download puts one in its folder
+  in the mods folder.
+- The Community Feed: the creators' videos and Shorts about the game, and pictures of the mods.
+- Signing in happens on TrickyHub's own page, in the web browser.
 - What was fetched is kept, so the tab also works without a network.
 
-**Still missing:** loading mods from the Mods tab, and installing them from the Community tab.
+**Still missing:** loading mods. An account menu needs TrickyHub to let the launcher sign in.
 
 **Tested**
 

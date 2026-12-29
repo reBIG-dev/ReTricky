@@ -7,7 +7,7 @@
 // clicks, keys and controller buttons.
 #pragma once
 
-#include "community_feed.h"
+#include "community_screen.h"
 #include "site_links.h"
 #include "whats_new.h"
 
@@ -40,6 +40,7 @@ class LauncherScreens {
         std::function<void()> restart;    // Open the launcher again, updated.
         // Opens a web address in the player's browser.
         std::function<void(const std::string&)> openAddress;
+        CommunityScreen::Actions community;
     };
 
     // What a key or controller button asks for (see launcher_input.h).
@@ -57,8 +58,10 @@ class LauncherScreens {
     // The What's New box on the home screen. Can be called again with newer news.
     void setWhatsNew(WhatsNew news);
 
-    // What the Community screen shows. Can be called again with more.
-    void setCommunity(CommunityNews news);
+    // The screen with TrickyHub's mods and the Community Feed.
+    CommunityScreen& community() {
+        return community_;
+    }
 
     // Makes the data the screens show. Call before loading launcher.rml.
     bool connect(Rml::Context& context);
@@ -172,13 +175,6 @@ class LauncherScreens {
         bool deleting = false;  // The same for Delete.
     };
 
-    // The Community screen (launcher_community_screen.cpp).
-    void bindCommunity(Rml::DataModelConstructor& constructor);
-    // Its buttons, for focusLines.
-    std::vector<std::vector<std::string>> communityLines() const;
-    // Opens the page of one of those buttons. Returns false if there is no such button.
-    bool openCommunity(const std::string& name);
-
     // The Mods screen (launcher_mods_screen.cpp).
     void bindMods(Rml::DataModelConstructor& constructor);
     void chooseModTab(const std::string& name);
@@ -268,7 +264,7 @@ class LauncherScreens {
     std::vector<Row> rows_;
     std::vector<ControlRow> controls_;
     std::vector<PresetRow> presetRows_;
-    CommunityNews community_;
+    CommunityScreen community_;
     std::string modTab_; // The chosen tab of the Mods screen, and its text.
     std::string modText_;
     std::string profile_; // The controller profile's name.

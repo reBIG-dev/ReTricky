@@ -14,18 +14,31 @@ starting the game. The launcher hides until the game closes.
 
 ## The Community screen
 
-The wide panel is about TrickyHub, with a button that opens it and its four newest mods for ReTricky. The
-narrow one has creators on YouTube, each with three videos about the game. Everything opens in the
-player's web browser. Downloading mods from here comes later.
+The wide panel has TrickyHub's mods for ReTricky, up to the 100 newest. The buttons above them choose a
+kind, the search looks in titles, authors, kinds and tags, and Sort puts them in another order.
+**Details** shows one mod with all its text.
+
+**Download** puts a mod in a folder of its own in the mods folder, such as
+`mods\boards\kaori-anette-board`. Its kind decides where: Maps go in `maps`, Outfits in `skins`, Boards in
+`boards`, Soundtracks in `music` and UI in `ui`. The folder that its uploader typed on TrickyHub is not used,
+as it could be anything. Of an archive with a folder for each game, only the one called ReTricky is kept.
+Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. ReTricky does
+not load these mods yet.
+
+**Sign in / Register** opens TrickyHub's own page in the player's browser. The launcher never sees a password,
+and does not know who is signed in there.
+
+The narrow panel is the Community Feed: videos and Shorts by creators on YouTube, and pictures of TrickyHub's
+mods as the gallery. A click opens them in the player's browser.
 
 **Creators** are in `launcher\community.txt` (its source is `launcher/ui/community.txt`, which says how it is
 written): a name, the id of the YouTube channel, and a few videos to fall back on. To add one, add a part to
 that file.
 
-**Videos** are the newest with SSX, ReTricky or OpenTricky in their title. They come from the channel's
-public feed, which has the last 15 videos and needs no account or key. When fewer than three of those
-are about the game, the ones in the file fill the space. Of videos with the same title, such as streams,
-only the newest shows. Emoji and tags at the end of a title are left out.
+**Videos** are those with SSX, ReTricky or OpenTricky in their title, the newest first. They come from each
+channel's two public feeds, one of all videos and one of the Shorts, which have the last 15 each and need no
+account or key. The ones in the file come after them. Of a creator's videos with the same title, such as
+streams, only the newest shows. Emoji and tags at the end of a title are left out.
 
 **When it asks.** Nothing is asked before the player opens the screen for the first time after starting the
 launcher. Then `launcher/community_feed.cpp` asks YouTube and TrickyHub in the background, with the system's
@@ -354,8 +367,9 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
 - `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
-- `launcher/launcher_community_screen.cpp`: the same for the Community screen, with
+- `launcher/community_screen.cpp`: the same for the Community screen, with
   `launcher/community_feed.cpp` (gets the answers and pictures),
+  `launcher/mod_installer.cpp` (downloads mods),
   `launcher/community_content.cpp` (reads them) and `launcher/jpeg_picture.cpp` (YouTube's
   pictures are JPEGs, which SDL cannot read).
 - `launcher/setting_previews.cpp`: which picture goes with which choice.
@@ -388,4 +402,4 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: an Audio tab, and installing mods from TrickyHub on the Community screen.
+Still to come: an Audio tab.

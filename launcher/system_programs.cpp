@@ -6,6 +6,9 @@
 #include <windows.h>
 #endif
 
+#include <chrono>
+#include <thread>
+
 namespace retricky::launcher {
 
 std::string systemProgram(const std::string& name) {
@@ -32,6 +35,31 @@ SDL_Process* startProgram(const std::vector<std::string>& arguments, SDL_Process
     SDL_Process* process = SDL_CreateProcessWithProperties(properties);
     SDL_DestroyProperties(properties);
     return process;
+}
+
+bool runToEnd(const std::vector<std::string>& arguments, const std::atomic<bool>& stopping,
+              const std::function<void()>& meanwhile) {
+    constexpr std::chrono::milliseconds kLookAgain{20};
+    SDL_Process* process = startProgram(arguments, SDL_PROCESS_STDIO_NULL);
+    if (process == nullptr) {
+        return false;
+    }
+
+    int exitCode = -1;
+    while (!SDL_WaitProcess(process, false, &exitCode)) {
+        if (stopping) {
+            SDL_KillProcess(process, true);
+            SDL_WaitProcess(process, true, nullptr);
+            exitCode = -1;
+            break;
+        }
+        if (meanwhile) {
+            meanwhile();
+        }
+        std::this_thread::sleep_for(kLookAgain);
+    }
+    SDL_DestroyProcess(process);
+    return exitCode == 0;
 }
 
 } // namespace retricky::launcher

@@ -6,6 +6,7 @@
 #include <RmlUi/Core/FileInterface.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -177,20 +178,59 @@ static SDL_Surface* noWiderThan(int widest, SDL_Surface* picture) {
     return picture;
 }
 
-// The middle of the picture, as wide as it is high. Takes the place of the picture it is given.
-static SDL_Surface* middleSquare(SDL_Surface* picture) {
-    if (picture == nullptr || picture->w == picture->h) {
-        return picture;
+// The whole picture in the middle of a card twice as wide as it is high, over a dark and
+// blurred copy of itself. Takes the place of the picture it is given.
+static SDL_Surface* onBlurredCard(SDL_Surface* picture) {
+    constexpr SDL_Rect kCard{0, 0, 640, 320};
+    if (picture == nullptr || picture->w >= picture->h * 9 / 5) {
+        return picture; // Wide enough to fill the card by itself.
     }
-    const int side = std::min(picture->w, picture->h);
-    const SDL_Rect middle{(picture->w - side) / 2, (picture->h - side) / 2, side, side};
-    SDL_Surface* square = SDL_CreateSurface(side, side, SDL_PIXELFORMAT_RGBA32);
-    if (square != nullptr) {
-        SDL_SetSurfaceBlendMode(picture, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
-        SDL_BlitSurface(picture, &middle, square, nullptr);
+
+    SDL_Surface* card = SDL_CreateSurface(kCard.w, kCard.h, SDL_PIXELFORMAT_RGBA32);
+    // So small that only its colours are left. The card stretches it again.
+    SDL_Surface* colours = noWiderThan(8, SDL_DuplicateSurface(picture));
+    if (card != nullptr && colours != nullptr) {
+        SDL_SetSurfaceColorMod(colours, 90, 90, 90);
+        SDL_BlitSurfaceScaled(colours, nullptr, card, &kCard, SDL_SCALEMODE_LINEAR);
+
+        // Made smaller step by step first, as in one go pixels would be skipped.
+        const int width = std::max(1, picture->w * kCard.h / picture->h);
+        const SDL_Rect place{(kCard.w - width) / 2, 0, width, kCard.h};
+        picture = noWiderThan(width, picture);
+        SDL_BlitSurfaceScaled(picture, nullptr, card, &place, SDL_SCALEMODE_LINEAR);
     }
+    SDL_DestroySurface(colours);
     SDL_DestroySurface(picture);
-    return square;
+    return card;
+}
+
+// Makes the picture's top corners round, as those of the cards it is shown at the top of are.
+// Takes the place of the picture it is given.
+static SDL_Surface* withRoundTop(SDL_Surface* picture) {
+    SDL_Surface* rgba =
+        picture != nullptr ? SDL_ConvertSurface(picture, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    SDL_DestroySurface(picture);
+    if (rgba == nullptr) {
+        return nullptr;
+    }
+
+    const int radius = std::min(rgba->w / 40, rgba->h);
+    for (int y = 0; y < radius; ++y) {
+        auto* row = static_cast<std::uint8_t*>(rgba->pixels) + y * rgba->pitch;
+        for (int x = 0; x < radius; ++x) {
+            // How far the middle of the pixel is outside the round corner.
+            const float across = static_cast<float>(radius - x) - 0.5f;
+            const float down = static_cast<float>(radius - y) - 0.5f;
+            const float outside =
+                std::sqrt(across * across + down * down) - static_cast<float>(radius) + 0.5f;
+            const float seen = 1.0f - std::clamp(outside, 0.0f, 1.0f);
+            for (const int column : {x, rgba->w - 1 - x}) {
+                std::uint8_t& alpha = row[column * 4 + 3];
+                alpha = static_cast<std::uint8_t>(static_cast<float>(alpha) * seen);
+            }
+        }
+    }
+    return rgba;
 }
 
 // A picture from the web, a JPEG or a PNG. Null if it cannot be read.
@@ -230,11 +270,11 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
 
     constexpr std::string_view kCommunity = "community:";
     if (source.rfind(kCommunity, 0) == 0) {
-        constexpr int kWidestCard = 512;
+        constexpr int kWidestCard = 640;
         const std::string name = source.substr(kCommunity.size());
         SDL_Surface* picture = loadFromWeb(communityPictures_ / name);
-        // The mods' pictures stand side by side, so they all get the same shape.
-        return noWiderThan(kWidestCard, name.starts_with("mod-") ? middleSquare(picture) : picture);
+        return withRoundTop(
+            noWiderThan(kWidestCard, name.starts_with("mod-") ? onBlurredCard(picture) : picture));
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

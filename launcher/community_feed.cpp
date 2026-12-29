@@ -2,9 +2,6 @@
 
 #include "system_programs.h"
 
-#include <SDL3/SDL.h>
-
-#include <chrono>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -15,12 +12,8 @@ namespace retricky::launcher {
 
 namespace {
 
-// How many videos of each creator, and how many mods, the screen has room for.
-constexpr std::size_t kVideosEach = 3;
-constexpr std::size_t kMods = 4;
-
-// How long to wait before looking again whether curl is done.
-constexpr std::chrono::milliseconds kLookAgain{20};
+// The most mods that are shown, which is also the most that TrickyHub gives at once.
+constexpr int kMostMods = 100;
 
 constexpr const char* kModsFile = "mods.json";
 
@@ -31,8 +24,22 @@ std::string readFile(const std::filesystem::path& path) {
     return text.str();
 }
 
-std::string feedFile(const CommunityCreator& creator) {
-    return creator.channel + ".xml";
+// A creator's two feeds on YouTube: one of everything, and one of the Shorts alone, which
+// go further back. The id of the list of Shorts is that of the channel with UUSH for UC.
+struct YouTubeFeed {
+    std::string address;
+    std::string file; // Where it is kept.
+};
+
+std::vector<YouTubeFeed> feedsOf(const CommunityCreator& creator) {
+    const std::string feeds = "https://www.youtube.com/feeds/videos.xml?";
+    std::vector<YouTubeFeed> both = {
+        {feeds + "channel_id=" + creator.channel, creator.channel + ".xml"}};
+    if (creator.channel.starts_with("UC")) {
+        both.push_back({feeds + "playlist_id=UUSH" + creator.channel.substr(2),
+                        creator.channel + "-shorts.xml"});
+    }
+    return both;
 }
 
 // A video's picture, 320 x 180.
@@ -46,9 +53,9 @@ std::string pictureAddress(const CommunityVideo& video) {
 
 // The name has the end of the picture's address in it: a mod's new picture has another
 // address, and so another file.
-std::string pictureFile(const CommunityMod& mod) {
+std::string pictureFile(const CommunityMod& mod, const std::string& address) {
     std::string name = "mod-" + mod.id + "-";
-    for (const char letter : mod.pictureAddress.substr(mod.pictureAddress.rfind('/') + 1)) {
+    for (const char letter : address.substr(address.rfind('/') + 1)) {
         const bool plain = (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
                            (letter >= '0' && letter <= '9') || letter == '.' || letter == '-';
         name += plain ? letter : '_';
@@ -89,13 +96,13 @@ void CommunityFeed::publish(CommunityNews news) {
         return there ? "community:" + file : std::string();
     };
 
-    for (CommunityCreator& creator : news.creators) {
-        for (CommunityVideo& video : creator.videos) {
-            video.picture = pictureOf(pictureFile(video));
-        }
+    for (CommunityVideo& video : news.videos) {
+        video.picture = pictureOf(pictureFile(video));
     }
     for (CommunityMod& mod : news.mods) {
-        mod.picture = pictureOf(pictureFile(mod));
+        for (ModPicture& picture : mod.pictures) {
+            picture.picture = pictureOf(pictureFile(mod, picture.address));
+        }
     }
 
     const std::lock_guard<std::mutex> guard(lock_);
@@ -103,17 +110,19 @@ void CommunityFeed::publish(CommunityNews news) {
 }
 
 CommunityNews CommunityFeed::readKept() const {
-    CommunityNews news;
-    for (CommunityCreator creator : creators_) {
-        const auto newest = videosFromFeed(readFile(folder_ / feedFile(creator)));
-        creator.videos = chooseVideos(newest, creator.videos, kVideosEach);
-        news.creators.push_back(std::move(creator));
+    std::vector<CommunityCreator> creators = creators_;
+    for (CommunityCreator& creator : creators) {
+        for (const YouTubeFeed& feed : feedsOf(creator)) {
+            for (CommunityVideo& video : videosFromFeed(readFile(folder_ / feed.file))) {
+                video.creator = creator.name;
+                creator.videos.push_back(std::move(video));
+            }
+        }
     }
 
+    CommunityNews news;
+    news.videos = newestVideos(creators);
     news.mods = modsFromAnswer(readFile(folder_ / kModsFile));
-    if (news.mods.size() > kMods) {
-        news.mods.resize(kMods);
-    }
     return news;
 }
 
@@ -122,11 +131,12 @@ void CommunityFeed::fetch() {
     std::filesystem::create_directories(folder_, problem);
 
     download(std::string(kTrickyHub) +
-                 "api/v1/mods?port=ReTricky&sort=newest&limit=" + std::to_string(kMods),
+                 "api/v1/mods?port=ReTricky&sort=newest&limit=" + std::to_string(kMostMods),
              kModsFile);
     for (const CommunityCreator& creator : creators_) {
-        download("https://www.youtube.com/feeds/videos.xml?channel_id=" + creator.channel,
-                 feedFile(creator));
+        for (const YouTubeFeed& feed : feedsOf(creator)) {
+            download(feed.address, feed.file);
+        }
     }
 
     CommunityNews news = readKept();
@@ -148,14 +158,19 @@ void CommunityFeed::fetchPictures(const CommunityNews& news) {
         }
     };
 
-    for (const CommunityCreator& creator : news.creators) {
-        for (const CommunityVideo& video : creator.videos) {
-            fetchOnce(pictureAddress(video), pictureFile(video));
+    // First what is at the top of the screen.
+    for (const CommunityMod& mod : news.mods) {
+        if (!mod.pictures.empty()) {
+            const std::string& address = mod.pictures.front().address;
+            fetchOnce(address, pictureFile(mod, address));
         }
     }
+    for (const CommunityVideo& video : news.videos) {
+        fetchOnce(pictureAddress(video), pictureFile(video));
+    }
     for (const CommunityMod& mod : news.mods) {
-        if (!mod.pictureAddress.empty()) {
-            fetchOnce(mod.pictureAddress, pictureFile(mod));
+        for (const ModPicture& picture : mod.pictures) {
+            fetchOnce(picture.address, pictureFile(mod, picture.address));
         }
     }
 
@@ -182,28 +197,12 @@ void CommunityFeed::download(const std::string& address, const std::string& file
     const std::filesystem::path unfinished = folder_ / "unfinished.tmp";
     std::error_code problem;
     std::filesystem::remove(unfinished, problem);
-    SDL_Process* process = startProgram(
-        {systemProgram("curl"), "--silent", "--fail", "--location", "--proto", "=https",
-         "--connect-timeout", "10", "--max-time", "30", "--max-filesize", "10000000",
-         "--user-agent", "ReTricky-launcher", "--output", unfinished.string(), address},
-        SDL_PROCESS_STDIO_NULL);
-    if (!process) {
-        return;
-    }
-
-    int exitCode = -1;
-    while (!SDL_WaitProcess(process, false, &exitCode)) {
-        if (stopping_) {
-            SDL_KillProcess(process, true);
-            SDL_WaitProcess(process, true, nullptr);
-            exitCode = -1;
-            break;
-        }
-        std::this_thread::sleep_for(kLookAgain);
-    }
-    SDL_DestroyProcess(process);
-
-    if (exitCode == 0) {
+    const bool fetched =
+        runToEnd({systemProgram("curl"), "--silent", "--fail", "--location", "--proto", "=https",
+                  "--connect-timeout", "10", "--max-time", "30", "--max-filesize", "10000000",
+                  "--user-agent", "ReTricky-launcher", "--output", unfinished.string(), address},
+                 stopping_);
+    if (fetched) {
         std::filesystem::rename(unfinished, folder_ / fileName, problem);
     } else {
         std::filesystem::remove(unfinished, problem);

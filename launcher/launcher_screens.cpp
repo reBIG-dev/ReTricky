@@ -28,7 +28,7 @@ constexpr const char* kNoController =
 LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
                                  std::string quote, Actions actions)
     : settingsPath_(std::move(settingsPath)), presets_(settingsPath_), icons_(icons),
-      actions_(std::move(actions)), quote_(std::move(quote)) {
+      actions_(std::move(actions)), community_(actions_.community), quote_(std::move(quote)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
     saved_ = values_;
     lookForFiles();
@@ -163,7 +163,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     }
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
-    bindCommunity(constructor);
+    community_.bind(constructor);
     bindMods(constructor);
     constructor.Bind("page", &page_);
     constructor.Bind("tab", &tab_);
@@ -348,6 +348,7 @@ void LauncherScreens::update(Rml::Context& context) {
         newsChanged_ = false;
     }
 
+    community_.update(context);
     context.Update();
     updating_ = false;
 }
@@ -830,7 +831,7 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     }
 
     if (page_ == "community") {
-        for (std::vector<std::string>& line : communityLines()) {
+        for (std::vector<std::string>& line : community_.focusLines()) {
             lines.push_back(std::move(line));
         }
         return lines;
@@ -875,7 +876,7 @@ std::string LauncherScreens::firstFocus() const {
         return "play";
     }
     if (page_ == "community") {
-        return "hub";
+        return community_.firstFocus();
     }
     return page_ == "mods" ? "mod-tabs" : "tabs";
 }
@@ -966,7 +967,9 @@ void LauncherScreens::press(Move move) {
         pressFocused();
         break;
     case Move::kBack:
-        if (page_ != "home") {
+        if (page_ == "community" && community_.goBack()) {
+            setFocus(firstFocus());
+        } else if (page_ != "home") {
             showPage("home");
         }
         break;
@@ -983,6 +986,9 @@ void LauncherScreens::press(Move move) {
         } else if (page_ == "mods") {
             nextModTab(move == Move::kPreviousTab ? -1 : 1);
             setFocus("mod-tabs");
+        } else if (page_ == "community") {
+            community_.nextTab(move == Move::kPreviousTab ? -1 : 1);
+            setFocus(community_.firstFocus());
         }
         break;
     }
@@ -995,7 +1001,7 @@ void LauncherScreens::pressFocused() {
         showPage("home");
     } else if (focus_ == "settings" || focus_ == "mods" || focus_ == "community") {
         showPage(focus_);
-    } else if (page_ == "community" && openCommunity(focus_)) {
+    } else if (page_ == "community" && community_.press(focus_)) {
         return;
     } else if (focus_ == "mod-tabs") {
         nextModTab(1);

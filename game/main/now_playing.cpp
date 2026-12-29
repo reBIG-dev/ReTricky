@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -89,6 +91,27 @@ constexpr std::array<const char*, 8> kEventNames = {
     "Time Challenge",
 };
 constexpr std::uint32_t kLessons = 6;
+
+// The events that are about time, and those about points. Freeride and the lessons are
+// about neither.
+constexpr std::array<std::uint32_t, 3> kTimedEvents = {2, 4, 7};
+constexpr std::array<std::uint32_t, 2> kPointsEvents = {3, 5};
+
+// In the race object: the address of what its riders share. In that, the race's clock in
+// seconds and what the race is doing.
+constexpr std::uint32_t kRaceRiders = 0x1C;
+constexpr std::uint32_t kClock = 0x14;
+constexpr std::uint32_t kRaceState = 0x1C;
+constexpr std::uint32_t kBeforeTheStart = 3;
+
+// In a rider's object: the time at the finish in hundredths of a second, -1 until then,
+// and the points.
+constexpr std::uint32_t kFinishTime = 0x448;
+constexpr std::uint32_t kPoints = 0x5710;
+
+// The time changes all the time. The launcher looks once a second, so more is of no use.
+constexpr std::chrono::seconds kBetweenResults(1);
+
 constexpr std::array<const char*, 12> kRiderNames = {"Eddie",  "Kaori",  "Luther", "Mac",
                                                      "Moby",   "Zoe",    "JP",     "Elise",
                                                      "Psymon", "Seeiah", "Brodi",  "Marisol"};
@@ -105,6 +128,7 @@ std::atomic<bool> isOn = false;
 // What the launcher was told last, or nothing if it was told nothing. Used by the
 // game's thread only.
 std::optional<NowPlaying> told;
+std::chrono::steady_clock::time_point toldWhen;
 
 BackgroundWorker& writer() {
     static BackgroundWorker* only = new BackgroundWorker();
@@ -158,17 +182,60 @@ std::string describeRace(std::uint32_t race) {
     return course.empty() ? doing : doing + ", " + course;
 }
 
-// Such as "Moby (Single Player)", or "Moby and Zoe (Two Players)" in split screen.
-std::string describePlayers(const std::vector<race_riders::PlayersRider>& riders) {
-    std::string names;
+// Such as "1:23.4".
+std::string timeText(std::int32_t hundredths) {
+    const std::int32_t seconds = hundredths / 100;
+    const std::string rest = std::to_string(seconds % 60);
+    return std::to_string(seconds / 60) + (rest.size() < 2 ? ":0" : ":") + rest + "." +
+           std::to_string(hundredths / 10 % 10);
+}
+
+// Such as "1,245,200 points".
+std::string pointsText(std::int32_t points) {
+    std::string digits = std::to_string(points);
+    for (std::size_t end = digits.size(); end > 3; end -= 3) {
+        digits.insert(end - 3, ",");
+    }
+    return digits + (points == 1 ? " point" : " points");
+}
+
+// The rider's time or points, whichever the event is about. Empty if it is about neither,
+// before the start, and in a replay.
+std::string describeResult(std::uint32_t race, const race_riders::PlayersRider& rider) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t shared = memory.read32(race + kRaceRiders);
+    if (memory.read32(shared + kRaceState) == kBeforeTheStart || showsReplay(race)) {
+        return "";
+    }
+
+    const std::uint32_t event = memory.read32(kEvent);
+    if (std::ranges::find(kPointsEvents, event) != kPointsEvents.end()) {
+        return pointsText(
+            std::max(0, static_cast<std::int32_t>(memory.read32(rider.object + kPoints))));
+    }
+    if (std::ranges::find(kTimedEvents, event) == kTimedEvents.end()) {
+        return "";
+    }
+    const auto finish = static_cast<std::int32_t>(memory.read32(rider.object + kFinishTime));
+    if (finish >= 0) {
+        return timeText(finish);
+    }
+    const float clock = std::bit_cast<float>(memory.read32(shared + kClock));
+    constexpr float kLongest = 3600.0F; // Far longer than a race.
+    return clock >= 0 && clock < kLongest ? timeText(static_cast<std::int32_t>(clock * 100)) : "";
+}
+
+// Such as "Moby, 1:23.4", or "Moby, 1:23.4 / Zoe, 1:25.0" in split screen.
+std::string describeRiders(std::uint32_t race,
+                           const std::vector<race_riders::PlayersRider>& riders) {
+    std::string text;
     for (const race_riders::PlayersRider& rider : riders) {
         const std::string name = riderName(rider);
-        if (!name.empty()) {
-            names += (names.empty() ? "" : " and ") + name;
-        }
+        const std::string result = describeResult(race, rider);
+        const std::string both = name + (name.empty() || result.empty() ? "" : ", ") + result;
+        text += (text.empty() || both.empty() ? "" : " / ") + both;
     }
-    const std::string players = riders.size() == 1 ? "Single Player" : "Two Players";
-    return names.empty() ? players : names + " (" + players + ")";
+    return text;
 }
 
 // Nothing while the game still sets up a race.
@@ -185,8 +252,15 @@ std::optional<NowPlaying> look() {
     if (riders.empty()) {
         return std::nullopt;
     }
-    return NowPlaying{describeRace(race), describePlayers(riders), courseName(),
+    return NowPlaying{describeRace(race), describeRiders(race, riders),
+                      riders.size() == 1 ? "Single Player" : "Two Players", courseName(),
                       riderName(riders.front())};
+}
+
+// Whether they differ in nothing but the time or the points.
+bool differInResultOnly(const NowPlaying& one, NowPlaying other) {
+    other.who = one.who;
+    return one == other;
 }
 
 } // namespace
@@ -212,9 +286,14 @@ void applyEachFrame() {
     if (!playing || playing == told) {
         return;
     }
+    const auto now = std::chrono::steady_clock::now();
+    if (told && differInResultOnly(*told, *playing) && now - toldWhen < kBetweenResults) {
+        return;
+    }
     told = std::move(playing);
-    writer().add([now = *told] {
-        if (!retricky::ipc::writeNowPlaying(now, file)) {
+    toldWhen = now;
+    writer().add([news = *told] {
+        if (!retricky::ipc::writeNowPlaying(news, file)) {
             retricky::core::logWarning("discord", "Could not write " + file.string());
         }
     });

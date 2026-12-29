@@ -13,7 +13,9 @@ namespace retricky::ipc {
 
 struct NowPlaying {
     std::string doing; // Such as "Showoff, Garibaldi" or "In the menus".
-    std::string who;   // Such as "Moby (Single Player)". Empty outside races.
+    std::string who{}; // Such as "Moby, 1:23.4". Empty outside races.
+
+    std::string players{}; // "Single Player" or "Two Players". Empty outside races.
 
     // For the pictures. Empty outside races. The lessons have a rider but no course.
     std::string course{}; // Such as "Garibaldi".

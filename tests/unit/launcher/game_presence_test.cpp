@@ -7,20 +7,23 @@
 using retricky::launcher::activityFor;
 
 void aRaceShowsWhatWhereAndWho() {
-    const auto activity = activityFor({"Showoff, Garibaldi", "Moby (Single Player)"}, 1700);
+    const auto activity =
+        activityFor({"Showoff, Garibaldi", "Moby, 1,200 points", "Single Player"}, 1700);
+    CHECK_EQUAL(activity.name, std::string("ReTricky (Single Player)"));
     CHECK_EQUAL(activity.details, std::string("Showoff, Garibaldi"));
-    CHECK_EQUAL(activity.state, std::string("Moby (Single Player)"));
+    CHECK_EQUAL(activity.state, std::string("Moby, 1,200 points"));
     CHECK_EQUAL(activity.start, 1700);
 }
 
 void withoutARiderThereIsOneLine() {
     const auto activity = activityFor({"In the menus", ""}, 0);
     CHECK_EQUAL(activity.details, std::string("In the menus"));
+    CHECK(activity.name.empty()); // Then Discord shows the application's.
     CHECK(activity.state.empty());
 }
 
 void aRaceShowsTheRiderAndTheCourse() {
-    const auto activity = activityFor({"Race, Aloha Ice Jam", "JP", "Aloha Ice Jam", "JP"}, 0);
+    const auto activity = activityFor({"Race, Aloha Ice Jam", "JP", "", "Aloha Ice Jam", "JP"}, 0);
     CHECK_EQUAL(activity.picture, std::string("rider_jp"));
     CHECK_EQUAL(activity.pictureText, std::string("JP"));
     CHECK_EQUAL(activity.smallPicture, std::string("track_aloha_ice_jam"));
@@ -28,7 +31,8 @@ void aRaceShowsTheRiderAndTheCourse() {
 }
 
 void whatHasNoPictureGetsNone() {
-    const auto activity = activityFor({"Race, My Own Map", "Nobody", "My Own Map", "Nobody"}, 0);
+    const auto activity =
+        activityFor({"Race, My Own Map", "Nobody", "", "My Own Map", "Nobody"}, 0);
     CHECK(activity.picture.ends_with("retricky-icon.png"));
     CHECK_EQUAL(activity.pictureText, std::string("ReTricky"));
     CHECK(activity.smallPicture.empty());

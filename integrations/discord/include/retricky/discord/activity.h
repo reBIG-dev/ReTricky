@@ -16,6 +16,7 @@ struct Button {
 };
 
 struct Activity {
+    std::string name;    // In place of the application's own. Empty: the application's.
     std::string details; // The first line. Empty: left out, like the others.
     std::string state;   // The second line.
 

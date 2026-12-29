@@ -6,6 +6,7 @@
 
 #include "simple_test.h"
 
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -33,11 +34,15 @@ constexpr std::uint32_t kRacerSize = 0x98;
 
 constexpr std::uint32_t kGaribaldi = 0;
 constexpr std::uint32_t kAlaska = 11;
+constexpr std::uint32_t kFreeride = 1;
+constexpr std::uint32_t kPlainRace = 2;
 constexpr std::uint32_t kShowoff = 3;
 constexpr std::uint32_t kCircuitRace = 4;
 constexpr std::uint32_t kLesson = 6;
 constexpr std::uint32_t kMoby = 4;
 constexpr std::uint32_t kZoe = 5;
+constexpr std::uint32_t kBeforeTheStart = 3; // What the race is doing.
+constexpr std::uint32_t kRunning = 4;
 constexpr std::uint8_t kRival = 0xFF;
 
 const std::filesystem::path kFolder =
@@ -49,6 +54,10 @@ GuestMemory* retricky::kernel::installedMemory() {
 }
 
 namespace {
+
+void setClock(float seconds) {
+    gameMemory->write32(kRiders + 0x14, std::bit_cast<std::uint32_t>(seconds));
+}
 
 // A race of two riders. The second one has a player.
 void startRace(std::uint32_t course, std::uint32_t event) {
@@ -70,6 +79,13 @@ void startRace(std::uint32_t course, std::uint32_t event) {
     memory.write32(kRiders + 0xC8, kSecondRider);
     memory.write32(kFirstRider + 0x494, kRacers);
     memory.write32(kSecondRider + 0x494, kRacers + kRacerSize);
+
+    memory.write32(kRiders + 0x1C, kRunning);
+    setClock(0);
+    for (const std::uint32_t rider : {kFirstRider, kSecondRider}) {
+        memory.write32(rider + 0x448, 0xFFFFFFFF); // Not at the finish.
+        memory.write32(rider + 0x5710, 0);
+    }
 }
 
 void leaveRace() {
@@ -91,12 +107,12 @@ void closeAllMenus() {
     gameMemory->write32(kMenus + 0xA4 + 8, kMenus + 0xA4);
 }
 
-// Whether the launcher gets to read this after the next frame. The file is written on
-// another thread.
+// Whether the launcher gets to read this within some frames. The file is written on
+// another thread, and a new time or new points only once a second.
 bool tells(const std::optional<NowPlaying>& expected) {
-    now_playing::applyEachFrame();
     const auto path = retricky::ipc::nowPlayingPath(kFolder);
     for (int i = 0; i < 300; ++i) {
+        now_playing::applyEachFrame();
         if (retricky::ipc::readNowPlaying(path) == expected) {
             return true;
         }
@@ -116,12 +132,13 @@ void offTellsNothing() {
 void aRaceAndTheMenus() {
     now_playing::setOn(true);
     startRace(kGaribaldi, kShowoff);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
+    CHECK(tells(
+        NowPlaying{"Showoff, Garibaldi", "Moby, 0 points", "Single Player", "Garibaldi", "Moby"}));
     leaveRace(); // The course and the event keep their numbers.
     CHECK(tells(NowPlaying{"In the menus", ""}));
     startRace(kAlaska, kCircuitRace);
-    CHECK(
-        tells(NowPlaying{"World Circuit Race, Alaska", "Moby (Single Player)", "Alaska", "Moby"}));
+    CHECK(tells(NowPlaying{"World Circuit Race, Alaska", "Moby, 0:00.0", "Single Player", "Alaska",
+                           "Moby"}));
 }
 
 void characterSelect() {
@@ -135,31 +152,67 @@ void characterSelect() {
     CHECK(tells(NowPlaying{"In the menus", ""}));
 }
 
+void theTimeOfARace() {
+    const auto moby = [](const std::string& who) {
+        return NowPlaying{"Race, Garibaldi", who, "Single Player", "Garibaldi", "Moby"};
+    };
+    startRace(kGaribaldi, kPlainRace);
+    gameMemory->write32(kRiders + 0x1C, kBeforeTheStart);
+    setClock(-2);
+    CHECK(tells(moby("Moby")));
+    gameMemory->write32(kRiders + 0x1C, kRunning);
+    setClock(83.45F);
+    CHECK(tells(moby("Moby, 1:23.4")));
+    gameMemory->write32(kSecondRider + 0x448, 12507); // At the finish, others ride on.
+    setClock(130);
+    CHECK(tells(moby("Moby, 2:05.0")));
+}
+
+void thePointsOfAShowoff() {
+    const auto moby = [](const std::string& who) {
+        return NowPlaying{"Showoff, Garibaldi", who, "Single Player", "Garibaldi", "Moby"};
+    };
+    startRace(kGaribaldi, kShowoff);
+    gameMemory->write32(kSecondRider + 0x5710, 950);
+    CHECK(tells(moby("Moby, 950 points")));
+    gameMemory->write32(kSecondRider + 0x5710, 45200);
+    CHECK(tells(moby("Moby, 45,200 points")));
+    gameMemory->write32(kSecondRider + 0x5710, 1245200);
+    CHECK(tells(moby("Moby, 1,245,200 points")));
+}
+
+void freerideHasNeither() {
+    startRace(kGaribaldi, kFreeride);
+    setClock(50);
+    CHECK(tells(NowPlaying{"Freeride, Garibaldi", "Moby", "Single Player", "Garibaldi", "Moby"}));
+}
+
 void twoPlayers() {
     startRace(kGaribaldi, kShowoff);
     gameMemory->write8(kRacers + 0x7D, 1);
-    CHECK(
-        tells(NowPlaying{"Showoff, Garibaldi", "Zoe and Moby (Two Players)", "Garibaldi", "Zoe"}));
+    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Zoe, 0 points / Moby, 0 points", "Two Players",
+                           "Garibaldi", "Zoe"}));
 }
 
 void aReplay() {
     startRace(kGaribaldi, kShowoff);
     gameMemory->write32(kReplay + 0x20, 1);
-    CHECK(tells(NowPlaying{"Replay, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
+    CHECK(tells(NowPlaying{"Replay, Garibaldi", "Moby", "Single Player", "Garibaldi", "Moby"}));
     gameMemory->write32(kReplay + 0x20, 10);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
+    CHECK(tells(
+        NowPlaying{"Showoff, Garibaldi", "Moby, 0 points", "Single Player", "Garibaldi", "Moby"}));
 }
 
 void theLessons() {
     startRace(10, kLesson);
     gameMemory->write32(kRace + 0x40, 0); // They have no replay.
-    CHECK(tells(NowPlaying{"Trick Tutorial", "Moby (Single Player)", "", "Moby"}));
+    CHECK(tells(NowPlaying{"Trick Tutorial", "Moby", "Single Player", "", "Moby"}));
 }
 
 void numbersTheGameDoesNotHave() {
     startRace(1000, 1000);
     gameMemory->write32(kRacers + kRacerSize + 0x50, 1000);
-    CHECK(tells(NowPlaying{"Riding", "Single Player"}));
+    CHECK(tells(NowPlaying{"Riding", "", "Single Player"}));
 }
 
 void nothingChangesWhileARaceIsSetUp() {
@@ -175,7 +228,8 @@ void switchedOffTheFileGoes() {
     CHECK(tells(std::nullopt));
     now_playing::setOn(true);
     startRace(kGaribaldi, kShowoff);
-    CHECK(tells(NowPlaying{"Showoff, Garibaldi", "Moby (Single Player)", "Garibaldi", "Moby"}));
+    CHECK(tells(
+        NowPlaying{"Showoff, Garibaldi", "Moby, 0 points", "Single Player", "Garibaldi", "Moby"}));
 }
 
 int main() {
@@ -189,6 +243,9 @@ int main() {
     RUN_TEST(offTellsNothing);
     RUN_TEST(aRaceAndTheMenus);
     RUN_TEST(characterSelect);
+    RUN_TEST(theTimeOfARace);
+    RUN_TEST(thePointsOfAShowoff);
+    RUN_TEST(freerideHasNeither);
     RUN_TEST(twoPlayers);
     RUN_TEST(aReplay);
     RUN_TEST(theLessons);

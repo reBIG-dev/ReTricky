@@ -19,8 +19,9 @@ namespace retricky::discord {
 class Presence {
   public:
     struct Pace {
-        // Discord takes five changes in 20 seconds, and drops what comes on top.
-        std::chrono::milliseconds betweenChanges{4000};
+        // Discord takes five changes in 20 seconds, and drops what comes on top. The race
+        // time changes all the time, so this stays below that.
+        std::chrono::milliseconds betweenChanges{5000};
         std::chrono::milliseconds betweenSearches{15000};
         std::chrono::milliseconds betweenLooks{250}; // At what Discord sends.
     };

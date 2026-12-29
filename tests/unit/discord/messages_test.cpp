@@ -45,6 +45,7 @@ void onlyDiscordsAnswerMeansReady() {
 
 void anActivityHasAllItsParts() {
     Activity activity;
+    activity.name = "ReTricky (Single Player)";
     activity.details = "Showoff, Garibaldi";
     activity.state = "Moby";
     activity.picture = "https://a/b.png";
@@ -52,6 +53,7 @@ void anActivityHasAllItsParts() {
     activity.start = 1700;
     CHECK_EQUAL(showActivity(activity, 42, 7).text,
                 std::string(R"({"cmd":"SET_ACTIVITY","args":{"pid":42,"activity":{)"
+                            R"-("name":"ReTricky (Single Player)",)-"
                             R"("details":"Showoff, Garibaldi","state":"Moby",)"
                             R"("timestamps":{"start":1700},)"
                             R"("assets":{"large_image":"https://a/b.png","large_text":"ReTricky"}})"

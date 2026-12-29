@@ -98,6 +98,9 @@ std::string buttonsText(const std::vector<Button>& buttons) {
 
 std::string activityText(const Activity& activity) {
     std::vector<std::string> members;
+    if (activity.name.size() >= kShortestLine) {
+        members.push_back("\"name\":" + quoted(shortened(activity.name)));
+    }
     if (activity.details.size() >= kShortestLine) {
         members.push_back("\"details\":" + quoted(shortened(activity.details)));
         if (activity.detailsInMemberList) {

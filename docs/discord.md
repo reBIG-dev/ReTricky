@@ -5,12 +5,18 @@ friends see on Discord that they are playing ReTricky:
 
 | The player is | Discord shows |
 |---|---|
-| In a race | "Showoff, Garibaldi", and below it "Moby (Single Player)", or "Moby and Zoe (Two Players)" in split screen |
+| In a race or Time Challenge | "Race, Garibaldi", and below it "Moby, 1:23.4" with the time |
+| In a showoff | "Showoff, Garibaldi", and below it "Moby, 1,245,200 points" |
+| In freeride | "Freeride, Garibaldi", and the rider |
+| In split screen | The same with both riders: "Moby, 1:23.4 / Zoe, 1:25.0" |
 | Watching a replay | "Replay, Garibaldi", and the rider |
 | In the lessons | "Trick Tutorial", and the rider |
 | Choosing a character, an outfit or a board | "Character Select" |
 | Anywhere else in the game | "In the menus" |
 | In the launcher, with no game running | "In the launcher" |
+
+While riding, the name above it is "ReTricky (Single Player)" or "ReTricky (Two Players)". The time
+and the points follow every five seconds, because Discord takes no more changes than that.
 
 With it goes how long the game, or the launcher, has been open, and:
 
@@ -71,6 +77,11 @@ Read from the game's code (2026-12-29), at the addresses in `game/main/now_playi
   also has 0, 8 and 9, which nothing seems to set. Two players have no number of their own.
 - **A replay** is shown while the state of the race's replay object is from 1 to 9.
 - **The rider** is a number at +0x50 in each of the riders of the race (0x001DE900).
+- **The time** is the clock of the race, a float in seconds at +0x14 of what its riders share (+0x1C of
+  the race object). At +0x1C there is what the race is doing: 3 is before the start. In a showoff that
+  clock counts down. A rider's time at the finish is at +0x448 of the rider's object, in hundredths of
+  a second, and -1 until then.
+- **The points** are at +0x5710 of the rider's object.
 - **The open menu** is the first in a list. The menus are at +0x730 of the game's main object, and the
   newest one at +0xBC of that. It starts with the address of its table of functions, which is
   different for each kind of menu: 0x001985D0 is the one that chooses a character.

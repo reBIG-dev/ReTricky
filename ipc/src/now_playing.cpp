@@ -47,6 +47,7 @@ bool writeNowPlaying(const NowPlaying& playing, const std::filesystem::path& pat
              << "[now_playing]\n"
              << "doing = \"" << playing.doing << "\"\n"
              << "who = \"" << playing.who << "\"\n"
+             << "players = \"" << playing.players << "\"\n"
              << "course = \"" << playing.course << "\"\n"
              << "rider = \"" << playing.rider << "\"\n";
         file.close();
@@ -66,6 +67,7 @@ std::optional<NowPlaying> readNowPlaying(const std::filesystem::path& path) {
     }
     return NowPlaying{file->text("now_playing.doing").value_or(""),
                       file->text("now_playing.who").value_or(""),
+                      file->text("now_playing.players").value_or(""),
                       file->text("now_playing.course").value_or(""),
                       file->text("now_playing.rider").value_or("")};
 }

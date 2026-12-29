@@ -50,6 +50,9 @@ std::int64_t secondsSince1970() {
 
 discord::Activity activityFor(const ipc::NowPlaying& playing, std::int64_t start) {
     discord::Activity activity;
+    if (!playing.players.empty()) {
+        activity.name = "ReTricky (" + playing.players + ")";
+    }
     activity.details = playing.doing;
     activity.state = playing.who;
     activity.start = start;

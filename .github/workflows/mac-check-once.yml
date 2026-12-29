@@ -1,0 +1,43 @@
+# TEMPORARY, only on the mac-release branch: tries the packed app out. Not for main.
+name: Mac check, one try
+on:
+  workflow_call:
+    inputs:
+      os: {type: string, required: true}
+    outputs:
+      ran: {value: "${{ jobs.check.outputs.ran }}"}
+jobs:
+  check:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 90
+    outputs:
+      ran: ${{ steps.start.outputs.ran }}
+    steps:
+      - id: start
+        run: echo "ran=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: brew install ninja
+      - name: Pack
+        run: ./pack-release-mac.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: 'ReTricky-macos-${{ inputs.os }}', path: build/release/*-macos.zip, if-no-files-found: error}
+      - name: Look for pictures that must not ship
+        run: python3 -m pip install -q --break-system-packages pillow && python3 checks/zip_contents.py build/release/*-macos.zip
+      - name: Try it
+        timeout-minutes: 25
+        run: bash checks/try_app.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'check-results-${{ inputs.os }}', path: results}
+      - name: Build the tests
+        if: always()
+        run: cmake --preset macos -DRETRICKY_WARNINGS_AS_ERRORS=ON -DRETRICKY_BUILD_RELEASE_GAME=ON -DRETRICKY_BUILD_LAUNCHER=ON && cmake --build --preset macos -- -k 0
+      - name: Tests
+        timeout-minutes: 8
+        if: always()
+        run: ctest --preset macos
+      - name: Drawing test
+        timeout-minutes: 5
+        if: always()
+        run: build/macos/tests/game_metal_drawing_test 2>&1 | head -400

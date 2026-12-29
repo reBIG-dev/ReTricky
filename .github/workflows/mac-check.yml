@@ -1,0 +1,283 @@
+# TEMPORARY, only on the mac-release branch. Not for main.
+# GitHub gives up on a job when no Mac is free for 15 minutes; then the next try starts.
+name: Mac check
+on:
+  push:
+    branches: [mac-release]
+jobs:
+  arm1:
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm2:
+    needs: arm1
+    if: ${{ !cancelled() && needs.arm1.result != 'success' && needs.arm1.result != 'skipped' && needs.arm1.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm3:
+    needs: arm2
+    if: ${{ !cancelled() && needs.arm2.result != 'success' && needs.arm2.result != 'skipped' && needs.arm2.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm4:
+    needs: arm3
+    if: ${{ !cancelled() && needs.arm3.result != 'success' && needs.arm3.result != 'skipped' && needs.arm3.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm5:
+    needs: arm4
+    if: ${{ !cancelled() && needs.arm4.result != 'success' && needs.arm4.result != 'skipped' && needs.arm4.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm6:
+    needs: arm5
+    if: ${{ !cancelled() && needs.arm5.result != 'success' && needs.arm5.result != 'skipped' && needs.arm5.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm7:
+    needs: arm6
+    if: ${{ !cancelled() && needs.arm6.result != 'success' && needs.arm6.result != 'skipped' && needs.arm6.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm8:
+    needs: arm7
+    if: ${{ !cancelled() && needs.arm7.result != 'success' && needs.arm7.result != 'skipped' && needs.arm7.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm9:
+    needs: arm8
+    if: ${{ !cancelled() && needs.arm8.result != 'success' && needs.arm8.result != 'skipped' && needs.arm8.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm10:
+    needs: arm9
+    if: ${{ !cancelled() && needs.arm9.result != 'success' && needs.arm9.result != 'skipped' && needs.arm9.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm11:
+    needs: arm10
+    if: ${{ !cancelled() && needs.arm10.result != 'success' && needs.arm10.result != 'skipped' && needs.arm10.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm12:
+    needs: arm11
+    if: ${{ !cancelled() && needs.arm11.result != 'success' && needs.arm11.result != 'skipped' && needs.arm11.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm13:
+    needs: arm12
+    if: ${{ !cancelled() && needs.arm12.result != 'success' && needs.arm12.result != 'skipped' && needs.arm12.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm14:
+    needs: arm13
+    if: ${{ !cancelled() && needs.arm13.result != 'success' && needs.arm13.result != 'skipped' && needs.arm13.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm15:
+    needs: arm14
+    if: ${{ !cancelled() && needs.arm14.result != 'success' && needs.arm14.result != 'skipped' && needs.arm14.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm16:
+    needs: arm15
+    if: ${{ !cancelled() && needs.arm15.result != 'success' && needs.arm15.result != 'skipped' && needs.arm15.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm17:
+    needs: arm16
+    if: ${{ !cancelled() && needs.arm16.result != 'success' && needs.arm16.result != 'skipped' && needs.arm16.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm18:
+    needs: arm17
+    if: ${{ !cancelled() && needs.arm17.result != 'success' && needs.arm17.result != 'skipped' && needs.arm17.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm19:
+    needs: arm18
+    if: ${{ !cancelled() && needs.arm18.result != 'success' && needs.arm18.result != 'skipped' && needs.arm18.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm20:
+    needs: arm19
+    if: ${{ !cancelled() && needs.arm19.result != 'success' && needs.arm19.result != 'skipped' && needs.arm19.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm21:
+    needs: arm20
+    if: ${{ !cancelled() && needs.arm20.result != 'success' && needs.arm20.result != 'skipped' && needs.arm20.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm22:
+    needs: arm21
+    if: ${{ !cancelled() && needs.arm21.result != 'success' && needs.arm21.result != 'skipped' && needs.arm21.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm23:
+    needs: arm22
+    if: ${{ !cancelled() && needs.arm22.result != 'success' && needs.arm22.result != 'skipped' && needs.arm22.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm24:
+    needs: arm23
+    if: ${{ !cancelled() && needs.arm23.result != 'success' && needs.arm23.result != 'skipped' && needs.arm23.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm25:
+    needs: arm24
+    if: ${{ !cancelled() && needs.arm24.result != 'success' && needs.arm24.result != 'skipped' && needs.arm24.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  arm26:
+    needs: arm25
+    if: ${{ !cancelled() && needs.arm25.result != 'success' && needs.arm25.result != 'skipped' && needs.arm25.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15}
+  arm27:
+    needs: arm26
+    if: ${{ !cancelled() && needs.arm26.result != 'success' && needs.arm26.result != 'skipped' && needs.arm26.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-26}
+  arm28:
+    needs: arm27
+    if: ${{ !cancelled() && needs.arm27.result != 'success' && needs.arm27.result != 'skipped' && needs.arm27.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-latest}
+  intel1:
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel2:
+    needs: intel1
+    if: ${{ !cancelled() && needs.intel1.result != 'success' && needs.intel1.result != 'skipped' && needs.intel1.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel3:
+    needs: intel2
+    if: ${{ !cancelled() && needs.intel2.result != 'success' && needs.intel2.result != 'skipped' && needs.intel2.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel4:
+    needs: intel3
+    if: ${{ !cancelled() && needs.intel3.result != 'success' && needs.intel3.result != 'skipped' && needs.intel3.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel5:
+    needs: intel4
+    if: ${{ !cancelled() && needs.intel4.result != 'success' && needs.intel4.result != 'skipped' && needs.intel4.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel6:
+    needs: intel5
+    if: ${{ !cancelled() && needs.intel5.result != 'success' && needs.intel5.result != 'skipped' && needs.intel5.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel7:
+    needs: intel6
+    if: ${{ !cancelled() && needs.intel6.result != 'success' && needs.intel6.result != 'skipped' && needs.intel6.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel8:
+    needs: intel7
+    if: ${{ !cancelled() && needs.intel7.result != 'success' && needs.intel7.result != 'skipped' && needs.intel7.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel9:
+    needs: intel8
+    if: ${{ !cancelled() && needs.intel8.result != 'success' && needs.intel8.result != 'skipped' && needs.intel8.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel10:
+    needs: intel9
+    if: ${{ !cancelled() && needs.intel9.result != 'success' && needs.intel9.result != 'skipped' && needs.intel9.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel11:
+    needs: intel10
+    if: ${{ !cancelled() && needs.intel10.result != 'success' && needs.intel10.result != 'skipped' && needs.intel10.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel12:
+    needs: intel11
+    if: ${{ !cancelled() && needs.intel11.result != 'success' && needs.intel11.result != 'skipped' && needs.intel11.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel13:
+    needs: intel12
+    if: ${{ !cancelled() && needs.intel12.result != 'success' && needs.intel12.result != 'skipped' && needs.intel12.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel14:
+    needs: intel13
+    if: ${{ !cancelled() && needs.intel13.result != 'success' && needs.intel13.result != 'skipped' && needs.intel13.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel15:
+    needs: intel14
+    if: ${{ !cancelled() && needs.intel14.result != 'success' && needs.intel14.result != 'skipped' && needs.intel14.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel16:
+    needs: intel15
+    if: ${{ !cancelled() && needs.intel15.result != 'success' && needs.intel15.result != 'skipped' && needs.intel15.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel17:
+    needs: intel16
+    if: ${{ !cancelled() && needs.intel16.result != 'success' && needs.intel16.result != 'skipped' && needs.intel16.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel18:
+    needs: intel17
+    if: ${{ !cancelled() && needs.intel17.result != 'success' && needs.intel17.result != 'skipped' && needs.intel17.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel19:
+    needs: intel18
+    if: ${{ !cancelled() && needs.intel18.result != 'success' && needs.intel18.result != 'skipped' && needs.intel18.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel20:
+    needs: intel19
+    if: ${{ !cancelled() && needs.intel19.result != 'success' && needs.intel19.result != 'skipped' && needs.intel19.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel21:
+    needs: intel20
+    if: ${{ !cancelled() && needs.intel20.result != 'success' && needs.intel20.result != 'skipped' && needs.intel20.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel22:
+    needs: intel21
+    if: ${{ !cancelled() && needs.intel21.result != 'success' && needs.intel21.result != 'skipped' && needs.intel21.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel23:
+    needs: intel22
+    if: ${{ !cancelled() && needs.intel22.result != 'success' && needs.intel22.result != 'skipped' && needs.intel22.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel24:
+    needs: intel23
+    if: ${{ !cancelled() && needs.intel23.result != 'success' && needs.intel23.result != 'skipped' && needs.intel23.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel25:
+    needs: intel24
+    if: ${{ !cancelled() && needs.intel24.result != 'success' && needs.intel24.result != 'skipped' && needs.intel24.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel26:
+    needs: intel25
+    if: ${{ !cancelled() && needs.intel25.result != 'success' && needs.intel25.result != 'skipped' && needs.intel25.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel27:
+    needs: intel26
+    if: ${{ !cancelled() && needs.intel26.result != 'success' && needs.intel26.result != 'skipped' && needs.intel26.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}
+  intel28:
+    needs: intel27
+    if: ${{ !cancelled() && needs.intel27.result != 'success' && needs.intel27.result != 'skipped' && needs.intel27.outputs.ran != 'yes' }}
+    uses: ./.github/workflows/mac-check-once.yml
+    with: {os: macos-15-intel}

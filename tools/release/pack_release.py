@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "tools" / "lifter"))
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 import build_game_code  # noqa: E402
 import lift  # noqa: E402
-from check_no_game_data import FORBIDDEN_EXTENSIONS  # noqa: E402
+from check_no_game_data import FORBIDDEN_EXTENSIONS, is_removed_picture  # noqa: E402
 
 # The downloads. Changing one of these is a decision to record in
 # docs/decisions.md and THIRD_PARTY.md.
@@ -350,12 +350,15 @@ def game_pieces(game_data: Path) -> list:
 
 
 def check_for_game_data(target: Path, game_data: Path, version: str) -> None:
-    """Stops if anything in the release came from the game disc."""
+    """Stops if anything in the release came from the game disc, or is a picture that
+    was removed because it is somebody else's."""
     files = [path for path in target.rglob("*") if path.is_file()]
     problems = [f"{path.relative_to(target)}: a file type of the game disc"
                 for path in files if path.suffix.lower() in FORBIDDEN_EXTENSIONS]
     problems += [f"{path.relative_to(target)}: built from the disc" for path in files
                  if path.stem == "game-code"]
+    problems += [f"{path.relative_to(target)}: this picture is not ReTricky's own"
+                 for path in files if is_removed_picture(path)]
 
     game_name = program_name("retricky")
     game = (target / game_name).read_bytes()

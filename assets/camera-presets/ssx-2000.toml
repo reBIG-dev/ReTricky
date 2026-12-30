@@ -1,5 +1,6 @@
-# The cameras of the first SSX (PlayStation 2, USA, 2000), as a camera preset. To use it, copy
-# it to the folder mods/ui/camera beside the game.
+# The cameras of the first SSX (PlayStation 2, USA, 2000), as a camera preset. It comes
+# with ReTricky, and the launcher writes this file again each time it opens. To change it, copy
+# it from mods/ui/camera/ReTricky to mods/ui/camera, and give the copy another file name and name.
 #
 # The numbers are those of the game itself. docs/game/camera-presets.md says how they were
 # checked, and what a preset cannot copy: the first SSX also makes each camera follow the

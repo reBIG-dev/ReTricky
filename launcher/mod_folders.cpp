@@ -1,6 +1,10 @@
 #include "mod_folders.h"
 
+#include "shipped_presets.h" // Made from assets/camera-presets (cmake/EmbedFiles.cmake).
+
 #include <fstream>
+#include <iterator>
+#include <string>
 #include <system_error>
 
 namespace retricky::launcher {
@@ -25,7 +29,8 @@ ui/title       Your own title screen: put a PNG picture here, such as
 
 ui/camera      Other cameras for races: put a preset's file here, such as
                my-cameras.toml. Then choose it in the settings, under Gameplay,
-               Camera Presets. To make one of your own, see
+               Camera Presets. The folder ReTricky has those that come with it,
+               which the launcher writes again each time. To make one of your own, see
                docs/game/camera-presets.md on ReTricky's GitHub page.
 
 ui/letters     ReTricky's own letters for the menus and the race HUD, in the folder
@@ -42,6 +47,16 @@ music          Music
 Updates of ReTricky leave your own mods alone.
 )";
 
+// Writes one of ReTricky's own files, unless it is there already as it should be.
+void writeOwnFile(const std::filesystem::path& path, const std::string& contents) {
+    std::ifstream old(path, std::ios::binary);
+    if (old && std::string(std::istreambuf_iterator<char>(old), {}) == contents) {
+        return;
+    }
+    old.close();
+    std::ofstream(path, std::ios::binary) << contents;
+}
+
 } // namespace
 
 void makeModFolders(const std::filesystem::path& mods) {
@@ -49,6 +64,13 @@ void makeModFolders(const std::filesystem::path& mods) {
     for (const char* folder : kFolders) {
         std::filesystem::create_directories(mods / folder, ignored);
     }
+    // The first SSX's cameras. The launcher brings them itself, as the launcher of version
+    // 1.0 leaves them out when it puts an update in place.
+    const std::filesystem::path presets = mods / "ui" / "camera" / "ReTricky";
+    std::filesystem::create_directories(presets, ignored);
+    writeOwnFile(presets / "ssx-2000.toml",
+                 std::string(std::begin(ssx_2000_toml), std::end(ssx_2000_toml)));
+
     // Written every time, so that an update brings its own version.
     std::ofstream(mods / "README.txt") << kReadme;
 }

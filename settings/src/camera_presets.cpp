@@ -209,22 +209,36 @@ std::filesystem::path cameraPresetsFolder(const std::filesystem::path& userData)
     return userData.parent_path() / "mods" / "ui" / "camera";
 }
 
+std::filesystem::path cameraPresetPath(const std::filesystem::path& folder,
+                                       const std::string& file) {
+    const std::filesystem::path name = std::u8string(file.begin(), file.end());
+    std::error_code ignored;
+    if (std::filesystem::exists(folder / name, ignored)) {
+        return folder / name;
+    }
+    return folder / kOwnCameraPresets / name;
+}
+
 std::vector<CameraPresetFile> cameraPresetsIn(const std::filesystem::path& folder) {
     std::vector<CameraPresetFile> presets;
-    std::error_code error;
-    std::filesystem::directory_iterator files(folder, error);
-    for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
-        const std::string name = utf8(files->path().filename());
-        if (!isPresetFile(files->path()) || !isFileName(name)) {
-            continue;
-        }
+    for (const std::filesystem::path& place : {folder, folder / kOwnCameraPresets}) {
+        std::error_code error;
+        std::filesystem::directory_iterator files(place, error);
+        for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
+            const std::filesystem::path& path = files->path();
+            const std::string name = utf8(path.filename());
+            const bool isUsed = cameraPresetPath(folder, name) == path;
+            if (!isPresetFile(path) || !isFileName(name) || !isUsed) {
+                continue;
+            }
 
-        const CameraPresetResult result = readCameraPreset(files->path());
-        if (result.preset) {
-            presets.push_back({name, result.preset->name});
-        } else {
-            core::logWarning("camera",
-                             "The camera preset " + name + " is left out: " + result.problem);
+            const CameraPresetResult result = readCameraPreset(path);
+            if (result.preset) {
+                presets.push_back({name, result.preset->name});
+            } else {
+                core::logWarning("camera",
+                                 "The camera preset " + name + " is left out: " + result.problem);
+            }
         }
     }
 

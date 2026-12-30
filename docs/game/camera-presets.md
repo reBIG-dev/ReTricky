@@ -11,10 +11,15 @@ which you can write yourself and share.
 3. In the pause menu's options, **1P Camera** (and **2P Camera** in split screen) goes through
    the preset's cameras by name.
 
-**SSX Tricky** is the game's own four cameras. Replays, and shots the game directs itself, keep
+**SSX (2000)** comes with ReTricky: the cameras of the first SSX. **SSX Tricky** is the game's own
+four cameras. Replays, and shots the game directs itself, keep
 their own cameras.
 
 ## Making one
+
+Presets that come with ReTricky are in `mods\ui\camera\ReTricky`. The launcher writes them again each
+time it opens, so change a copy in `mods\ui\camera` instead. If a file there has the same name as one
+of ReTricky's, yours is used. The launcher never changes or removes your own files.
 
 Start from one of the files in
 [assets/camera-presets](../../assets/camera-presets): `example.toml` shows what is possible,

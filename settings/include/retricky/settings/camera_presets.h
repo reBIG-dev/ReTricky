@@ -72,7 +72,16 @@ struct CameraPresetFile {
 // Where the presets are: mods/ui/camera, beside the user-data folder.
 std::filesystem::path cameraPresetsFolder(const std::filesystem::path& userData);
 
-// The presets in a folder that can be used, by file name.
+// The folder in there for the presets that come with ReTricky. The launcher writes them
+// again each time it opens. Everything else in mods/ui/camera is the player's.
+constexpr const char* kOwnCameraPresets = "ReTricky";
+
+// Where a preset's file is: in the folder itself, or else among ReTricky's own.
+std::filesystem::path cameraPresetPath(const std::filesystem::path& folder,
+                                       const std::string& file);
+
+// The presets that can be used, by file name: those in the folder, and ReTricky's own. One
+// of the player's takes the place of ReTricky's with the same file name.
 std::vector<CameraPresetFile> cameraPresetsIn(const std::filesystem::path& folder);
 
 } // namespace retricky::settings

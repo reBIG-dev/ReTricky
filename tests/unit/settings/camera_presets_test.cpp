@@ -146,6 +146,28 @@ void onlyPresetsThatWorkAreListed() {
     std::filesystem::remove_all(folder);
 }
 
+void thePlayersPresetsComeBeforeReTrickys() {
+    const std::filesystem::path folder =
+        std::filesystem::temp_directory_path() / "retricky-own-camera-presets-test";
+    std::filesystem::remove_all(folder);
+    const std::filesystem::path own = folder / retricky::settings::kOwnCameraPresets;
+    std::filesystem::create_directories(own);
+    const std::string cameras = "[camera1]\nname = \"One\"\n";
+    std::ofstream(own / "a.toml") << "[preset]\nname = \"Ours\"\n" << cameras;
+    std::ofstream(own / "b.toml") << "[preset]\nname = \"Ours too\"\n" << cameras;
+    std::ofstream(folder / "a.toml") << kNamed << cameras;
+
+    const auto presets = retricky::settings::cameraPresetsIn(folder);
+    CHECK_EQUAL(presets.size(), std::size_t{2});
+    if (presets.size() == 2) {
+        CHECK_EQUAL(presets[0].name, std::string("Mine"));
+        CHECK_EQUAL(presets[1].name, std::string("Ours too"));
+    }
+    CHECK(retricky::settings::cameraPresetPath(folder, "a.toml") == folder / "a.toml");
+    CHECK(retricky::settings::cameraPresetPath(folder, "b.toml") == own / "b.toml");
+    std::filesystem::remove_all(folder);
+}
+
 } // namespace
 
 int main() {
@@ -156,5 +178,6 @@ int main() {
     RUN_TEST(aFileWithAMistakeIsRefused);
     RUN_TEST(theFilesThatComeWithReTrickyWork);
     RUN_TEST(onlyPresetsThatWorkAreListed);
+    RUN_TEST(thePlayersPresetsComeBeforeReTrickys);
     return simple_test::finish();
 }

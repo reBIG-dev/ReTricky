@@ -6,6 +6,7 @@
 |---|---|---|
 | `mods\ui\title` | A title screen of your own, such as `titlescreen.png` (docs/graphics/title-screen-picture.md) | Yes |
 | `mods\ui\camera` | Camera presets: other cameras for races (docs/game/camera-presets.md) | Yes |
+| `mods\ui\camera\ReTricky` | The camera presets that come with ReTricky | Yes |
 | `mods\ui\letters\ReTricky` | ReTricky's own letters for the menus and the race HUD (assets/letters/README.md) | Yes |
 | `mods\texturepacks` | HD texture packs, each in a folder of its own (docs/graphics/hd-textures.md) | Yes |
 | `mods\maps` | Maps | Later |
@@ -15,8 +16,9 @@
 
 The names are in small letters, which matters on Linux. On Windows either works.
 
-ReTricky's letters are the only files here that come with it, and an update replaces them. To
-show others, leave these as they are and put yours in `user-data\pictures\letters`
+ReTricky's letters and camera presets are the only files here that come with it. The launcher writes
+the presets again each time it opens (`launcher/mod_folders.cpp`), and an update replaces the letters. To
+show other letters, leave these as they are and put yours in `user-data\pictures\letters`
 (docs/graphics/own-pictures.md).
 
 Updates never change anything else in this folder (`launcher/update_files.cpp`), and nothing

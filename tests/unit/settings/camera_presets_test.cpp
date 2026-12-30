@@ -115,6 +115,8 @@ void theFilesThatComeWithReTrickyWork() {
     const std::filesystem::path folder = RETRICKY_CAMERA_PRESETS;
     const auto example = retricky::settings::readCameraPreset(folder / "example.toml");
     CHECK_EQUAL(example.problem, std::string());
+    const auto first = retricky::settings::readCameraPreset(folder / "ssx-2000.toml");
+    CHECK_EQUAL(first.problem, std::string());
     const auto own = retricky::settings::readCameraPreset(folder / "ssx-tricky.toml");
     CHECK_EQUAL(own.problem, std::string());
     CHECK(own.preset && own.preset->cameras.size() == retricky::settings::kGameCameras);

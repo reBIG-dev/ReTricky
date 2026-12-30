@@ -66,7 +66,7 @@ constexpr std::uint32_t kResultMethods = 0x00195D48;
 constexpr std::uint32_t kTurnSmoothing = 0x14;
 constexpr std::uint32_t kHeight = 0x94;
 constexpr std::uint32_t kDistance = 0xCC;
-constexpr std::uint32_t kDistanceWithSpeed = 0xD0;
+constexpr std::uint32_t kDistanceWithBoost = 0xD0;
 constexpr std::uint32_t kDirection = 0xDC;
 constexpr std::uint32_t kAngle = 0x100;       // Negative is above the rider.
 constexpr std::uint32_t kLowestAngle = 0x10C; // The slope moves the angle between these.
@@ -222,7 +222,7 @@ std::optional<float> inRadians(std::optional<float> degrees) {
 // The numbers for a preset's camera, given those of the game's camera it starts from.
 Numbers numbersFor(const PresetCamera& camera, Numbers numbers) {
     set(numbers, kDistance, camera.distance);
-    set(numbers, kDistanceWithSpeed, camera.distanceWithSpeed);
+    set(numbers, kDistanceWithBoost, camera.distanceWithBoost);
     set(numbers, kHeight, camera.height);
     set(numbers, kDirection, inRadians(camera.direction));
     set(numbers, kLookHeight, camera.lookHeight);

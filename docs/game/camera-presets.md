@@ -17,8 +17,8 @@ their own cameras.
 ## Making one
 
 Start from one of the files in
-[assets/camera-presets](../../assets/camera-presets): `example.toml` shows what is possible, and
-`ssx-tricky.toml` has the game's own cameras. Change it with any text editor, such as Notepad, and
+[assets/camera-presets](../../assets/camera-presets): `example.toml` shows what is possible,
+`ssx-tricky.toml` has the game's own cameras, and `ssx-2000.toml` those of the first SSX. Change it with any text editor, such as Notepad, and
 save it with a name that ends in `.toml`. To see a change, choose another preset in F1 and then
 yours again.
 
@@ -51,7 +51,7 @@ Everything else can be left out. It then stays as in the camera that `start_from
 | Setting | What it does | From | To |
 |---|---|---|---|
 | `distance` | How far the camera is from the rider | 30 | 5000 |
-| `distance_with_speed` | Moves it further away as the rider goes faster | 0 | 1000 |
+| `distance_with_boost` | Moves it further away while the rider boosts: all of this at full boost | 0 | 1000 |
 | `height` | Raises the whole camera | -500 | 2000 |
 | `angle` | How steeply it looks down on the rider: 0 is level, 89 almost straight above | -30 | 89 |
 | `direction` | 0 is behind the rider, 180 in front, 90 and -90 the sides | -180 | 180 |
@@ -94,7 +94,7 @@ and the field of view), and `sub_00078DE0` smooths the movement:
 | 0x14 | `turn_smoothing` | The way still to go is divided by this each frame |
 | 0x94 | `height` | |
 | 0xCC | `distance` | |
-| 0xD0 | `distance_with_speed` | Multiplied by a number of the rider's that seems to be the speed |
+| 0xD0 | `distance_with_boost` | Multiplied by the strength of the boost (rider + 0x160): 1, 0.6 or 0.25 by how full the boost bar is, or 0 |
 | 0xDC | `direction` | Radians |
 | 0x100 | `angle` | Radians, negative above the rider. The slope is added, between the limits at 0x10C and 0x110 |
 | 0x130 | `look_height` | |
@@ -109,6 +109,44 @@ turn, so both can use a different camera of the preset.
 
 Three more replaced functions go to the next camera (`sub_0007B410`), tell the pause menu which one
 is in use (`sub_00078200`) and give it the name to show (`sub_000AA490`).
+
+## The first SSX's cameras
+
+`ssx-2000.toml` was made from the PlayStation 2 disc of SSX (USA, SLUS-20095). Its cameras are in
+`data/camera/commonob.cm2`, and the disc also has the text file they were made from,
+`commonob.cam`, which names each number. Both agree.
+
+The records are those of SSX Tricky with one number fewer, so from 0x94 on each is 4 bytes
+earlier. The names of the cameras and the views' numbers (2, 4, 5 and 6) are the same. So is what
+the code does with distance, boost, angle, look height, tilt and both smoothings (at `0x160D98`,
+`0x163F68` and `0x15BF40` in the first game's program).
+
+| | Near | Medium | Far | Overhead |
+|---|---|---|---|---|
+| Distance | 100 (Tricky: 150) | 180 | 300 (500) | 800 (1000) |
+| Further away at full boost | 40 (0) | 30 | 0 | 0 |
+| Height | 0 | 35 | 0 | 0 |
+| Angle, in radians | -0.45 (-0.5) | -0.5 | -0.7 | -0.85 |
+| Look height | 0 | 100 | 100 | 100 |
+| Tilt, in radians | 0.13 (0.27) | -0.23 (-0.16) | 0.03 | 0.15 |
+| Field of view, in radians | 1.8 (1.2) | 1.65 | 1.65 | 1.65 |
+| Turn smoothing | off (6) | 16 | 15 | 15 |
+| Aim smoothing | 3 (4) | 5 | 5 | 25 |
+
+What a preset cannot copy:
+
+- The first SSX also smooths where the camera is. Each frame it goes only 1/2 (Near and Medium) or
+  1/8 (Far and Overhead) of the way, and all but Near take the average of the last five frames.
+  SSX Tricky's code has the same average for all four cameras in a simpler form, and no longer uses
+  the other number. At speed, the first game's Far and Overhead Cams fall further behind the rider
+  than the preset's.
+- The Medium Cam leaves out things nearer than 30, and SSX Tricky's nearer than 15.
+- The weakest boost counts for 0.22 there, and 0.25 in SSX Tricky.
+
+Not confirmed: how much of the field of view the PlayStation 2 shows from top to bottom. This only
+matters for the Near Cam, as the others have the same number as SSX Tricky's.
+
+## Which camera is kept
 
 The chosen number is kept with the player's profile. If a preset does not have it, its first camera
 is used.

@@ -33,7 +33,7 @@ struct NumberSetting {
 
 constexpr std::array kNumbers = {
     NumberSetting{"distance", 30, 5000, &PresetCamera::distance},
-    NumberSetting{"distance_with_speed", 0, 1000, &PresetCamera::distanceWithSpeed},
+    NumberSetting{"distance_with_boost", 0, 1000, &PresetCamera::distanceWithBoost},
     NumberSetting{"height", -500, 2000, &PresetCamera::height},
     NumberSetting{"angle", -30, 89, &PresetCamera::angle},
     NumberSetting{"direction", -180, 180, &PresetCamera::direction},

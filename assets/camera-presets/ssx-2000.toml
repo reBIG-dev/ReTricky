@@ -1,0 +1,41 @@
+# The cameras of the first SSX (PlayStation 2, USA, 2000), as a camera preset. To use it, copy
+# it to the folder mods/ui/camera beside the game.
+#
+# The numbers are those of the game itself. docs/game/camera-presets.md says how they were
+# checked, and what a preset cannot copy: the first SSX also makes each camera follow the
+# rider with a delay of its own.
+
+[preset]
+name = "SSX (2000)"
+author = "ReTricky"
+
+[camera1]
+name = "Near Cam"
+start_from = "near"
+distance = 100
+distance_with_boost = 40
+angle = 25.783
+tilt = 7.448
+# Less certain: this takes for granted that the first SSX draws its number for this, 1.8, as
+# SSX Tricky would.
+field_of_view = 90.241
+# The first SSX does not smooth this camera's turning.
+turn_smoothing = 1
+aim_smoothing = 3
+
+[camera2]
+name = "Medium Cam"
+start_from = "medium"
+distance = 180
+distance_with_boost = 30
+tilt = -13.178
+
+[camera3]
+name = "Far Cam"
+start_from = "far"
+distance = 300
+
+[camera4]
+name = "Overhead Cam"
+start_from = "overhead"
+distance = 800

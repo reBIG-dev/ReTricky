@@ -33,7 +33,7 @@ struct PresetCamera {
     GameCamera startFrom = GameCamera::kMedium;
 
     std::optional<float> distance;          // From the rider.
-    std::optional<float> distanceWithSpeed; // How much further away at speed.
+    std::optional<float> distanceWithBoost; // How much further away while boosting.
     std::optional<float> height;            // How far the whole camera is raised.
     std::optional<float> angle;             // Above the rider: 0 is level, 90 straight above.
     std::optional<float> direction;         // 0 is behind the rider, 180 in front.

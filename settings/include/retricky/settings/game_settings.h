@@ -163,6 +163,10 @@ struct GameSettings {
     // Triangle with Circle on the PS2's controller, B with Y on the others.
     bool swapMenuBack = false;
 
+    // The button that goes to the next camera in a race: the name of one of
+    // kUnusedInRaces, or "none".
+    std::string cameraButton = "none";
+
     // Goes straight to the title screen when the game starts.
     bool skipIntroVideos = false;
 

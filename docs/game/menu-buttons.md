@@ -19,6 +19,8 @@ On the GameCube's controller, B is where the Xbox has X, so options are on the b
 on the right, its X. On the Switch's, A is on the right and B is the lowest one, as in
 Nintendo's own menus.
 
+"Change camera button", right under it, is about the races: see docs/game/camera-presets.md.
+
 This is for controllers only: the keys stay as they are, and so do the buttons while
 riding (docs/game/grabs.md).
 

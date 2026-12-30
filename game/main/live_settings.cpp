@@ -185,6 +185,7 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
     if (now.cameraPreset != before.cameraPreset) {
         camera_presets::setPreset(now.cameraPreset);
     }
+    camera_presets::setChangeButton(retricky::settings::unusedInRaces(now.cameraButton));
 }
 
 // The settings that say how the game's world looks and what it allows.

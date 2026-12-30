@@ -199,6 +199,7 @@ struct Options {
     settings::Bindings controller{settings::Device::kController};
     std::string controllerProfile;
     bool swapMenuBack = false;
+    std::string cameraButton = "none";
     bool skipIntroVideos = false;
     bool discord = false;
 };
@@ -424,6 +425,7 @@ void readSettings(Options& options) {
     options.controller = values.controller();
     options.controllerProfile = values.controllerProfile;
     options.swapMenuBack = values.swapMenuBack;
+    options.cameraButton = values.cameraButton;
     options.skipIntroVideos = values.skipIntroVideos;
     options.discord = values.discord;
 }
@@ -707,6 +709,7 @@ int run(const Options& options) {
 
     camera_presets::setFolder(settings::cameraPresetsFolder(options.userData));
     camera_presets::setPreset(options.cameraPreset);
+    camera_presets::setChangeButton(settings::unusedInRaces(options.cameraButton));
 
     title_picture::setFolder(settings::titlePicturesFolder(options.userData));
     title_picture::setChoice(options.titleArtwork);

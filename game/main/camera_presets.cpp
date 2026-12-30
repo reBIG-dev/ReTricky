@@ -28,6 +28,7 @@ namespace camera_presets {
 namespace {
 
 using retricky::settings::CameraPreset;
+using retricky::settings::Control;
 using retricky::settings::kGameCameras;
 using retricky::settings::PresetCamera;
 
@@ -66,6 +67,13 @@ constexpr std::uint32_t kGame = 0x001E3C7C;
 constexpr std::uint32_t kGameRace = 0x72C;
 constexpr std::uint32_t kPauses = 0x38;
 constexpr std::uint32_t kIsPaused = 0x000CA120;
+
+// In a rider with a player: the address of what the player's buttons do. In that, the
+// address of their controller, which has the buttons held in the frame before and in this one.
+constexpr std::uint32_t kRiderButtons = 0x86C;
+constexpr std::uint32_t kButtonsController = 0x4;
+constexpr std::uint32_t kHeldBefore = 0x8;
+constexpr std::uint32_t kHeldNow = 0xC;
 
 // The camera files the game has loaded: the addresses of up to three. In each, the
 // offset of its first camera, and in each camera, the offset of the next (or -1), the
@@ -122,6 +130,9 @@ std::mutex presetMutex;
 std::filesystem::path presetsFolder;
 std::shared_ptr<const CameraPreset> chosenPreset;
 std::atomic<unsigned> timesChanged = 0;
+
+// As the game numbers the buttons; 0 for none.
+std::atomic<std::uint32_t> changeButton = 0;
 
 std::shared_ptr<const CameraPreset> preset() {
     const std::lock_guard lock(presetMutex);
@@ -305,6 +316,28 @@ std::uint32_t callMethod(std::uint32_t method, std::uint32_t object) {
     return result;
 }
 
+// Whether the game directs a camera itself, as in replays.
+bool isDirected(std::uint32_t camera) {
+    auto& memory = GameCall::memory();
+    return memory.read8(camera + kDirected) != 0 || memory.read8(kAllDirected) != 0;
+}
+
+// Goes to the next or previous camera, and round at the end.
+void changeCamera(std::uint32_t camera, bool back) {
+    auto& memory = GameCall::memory();
+    const std::shared_ptr<const CameraPreset> used = preset();
+    const auto count = static_cast<std::uint32_t>(used ? used->cameras.size() : kGameCameras);
+
+    std::uint32_t chosen = memory.read32(camera + kChosen);
+    if (back) {
+        chosen = chosen == 0 || chosen > count ? count - 1 : chosen - 1;
+    } else {
+        chosen = chosen + 1 < count ? chosen + 1 : 0;
+    }
+    memory.write32(camera + kChosen, chosen);
+    callMethod(kShowChosen, camera);
+}
+
 // Goes to the view of the chosen number at once, without gliding. If the preset, or the
 // game itself, does not have that number: to the preset's first camera, or the game's second,
 // which is what the game shows for any other number.
@@ -368,6 +401,38 @@ void setPreset(const std::string& file) {
     ++timesChanged;
 }
 
+void setChangeButton(std::optional<Control> button) {
+    std::uint32_t number = 0;
+    if (button == Control::kB) {
+        number = 0x40;
+    } else if (button == Control::kLeftStickClick) {
+        number = 0x4000;
+    } else if (button == Control::kRightStickClick) {
+        number = 0x2000;
+    }
+    changeButton = number;
+}
+
+void changeOnPress(std::uint32_t camera, std::uint32_t rider) {
+    const std::uint32_t button = changeButton;
+    if (button == 0 || isDirected(camera)) {
+        return;
+    }
+
+    auto& memory = GameCall::memory();
+    const std::uint32_t buttons = memory.read32(rider + kRiderButtons);
+    const std::uint32_t controller = buttons != 0 ? memory.read32(buttons + kButtonsController) : 0;
+    if (controller == 0) {
+        return;
+    }
+
+    const bool isHeld = (memory.read32(controller + kHeldNow) & button) != 0;
+    const bool wasHeld = (memory.read32(controller + kHeldBefore) & button) != 0;
+    if (isHeld && !wasHeld) {
+        changeCamera(camera, false);
+    }
+}
+
 void showChange() {
     static unsigned timesShown = 0;
     const unsigned changes = timesChanged;
@@ -401,8 +466,7 @@ void showChange() {
 void checkCamera(std::uint32_t camera) {
     auto& memory = GameCall::memory();
     const std::shared_ptr<const CameraPreset> used = preset();
-    if (!used || memory.read32(camera + kChosen) < used->cameras.size() ||
-        memory.read8(camera + kDirected) != 0 || memory.read8(kAllDirected) != 0) {
+    if (!used || memory.read32(camera + kChosen) < used->cameras.size() || isDirected(camera)) {
         return;
     }
     goToChosen(camera);
@@ -444,22 +508,8 @@ void replaced_FindCameraNumbers(void) {
 // sub_0007B410(bool back), a method of a player's camera: goes to the previous or next
 // camera, and round at the end.
 void replaced_ChangeCamera(void) {
-    using namespace camera_presets;
     GameCall call;
-    auto& memory = GameCall::memory();
-    const std::uint32_t camera = call.ecx();
-    const bool back = (call.argument(0) & 0xFF) != 0;
-    const std::shared_ptr<const CameraPreset> used = preset();
-    const auto count = static_cast<std::uint32_t>(used ? used->cameras.size() : kGameCameras);
-
-    std::uint32_t chosen = memory.read32(camera + kChosen);
-    if (back) {
-        chosen = chosen == 0 || chosen > count ? count - 1 : chosen - 1;
-    } else {
-        chosen = chosen + 1 < count ? chosen + 1 : 0;
-    }
-    memory.write32(camera + kChosen, chosen);
-    callMethod(kShowChosen, camera);
+    camera_presets::changeCamera(call.ecx(), (call.argument(0) & 0xFF) != 0);
     call.finish(1);
 }
 

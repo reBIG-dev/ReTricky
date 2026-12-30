@@ -466,6 +466,9 @@ void LauncherScreens::fillRows() {
     for (const Setting* setting : settingsOnTab()) {
         const std::string value = setting->read(values_);
 
+        const std::optional<settings::Control> button =
+            setting->button ? setting->button(values_) : std::nullopt;
+
         // A value not in the list (typed into the file by hand) is shown as
         // it is.
         Row row{setting->name,
@@ -476,13 +479,13 @@ void LauncherScreens::fillRows() {
                 setting->experimental,
                 !setting->canBeChanged(values_),
                 settings::startsHeading(*setting, previous) ? setting->heading : "",
-                setting->button ? iconOf(setting->button(values_)) : "",
+                button ? iconOf(*button) : "",
                 setting->folder.has_value()};
         previous = setting;
 
         for (std::size_t i = 0; i < setting->choices.size(); ++i) {
             if (setting->choices[i].value == value) {
-                row.value = setting->choices[i].label;
+                row.value = settings::labelOf(setting->choices[i], values_);
                 row.position = static_cast<int>(i);
             }
         }
@@ -528,11 +531,13 @@ void LauncherScreens::useDefaults() {
         values_.keyboard = defaults.keyboard;
         values_.controller() = settings::Bindings(settings::Device::kController);
         values_.swapMenuBack = defaults.swapMenuBack;
+        values_.cameraButton = defaults.cameraButton;
     } else {
         defaults.keyboard = values_.keyboard;
         defaults.controllers = values_.controllers;
         defaults.controllerProfile = values_.controllerProfile;
         defaults.swapMenuBack = values_.swapMenuBack;
+        defaults.cameraButton = values_.cameraButton;
         values_ = defaults;
     }
 

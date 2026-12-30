@@ -28,6 +28,10 @@ inline constexpr std::array kTabs = {Tab{"display", "Display"},   Tab{"graphics"
 struct Choice {
     std::string value;
     std::string label;
+
+    // For a button that has another name on each controller: its name on the player's is
+    // shown in place of the label.
+    std::optional<Control> button = std::nullopt;
 };
 
 struct Setting {
@@ -48,8 +52,9 @@ struct Setting {
     // that have the same one. Empty: none.
     std::string heading = "";
 
-    // The button the setting is about: its picture is shown beside the value. Not set: none.
-    std::function<Control(const GameSettings&)> button = nullptr;
+    // The button the setting is about, if any: its picture is shown beside the value.
+    // Not set: never one.
+    std::function<std::optional<Control>(const GameSettings&)> button = nullptr;
 
     // Not a setting, but a button that opens this folder. Its only choice is the button's text.
     std::optional<Folder> folder = std::nullopt;
@@ -58,6 +63,9 @@ struct Setting {
         return !matters || matters(values);
     }
 };
+
+// What to show for a choice: a button's name depends on the controller.
+std::string labelOf(const Choice& choice, const GameSettings& values);
 
 // Whether a heading goes above this setting, shown right after previous (null
 // for the first one).

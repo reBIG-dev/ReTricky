@@ -411,6 +411,11 @@ void replaced_EyesView(void) {
     const std::uint32_t camera = call.ecx();
     const bool held = (call.argument(0) & 0xFF) != 0;
     const bool eyes = held != game_window::firstPerson();
+
+    // The game's only call of this, for each player in a race, has the rider in esi.
+    RetrickyRegisters registers{};
+    retricky_read_registers(&registers);
+    camera_presets::changeOnPress(camera, registers.esi);
     camera_presets::checkCamera(camera);
 
     // While either byte is set the game leaves the view alone (replays and

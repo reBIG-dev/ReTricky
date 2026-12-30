@@ -229,6 +229,45 @@ void cameraPresetsAreOfferedByName() {
                .canBeChanged(settings));
 }
 
+void theCameraButtonIsNamedAsOnTheController() {
+    using retricky::settings::Control;
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
+    const auto swapBack = std::find_if(list.begin(), list.end(), [](const Setting& setting) {
+        return setting.name == "Swap menu back button";
+    });
+    CHECK(swapBack != list.end() && swapBack + 1 != list.end());
+    const Setting& button = *(swapBack + 1);
+    CHECK_EQUAL(button.name, std::string("Change camera button"));
+    CHECK_EQUAL(button.tab, std::string("controls"));
+    CHECK_EQUAL(button.choices.size(), retricky::settings::kUnusedInRaces.size() + 1);
+    for (std::size_t i = 1; i < button.choices.size(); ++i) {
+        CHECK(retricky::settings::unusedInRaces(button.choices[i].value) ==
+              retricky::settings::kUnusedInRaces[i - 1]);
+    }
+
+    GameSettings settings;
+    const auto shown = [&](std::size_t choice) {
+        return retricky::settings::labelOf(button.choices[choice], settings);
+    };
+    CHECK_EQUAL(shown(0), std::string("None"));
+    CHECK(!button.button(settings));
+    CHECK_EQUAL(shown(1), std::string("B"));
+    settings.controllerProfile = "ps2";
+    CHECK_EQUAL(shown(0), std::string("None"));
+    CHECK_EQUAL(shown(1), std::string("Circle"));
+    CHECK_EQUAL(shown(2), std::string("L Stick Click"));
+    CHECK_EQUAL(shown(3), std::string("R Stick Click"));
+    settings.controllerProfile = "gamecube";
+    CHECK_EQUAL(shown(1), std::string("X"));
+    settings.controllerProfile = "switch";
+    CHECK_EQUAL(shown(1), std::string("A"));
+
+    button.write(settings, button.choices[1].value);
+    CHECK(button.button(settings) == Control::kB);
+    button.write(settings, button.choices[3].value);
+    CHECK(button.button(settings) == Control::kRightStickClick);
+}
+
 void withoutFilesThereIsNothingToChoose() {
     const std::vector<Setting> list = retricky::settings::describeSettings({});
     GameSettings settings;
@@ -283,6 +322,7 @@ int main() {
     RUN_TEST(theCheatsShareOneHeading);
     RUN_TEST(texturePacksAreOfferedByName);
     RUN_TEST(cameraPresetsAreOfferedByName);
+    RUN_TEST(theCameraButtonIsNamedAsOnTheController);
     RUN_TEST(withoutFilesThereIsNothingToChoose);
     RUN_TEST(theTitleScreenShowsAPictureUntilThePlayerChooses);
     RUN_TEST(longNamesAreShortened);

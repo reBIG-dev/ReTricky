@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
+#include <optional>
 #include <string>
 
 using retricky::core::GuestMemory;
@@ -64,6 +65,11 @@ constexpr std::uint32_t kRace = 0x00305E00;
 constexpr std::uint32_t kPauses = 0x00305F00;
 constexpr std::uint32_t kMethods = 0x00305F10;
 constexpr std::uint32_t kPlaceMethod = 0x0007ADF0;
+
+// For each player: the rider, what the player's buttons do, and their controller.
+constexpr std::array<std::uint32_t, 2> kRiders = {0x00306000, 0x00307000};
+constexpr std::array<std::uint32_t, 2> kButtons = {0x00306900, 0x00307900};
+constexpr std::array<std::uint32_t, 2> kControllers = {0x00306A00, 0x00307A00};
 
 constexpr std::array<const char*, 5> kNames = {"chase board", "chase near", "chase far",
                                                "chase over", "chase eyes"};
@@ -159,7 +165,7 @@ std::string copied() {
 }
 
 void startAgain() {
-    for (std::uint32_t at = kStack; at < kStack + 0x6000; at += 4) {
+    for (std::uint32_t at = kStack; at < kStack + 0x8000; at += 4) {
         gameMemory->write32(at, 0);
     }
     loadCameras();
@@ -169,6 +175,7 @@ void startAgain() {
     gameMemory->write32(0x001E3C7C, 0);
     camera_presets::setFolder(folder());
     camera_presets::setPreset("");
+    camera_presets::setChangeButton(std::nullopt);
     camera_presets::showChange();
     for (std::size_t which = 0; which < 4; ++which) {
         find(which, kSomewhereElse, 0);
@@ -486,6 +493,110 @@ void aChangeInTheMenusTouchesNoCamera() {
     CHECK(near(seen(kCamera), 321));
 }
 
+// The buttons each player holds, as the game numbers them.
+constexpr std::uint32_t kCircle = 0x40;
+constexpr std::uint32_t kLeftStickClick = 0x4000;
+constexpr std::uint32_t kRightStickClick = 0x2000;
+constexpr std::uint32_t kAllOthers = 0x06000FBF; // The game uses these in a race.
+
+void startRaceWithControllers() {
+    startRace();
+    for (std::size_t player = 0; player < kRiders.size(); ++player) {
+        gameMemory->write32(kRiders[player] + 0x86C, kButtons[player]);
+        gameMemory->write32(kButtons[player] + 4, kControllers[player]);
+    }
+}
+
+// One frame of the race in which the players hold these buttons.
+void hold(std::uint32_t first, std::uint32_t second = 0) {
+    const std::array<std::uint32_t, 2> held = {first, second};
+    const std::array<std::uint32_t, 2> cameras = {kCamera, kOtherCamera};
+    for (std::size_t player = 0; player < kRiders.size(); ++player) {
+        const std::uint32_t controller = kControllers[player];
+        gameMemory->write32(controller + 8, gameMemory->read32(controller + 0xC));
+        gameMemory->write32(controller + 0xC, held[player]);
+        camera_presets::changeOnPress(cameras[player], kRiders[player]);
+    }
+}
+
+std::uint32_t chosenByTheOther() {
+    return gameMemory->read32(kOtherCamera + 0x10);
+}
+
+void aPressGoesToTheNextCamera() {
+    using retricky::settings::Control;
+    startRaceWithControllers();
+    camera_presets::setChangeButton(Control::kB);
+    for (const std::uint32_t expected : {1u, 2u, 3u, 0u}) {
+        hold(kCircle);
+        CHECK_EQUAL(chosen(), expected);
+        hold(kCircle | kAllOthers); // Holding it longer does no more.
+        CHECK_EQUAL(chosen(), expected);
+        hold(0);
+        CHECK_EQUAL(chosen(), expected);
+    }
+    CHECK_EQUAL(timesShown, 4);
+    CHECK_EQUAL(chosenByTheOther(), std::uint32_t{2});
+
+    // As many as the preset has.
+    camera_presets::setPreset("mine.toml");
+    for (const std::uint32_t expected : {1u, 2u, 3u, 4u, 5u, 0u}) {
+        hold(kCircle);
+        hold(0);
+        CHECK_EQUAL(chosen(), expected);
+    }
+}
+
+void eachPlayersButtonChangesTheirCamera() {
+    startRaceWithControllers();
+    camera_presets::setChangeButton(retricky::settings::Control::kB);
+    hold(0, kCircle);
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+    CHECK_EQUAL(chosenByTheOther(), std::uint32_t{3});
+    hold(kCircle, kCircle);
+    CHECK_EQUAL(chosen(), std::uint32_t{1});
+    CHECK_EQUAL(chosenByTheOther(), std::uint32_t{3});
+}
+
+void onlyTheChosenButtonChangesTheCamera() {
+    using retricky::settings::Control;
+    startRaceWithControllers();
+    hold(0xFFFFFFFF); // None is chosen.
+    hold(0);
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+
+    camera_presets::setChangeButton(Control::kLeftStickClick);
+    hold(kCircle | kRightStickClick | kAllOthers);
+    hold(0);
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+    hold(kLeftStickClick);
+    CHECK_EQUAL(chosen(), std::uint32_t{1});
+
+    camera_presets::setChangeButton(Control::kRightStickClick);
+    hold(kCircle | kLeftStickClick | kAllOthers);
+    hold(0);
+    CHECK_EQUAL(chosen(), std::uint32_t{1});
+    hold(kRightStickClick);
+    CHECK_EQUAL(chosen(), std::uint32_t{2});
+}
+
+void aPressDoesNothingWhileTheGameDirectsTheCamera() {
+    startRaceWithControllers();
+    camera_presets::setChangeButton(retricky::settings::Control::kB);
+    for (const std::uint32_t directed : {kCamera + 0x3C, std::uint32_t{0x001E26C6}}) {
+        gameMemory->write8(directed, 1);
+        hold(kCircle);
+        hold(0);
+        CHECK_EQUAL(chosen(), std::uint32_t{0});
+        gameMemory->write8(directed, 0);
+    }
+
+    // A rider without a player has no buttons.
+    gameMemory->write32(kRiders[0] + 0x86C, 0);
+    hold(kCircle);
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+}
+
 void writePresets() {
     std::filesystem::create_directories(folder());
     std::ofstream(folder() / "mine.toml")
@@ -515,7 +626,7 @@ extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address, con
         return 0;
     }
     CHECK_EQUAL(address, std::uint32_t{0x0007A6F0});
-    CHECK_EQUAL(registers.ecx, kCamera);
+    CHECK(registers.ecx == kCamera || registers.ecx == kOtherCamera);
     ++timesShown;
     return 0;
 }
@@ -523,7 +634,7 @@ extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address, con
 int main() {
     GuestMemory memory;
     memory.commit(0x001E0000, 0x10000); // The game's own values.
-    memory.commit(kStack, 0x6000);
+    memory.commit(kStack, 0x8000);
     gameMemory = &memory;
     writePresets();
     RUN_TEST(withoutAPresetNothingChanges);
@@ -540,6 +651,10 @@ int main() {
     RUN_TEST(aChangeShowsWhilePaused);
     RUN_TEST(aChangeGoesToACameraThatIsThere);
     RUN_TEST(aChangeInTheMenusTouchesNoCamera);
+    RUN_TEST(aPressGoesToTheNextCamera);
+    RUN_TEST(eachPlayersButtonChangesTheirCamera);
+    RUN_TEST(onlyTheChosenButtonChangesTheCamera);
+    RUN_TEST(aPressDoesNothingWhileTheGameDirectsTheCamera);
     std::filesystem::remove_all(folder());
     return simple_test::finish();
 }

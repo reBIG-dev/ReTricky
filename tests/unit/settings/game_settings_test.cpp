@@ -27,6 +27,7 @@ void theWrittenFileReadsBackTheSame() {
     settings.sunGlare = "ps2";
     settings.titleArtwork = "my title.png";
     settings.swapMenuBack = true;
+    settings.cameraButton = "right_stick_click";
     settings.showFrameRate = true;
     settings.skipIntroVideos = true;
     settings.discord = true;
@@ -52,6 +53,16 @@ void theWrittenFileReadsBackTheSame() {
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
     CHECK(result.messages.empty());
     CHECK(result.settings == settings);
+}
+
+// The races use every other button.
+void onlyAnUnusedButtonChangesTheCamera() {
+    for (const char* button : {"a", "y", "back", "circle", ""}) {
+        const ReadResult result = retricky::settings::gameSettingsFromText(
+            "[game]\ncamera_button = \"" + std::string(button) + "\"\n");
+        CHECK_EQUAL(result.settings.cameraButton, std::string("none"));
+        CHECK_EQUAL(result.messages.size(), std::size_t{1});
+    }
 }
 
 // It was once only on or off, and later started at 40 points.
@@ -194,6 +205,7 @@ void foldersArePartOfTheGamesOwn() {
 
 int main() {
     RUN_TEST(theWrittenFileReadsBackTheSame);
+    RUN_TEST(onlyAnUnusedButtonChangesTheCamera);
     RUN_TEST(brokenStatsFromAnOlderFile);
     RUN_TEST(theDefaultFileHasNoMistakes);
     RUN_TEST(mistakesKeepTheDefaults);

@@ -131,6 +131,17 @@ Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
 
 } // namespace
 
+std::string labelOf(const Choice& choice, const GameSettings& values) {
+    if (choice.button) {
+        for (const ShownControl& shown : shownControls(values.controllerProfile)) {
+            if (shown.control == *choice.button) {
+                return shown.name;
+            }
+        }
+    }
+    return choice.label;
+}
+
 std::vector<Setting> describeSettings(const PlayersFiles& files) {
     const std::vector<Choice> onOff = {{"on", "On"}, {"off", "Off"}};
     auto onOffSetting = [&onOff](std::string tab, std::string name, std::string note,
@@ -444,6 +455,24 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
         return menuButtons(values.controllerProfile, values.swapMenuBack).back;
     };
     list.push_back(std::move(swapBack));
+
+    Setting cameraButton{
+        "controls",
+        "Change camera button",
+        "Goes to the next camera while you ride, like \"1P Camera\" in the pause menu, and to "
+        "the first after the last. Only buttons the races do not use are here. Each player's "
+        "button changes their own camera. Can be switched while racing.",
+        // The full names of the stick clicks do not fit on a row with their pictures.
+        {{"none", "None"},
+         {describe(Control::kB).settingName, "B", Control::kB},
+         {describe(Control::kLeftStickClick).settingName, "L Stick Click"},
+         {describe(Control::kRightStickClick).settingName, "R Stick Click"}},
+        [](const GameSettings& values) { return values.cameraButton; },
+        [](GameSettings& values, const std::string& value) { values.cameraButton = value; }};
+    cameraButton.button = [](const GameSettings& values) {
+        return unusedInRaces(values.cameraButton);
+    };
+    list.push_back(std::move(cameraButton));
 
     // Misc: whatever fits nowhere else.
     const auto preference = [&under](Setting setting) {

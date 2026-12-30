@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -113,6 +114,14 @@ struct MenuButtons {
 // Those of a profile's controller. Going back is on Triangle for the PS2's and on the
 // button named B for the others; swapped, on Circle and on the button named Y.
 MenuButtons menuButtons(const std::string& profile, bool backSwapped);
+
+// The buttons a race leaves unused, on every controller. One of them can change the
+// camera (see docs/game/camera-presets.md).
+inline constexpr std::array kUnusedInRaces = {Control::kB, Control::kLeftStickClick,
+                                              Control::kRightStickClick};
+
+// The one of those with this name in the settings file, or none for any other text.
+std::optional<Control> unusedInRaces(const std::string& settingName);
 
 // The input each control has on one device.
 class Bindings {

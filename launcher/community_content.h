@@ -60,6 +60,17 @@ struct CommunityMod {
     std::string folder() const;
 };
 
+// A picture from the game in TrickyHub's gallery, where its members share them.
+struct GalleryPicture {
+    std::string id;
+    std::string title;
+    std::string author;
+    std::string pictureAddress;
+    std::string picture; // For the screens, or "" while it is not there.
+
+    std::string address() const;
+};
+
 inline constexpr const char* kTrickyHub = "https://trickyhub.rebig-info.workers.dev/";
 
 // Reads the creators in launcher/community.txt, which says how it is written. Their
@@ -76,6 +87,9 @@ std::vector<CommunityVideo> newestVideos(const std::vector<CommunityCreator>& cr
 
 // Reads TrickyHub's list of mods (JSON).
 std::vector<CommunityMod> modsFromAnswer(const std::string& json);
+
+// Reads TrickyHub's list of gallery pictures (JSON).
+std::vector<GalleryPicture> galleryFromAnswer(const std::string& json);
 
 enum class ModOrder { kNewest, kUpdated, kDownloads, kLikes };
 

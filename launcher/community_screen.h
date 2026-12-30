@@ -6,6 +6,7 @@
 #pragma once
 
 #include "community_feed.h"
+#include "hub_account.h"
 #include "mod_installer.h"
 
 #include <RmlUi/Core/Context.h>
@@ -26,6 +27,8 @@ class CommunityScreen {
         std::function<ModInstaller::Progress(const CommunityMod&)> progressOf;
         // Shows an installed mod's folder.
         std::function<void(const CommunityMod&)> openFolder;
+        std::function<void()> signIn; // To TrickyHub, in the browser.
+        std::function<void()> signOut;
     };
 
     explicit CommunityScreen(Actions actions);
@@ -35,6 +38,9 @@ class CommunityScreen {
 
     // What to show. Can be called again with more.
     void setNews(CommunityNews news);
+
+    // Who is signed in to TrickyHub.
+    void setPlayer(HubPlayer player);
 
     // Shows again how far the downloads are.
     void showProgress();
@@ -90,12 +96,20 @@ class CommunityScreen {
     ModCard cardOf(const CommunityMod& mod) const;
     void fillMods();
     void fillFeed();
+    std::vector<FeedCard> modPictures() const;
     void pressDownload(const CommunityMod& mod);
     void changed(const char* variable);
+    // The account menu's buttons, top to bottom.
+    std::vector<std::string> accountButtons() const;
+    // Presses one of them. Returns false if there is no such button.
+    bool pressAccount(const std::string& name);
 
     Actions actions_;
     Rml::DataModelHandle model_;
     CommunityNews news_;
+    HubPlayer player_;
+    std::string playerInitial_; // Stands in for their picture.
+    bool accountMenu_ = false;  // Whether the menu under their name is open.
 
     std::string tab_ = "all"; // Of the mods.
     std::string search_;

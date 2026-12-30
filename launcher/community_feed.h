@@ -2,8 +2,8 @@
 //
 // Nothing is asked before the player opens the screen for the first time. Then the
 // launcher asks YouTube for the creators' newest videos and Shorts (public feeds, which need
-// no account or key) and TrickyHub for its mods, with the curl program that comes with the
-// system.
+// no account or key) and TrickyHub for its mods and gallery, with the curl program that comes with
+// the system.
 //
 // The answers and the pictures are kept in user-data/community. They show at once the next
 // time, and also without a network.
@@ -23,8 +23,9 @@ namespace retricky::launcher {
 
 struct CommunityNews {
     std::vector<CommunityMod> mods;
-    std::vector<CommunityVideo> videos; // Newest first.
-    bool complete = false;              // Nothing more is coming.
+    std::vector<CommunityVideo> videos;  // Newest first.
+    std::vector<GalleryPicture> gallery; // The same.
+    bool complete = false;               // Nothing more is coming.
 };
 
 class CommunityFeed {

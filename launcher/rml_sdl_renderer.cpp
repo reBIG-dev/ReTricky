@@ -20,9 +20,10 @@ namespace retricky::launcher {
 
 RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
                                std::filesystem::path titlePictures,
-                               std::filesystem::path communityPictures)
+                               std::filesystem::path communityPictures,
+                               std::filesystem::path playerPicture)
     : renderer_(renderer), icons_(icons), titlePictures_(std::move(titlePictures)),
-      communityPictures_(std::move(communityPictures)),
+      communityPictures_(std::move(communityPictures)), playerPicture_(std::move(playerPicture)),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -204,6 +205,52 @@ static SDL_Surface* onBlurredCard(SDL_Surface* picture) {
     return card;
 }
 
+// The middle of the picture, with as much of it as fits in a shape so many times as wide as
+// it is high. Takes the place of the picture it is given.
+static SDL_Surface* middleOf(SDL_Surface* picture, float shape) {
+    if (picture == nullptr) {
+        return nullptr;
+    }
+    const auto width = static_cast<float>(picture->w);
+    const auto height = static_cast<float>(picture->h);
+    const int w = std::max(1, static_cast<int>(std::min(width, height * shape)));
+    const int h = std::max(1, static_cast<int>(std::min(height, width / shape)));
+    const SDL_Rect middle{(picture->w - w) / 2, (picture->h - h) / 2, w, h};
+    SDL_Surface* part = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
+    if (part != nullptr) {
+        SDL_SetSurfaceBlendMode(picture, SDL_BLENDMODE_NONE); // Copied, see-through parts too.
+        SDL_BlitSurface(picture, &middle, part, nullptr);
+    }
+    SDL_DestroySurface(picture);
+    return part;
+}
+
+// How much of a pixel is seen that is so far from the middle of a circle, from 0 to 1.
+static float seenInCircle(float across, float down, float radius) {
+    const float outside = std::sqrt(across * across + down * down) - radius + 0.5f;
+    return 1.0f - std::clamp(outside, 0.0f, 1.0f);
+}
+
+// The picture as a circle, for a player. Takes the place of the picture it is given.
+static SDL_Surface* asCircle(SDL_Surface* picture) {
+    constexpr int kSide = 96;
+    SDL_Surface* circle = noWiderThan(kSide, middleOf(picture, 1));
+    if (circle == nullptr) {
+        return nullptr;
+    }
+    const float radius = static_cast<float>(circle->w) / 2;
+    for (int y = 0; y < circle->h; ++y) {
+        auto* row = static_cast<std::uint8_t*>(circle->pixels) + y * circle->pitch;
+        for (int x = 0; x < circle->w; ++x) {
+            const float seen = seenInCircle(static_cast<float>(x) + 0.5f - radius,
+                                            static_cast<float>(y) + 0.5f - radius, radius);
+            std::uint8_t& alpha = row[x * 4 + 3];
+            alpha = static_cast<std::uint8_t>(static_cast<float>(alpha) * seen);
+        }
+    }
+    return circle;
+}
+
 // Makes the picture's top corners round, as those of the cards it is shown at the top of are.
 // Takes the place of the picture it is given.
 static SDL_Surface* withRoundTop(SDL_Surface* picture) {
@@ -218,12 +265,9 @@ static SDL_Surface* withRoundTop(SDL_Surface* picture) {
     for (int y = 0; y < radius; ++y) {
         auto* row = static_cast<std::uint8_t*>(rgba->pixels) + y * rgba->pitch;
         for (int x = 0; x < radius; ++x) {
-            // How far the middle of the pixel is outside the round corner.
-            const float across = static_cast<float>(radius - x) - 0.5f;
-            const float down = static_cast<float>(radius - y) - 0.5f;
-            const float outside =
-                std::sqrt(across * across + down * down) - static_cast<float>(radius) + 0.5f;
-            const float seen = 1.0f - std::clamp(outside, 0.0f, 1.0f);
+            const float seen =
+                seenInCircle(static_cast<float>(radius - x) - 0.5f,
+                             static_cast<float>(radius - y) - 0.5f, static_cast<float>(radius));
             for (const int column : {x, rgba->w - 1 - x}) {
                 std::uint8_t& alpha = row[column * 4 + 3];
                 alpha = static_cast<std::uint8_t>(static_cast<float>(alpha) * seen);
@@ -268,13 +312,19 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         return noWiderThan(kWidestTitle, withoutClearEdges(picture));
     }
 
+    if (source.rfind("avatar:", 0) == 0) {
+        return asCircle(loadFromWeb(playerPicture_));
+    }
+
     constexpr std::string_view kCommunity = "community:";
     if (source.rfind(kCommunity, 0) == 0) {
         constexpr int kWidestCard = 640;
         const std::string name = source.substr(kCommunity.size());
         SDL_Surface* picture = loadFromWeb(communityPictures_ / name);
-        return withRoundTop(
-            noWiderThan(kWidestCard, name.starts_with("mod-") ? onBlurredCard(picture) : picture));
+        // Videos and pictures fill the place at the top of their card (ui/launcher.rcss).
+        constexpr float kFeedShape = 238.0f / 126.0f;
+        picture = name.starts_with("mod-") ? onBlurredCard(picture) : middleOf(picture, kFeedShape);
+        return withRoundTop(noWiderThan(kWidestCard, picture));
     }
 
     // Read through RmlUi's file interface, so paths work the same as for the

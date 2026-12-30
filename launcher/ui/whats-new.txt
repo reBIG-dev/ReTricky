@@ -17,7 +17,8 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 [New]
 - Discord Rich Presence: show your friends the event, the track and your rider. Turn it on under Misc
 - The Mods tab is open: it shows where maps, skins, boards, music and UI mods will go. Loading them comes in a later version
-- The Community tab is open: find mods on TrickyHub and download them into your mods folder, and see videos and Shorts from the community
+- The Community tab is open: find mods on TrickyHub and download them into your mods folder, and see videos, Shorts and pictures from the community
+- Sign in to TrickyHub from the launcher, through your web browser
 
 [Fixes]
 - The game no longer crashes when the snow fog clears during a race

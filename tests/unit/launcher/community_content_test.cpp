@@ -120,6 +120,16 @@ void readsMods() {
     CHECK(modsFromAnswer(R"({"mods":[{"id":"a","title":"cut o)").empty());
 }
 
+void readsTheGallery() {
+    const auto pictures = galleryFromAnswer(
+        R"({"pictures":[{"id":"aB_1-x","title":"Garibaldi","author":{"username":"Someone"},)"
+        R"("smallImageUrl":"https://trickyhub.rebig-info.workers.dev/api/files/s.jpg"},)"
+        R"({"id":"b","title":"Elsewhere","smallImageUrl":"https://example.com/s.jpg"}]})");
+    CHECK_EQUAL(pictures.size(), 1u);
+    CHECK_EQUAL(pictures[0].author, "Someone");
+    CHECK_EQUAL(pictures[0].address(), "https://trickyhub.rebig-info.workers.dev/gallery?p=aB_1-x");
+}
+
 void searchesAndSortsMods() {
     std::vector<CommunityMod> mods(3);
     mods[0].title = "Kaori Board";
@@ -162,6 +172,7 @@ int main() {
     RUN_TEST(knowsShorts);
     RUN_TEST(showsNewestVideosFirstWithoutRepeats);
     RUN_TEST(readsMods);
+    RUN_TEST(readsTheGallery);
     RUN_TEST(searchesAndSortsMods);
     RUN_TEST(writesForPeople);
     return simple_test::finish();

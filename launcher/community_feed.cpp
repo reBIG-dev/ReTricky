@@ -14,8 +14,10 @@ namespace {
 
 // The most mods that are shown, which is also the most that TrickyHub gives at once.
 constexpr int kMostMods = 100;
+constexpr int kMostGalleryPictures = 40;
 
 constexpr const char* kModsFile = "mods.json";
+constexpr const char* kGalleryFile = "gallery.json";
 
 std::string readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
@@ -63,6 +65,10 @@ std::string pictureFile(const CommunityMod& mod, const std::string& address) {
     return name;
 }
 
+std::string pictureFile(const GalleryPicture& picture) {
+    return "gallery-" + picture.id + ".jpg";
+}
+
 } // namespace
 
 CommunityFeed::CommunityFeed(const std::filesystem::path& creatorsFile,
@@ -99,6 +105,9 @@ void CommunityFeed::publish(CommunityNews news) {
     for (CommunityVideo& video : news.videos) {
         video.picture = pictureOf(pictureFile(video));
     }
+    for (GalleryPicture& picture : news.gallery) {
+        picture.picture = pictureOf(pictureFile(picture));
+    }
     for (CommunityMod& mod : news.mods) {
         for (ModPicture& picture : mod.pictures) {
             picture.picture = pictureOf(pictureFile(mod, picture.address));
@@ -123,6 +132,7 @@ CommunityNews CommunityFeed::readKept() const {
     CommunityNews news;
     news.videos = newestVideos(creators);
     news.mods = modsFromAnswer(readFile(folder_ / kModsFile));
+    news.gallery = galleryFromAnswer(readFile(folder_ / kGalleryFile));
     return news;
 }
 
@@ -133,6 +143,9 @@ void CommunityFeed::fetch() {
     download(std::string(kTrickyHub) +
                  "api/v1/mods?port=ReTricky&sort=newest&limit=" + std::to_string(kMostMods),
              kModsFile);
+    download(std::string(kTrickyHub) +
+                 "api/v1/gallery?limit=" + std::to_string(kMostGalleryPictures),
+             kGalleryFile);
     for (const CommunityCreator& creator : creators_) {
         for (const YouTubeFeed& feed : feedsOf(creator)) {
             download(feed.address, feed.file);
@@ -168,6 +181,9 @@ void CommunityFeed::fetchPictures(const CommunityNews& news) {
     for (const CommunityVideo& video : news.videos) {
         fetchOnce(pictureAddress(video), pictureFile(video));
     }
+    for (const GalleryPicture& picture : news.gallery) {
+        fetchOnce(picture.pictureAddress, pictureFile(picture));
+    }
     for (const CommunityMod& mod : news.mods) {
         for (const ModPicture& picture : mod.pictures) {
             fetchOnce(picture.address, pictureFile(mod, picture.address));
@@ -179,7 +195,8 @@ void CommunityFeed::fetchPictures(const CommunityNews& news) {
     std::vector<std::filesystem::path> old;
     for (const auto& entry : std::filesystem::directory_iterator(folder_, problem)) {
         const std::string name = entry.path().filename().string();
-        const bool picture = name.starts_with("video-") || name.starts_with("mod-");
+        const bool picture =
+            name.starts_with("video-") || name.starts_with("mod-") || name.starts_with("gallery-");
         if (picture && !used.contains(name)) {
             old.push_back(entry.path());
         }

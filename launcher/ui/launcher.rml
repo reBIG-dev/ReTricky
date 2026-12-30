@@ -79,8 +79,12 @@
                 <div id="hub-logo" data-event-click="press_community('hub')"><img
                     id="hub-flake" src="icons/trickyhub.png"/><img id="hub-name" src="icons/trickyhub-name.png"/></div>
                 <p id="hub-text">The main hub for custom outfits, boards, UI, maps and soundtracks for <span>SSX Tricky</span></p>
-                <p id="sign-in" data-class-focused="focus == 'sign-in'"
-                   data-event-click="press_community('sign-in')"><img src="icons/person.png"/>Sign in / Register</p>
+                <p id="sign-in" data-if="player_name == ''" data-class-focused="focus == 'sign-in'"
+                   data-event-click="press_community('sign-in')"><img src="icons/person.png"/>{{sign_in_code == '' ? 'Sign in / Register' : 'Code: ' + sign_in_code}}</p>
+                <p id="sign-in-help" data-if="sign_in_code != ''">Finish in your browser</p>
+                <div id="player" data-if="player_name != ''" data-class-focused="focus == 'sign-in'"
+                     data-event-click="press_community('sign-in')"><img data-if="player_picture != ''"
+                     data-attr-src="player_picture"/><p class="initial" data-if="player_picture == ''">{{player_initial}}</p><p>{{player_name}}</p></div>
             </div>
 
             <div id="hub-bar" class="panel-bar" data-if="!hub_details_open">
@@ -139,7 +143,7 @@
                 </div>
             </div>
 
-            <div id="order-menu" data-if="hub_order_menu">
+            <div id="order-menu" class="menu" data-if="hub_order_menu">
                 <p data-class-chosen="hub_order == 'newest'" data-class-focused="focus == 'order-newest'"
                    data-event-click="press_community('order-newest')">Newest</p>
                 <p data-class-chosen="hub_order == 'updated'" data-class-focused="focus == 'order-updated'"
@@ -148,6 +152,19 @@
                    data-event-click="press_community('order-downloads')">Downloads</p>
                 <p data-class-chosen="hub_order == 'likes'" data-class-focused="focus == 'order-likes'"
                    data-event-click="press_community('order-likes')">Likes</p>
+            </div>
+
+            <div id="account-menu" class="menu" data-if="account_menu">
+                <p class="upload" data-class-focused="focus == 'account-upload'"
+                   data-event-click="press_community('account-upload')">Upload a mod</p>
+                <p data-class-focused="focus == 'account-profile'"
+                   data-event-click="press_community('account-profile')">My profile</p>
+                <p data-class-focused="focus == 'account-settings'"
+                   data-event-click="press_community('account-settings')">My account</p>
+                <p data-if="player_admin" data-class-focused="focus == 'account-review'"
+                   data-event-click="press_community('account-review')">Review queue</p>
+                <p class="sign-out" data-class-focused="focus == 'account-sign-out'"
+                   data-event-click="press_community('account-sign-out')">Sign out</p>
             </div>
 
             <!-- One mod, after a click on Details. -->

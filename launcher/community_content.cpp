@@ -139,6 +139,10 @@ std::string CommunityMod::address() const {
     return std::string(kTrickyHub) + "mod?id=" + id;
 }
 
+std::string GalleryPicture::address() const {
+    return std::string(kTrickyHub) + "gallery?p=" + id;
+}
+
 std::string CommunityMod::downloadAddress() const {
     return std::string(kTrickyHub) + "api/v1/mods/" + id + "/download";
 }
@@ -291,6 +295,22 @@ std::vector<CommunityMod> modsFromAnswer(const std::string& json) {
         mods.push_back(std::move(mod));
     }
     return mods;
+}
+
+std::vector<GalleryPicture> galleryFromAnswer(const std::string& json) {
+    std::vector<GalleryPicture> pictures;
+    for (const std::string& entry : objectsIn(json, "pictures")) {
+        const auto text = [&entry](const char* key) {
+            std::size_t start = 0;
+            return nextValue(entry, key, start).value_or("");
+        };
+        const GalleryPicture picture{text("id"), tidyTitle(text("title")), text("username"),
+                                     text("smallImageUrl"), ""};
+        if (isPlainId(picture.id) && picture.pictureAddress.starts_with(kTrickyHub)) {
+            pictures.push_back(picture);
+        }
+    }
+    return pictures;
 }
 
 std::vector<CommunityMod> chooseMods(const std::vector<CommunityMod>& mods,

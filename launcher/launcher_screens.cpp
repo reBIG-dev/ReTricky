@@ -914,6 +914,12 @@ void LauncherScreens::press(Move move) {
         }
     }
 
+    // Closes what is open, also when it was opened with the mouse.
+    if (move == Move::kBack && page_ == "community" && community_.goBack()) {
+        setFocus(firstFocus());
+        return;
+    }
+
     // The first key only shows which button is chosen.
     if (line < 0) {
         setFocus(firstFocus());
@@ -967,9 +973,7 @@ void LauncherScreens::press(Move move) {
         pressFocused();
         break;
     case Move::kBack:
-        if (page_ == "community" && community_.goBack()) {
-            setFocus(firstFocus());
-        } else if (page_ != "home") {
+        if (page_ != "home") {
             showPage("home");
         }
         break;

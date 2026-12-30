@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
 
     input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
     RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData),
-                               userData / "community");
+                               userData / "community", userData / "trickyhub" / "avatar.jpg");
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     rmlSystem.setWindow(window);
     Rml::SetRenderInterface(&rmlRenderer);
@@ -358,6 +358,7 @@ int main(int argc, char** argv) {
     Updater updater(folder);
     updater.startChecking();
     ModInstaller installer(folder / "mods", userData / "downloads");
+    HubAccount account(userData / "trickyhub", openAddress);
     LauncherScreens screens(
         settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),
         {[&]() -> std::string { return updater.replacingFiles() ? kWaitForUpdate : game.start(); },
@@ -390,7 +391,8 @@ int main(int argc, char** argv) {
           [&](const CommunityMod& mod) { return installer.progressOf(mod); },
           [&](const CommunityMod& mod) {
               screens.setStatus(input::openFolder(installer.folderOf(mod)));
-          }}});
+          },
+          [&] { account.signIn(); }, [&] { account.signOut(); }}});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
     showReleaseNotes(updater, screens); // From the last time, until GitHub answers.
@@ -491,9 +493,13 @@ int main(int argc, char** argv) {
 
         if (screens.page() == "community") {
             community.open();
+            account.open();
         }
         if (std::optional<CommunityNews> news = community.takeNews()) {
             screens.community().setNews(std::move(*news));
+        }
+        if (std::optional<HubPlayer> player = account.takePlayer()) {
+            screens.community().setPlayer(std::move(*player));
         }
         if (installer.takeChanged()) {
             screens.community().showProgress();

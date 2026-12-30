@@ -25,11 +25,15 @@ as it could be anything. Of an archive with a folder for each game, only the one
 Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. ReTricky does
 not load these mods yet.
 
-**Sign in / Register** opens TrickyHub's own page in the player's browser. The launcher never sees a password,
-and does not know who is signed in there.
+**Sign in / Register** opens TrickyHub in the player's browser and shows a code. There the player signs in,
+checks that the page shows the same code, and agrees. The launcher never sees a password. It gets a token,
+kept in `user-data\trickyhub`, that can only show who the player is. From then on their name and picture are
+in the button's place, with a menu: Upload a mod, My profile, My account, Review queue (only for those who may
+approve mods) and Sign out. All but the last open TrickyHub in the browser, where the player signs in as usual.
 
-The narrow panel is the Community Feed: videos and Shorts by creators on YouTube, and pictures of TrickyHub's
-mods as the gallery. A click opens them in the player's browser.
+The narrow panel is the Community Feed: videos and Shorts by creators on YouTube, and the pictures that
+members share in TrickyHub's gallery. While there are none, the mods' own pictures stand in. A click opens them
+in the player's browser, which is also where a picture can be liked.
 
 **Creators** are in `launcher\community.txt` (its source is `launcher/ui/community.txt`, which says how it is
 written): a name, the id of the YouTube channel, and a few videos to fall back on. To add one, add a part to
@@ -369,7 +373,7 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
 - `launcher/community_screen.cpp`: the same for the Community screen, with
   `launcher/community_feed.cpp` (gets the answers and pictures),
-  `launcher/mod_installer.cpp` (downloads mods),
+  `launcher/mod_installer.cpp` (downloads mods), `launcher/hub_account.cpp` (signs in to TrickyHub),
   `launcher/community_content.cpp` (reads them) and `launcher/jpeg_picture.cpp` (YouTube's
   pictures are JPEGs, which SDL cannot read).
 - `launcher/setting_previews.cpp`: which picture goes with which choice.

@@ -16,6 +16,7 @@ add_executable(retricky-launcher
     game_builder.cpp
     game_presence.cpp
     game_starter.cpp
+    hub_account.cpp
     jpeg_picture.cpp
     json_value.cpp
     launcher_art.cpp

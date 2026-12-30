@@ -512,11 +512,11 @@ FreeType on SDL3's 2D renderer.
 
 - TrickyHub's mods for ReTricky, with search, kinds, sorting and details. Download puts one in its folder
   in the mods folder.
-- The Community Feed: the creators' videos and Shorts about the game, and pictures of the mods.
-- Signing in happens on TrickyHub's own page, in the web browser.
+- The Community Feed: the creators' videos and Shorts about the game, and TrickyHub's gallery.
+- Signing in to TrickyHub through the web browser, with the player's name, picture and menu afterwards.
 - What was fetched is kept, so the tab also works without a network.
 
-**Still missing:** loading mods. An account menu needs TrickyHub to let the launcher sign in.
+**Still missing:** loading mods. Signing in and the gallery need the version of TrickyHub that has both.
 
 **Tested**
 

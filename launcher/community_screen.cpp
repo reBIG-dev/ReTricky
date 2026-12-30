@@ -108,6 +108,12 @@ void CommunityScreen::bind(Rml::DataModelConstructor& constructor) {
     constructor.Bind("hub_complete", &news_.complete);
     constructor.Bind("hub_details_open", &detailsOpen_);
     constructor.Bind("hub_details", &details_);
+    constructor.Bind("player_name", &player_.name);
+    constructor.Bind("player_picture", &player_.picture);
+    constructor.Bind("player_admin", &player_.admin);
+    constructor.Bind("player_initial", &playerInitial_);
+    constructor.Bind("sign_in_code", &player_.code);
+    constructor.Bind("account_menu", &accountMenu_);
     constructor.Bind("feed_tab", &feedTab_);
     constructor.Bind("feed", &feed_);
 
@@ -140,6 +146,43 @@ void CommunityScreen::setNews(CommunityNews news) {
     fillMods();
     fillFeed();
     changed("hub_complete");
+}
+
+void CommunityScreen::setPlayer(HubPlayer player) {
+    player_ = std::move(player);
+    playerInitial_ = initialOf(player_.name);
+    accountMenu_ = false;
+    for (const char* variable : {"player_name", "player_picture", "player_admin", "player_initial",
+                                 "sign_in_code", "account_menu"}) {
+        changed(variable);
+    }
+}
+
+std::vector<std::string> CommunityScreen::accountButtons() const {
+    std::vector<std::string> buttons = {"account-upload", "account-profile", "account-settings"};
+    if (player_.admin) {
+        buttons.emplace_back("account-review");
+    }
+    buttons.emplace_back("account-sign-out");
+    return buttons;
+}
+
+bool CommunityScreen::pressAccount(const std::string& name) {
+    const std::string hub = kTrickyHub;
+    if (name == "account-upload") {
+        actions_.openAddress(hub + "upload");
+    } else if (name == "account-profile") {
+        actions_.openAddress(hub + "profile?u=" + player_.name); // Names have plain letters only.
+    } else if (name == "account-settings") {
+        actions_.openAddress(hub + "account");
+    } else if (name == "account-review") {
+        actions_.openAddress(hub + "admin");
+    } else if (name == "account-sign-out") {
+        actions_.signOut();
+    } else {
+        return false;
+    }
+    return true;
 }
 
 void CommunityScreen::showProgress() {
@@ -208,9 +251,9 @@ void CommunityScreen::fillMods() {
     }
 }
 
-void CommunityScreen::fillFeed() {
-    // TrickyHub has no gallery of its own yet: the pictures are those of its mods. The
-    // further pictures of a mod come first, as the main one is in the wide panel too.
+// What the gallery shows until members have shared pictures: those of the mods. The further
+// pictures of a mod come first, as the main one is in the wide panel too.
+std::vector<CommunityScreen::FeedCard> CommunityScreen::modPictures() const {
     std::vector<FeedCard> pictures;
     for (const bool main : {false, true}) {
         for (const CommunityMod& mod : news_.mods) {
@@ -222,6 +265,21 @@ void CommunityScreen::fillFeed() {
                 }
             }
         }
+    }
+    return pictures;
+}
+
+void CommunityScreen::fillFeed() {
+    std::vector<FeedCard> pictures;
+    for (const GalleryPicture& picture : news_.gallery) {
+        if (!picture.picture.empty()) {
+            pictures.push_back({picture.title, "by TrickyHub User " + picture.author,
+                                initialOf(picture.author), "", picture.picture, false,
+                                picture.address()});
+        }
+    }
+    if (pictures.empty()) {
+        pictures = modPictures();
     }
 
     std::vector<FeedCard> videos;
@@ -286,6 +344,12 @@ std::vector<std::vector<std::string>> CommunityScreen::focusLines() const {
         lines = {{"back"}, {"get", "page"}};
     } else {
         lines.push_back({"sign-in"});
+        if (accountMenu_) {
+            for (const std::string& button : accountButtons()) {
+                lines.push_back({button});
+            }
+            return lines;
+        }
         lines.emplace_back();
         for (const std::string_view tab : kTabs) {
             lines.back().push_back("hub-" + std::string(tab));
@@ -320,6 +384,12 @@ std::vector<std::vector<std::string>> CommunityScreen::focusLines() const {
 }
 
 std::string CommunityScreen::firstFocus() const {
+    if (accountMenu_) {
+        return accountButtons().front();
+    }
+    if (orderMenu_) {
+        return "order";
+    }
     return detailsOpen_ ? "get" : "hub-" + tab_;
 }
 
@@ -334,6 +404,11 @@ void CommunityScreen::pressDownload(const CommunityMod& mod) {
 }
 
 bool CommunityScreen::goBack() {
+    if (accountMenu_) {
+        accountMenu_ = false;
+        changed("account_menu");
+        return true;
+    }
     if (orderMenu_) {
         orderMenu_ = false;
         changed("hub_order_menu");
@@ -355,12 +430,23 @@ void CommunityScreen::nextTab(int step) {
 
 bool CommunityScreen::press(const std::string& name) {
     if (name == "order") {
+        if (accountMenu_) {
+            goBack(); // One menu at a time.
+        }
         orderMenu_ = !orderMenu_;
         changed("hub_order_menu");
         return true;
     }
-    if (orderMenu_) {
+    if (name == "sign-in" && !player_.name.empty()) {
+        accountMenu_ = !accountMenu_;
+        changed("account_menu");
+        return true;
+    }
+    if (orderMenu_ || accountMenu_) {
         goBack(); // Whatever is pressed, the menu closes.
+    }
+    if (pressAccount(name)) {
+        return true;
     }
     for (const Order& order : kOrders) {
         if (name == "order-" + std::string(order.name)) {
@@ -396,7 +482,7 @@ bool CommunityScreen::press(const std::string& name) {
     if (name == "hub") {
         actions_.openAddress(kTrickyHub);
     } else if (name == "sign-in") {
-        actions_.openAddress(std::string(kTrickyHub) + "signin");
+        actions_.signIn();
     } else if (name == "search") {
         toSearch_ = true;
     } else if (name == "back") {

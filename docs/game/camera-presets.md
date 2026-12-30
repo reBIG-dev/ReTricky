@@ -120,6 +120,15 @@ the game places a player's camera, the preset's numbers are written over those o
 and the game's own are put back for everything else. In split screen this happens for each player in
 turn, so both can use a different camera of the preset.
 
+Choosing **SSX Tricky** puts back every number that was written over, exactly as the game loaded it
+from the disc.
+
+While the game is paused, it does not place the cameras (`sub_0007BCE0` skips them), so a change of
+preset would not be seen until the race goes on. After a change, ReTricky therefore brings each
+player's camera up to date itself (`showChange`), with the same method the pause menu calls after
+"1P Camera" (`sub_0007ADF0`). A change also skips the glide to the new view. A number that the new
+preset does not have becomes its first camera, or in SSX Tricky the Medium Cam.
+
 Three more replaced functions go to the next camera (`sub_0007B410`), tell the pause menu which one
 is in use (`sub_00078200`) and give it the name to show (`sub_000AA490`).
 

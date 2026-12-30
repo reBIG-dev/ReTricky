@@ -20,6 +20,10 @@ void setFolder(const std::filesystem::path& folder);
 // changed at any time, also during a race. A file that cannot be used counts as "".
 void setPreset(const std::string& file);
 
+// Called at the end of every frame, on the game's thread: after a change of preset, brings
+// the view of every player up to date, also while the game is paused.
+void showChange();
+
 // Called every frame for each player's camera, with its address in the game: goes to the
 // preset's first camera if the preset does not have the one that was chosen.
 void checkCamera(std::uint32_t camera);

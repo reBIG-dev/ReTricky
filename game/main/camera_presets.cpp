@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -49,6 +50,22 @@ constexpr std::uint32_t kEyesMode = 3;
 
 // The method that goes to the view of the chosen number.
 constexpr std::uint32_t kShowChosen = 0x0007A6F0;
+
+// The players' cameras: how many, and where their addresses are.
+constexpr std::uint32_t kCameraCount = 0x001E26C0;
+constexpr std::uint32_t kCameras = 0x001E26B0;
+constexpr std::uint32_t kMostCameras = 4;
+
+// Where a camera's table of methods has the one that works out where it is. The game calls
+// it for each camera in every frame, but not while it is paused.
+constexpr std::uint32_t kPlace = 4;
+
+// The game's own state, the race in it (0 outside a race), and in that the object whose
+// method says whether the game is paused.
+constexpr std::uint32_t kGame = 0x001E3C7C;
+constexpr std::uint32_t kGameRace = 0x72C;
+constexpr std::uint32_t kPauses = 0x38;
+constexpr std::uint32_t kIsPaused = 0x000CA120;
 
 // The camera files the game has loaded: the addresses of up to three. In each, the
 // offset of its first camera, and in each camera, the offset of the next (or -1), the
@@ -104,6 +121,7 @@ constexpr std::uint32_t kCopiedCameraName = 0x000D2340;
 std::mutex presetMutex;
 std::filesystem::path presetsFolder;
 std::shared_ptr<const CameraPreset> chosenPreset;
+std::atomic<unsigned> timesChanged = 0;
 
 std::shared_ptr<const CameraPreset> preset() {
     const std::lock_guard lock(presetMutex);
@@ -178,17 +196,9 @@ void writeNumbers(std::uint32_t address, const Numbers& numbers) {
     }
 }
 
-bool sameNumbers(const Numbers& one, const Numbers& other) {
-    for (std::size_t i = 0; i < one.size(); ++i) {
-        if (one[i] != other[i] && !isTheGames(i)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // Finds one of the game's cameras and notes its own numbers. The game loads them again
-// now and then: whatever ReTricky did not write is the game's own.
+// now and then. So each number that is not what ReTricky wrote there is the game's own, and
+// the others are never taken for it.
 GameNumbers& lookAt(std::size_t which) {
     GameNumbers& numbers = gameNumbers[which];
     const std::uint32_t address = findNumbers(kNames[which]);
@@ -198,10 +208,15 @@ GameNumbers& lookAt(std::size_t which) {
     }
 
     const Numbers now = readNumbers(address);
-    const bool replaced =
-        address == numbers.address && numbers.replaced && sameNumbers(now, *numbers.replaced);
-    if (!replaced) {
+    if (address != numbers.address || !numbers.replaced) {
         numbers = {address, now, std::nullopt};
+        return numbers;
+    }
+
+    for (std::size_t i = 0; i < now.size(); ++i) {
+        if (now[i] != (*numbers.replaced)[i]) {
+            numbers.own[i] = now[i];
+        }
     }
     return numbers;
 }
@@ -279,14 +294,40 @@ void putInPlace(std::size_t which, std::uint32_t camera) {
     }
 }
 
-void showChosen(std::uint32_t camera) {
+std::uint32_t callMethod(std::uint32_t method, std::uint32_t object) {
     RetrickyRegisters before{};
     retricky_read_registers(&before);
     RetrickyRegisters registers = before;
-    registers.ecx = camera;
+    registers.ecx = object;
     retricky_write_registers(&registers);
-    retricky_call_guest_function(kShowChosen, nullptr, 0);
+    const std::uint32_t result = retricky_call_guest_function(method, nullptr, 0);
     retricky_write_registers(&before);
+    return result;
+}
+
+// Goes to the view of the chosen number at once, without gliding. If the preset, or the
+// game itself, does not have that number: to the preset's first camera, or the game's second,
+// which is what the game shows for any other number.
+void goToChosen(std::uint32_t camera) {
+    auto& memory = GameCall::memory();
+    const std::uint32_t mode = memory.read32(camera + kMode);
+    const bool isKnown = std::find(kModes.begin(), kModes.end(), mode) != kModes.end();
+    if (!isKnown && mode != kEyesMode) {
+        return;
+    }
+
+    const std::shared_ptr<const CameraPreset> used = preset();
+    std::uint32_t chosen = memory.read32(camera + kChosen);
+    if (chosen >= (used ? used->cameras.size() : kGameCameras)) {
+        chosen = used ? 0 : 1;
+        memory.write32(camera + kChosen, chosen);
+    }
+
+    // The view from the rider's eyes stays until its button is let go.
+    if (isKnown) {
+        memory.write32(camera + kMode, chosen < kGameCameras ? kModes[chosen] : kModes[1]);
+        memory.write8(camera + kChanged, 1);
+    }
 }
 
 } // namespace
@@ -324,6 +365,37 @@ void setPreset(const std::string& file) {
 
     const std::lock_guard lock(presetMutex);
     chosenPreset = std::move(read);
+    ++timesChanged;
+}
+
+void showChange() {
+    static unsigned timesShown = 0;
+    const unsigned changes = timesChanged;
+    if (changes == timesShown) {
+        return;
+    }
+    timesShown = changes;
+
+    auto& memory = GameCall::memory();
+    const std::uint32_t game = memory.read32(kGame);
+    const std::uint32_t race = game != 0 ? memory.read32(game + kGameRace) : 0;
+    if (race == 0 || memory.read8(kAllDirected) != 0) {
+        return;
+    }
+
+    // While the game is paused, it would go on showing the view from before the change.
+    const bool isPaused = (callMethod(kIsPaused, memory.read32(race + kPauses)) & 0xFF) != 0;
+    const std::uint32_t count = std::min(memory.read32(kCameraCount), kMostCameras);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const std::uint32_t camera = memory.read32(kCameras + i * 4);
+        if (camera == 0 || memory.read8(camera + kDirected) != 0) {
+            continue;
+        }
+        goToChosen(camera);
+        if (isPaused) {
+            callMethod(memory.read32(memory.read32(camera) + kPlace), camera);
+        }
+    }
 }
 
 void checkCamera(std::uint32_t camera) {
@@ -333,13 +405,7 @@ void checkCamera(std::uint32_t camera) {
         memory.read8(camera + kDirected) != 0 || memory.read8(kAllDirected) != 0) {
         return;
     }
-
-    memory.write32(camera + kChosen, 0);
-    // The view from the rider's eyes stays until its button is let go.
-    if (memory.read32(camera + kMode) != kEyesMode) {
-        memory.write32(camera + kMode, kModes[0]);
-        memory.write8(camera + kChanged, 1);
-    }
+    goToChosen(camera);
 }
 
 } // namespace camera_presets
@@ -393,7 +459,7 @@ void replaced_ChangeCamera(void) {
         chosen = chosen + 1 < count ? chosen + 1 : 0;
     }
     memory.write32(camera + kChosen, chosen);
-    showChosen(camera);
+    callMethod(kShowChosen, camera);
     call.finish(1);
 }
 

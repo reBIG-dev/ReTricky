@@ -29,6 +29,8 @@ namespace {
 GuestMemory* gameMemory = nullptr;
 RetrickyRegisters registers{};
 int timesShown = 0;
+bool isPaused = false;
+int timesPlaced = 0;
 } // namespace
 
 GuestMemory* retricky::kernel::installedMemory() {
@@ -57,6 +59,11 @@ constexpr std::uint32_t kText = 0x00305000;
 constexpr std::uint32_t kCopy = 0x00305200;
 constexpr std::uint32_t kResult = 0x00305400;
 constexpr std::uint32_t kRow = 0x00305500;
+constexpr std::uint32_t kGameState = 0x00305600;
+constexpr std::uint32_t kRace = 0x00305E00;
+constexpr std::uint32_t kPauses = 0x00305F00;
+constexpr std::uint32_t kMethods = 0x00305F10;
+constexpr std::uint32_t kPlaceMethod = 0x0007ADF0;
 
 constexpr std::array<const char*, 5> kNames = {"chase board", "chase near", "chase far",
                                                "chase over", "chase eyes"};
@@ -157,8 +164,12 @@ void startAgain() {
     }
     loadCameras();
     timesShown = 0;
+    timesPlaced = 0;
+    isPaused = false;
+    gameMemory->write32(0x001E3C7C, 0);
     camera_presets::setFolder(folder());
     camera_presets::setPreset("");
+    camera_presets::showChange();
     for (std::size_t which = 0; which < 4; ++which) {
         find(which, kSomewhereElse, 0);
     }
@@ -330,6 +341,151 @@ void thePauseMenuShowsTheName() {
     CHECK_EQUAL(copied(), own);
 }
 
+// A race of two players, in the Near and Far Cams.
+void startRace() {
+    startAgain();
+    gameMemory->write32(0x001E3C7C, kGameState);
+    gameMemory->write32(kGameState + 0x72C, kRace);
+    gameMemory->write32(kRace + 0x38, kPauses);
+    gameMemory->write32(kMethods + 4, kPlaceMethod);
+    gameMemory->write32(0x001E26C0, 2);
+    gameMemory->write32(0x001E26B0, kCamera);
+    gameMemory->write32(0x001E26B4, kOtherCamera);
+    for (const std::uint32_t camera : {kCamera, kOtherCamera}) {
+        gameMemory->write32(camera, kMethods);
+    }
+    choose(kCamera, 0);
+    choose(kOtherCamera, 2);
+}
+
+// The distance each player last saw: their camera keeps it here at each placing.
+float seen(std::uint32_t camera) {
+    return std::bit_cast<float>(gameMemory->read32(camera + 0x47C));
+}
+
+void place(std::uint32_t camera) {
+    const std::uint32_t mode = gameMemory->read32(camera + 0x428);
+    for (std::size_t which = 0; which < kModes.size(); ++which) {
+        if (kModes[which] == mode) {
+            find(which, kPlacing, camera);
+            gameMemory->write32(camera + 0x47C, gameMemory->read32(numbersOf(which) + 0xCC));
+        }
+    }
+    ++timesPlaced;
+}
+
+std::array<std::uint32_t, 4 * 0x174 / 4> allNumbers() {
+    std::array<std::uint32_t, 4 * 0x174 / 4> all{};
+    for (std::uint32_t i = 0; i < all.size(); ++i) {
+        const std::uint32_t inOne = 0x174 / 4;
+        all[i] = gameMemory->read32(numbersOf(i / inOne) + i % inOne * 4);
+    }
+    return all;
+}
+
+void switchingBackAndForthKeepsEveryNumber() {
+    startRace();
+    const auto before = allNumbers();
+    for (int time = 0; time < 5; ++time) {
+        camera_presets::setPreset("mine.toml");
+        camera_presets::showChange();
+        place(kCamera);
+        place(kOtherCamera);
+        CHECK(near(seen(kCamera), 321));
+        CHECK(allNumbers() != before);
+
+        camera_presets::setPreset("");
+        camera_presets::showChange();
+        place(kCamera);
+        place(kOtherCamera);
+        CHECK(allNumbers() == before);
+        CHECK(near(seen(kCamera), 0xCC / 4));
+        CHECK(near(seen(kOtherCamera), 2000 + 0xCC / 4));
+    }
+}
+
+void aNumberTheGameChangesDoesNotKeepThePreset() {
+    startRace();
+    auto expected = allNumbers();
+    camera_presets::setPreset("mine.toml");
+    place(kCamera);
+    // The game changes one number of the camera that a preset is in the place of.
+    gameMemory->write32(numbersOf(0) + 0x20, 1234);
+    expected[0x20 / 4] = 1234;
+    place(kCamera);
+    camera_presets::setPreset("");
+    place(kCamera);
+    CHECK(allNumbers() == expected);
+}
+
+void aChangeShowsWhilePaused() {
+    startRace();
+    place(kCamera);
+    place(kOtherCamera);
+    isPaused = true;
+    timesPlaced = 0;
+    for (int time = 0; time < 3; ++time) {
+        camera_presets::setPreset("mine.toml");
+        camera_presets::showChange();
+        CHECK(near(seen(kCamera), 321));
+        camera_presets::setPreset("");
+        camera_presets::showChange();
+        CHECK(near(seen(kCamera), 0xCC / 4));
+        CHECK(near(seen(kOtherCamera), 2000 + 0xCC / 4));
+    }
+    CHECK_EQUAL(timesPlaced, 12);
+
+    // Only a change does this. While racing, the game places the cameras itself.
+    camera_presets::showChange();
+    CHECK_EQUAL(timesPlaced, 12);
+    isPaused = false;
+    gameMemory->write8(kCamera + 0x14, 0);
+    camera_presets::setPreset("mine.toml");
+    camera_presets::showChange();
+    CHECK_EQUAL(timesPlaced, 12);
+    CHECK_EQUAL(gameMemory->read8(kCamera + 0x14), 1);
+}
+
+void aChangeGoesToACameraThatIsThere() {
+    startRace();
+    camera_presets::setPreset("mine.toml");
+    choose(kCamera, 5);
+    isPaused = true;
+    // The game has no sixth camera: it shows its second.
+    camera_presets::setPreset("");
+    camera_presets::showChange();
+    CHECK_EQUAL(chosen(), std::uint32_t{1});
+    CHECK(near(seen(kCamera), 1000 + 0xCC / 4));
+
+    choose(kCamera, 3);
+    camera_presets::setPreset("single.toml");
+    camera_presets::showChange();
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+    CHECK_EQUAL(gameMemory->read32(kCamera + 0x428), std::uint32_t{2});
+
+    // A camera the game directs, and one it looks from the rider's eyes with, stay.
+    choose(kCamera, 0);
+    gameMemory->write8(kCamera + 0x3C, 1);
+    gameMemory->write32(kOtherCamera + 0x428, 3);
+    gameMemory->write8(kCamera + 0x14, 0);
+    camera_presets::setPreset("mine.toml");
+    camera_presets::showChange();
+    CHECK_EQUAL(gameMemory->read8(kCamera + 0x14), 0);
+    CHECK_EQUAL(gameMemory->read32(kOtherCamera + 0x428), std::uint32_t{3});
+}
+
+void aChangeInTheMenusTouchesNoCamera() {
+    startRace();
+    gameMemory->write32(kGameState + 0x72C, 0);
+    camera_presets::setPreset("mine.toml");
+    camera_presets::showChange();
+    CHECK_EQUAL(timesPlaced, 0);
+    CHECK_EQUAL(gameMemory->read8(kCamera + 0x14), 0);
+    // It counts in the race that follows.
+    place(kCamera);
+    CHECK(near(seen(kCamera), 321));
+}
+
 void writePresets() {
     std::filesystem::create_directories(folder());
     std::ofstream(folder() / "mine.toml")
@@ -348,6 +504,16 @@ void writePresets() {
 
 extern "C" std::uint32_t retricky_call_guest_function(std::uint32_t address, const std::uint32_t*,
                                                       int) {
+    if (address == 0x000CA120) {
+        CHECK_EQUAL(registers.ecx, kPauses);
+        return isPaused ? 0xFFFFFF01 : 0xFFFFFF00; // Only the lowest byte counts.
+    }
+    if (address == kPlaceMethod) {
+        const RetrickyRegisters before = registers;
+        place(before.ecx);
+        registers = before;
+        return 0;
+    }
     CHECK_EQUAL(address, std::uint32_t{0x0007A6F0});
     CHECK_EQUAL(registers.ecx, kCamera);
     ++timesShown;
@@ -369,6 +535,11 @@ int main() {
     RUN_TEST(theOptionGoesThroughAllCameras);
     RUN_TEST(aCameraThatIsNotThereBecomesTheFirst);
     RUN_TEST(thePauseMenuShowsTheName);
+    RUN_TEST(switchingBackAndForthKeepsEveryNumber);
+    RUN_TEST(aNumberTheGameChangesDoesNotKeepThePreset);
+    RUN_TEST(aChangeShowsWhilePaused);
+    RUN_TEST(aChangeGoesToACameraThatIsThere);
+    RUN_TEST(aChangeInTheMenusTouchesNoCamera);
     std::filesystem::remove_all(folder());
     return simple_test::finish();
 }

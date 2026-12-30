@@ -42,6 +42,7 @@
 //   which squashes it. ReTricky lets the bars cover the picture instead, or
 //   leaves them out.
 
+#include "camera_presets.h"
 #include "game_call.h"
 #include "game_cheats.h"
 #include "game_input.h"
@@ -410,6 +411,7 @@ void replaced_EyesView(void) {
     const std::uint32_t camera = call.ecx();
     const bool held = (call.argument(0) & 0xFF) != 0;
     const bool eyes = held != game_window::firstPerson();
+    camera_presets::checkCamera(camera);
 
     // While either byte is set the game leaves the view alone (replays and
     // shots the game directs, as far as is known).

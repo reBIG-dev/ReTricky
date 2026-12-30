@@ -90,6 +90,15 @@ REPLACED_FUNCTIONS = {
     # ReTricky can make it the usual view (first person).
     "0x000783D0": "replaced_EyesView",
 
+    # The views from behind the rider, for camera presets
+    # (game/main/camera_presets.cpp): looking up a camera's numbers by its name,
+    # going to the next or previous camera, telling which one is in use, and copying
+    # a text, which the pause menu does with the camera's name.
+    "0x00074F90": "replaced_FindCameraNumbers",
+    "0x0007B410": "replaced_ChangeCamera",
+    "0x00078200": "replaced_CameraInUse",
+    "0x000AA490": "replaced_CopyText",
+
     # The falling snow's wind, set right after the game rolls for snow. ReTricky
     # can make it snow every time or never there.
     "0x000DE8B0": "replaced_SetSnowfallWind",

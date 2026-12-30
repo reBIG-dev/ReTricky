@@ -41,6 +41,7 @@ PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {
     found.texturePacks = textures::packsIn(texturePacksFolder(userData));
     std::erase_if(found.texturePacks, [](const std::string& name) { return !isFileName(name); });
     found.titlePictures = titlePicturesIn(titlePicturesFolder(userData));
+    found.cameraPresets = cameraPresetsIn(cameraPresetsFolder(userData));
     return found;
 }
 

@@ -48,6 +48,7 @@ void theWrittenFileReadsBackTheSame() {
     settings.alwaysTricky = true;
     settings.alwaysBoost = true;
     settings.camera = "first";
+    settings.cameraPreset = "my-cameras.toml";
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
     CHECK(result.messages.empty());
     CHECK(result.settings == settings);
@@ -99,10 +100,11 @@ void mistakesKeepTheDefaults() {
                                                  "texture_pack = \"../elsewhere\"\n"
                                                  "[game]\n"
                                                  "camera = \"side\"\n"
+                                                 "camera_preset = \"../elsewhere.toml\"\n"
                                                  "[extra]\n"
                                                  "thing = 1\n");
     CHECK(result.settings == GameSettings{});
-    CHECK_EQUAL(result.messages.size(), std::size_t{17});
+    CHECK_EQUAL(result.messages.size(), std::size_t{18});
 }
 
 void aFrameRateOf0IsNoLimit() {

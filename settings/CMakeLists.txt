@@ -2,6 +2,7 @@
 # game, which reads them, and the launcher, which edits them.
 
 add_library(retricky_settings
+    src/camera_presets.cpp
     src/controls.cpp
     src/game_settings.cpp
     src/players_files.cpp

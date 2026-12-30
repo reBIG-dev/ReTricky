@@ -148,6 +148,10 @@ struct GameSettings {
     // rider's eyes.
     std::string camera = "third";
 
+    // The camera preset for races: the name of a file in mods/ui/camera. Empty: the
+    // game's own cameras.
+    std::string cameraPreset;
+
     // The key for each of the Xbox controller's buttons.
     Bindings keyboard{Device::kKeyboard};
 

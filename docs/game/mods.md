@@ -5,6 +5,7 @@
 | Folder | For | Read by ReTricky |
 |---|---|---|
 | `mods\ui\title` | A title screen of your own, such as `titlescreen.png` (docs/graphics/title-screen-picture.md) | Yes |
+| `mods\ui\camera` | Camera presets: other cameras for races (docs/game/camera-presets.md) | Yes |
 | `mods\ui\letters\ReTricky` | ReTricky's own letters for the menus and the race HUD (assets/letters/README.md) | Yes |
 | `mods\texturepacks` | HD texture packs, each in a folder of its own (docs/graphics/hd-textures.md) | Yes |
 | `mods\maps` | Maps | Later |

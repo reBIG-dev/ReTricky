@@ -50,6 +50,11 @@ retricky_add_unit_test(settings_players_files_test unit/settings/players_files_t
 retricky_add_unit_test(settings_setting_list_test unit/settings/setting_list_test.cpp
     LIBRARIES retricky::settings)
 
+retricky_add_unit_test(settings_camera_presets_test unit/settings/camera_presets_test.cpp
+    LIBRARIES retricky::settings)
+target_compile_definitions(settings_camera_presets_test PRIVATE
+    RETRICKY_CAMERA_PRESETS="${PROJECT_SOURCE_DIR}/assets/camera-presets")
+
 retricky_add_unit_test(settings_controls_test unit/settings/controls_test.cpp
     LIBRARIES retricky::settings)
 
@@ -327,6 +332,13 @@ retricky_add_unit_test(game_game_cheats_test unit/game/game_cheats_test.cpp
     LIBRARIES retricky::core retricky::xbe)
 target_sources(game_game_cheats_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/game_cheats.cpp")
 target_include_directories(game_game_cheats_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/game/main"
+    "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
+
+retricky_add_unit_test(game_camera_presets_test unit/game/camera_presets_test.cpp
+    LIBRARIES retricky::core retricky::settings retricky::xbe)
+target_sources(game_camera_presets_test PRIVATE "${PROJECT_SOURCE_DIR}/game/main/camera_presets.cpp")
+target_include_directories(game_camera_presets_test PRIVATE
     "${PROJECT_SOURCE_DIR}/game/main"
     "${PROJECT_SOURCE_DIR}/runtime/kernel/include")
 

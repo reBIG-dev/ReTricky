@@ -61,6 +61,7 @@ const std::vector<std::string> kKnownNames = {
     "game.always_tricky",
     "game.always_boost",
     "game.camera",
+    "game.camera_preset",
     "game.controller_profile",
     "game.swap_menu_back",
     "game.skip_intro_videos",
@@ -373,6 +374,10 @@ std::string GameSettings::fileText() const {
     text += "# \"third\": the camera behind the rider. \"first\": from the rider's eyes.\n";
     text += "camera = \"" + camera + "\"\n";
 
+    text += "# The camera preset for races: the name of its file in mods/ui/camera. \"\": the\n";
+    text += "# game's own cameras.\n";
+    text += "camera_preset = \"" + cameraPreset + "\"\n";
+
     text +=
         "# The controller you have: \"xbox\", \"xbox_alt\", \"xbox360\", \"ps2\", \"gamecube\",\n";
     text += "# \"gamecube_alt\" or \"switch\". The alt ones only have other pictures.\n";
@@ -504,6 +509,7 @@ ReadResult gameSettingsFromText(std::string_view text) {
 
     settings.swapMenuBack = file.yesOrNo("game.swap_menu_back").value_or(settings.swapMenuBack);
     readOneOf(file, "game.camera", {"third", "first"}, settings.camera, result.messages);
+    readFileName(file, "game.camera_preset", settings.cameraPreset, result.messages);
 
     // Older files have true or false here.
     const std::string glare = file.text("display.sun_glare").value_or("");

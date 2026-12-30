@@ -17,7 +17,7 @@ const std::filesystem::path kMods = kWork / "mods";
 
 void makesAFolderForEachKindOfMod() {
     makeModFolders(kMods);
-    for (const char* folder : {"maps", "skins", "boards", "music", "ui/title"}) {
+    for (const char* folder : {"maps", "skins", "boards", "music", "ui/title", "ui/camera"}) {
         CHECK(std::filesystem::is_directory(kMods / folder));
     }
     CHECK(std::filesystem::file_size(kMods / "README.txt") > 0);

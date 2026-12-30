@@ -1,0 +1,41 @@
+# An example of a camera preset for ReTricky, to start your own from. Copy it to the folder
+# mods/ui/camera beside the game, then choose it in the settings, under Gameplay, Camera
+# Presets. docs/game/camera-presets.md explains every line.
+#
+# These cameras are made up to show what is possible. They are not another game's.
+
+[preset]
+name = "Example"
+author = "ReTricky"
+
+# Only the lines that differ from the camera it starts from are needed.
+[camera1]
+name = "Close Cam"
+start_from = "near"
+distance = 120
+
+[camera2]
+name = "Wide Cam"
+start_from = "medium"
+distance = 260
+height = 50
+field_of_view = 95
+
+[camera3]
+name = "Sky Cam"
+start_from = "overhead"
+distance = 1400
+angle = 70
+
+[camera4]
+name = "Front Cam"
+start_from = "medium"
+distance = 300
+direction = 180
+
+# There can be more than four.
+[camera5]
+name = "Lazy Cam"
+start_from = "far"
+turn_smoothing = 40
+aim_smoothing = 20

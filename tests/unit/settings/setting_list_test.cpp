@@ -16,7 +16,8 @@ using retricky::settings::Setting;
 using retricky::settings::Tab;
 
 // Something to choose from for every setting that needs it.
-const PlayersFiles kFiles{{"Bl4ckH4nd", "Another pack"}, {"titlescreen.png", "two.png"}};
+const PlayersFiles kFiles{
+    {"Bl4ckH4nd", "Another pack"}, {"titlescreen.png", "two.png"}, {{"mine.toml", "My cameras"}}};
 
 // A setting whose default is not one of its choices would show a wrong value.
 void everyDefaultIsAChoice() {
@@ -188,8 +189,8 @@ void theCheatsShareOneHeading() {
     CHECK(headings == std::vector<std::string>(
                           {"display: Window Settings", "display: HUD Settings", "display: Other",
                            "graphics: Performance", "graphics: Texture Replacement",
-                           "graphics: Visuals/Environment", "graphics: Other", "gameplay: Cheats",
-                           "misc: Preferences", "misc: Folders"}));
+                           "graphics: Visuals/Environment", "graphics: Other", "gameplay: Camera",
+                           "gameplay: Cheats", "misc: Preferences", "misc: Folders"}));
     CHECK(cheats ==
           std::vector<std::string>({"Unlock everything", "Unlock full stats", "Unlock broken stats",
                                     "Always TRICKY", "Always Boost"}));
@@ -207,6 +208,25 @@ void texturePacksAreOfferedByName() {
     CHECK_EQUAL(packs.read(settings), std::string());
     settings.texturePack = "Taken away";
     CHECK_EQUAL(packs.read(settings), std::string());
+}
+
+void cameraPresetsAreOfferedByName() {
+    const Setting presets =
+        settingNamed(retricky::settings::describeSettings(kFiles), "Camera Presets");
+    CHECK_EQUAL(presets.tab, std::string("gameplay"));
+    CHECK_EQUAL(presets.choices.size(), std::size_t{2});
+    CHECK_EQUAL(presets.choices[0].label, std::string("SSX Tricky"));
+    CHECK_EQUAL(presets.choices[1].label, std::string("My cameras"));
+    CHECK(presets.canBeChanged(GameSettings{}));
+
+    GameSettings settings;
+    presets.write(settings, "mine.toml");
+    CHECK_EQUAL(settings.cameraPreset, std::string("mine.toml"));
+    settings.cameraPreset = "taken away.toml";
+    CHECK_EQUAL(presets.read(settings), std::string());
+
+    CHECK(!settingNamed(retricky::settings::describeSettings({}), "Camera Presets")
+               .canBeChanged(settings));
 }
 
 void withoutFilesThereIsNothingToChoose() {
@@ -262,6 +282,7 @@ int main() {
     RUN_TEST(cameraViewIsLeftOutUntilFirstPersonIsReady);
     RUN_TEST(theCheatsShareOneHeading);
     RUN_TEST(texturePacksAreOfferedByName);
+    RUN_TEST(cameraPresetsAreOfferedByName);
     RUN_TEST(withoutFilesThereIsNothingToChoose);
     RUN_TEST(theTitleScreenShowsAPictureUntilThePlayerChooses);
     RUN_TEST(longNamesAreShortened);

@@ -163,6 +163,8 @@ void retricky_read_registers(RetrickyRegisters* registers) {
     registers->esp = g_esp;
     registers->esi = g_esi;
     registers->edi = g_edi;
+    registers->ebx = g_ebx;
+    registers->ebp = g_ebp;
 }
 
 void retricky_write_registers(const RetrickyRegisters* registers) {

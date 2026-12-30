@@ -100,6 +100,35 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
         [](GameSettings& values, const std::string& value) { values.titleArtwork = value; });
 }
 
+// The cameras for races. A preset that was taken away shows SSX Tricky, but is remembered.
+Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
+    std::vector<Choice> choices = {{"", "SSX Tricky"}};
+    for (const CameraPresetFile& preset : presets) {
+        choices.push_back({preset.file, shortened(preset.name)});
+    }
+
+    Setting setting{
+        "gameplay",
+        "Camera Presets",
+        presets.empty()
+            ? "No camera presets found. Put a preset's file in the folder mods, ui, camera, and "
+              "open this screen again."
+            : "The cameras for races, from the folder mods, ui, camera. Can be switched while "
+              "racing. Choose between a preset's cameras in the pause menu, under 1P Camera.",
+        choices,
+        [choices](const GameSettings& values) {
+            const bool there = std::any_of(
+                choices.begin(), choices.end(),
+                [&](const Choice& choice) { return choice.value == values.cameraPreset; });
+            return there ? values.cameraPreset : std::string();
+        },
+        [](GameSettings& values, const std::string& value) { values.cameraPreset = value; }};
+    setting.heading = "Camera";
+    setting.experimental = true;
+    setting.matters = [anyPresets = !presets.empty()](const GameSettings&) { return anyPresets; };
+    return setting;
+}
+
 } // namespace
 
 std::vector<Setting> describeSettings(const PlayersFiles& files) {
@@ -347,6 +376,8 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
             "races are seen from your rider's eyes.",
             {{"third", "Third person"}, {"first", "First person"}}, &GameSettings::camera)));
     }
+
+    list.push_back(cameraPresetSetting(files.cameraPresets));
 
     // The cheats go last, so nothing else seems to be one.
     auto cheat = [&under](Setting setting) { return under("Cheats", std::move(setting)); };

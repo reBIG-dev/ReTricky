@@ -2,6 +2,7 @@
 
 #include "always_boost.h"
 #include "always_tricky.h"
+#include "camera_presets.h"
 #include "controller_pictures.h"
 #include "game_input.h"
 #include "game_window.h"
@@ -179,6 +180,10 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
 
     if (now.camera != before.camera) {
         game_window::setFirstPerson(retricky::settings::usesFirstPerson(now));
+    }
+
+    if (now.cameraPreset != before.cameraPreset) {
+        camera_presets::setPreset(now.cameraPreset);
     }
 }
 

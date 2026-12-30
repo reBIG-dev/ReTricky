@@ -7,7 +7,7 @@ tabs:
 |-----|---------------|
 | Display | Window Settings: the window, the screen's shape and the frame rate. HUD Settings: the race HUD, on or off, its shape and size, and its countdown, score and timer. Other: the cinematic black bars |
 | Graphics | Performance, Texture Replacement (menus, text, texture pack and title screen), Visuals/Environment (sun, snow and weather), and Other: sharper textures and soft shadows |
-| Gameplay | The cheats |
+| Gameplay | The camera presets and the cheats |
 | Controls | The button that goes back in the menus, and every key and button |
 | Misc | Discord, the intro videos, the frame rate, and buttons that open the folders with screenshots, saved games and logs |
 | Presets | Three sets of all the settings, to save, load and delete |

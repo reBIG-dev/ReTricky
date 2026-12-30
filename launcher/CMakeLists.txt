@@ -6,11 +6,6 @@
 
 include(Sdl3)
 include(RmlUi)
-include(EmbedFiles)
-
-# The camera presets that come with ReTricky, which mod_folders.cpp writes.
-retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/shipped_presets.h"
-    "${PROJECT_SOURCE_DIR}/assets/camera-presets/ssx-2000.toml")
 
 add_executable(retricky-launcher
     bar_colours.cpp
@@ -59,7 +54,6 @@ if(MSVC)
     target_sources(retricky-launcher PRIVATE "${PROJECT_SOURCE_DIR}/cmake/utf-8.manifest")
 endif()
 
-target_include_directories(retricky-launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(retricky-launcher PRIVATE
     retricky::discord retricky::input retricky::ipc retricky::iso retricky::settings
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)

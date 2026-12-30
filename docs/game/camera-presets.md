@@ -11,20 +11,16 @@ which you can write yourself and share.
 3. In the pause menu's options, **1P Camera** (and **2P Camera** in split screen) goes through
    the preset's cameras by name.
 
-**SSX (2000)** comes with ReTricky: the cameras of the first SSX. **SSX Tricky** is the game's own
-four cameras. Replays, and shots the game directs itself, keep
+**SSX Tricky** is the game's own four cameras. Replays, and shots the game directs itself, keep
 their own cameras.
 
 ## Making one
 
-Presets that come with ReTricky are in `mods\ui\camera\ReTricky`. The launcher writes them again each
-time it opens, so change a copy in `mods\ui\camera` instead. If a file there has the same name as one
-of ReTricky's, yours is used. The launcher never changes or removes your own files.
-
 Start from one of the files in
-[assets/camera-presets](../../assets/camera-presets): `example.toml` shows what is possible,
-`ssx-tricky.toml` has the game's own cameras, and `ssx-2000.toml` those of the first SSX. Change it with any text editor, such as Notepad, and
-save it with a name that ends in `.toml`. To see a change, choose another preset in F1 and then
+[assets/camera-presets](../../assets/camera-presets): `example.toml` shows what is possible, and
+`ssx-tricky.toml` has the game's own cameras. They are only to start from: ReTricky does not come
+with presets, so the list has just **SSX Tricky** until you add one. Change the file with any text
+editor, such as Notepad, and save it with a name that ends in `.toml`. To see a change, choose another preset in F1 and then
 yours again.
 
 ```toml
@@ -74,6 +70,18 @@ If a preset is not in the list, something in its file is wrong, such as a number
 `logs\retricky.log` and the launcher's log say what, for example `camera2.angle should be a number
 from -30 to 89`.
 
+## Sharing one
+
+1. Make a folder `mods`, with a folder `ui` in it, and in that a folder `camera`. Put your preset's
+   file there: `mods\ui\camera\my-cameras.toml`.
+2. Zip the folder `mods`, and share the zip. It needs nothing else.
+
+Players unpack it into ReTricky's folder, where `retricky.exe` is, so that the file ends up in
+`mods\ui\camera`. The preset is then under **Camera Presets**.
+
+Give the file a name of its own, such as your name and the preset's: a file with the same name as
+one that is there already would take its place. Fill in `author`, so players see whose it is in the log.
+
 ## How it works
 
 `settings/src/camera_presets.cpp` reads the files and checks everything in them, as they can come
@@ -117,7 +125,8 @@ is in use (`sub_00078200`) and give it the name to show (`sub_000AA490`).
 
 ## The first SSX's cameras
 
-`ssx-2000.toml` was made from the PlayStation 2 disc of SSX (USA, SLUS-20095). Its cameras are in
+A preset with these cameras does not come with ReTricky: it is a mod of its own. It was made from
+the PlayStation 2 disc of SSX (USA, SLUS-20095). Its cameras are in
 `data/camera/commonob.cm2`, and the disc also has the text file they were made from,
 `commonob.cam`, which names each number. Both agree.
 

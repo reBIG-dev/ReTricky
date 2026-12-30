@@ -536,8 +536,6 @@ FreeType on SDL3's 2D renderer.
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
 ([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,
 and `ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace.
-`ui/camera` holds camera presets, with those that come with ReTricky in `ui/camera/ReTricky`
-([docs/game/camera-presets.md](docs/game/camera-presets.md)).
 The other folders are not read yet.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager

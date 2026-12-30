@@ -305,8 +305,8 @@ void setPreset(const std::string& file) {
 
     std::shared_ptr<const CameraPreset> read;
     if (!file.empty()) {
-        auto result = retricky::settings::readCameraPreset(
-            retricky::settings::cameraPresetPath(folder, file));
+        auto result =
+            retricky::settings::readCameraPreset(folder / std::u8string(file.begin(), file.end()));
         if (result.preset) {
             const std::string author =
                 result.preset->author.empty() ? "" : " by " + result.preset->author;

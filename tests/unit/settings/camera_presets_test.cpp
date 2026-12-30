@@ -111,12 +111,10 @@ void aFileWithAMistakeIsRefused() {
     CHECK(!cameraPresetFromText(std::string(1000, '\0')).preset.has_value());
 }
 
-void theFilesThatComeWithReTrickyWork() {
+void theExamplesWork() {
     const std::filesystem::path folder = RETRICKY_CAMERA_PRESETS;
     const auto example = retricky::settings::readCameraPreset(folder / "example.toml");
     CHECK_EQUAL(example.problem, std::string());
-    const auto first = retricky::settings::readCameraPreset(folder / "ssx-2000.toml");
-    CHECK_EQUAL(first.problem, std::string());
     const auto own = retricky::settings::readCameraPreset(folder / "ssx-tricky.toml");
     CHECK_EQUAL(own.problem, std::string());
     CHECK(own.preset && own.preset->cameras.size() == retricky::settings::kGameCameras);
@@ -146,28 +144,6 @@ void onlyPresetsThatWorkAreListed() {
     std::filesystem::remove_all(folder);
 }
 
-void thePlayersPresetsComeBeforeReTrickys() {
-    const std::filesystem::path folder =
-        std::filesystem::temp_directory_path() / "retricky-own-camera-presets-test";
-    std::filesystem::remove_all(folder);
-    const std::filesystem::path own = folder / retricky::settings::kOwnCameraPresets;
-    std::filesystem::create_directories(own);
-    const std::string cameras = "[camera1]\nname = \"One\"\n";
-    std::ofstream(own / "a.toml") << "[preset]\nname = \"Ours\"\n" << cameras;
-    std::ofstream(own / "b.toml") << "[preset]\nname = \"Ours too\"\n" << cameras;
-    std::ofstream(folder / "a.toml") << kNamed << cameras;
-
-    const auto presets = retricky::settings::cameraPresetsIn(folder);
-    CHECK_EQUAL(presets.size(), std::size_t{2});
-    if (presets.size() == 2) {
-        CHECK_EQUAL(presets[0].name, std::string("Mine"));
-        CHECK_EQUAL(presets[1].name, std::string("Ours too"));
-    }
-    CHECK(retricky::settings::cameraPresetPath(folder, "a.toml") == folder / "a.toml");
-    CHECK(retricky::settings::cameraPresetPath(folder, "b.toml") == own / "b.toml");
-    std::filesystem::remove_all(folder);
-}
-
 } // namespace
 
 int main() {
@@ -176,8 +152,7 @@ int main() {
     RUN_TEST(numbersHaveToBeInRange);
     RUN_TEST(namesHaveToBeShort);
     RUN_TEST(aFileWithAMistakeIsRefused);
-    RUN_TEST(theFilesThatComeWithReTrickyWork);
+    RUN_TEST(theExamplesWork);
     RUN_TEST(onlyPresetsThatWorkAreListed);
-    RUN_TEST(thePlayersPresetsComeBeforeReTrickys);
     return simple_test::finish();
 }

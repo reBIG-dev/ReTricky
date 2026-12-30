@@ -109,13 +109,7 @@ target_include_directories(launcher_release_notes_test PRIVATE "${PROJECT_SOURCE
 
 retricky_add_unit_test(launcher_mod_folders_test unit/launcher/mod_folders_test.cpp)
 target_sources(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_folders.cpp")
-retricky_embed_files("${CMAKE_CURRENT_BINARY_DIR}/generated/shipped_presets.h"
-    "${PROJECT_SOURCE_DIR}/assets/camera-presets/ssx-2000.toml")
-target_include_directories(launcher_mod_folders_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/launcher"
-    "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_compile_definitions(launcher_mod_folders_test PRIVATE
-    RETRICKY_CAMERA_PRESETS="${PROJECT_SOURCE_DIR}/assets/camera-presets")
+target_include_directories(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
 retricky_add_unit_test(launcher_update_files_test unit/launcher/update_files_test.cpp)
 target_sources(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/update_files.cpp")

@@ -179,9 +179,7 @@ If the new version needs the game's code built again, the new launcher does that
 itself, from the disc files already copied (see "Importing the disk").
 
 `game-data`, `user-data`, `mods` and `logs` are never touched, except for ReTricky's own
-letters in `mods\ui\letters\ReTricky`. ReTricky's camera presets are inside the launcher, which writes
-them to `mods\ui\camera\ReTricky` each time it opens. That way they also reach players who update from
-1.0, whose launcher skips new files in `mods`.
+letters in `mods\ui\letters\ReTricky`.
 
 If anything goes wrong, or the launcher is closed during the download, ReTricky is as it
 was, and the box offers to try again. If files could not be replaced, `logs\update.log`

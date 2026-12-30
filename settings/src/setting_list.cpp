@@ -459,18 +459,19 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
     Setting cameraButton{
         "controls",
         "Change camera button",
-        "Goes to the next camera while you ride, like \"1P Camera\" in the pause menu, and to "
-        "the first after the last. Only buttons the races do not use are here. Each player's "
-        "button changes their own camera. Can be switched while racing.",
+        "Goes to the next camera while you ride, like \"1P Camera\" in the pause menu. Each "
+        "player's button changes their own camera. With Triangle (Y on the Xbox), late tricks "
+        "are on the D-pad only, not on the left stick. Can be switched while racing.",
         // The full names of the stick clicks do not fit on a row with their pictures.
         {{"none", "None"},
+         {describe(Control::kY).settingName, "Y", Control::kY},
          {describe(Control::kB).settingName, "B", Control::kB},
          {describe(Control::kLeftStickClick).settingName, "L Stick Click"},
          {describe(Control::kRightStickClick).settingName, "R Stick Click"}},
         [](const GameSettings& values) { return values.cameraButton; },
         [](GameSettings& values, const std::string& value) { values.cameraButton = value; }};
     cameraButton.button = [](const GameSettings& values) {
-        return unusedInRaces(values.cameraButton);
+        return cameraButtonNamed(values.cameraButton);
     };
     list.push_back(std::move(cameraButton));
 

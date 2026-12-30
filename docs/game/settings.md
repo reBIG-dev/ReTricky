@@ -54,7 +54,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `game.skip_intro_videos` | `true` or `false` (straight to the title screen when the game starts) | `false` | `--skip-intro-videos` |
 | `game.discord` | `true` or `false` (show on Discord what you are playing; see docs/discord.md) | `false` | |
 | `game.swap_menu_back` | `true` or `false` (in the menus, swaps Triangle with Circle on a PS2 controller and B with Y on the others; see docs/game/menu-buttons.md) | `false` | |
-| `game.camera_button` | `"none"`, `"b"` (Circle on a PS2 controller), `"left_stick_click"` or `"right_stick_click"`: goes to the next camera in a race (see docs/game/camera-presets.md) | `"none"` | |
+| `game.camera_button` | `"none"`, `"y"` or `"b"` (Triangle and Circle on a PS2 controller), `"left_stick_click"` or `"right_stick_click"`: goes to the next camera in a race (see docs/game/camera-presets.md) | `"none"` | |
 
 Settings keep their section in the file, whichever tab the settings screens show them on.
 

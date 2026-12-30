@@ -494,10 +494,11 @@ void aChangeInTheMenusTouchesNoCamera() {
 }
 
 // The buttons each player holds, as the game numbers them.
+constexpr std::uint32_t kTriangle = 0x20;
 constexpr std::uint32_t kCircle = 0x40;
 constexpr std::uint32_t kLeftStickClick = 0x4000;
 constexpr std::uint32_t kRightStickClick = 0x2000;
-constexpr std::uint32_t kAllOthers = 0x06000FBF; // The game uses these in a race.
+constexpr std::uint32_t kAllOthers = 0x06000F9F; // The game uses these in a race.
 
 void startRaceWithControllers() {
     startRace();
@@ -565,8 +566,16 @@ void onlyTheChosenButtonChangesTheCamera() {
     hold(0);
     CHECK_EQUAL(chosen(), std::uint32_t{0});
 
+    camera_presets::setChangeButton(Control::kY);
+    hold(kCircle | kLeftStickClick | kRightStickClick | kAllOthers);
+    hold(0);
+    CHECK_EQUAL(chosen(), std::uint32_t{0});
+    hold(kTriangle);
+    CHECK_EQUAL(chosen(), std::uint32_t{1});
+    choose(kCamera, 0);
+
     camera_presets::setChangeButton(Control::kLeftStickClick);
-    hold(kCircle | kRightStickClick | kAllOthers);
+    hold(kTriangle | kCircle | kRightStickClick | kAllOthers);
     hold(0);
     CHECK_EQUAL(chosen(), std::uint32_t{0});
     hold(kLeftStickClick);

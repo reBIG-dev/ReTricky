@@ -190,8 +190,8 @@ MenuButtons menuButtons(const std::string& profile, bool backSwapped) {
     return buttons;
 }
 
-std::optional<Control> unusedInRaces(const std::string& settingName) {
-    for (const Control control : kUnusedInRaces) {
+std::optional<Control> cameraButtonNamed(const std::string& settingName) {
+    for (const Control control : kCameraButtons) {
         if (settingName == describe(control).settingName) {
             return control;
         }

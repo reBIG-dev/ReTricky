@@ -115,13 +115,14 @@ struct MenuButtons {
 // button named B for the others; swapped, on Circle and on the button named Y.
 MenuButtons menuButtons(const std::string& profile, bool backSwapped);
 
-// The buttons a race leaves unused, on every controller. One of them can change the
-// camera (see docs/game/camera-presets.md).
-inline constexpr std::array kUnusedInRaces = {Control::kB, Control::kLeftStickClick,
+// The buttons that can change the camera in a race (see docs/game/camera-presets.md). The
+// races use none of them, but for Y: that is the modifier for late tricks while it does not
+// change the camera (docs/game/grabs.md).
+inline constexpr std::array kCameraButtons = {Control::kY, Control::kB, Control::kLeftStickClick,
                                               Control::kRightStickClick};
 
 // The one of those with this name in the settings file, or none for any other text.
-std::optional<Control> unusedInRaces(const std::string& settingName);
+std::optional<Control> cameraButtonNamed(const std::string& settingName);
 
 // The input each control has on one device.
 class Bindings {

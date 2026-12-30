@@ -396,8 +396,8 @@ std::string GameSettings::fileText() const {
     text += "# true swaps Triangle with Circle, and B with Y.\n";
     text += "swap_menu_back = " + trueOrFalse(swapMenuBack) + "\n";
 
-    text += "# The button that goes to the next camera in a race: \"none\", \"b\" (Circle on a\n";
-    text += "# PS2 controller), \"left_stick_click\" or \"right_stick_click\".\n";
+    text += "# The button that goes to the next camera in a race: \"none\", \"y\" or \"b\"\n";
+    text += "# (Triangle and Circle on the PS2's), \"left_stick_click\" or \"right_stick_click\".\n";
     text += "camera_button = \"" + cameraButton + "\"\n";
 
     text += "# Which defaults the controls below started from. Leave this as it is.\n";
@@ -514,7 +514,7 @@ ReadResult gameSettingsFromText(std::string_view text) {
 
     settings.swapMenuBack = file.yesOrNo("game.swap_menu_back").value_or(settings.swapMenuBack);
     std::vector<std::string> cameraButtons = {"none"};
-    for (const Control control : kUnusedInRaces) {
+    for (const Control control : kCameraButtons) {
         cameraButtons.emplace_back(describe(control).settingName);
     }
     readOneOf(file, "game.camera_button", cameraButtons, settings.cameraButton, result.messages);

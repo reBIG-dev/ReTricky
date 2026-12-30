@@ -176,30 +176,34 @@ the next camera while you ride, and from the last to the first. It works with a 
 SSX Tricky's own cameras, and "1P Camera" shows the same camera. Each player's button changes their
 own camera. **None**, the default, leaves the game as it was.
 
-Only the buttons that a race does not use can be chosen. On a PS2 controller:
+Only buttons that a race can do without can be chosen. On a PS2 controller:
 
 | Button | In a race |
 |---|---|
 | Cross | Crouch and jump |
 | Square | Boost and tweak |
-| Triangle | Held, late tricks with the left stick (the second set of controls: look back) |
 | L1, L2, R1, R2 | Grabs |
 | D-pad and left stick | Steer, crouch, brake, spin and flip |
 | Right stick | Push opponents |
 | Select | Back on the course |
 | Start | Pause |
-| **Circle, left stick click, right stick click** | **Nothing: these can be chosen** |
+| **Triangle** | **Can be chosen.** Otherwise it is held for late tricks with the left stick, or in the second set of controls for the view from the rider's eyes |
+| **Circle, left stick click, right stick click** | **Can be chosen.** Otherwise they do nothing |
 
-The others go by their place: Circle is B on an Xbox controller. A key works too: the one that has
-that button on the Controls tab. For Circle that is Escape at first, and the stick clicks have none
+While Triangle changes the camera, it does nothing else. Late tricks are then on the D-pad only,
+where they always are (docs/game/grabs.md), and the second set of controls has no button for the view
+from the rider's eyes.
+
+They go by their place: Triangle is Y and Circle is B on an Xbox controller. A key works too: the one that has
+that button on the Controls tab. For Triangle that is R and for Circle Escape at first, and the stick clicks have none
 until you choose one.
 
 The game lists what each button does in `data/config/btnmap0.dat` and `btnmap1.dat`, the two sets of
 controls. The list has a `CameraToggle`, without a button, and no code asks for it. So ReTricky looks
 at the player's controller itself, at the point in each frame of a race where the game looks at the
-button for looking back (`sub_0002D600`, which calls the replaced `sub_000783D0`). In the
-controller's object, +0xC has the buttons held now and +0x8 those held a frame earlier. Circle is
-0x40 there, the left stick click 0x4000 and the right one 0x2000. The change itself is that of
+button for the view from the rider's eyes (`sub_0002D600`, which calls the replaced `sub_000783D0`). In the
+controller's object, +0xC has the buttons held now and +0x8 those held a frame earlier. Triangle
+is 0x20 there, Circle 0x40, the left stick click 0x4000 and the right one 0x2000. The change itself is that of
 "1P Camera" (`sub_0007B410`).
 
 Nothing happens in menus, while the game is paused, and in replays and other shots the game directs.

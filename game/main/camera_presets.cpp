@@ -403,7 +403,9 @@ void setPreset(const std::string& file) {
 
 void setChangeButton(std::optional<Control> button) {
     std::uint32_t number = 0;
-    if (button == Control::kB) {
+    if (button == Control::kY) {
+        number = 0x20;
+    } else if (button == Control::kB) {
         number = 0x40;
     } else if (button == Control::kLeftStickClick) {
         number = 0x4000;

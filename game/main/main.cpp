@@ -109,6 +109,7 @@
 #include "now_playing.h"
 #include "own_pictures.h"
 #include "rider_stats.h"
+#include "shoulder_grabs.h"
 #include "title_filler.h"
 #include "title_picture.h"
 
@@ -709,7 +710,9 @@ int run(const Options& options) {
 
     camera_presets::setFolder(settings::cameraPresetsFolder(options.userData));
     camera_presets::setPreset(options.cameraPreset);
-    camera_presets::setChangeButton(settings::unusedInRaces(options.cameraButton));
+    const auto cameraButton = settings::cameraButtonNamed(options.cameraButton);
+    camera_presets::setChangeButton(cameraButton);
+    shoulder_grabs::setModifierIsFree(cameraButton == settings::Control::kY);
 
     title_picture::setFolder(settings::titlePicturesFolder(options.userData));
     title_picture::setChoice(options.titleArtwork);

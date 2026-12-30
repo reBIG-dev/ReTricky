@@ -164,7 +164,7 @@ struct GameSettings {
     bool swapMenuBack = false;
 
     // The button that goes to the next camera in a race: the name of one of
-    // kUnusedInRaces, or "none".
+    // kCameraButtons, or "none".
     std::string cameraButton = "none";
 
     // Goes straight to the title screen when the game starts.

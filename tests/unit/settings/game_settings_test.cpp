@@ -55,9 +55,9 @@ void theWrittenFileReadsBackTheSame() {
     CHECK(result.settings == settings);
 }
 
-// The races use every other button.
-void onlyAnUnusedButtonChangesTheCamera() {
-    for (const char* button : {"a", "y", "back", "circle", ""}) {
+// The races need every other button.
+void onlySomeButtonsChangeTheCamera() {
+    for (const char* button : {"a", "x", "back", "circle", ""}) {
         const ReadResult result = retricky::settings::gameSettingsFromText(
             "[game]\ncamera_button = \"" + std::string(button) + "\"\n");
         CHECK_EQUAL(result.settings.cameraButton, std::string("none"));
@@ -205,7 +205,7 @@ void foldersArePartOfTheGamesOwn() {
 
 int main() {
     RUN_TEST(theWrittenFileReadsBackTheSame);
-    RUN_TEST(onlyAnUnusedButtonChangesTheCamera);
+    RUN_TEST(onlySomeButtonsChangeTheCamera);
     RUN_TEST(brokenStatsFromAnOlderFile);
     RUN_TEST(theDefaultFileHasNoMistakes);
     RUN_TEST(mistakesKeepTheDefaults);

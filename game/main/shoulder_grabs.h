@@ -15,6 +15,11 @@
 
 namespace shoulder_grabs {
 
+// Frees Triangle for something else: late tricks are then on the D-pad only, and
+// the second set of controls has no button for the view from the rider's eyes. Can be
+// changed at any time.
+void setModifierIsFree(bool free);
+
 // Called once a frame by the game's thread.
 void applyEachFrame();
 

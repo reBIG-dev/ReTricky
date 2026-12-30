@@ -239,10 +239,10 @@ void theCameraButtonIsNamedAsOnTheController() {
     const Setting& button = *(swapBack + 1);
     CHECK_EQUAL(button.name, std::string("Change camera button"));
     CHECK_EQUAL(button.tab, std::string("controls"));
-    CHECK_EQUAL(button.choices.size(), retricky::settings::kUnusedInRaces.size() + 1);
+    CHECK_EQUAL(button.choices.size(), retricky::settings::kCameraButtons.size() + 1);
     for (std::size_t i = 1; i < button.choices.size(); ++i) {
-        CHECK(retricky::settings::unusedInRaces(button.choices[i].value) ==
-              retricky::settings::kUnusedInRaces[i - 1]);
+        CHECK(retricky::settings::cameraButtonNamed(button.choices[i].value) ==
+              retricky::settings::kCameraButtons[i - 1]);
     }
 
     GameSettings settings;
@@ -251,20 +251,24 @@ void theCameraButtonIsNamedAsOnTheController() {
     };
     CHECK_EQUAL(shown(0), std::string("None"));
     CHECK(!button.button(settings));
-    CHECK_EQUAL(shown(1), std::string("B"));
+    CHECK_EQUAL(shown(1), std::string("Y"));
+    CHECK_EQUAL(shown(2), std::string("B"));
     settings.controllerProfile = "ps2";
     CHECK_EQUAL(shown(0), std::string("None"));
-    CHECK_EQUAL(shown(1), std::string("Circle"));
-    CHECK_EQUAL(shown(2), std::string("L Stick Click"));
-    CHECK_EQUAL(shown(3), std::string("R Stick Click"));
+    CHECK_EQUAL(shown(1), std::string("Triangle"));
+    CHECK_EQUAL(shown(2), std::string("Circle"));
+    CHECK_EQUAL(shown(3), std::string("L Stick Click"));
+    CHECK_EQUAL(shown(4), std::string("R Stick Click"));
     settings.controllerProfile = "gamecube";
-    CHECK_EQUAL(shown(1), std::string("X"));
+    CHECK_EQUAL(shown(1), std::string("Y"));
+    CHECK_EQUAL(shown(2), std::string("X"));
     settings.controllerProfile = "switch";
-    CHECK_EQUAL(shown(1), std::string("A"));
+    CHECK_EQUAL(shown(1), std::string("X"));
+    CHECK_EQUAL(shown(2), std::string("A"));
 
     button.write(settings, button.choices[1].value);
-    CHECK(button.button(settings) == Control::kB);
-    button.write(settings, button.choices[3].value);
+    CHECK(button.button(settings) == Control::kY);
+    button.write(settings, button.choices[4].value);
     CHECK(button.button(settings) == Control::kRightStickClick);
 }
 

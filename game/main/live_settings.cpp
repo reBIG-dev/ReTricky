@@ -11,6 +11,7 @@
 #include "now_playing.h"
 #include "own_pictures.h"
 #include "rider_stats.h"
+#include "shoulder_grabs.h"
 #include "title_picture.h"
 
 #include <optional>
@@ -185,7 +186,9 @@ void applyViewChanges(const GameSettings& before, const GameSettings& now) {
     if (now.cameraPreset != before.cameraPreset) {
         camera_presets::setPreset(now.cameraPreset);
     }
-    camera_presets::setChangeButton(retricky::settings::unusedInRaces(now.cameraButton));
+    const auto cameraButton = retricky::settings::cameraButtonNamed(now.cameraButton);
+    camera_presets::setChangeButton(cameraButton);
+    shoulder_grabs::setModifierIsFree(cameraButton == retricky::settings::Control::kY);
 }
 
 // The settings that say how the game's world looks and what it allows.

@@ -17,6 +17,7 @@
 #include "always_boost.h"
 #include "always_tricky.h"
 #include "button_prompts.h"
+#include "camera_presets.h"
 #include "cheat_title.h"
 #include "content_hash.h"
 #include "controller_pictures.h"
@@ -4247,6 +4248,7 @@ void replaced_Present(void) {
     ++presentCount;
     lightVisibility.startFrame();
     hd_textures::startFrame();
+    camera_presets::showChange();
     drawnThisFrame = false;
     startOrEndFlatDrawLog();
     raceMenu = {};

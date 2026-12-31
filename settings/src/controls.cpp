@@ -190,6 +190,15 @@ MenuButtons menuButtons(const std::string& profile, bool backSwapped) {
     return buttons;
 }
 
+std::optional<Control> cameraButtonNamed(const std::string& settingName) {
+    for (const Control control : kCameraButtons) {
+        if (settingName == describe(control).settingName) {
+            return control;
+        }
+    }
+    return std::nullopt;
+}
+
 Bindings::Bindings(Device device) {
     for (const ControlDescription& control : describeControls()) {
         set(control.control, device == Device::kKeyboard ? control.key : control.button);

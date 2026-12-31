@@ -649,7 +649,7 @@ std::string SettingsMenu::chosenSettingForFileName() const {
         return "";
     }
     const auto place = static_cast<std::size_t>(choiceOf(setting, values_));
-    return forFileName(setting.name + " " + setting.choices[place].label);
+    return forFileName(setting.name + " " + settings::labelOf(setting.choices[place], values_));
 }
 
 const SDL_Surface* SettingsMenu::picture(int windowHeight) {
@@ -979,7 +979,8 @@ void SettingsMenu::drawRow(int row) {
     drawText(pen, kMargin, y, setting.name, usable ? kText : kGreyedOutText);
 
     const int place = choiceOf(setting, values_);
-    const std::string& label = setting.choices[static_cast<std::size_t>(place)].label;
+    const std::string label =
+        settings::labelOf(setting.choices[static_cast<std::size_t>(place)], values_);
     const bool changed = setting.read(values_) != setting.read(saved_);
     const float middle = (kValueX + kNextArrowX + kLetter) / 2;
 
@@ -999,10 +1000,12 @@ void SettingsMenu::drawRow(int row) {
     drawText(pen, kValueX, y, "<", kQuietText);
     drawText(pen, labelX, y, label, changed ? kChangedText : kText);
     drawText(pen, kNextArrowX, y, ">", kQuietText);
-    if (setting.button) {
+    const std::optional<settings::Control> button =
+        setting.button ? setting.button(values_) : std::nullopt;
+    if (button) {
         const float iconX = labelX + static_cast<float>(label.size() + 1) * kLetter;
         fill(pen, {iconX, top, kIconWidth, kRowHeight}, kIconBackground);
-        drawIcon(setting.button(values_), {iconX, top + 0.5f, kIconWidth, kRowHeight - 1});
+        drawIcon(*button, {iconX, top + 0.5f, kIconWidth, kRowHeight - 1});
     }
 }
 

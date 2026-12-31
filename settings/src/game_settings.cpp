@@ -61,8 +61,10 @@ const std::vector<std::string> kKnownNames = {
     "game.always_tricky",
     "game.always_boost",
     "game.camera",
+    "game.camera_preset",
     "game.controller_profile",
     "game.swap_menu_back",
+    "game.camera_button",
     "game.skip_intro_videos",
     "game.discord",
     "game.controls_version",
@@ -373,6 +375,10 @@ std::string GameSettings::fileText() const {
     text += "# \"third\": the camera behind the rider. \"first\": from the rider's eyes.\n";
     text += "camera = \"" + camera + "\"\n";
 
+    text += "# The camera preset for races: the name of its file in mods/ui/camera. \"\": the\n";
+    text += "# game's own cameras.\n";
+    text += "camera_preset = \"" + cameraPreset + "\"\n";
+
     text +=
         "# The controller you have: \"xbox\", \"xbox_alt\", \"xbox360\", \"ps2\", \"gamecube\",\n";
     text += "# \"gamecube_alt\" or \"switch\". The alt ones only have other pictures.\n";
@@ -389,6 +395,10 @@ std::string GameSettings::fileText() const {
     text += "# In the menus, Triangle goes back with a PS2 controller and B with the others.\n";
     text += "# true swaps Triangle with Circle, and B with Y.\n";
     text += "swap_menu_back = " + trueOrFalse(swapMenuBack) + "\n";
+
+    text += "# The button that goes to the next camera in a race: \"none\", \"y\" or \"b\"\n";
+    text += "# (Triangle and Circle on the PS2's), \"left_stick_click\" or \"right_stick_click\".\n";
+    text += "camera_button = \"" + cameraButton + "\"\n";
 
     text += "# Which defaults the controls below started from. Leave this as it is.\n";
     text += "controls_version = " + std::to_string(kControlsVersion) + "\n";
@@ -503,7 +513,13 @@ ReadResult gameSettingsFromText(std::string_view text) {
     }
 
     settings.swapMenuBack = file.yesOrNo("game.swap_menu_back").value_or(settings.swapMenuBack);
+    std::vector<std::string> cameraButtons = {"none"};
+    for (const Control control : kCameraButtons) {
+        cameraButtons.emplace_back(describe(control).settingName);
+    }
+    readOneOf(file, "game.camera_button", cameraButtons, settings.cameraButton, result.messages);
     readOneOf(file, "game.camera", {"third", "first"}, settings.camera, result.messages);
+    readFileName(file, "game.camera_preset", settings.cameraPreset, result.messages);
 
     // Older files have true or false here.
     const std::string glare = file.text("display.sun_glare").value_or("");

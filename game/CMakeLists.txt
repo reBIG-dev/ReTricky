@@ -57,6 +57,7 @@ add_executable(retricky
     main/always_tricky.cpp
     main/benchmark.cpp
     main/button_prompts.cpp
+    main/camera_presets.cpp
     main/cheat_title.cpp
     main/combiner_shader.cpp
     main/controller_pictures.cpp

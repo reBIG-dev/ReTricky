@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 
 namespace shoulder_grabs {
@@ -95,6 +96,7 @@ constexpr std::uint32_t kLeftTrigger = 0x200;
 constexpr std::uint32_t kRightTrigger = 0x400;
 constexpr std::uint32_t kBlack = 0x2000000;
 constexpr std::uint32_t kWhite = 0x4000000;
+constexpr std::uint32_t kNoButton = 0x40000000; // No controller has this one.
 
 constexpr std::uint32_t kL1 = kWhite;
 constexpr std::uint32_t kL2 = kLeftTrigger;
@@ -192,6 +194,25 @@ bool change(std::uint32_t pressed, std::uint32_t lookedAt, const GrabNumbers& nu
     return true;
 }
 
+// See setModifierIsFree.
+std::atomic<bool> modifierIsFree = false;
+
+// While the modifier is free, what it does is on a button that is never pressed. That
+// also marks where to put it back.
+void freeOrPutBackModifier(std::uint32_t buttons) {
+    auto& memory = GameCall::memory();
+    const bool free = modifierIsFree;
+    const std::uint32_t before = free ? kPs2Layout.modifier : kNoButton;
+    const std::uint32_t now = free ? kNoButton : kPs2Layout.modifier;
+    for (std::uint32_t action = kFirstOther; action < kActions; ++action) {
+        const std::uint32_t pressed = buttons + kPressed + 4 * action;
+        if (memory.read32(pressed) == before) {
+            memory.write32(pressed, now);
+            memory.write32(buttons + kLookedAt + 4 * action, now);
+        }
+    }
+}
+
 // The buttons that do on the PS2 what the held ones do on the Xbox. The recordings
 // hold no modifier.
 std::uint32_t translated(std::uint32_t held) {
@@ -244,6 +265,7 @@ void changePlayer(std::uint32_t buttons, std::uint32_t racer, std::uint32_t less
     }
 
     change(buttons + kShown, 0, lessonNumbers);
+    freeOrPutBackModifier(buttons);
 }
 
 // With one button for boosting there is one text for it in the menus. The game
@@ -258,6 +280,10 @@ void hideSecondBoostText(std::uint32_t game) {
 }
 
 } // namespace
+
+void setModifierIsFree(bool free) {
+    modifierIsFree = free;
+}
 
 void applyEachFrame() {
     auto& memory = GameCall::memory();

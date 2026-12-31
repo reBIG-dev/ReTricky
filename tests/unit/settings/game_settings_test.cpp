@@ -27,6 +27,7 @@ void theWrittenFileReadsBackTheSame() {
     settings.sunGlare = "ps2";
     settings.titleArtwork = "my title.png";
     settings.swapMenuBack = true;
+    settings.cameraButton = "right_stick_click";
     settings.showFrameRate = true;
     settings.skipIntroVideos = true;
     settings.discord = true;
@@ -48,9 +49,20 @@ void theWrittenFileReadsBackTheSame() {
     settings.alwaysTricky = true;
     settings.alwaysBoost = true;
     settings.camera = "first";
+    settings.cameraPreset = "my-cameras.toml";
     const ReadResult result = retricky::settings::gameSettingsFromText(settings.fileText());
     CHECK(result.messages.empty());
     CHECK(result.settings == settings);
+}
+
+// The races need every other button.
+void onlySomeButtonsChangeTheCamera() {
+    for (const char* button : {"a", "x", "back", "circle", ""}) {
+        const ReadResult result = retricky::settings::gameSettingsFromText(
+            "[game]\ncamera_button = \"" + std::string(button) + "\"\n");
+        CHECK_EQUAL(result.settings.cameraButton, std::string("none"));
+        CHECK_EQUAL(result.messages.size(), std::size_t{1});
+    }
 }
 
 // It was once only on or off, and later started at 40 points.
@@ -99,10 +111,11 @@ void mistakesKeepTheDefaults() {
                                                  "texture_pack = \"../elsewhere\"\n"
                                                  "[game]\n"
                                                  "camera = \"side\"\n"
+                                                 "camera_preset = \"../elsewhere.toml\"\n"
                                                  "[extra]\n"
                                                  "thing = 1\n");
     CHECK(result.settings == GameSettings{});
-    CHECK_EQUAL(result.messages.size(), std::size_t{17});
+    CHECK_EQUAL(result.messages.size(), std::size_t{18});
 }
 
 void aFrameRateOf0IsNoLimit() {
@@ -192,6 +205,7 @@ void foldersArePartOfTheGamesOwn() {
 
 int main() {
     RUN_TEST(theWrittenFileReadsBackTheSame);
+    RUN_TEST(onlySomeButtonsChangeTheCamera);
     RUN_TEST(brokenStatsFromAnOlderFile);
     RUN_TEST(theDefaultFileHasNoMistakes);
     RUN_TEST(mistakesKeepTheDefaults);

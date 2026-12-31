@@ -1,8 +1,10 @@
 // The files of the player's own that some settings choose from: texture packs,
-// title pictures and pictures for the menus. A setting only offers what is
+// title pictures and camera presets. A setting only offers what is
 // there, so the launcher and the menu in the game (F1) look again each time
 // they are opened.
 #pragma once
+
+#include "retricky/settings/camera_presets.h"
 
 #include <filesystem>
 #include <optional>
@@ -18,6 +20,9 @@ struct PlayersFiles {
 
     // The PNG files in mods/ui/title, by name. titlescreen.png comes first.
     std::vector<std::string> titlePictures;
+
+    // The camera presets in mods/ui/camera that can be used, by file name.
+    std::vector<CameraPresetFile> cameraPresets;
 };
 
 // Where the texture packs and the title pictures are. The mods folder is beside

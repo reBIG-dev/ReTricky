@@ -38,6 +38,8 @@
 //                       edge between screens (a TV hides them)
 //
 // The camera and the videos
+//   --camera-preset <file>  Use the cameras from this file in mods/ui/camera
+//                           (docs/game/camera-presets.md)
 //   --field-of-view  The camera's field of view in percent of the game's own (75 to 150)
 //   --draw-distance  How far the camera sees: original (as on the Xbox), far (twice
 //                    as far) or max (four times)
@@ -93,6 +95,7 @@
 
 #include "always_boost.h"
 #include "always_tricky.h"
+#include "camera_presets.h"
 #include "cheat_title.h"
 #include "controller_pictures.h"
 #include "controller_sheets.h"
@@ -106,6 +109,7 @@
 #include "now_playing.h"
 #include "own_pictures.h"
 #include "rider_stats.h"
+#include "shoulder_grabs.h"
 #include "title_filler.h"
 #include "title_picture.h"
 
@@ -166,7 +170,8 @@ struct Options {
     bool cinematicBars = true;
     bool sharperTextures = false;
     bool hdText = settings::GameSettings{}.hdText;
-    std::string texturePack; // Its name, or "" for none.
+    std::string texturePack;  // Its name, or "" for none.
+    std::string cameraPreset; // The name of its file, or "" for the game's own cameras.
 
     float drawDistance = 1.0f;
     int fieldOfView = 100; // Percent of the game's own.
@@ -195,6 +200,7 @@ struct Options {
     settings::Bindings controller{settings::Device::kController};
     std::string controllerProfile;
     bool swapMenuBack = false;
+    std::string cameraButton = "none";
     bool skipIntroVideos = false;
     bool discord = false;
 };
@@ -314,6 +320,8 @@ bool parseArguments(int argc, char** argv, Options& options) {
             options.hdText = false;
         } else if (argument == "--texture-pack" && i + 1 < argc) {
             options.texturePack = argv[++i];
+        } else if (argument == "--camera-preset" && i + 1 < argc) {
+            options.cameraPreset = argv[++i];
         } else if (argument == "--benchmark") {
             options.benchmark = true;
         } else if (argument == "--log-flat-draws") {
@@ -397,6 +405,7 @@ void readSettings(Options& options) {
     options.sharperTextures = values.sharperTextures;
     options.hdText = values.hdText;
     options.texturePack = values.texturePack;
+    options.cameraPreset = values.cameraPreset;
     parseDrawDistance(values.drawDistance, options.drawDistance);
 
     // The settings library has already checked the ranges.
@@ -417,6 +426,7 @@ void readSettings(Options& options) {
     options.controller = values.controller();
     options.controllerProfile = values.controllerProfile;
     options.swapMenuBack = values.swapMenuBack;
+    options.cameraButton = values.cameraButton;
     options.skipIntroVideos = values.skipIntroVideos;
     options.discord = values.discord;
 }
@@ -473,7 +483,8 @@ void logSettingsInUse(const Options& options) {
         "menus %s; sun glare %s; sharper textures %s; "
         "HD text %s; texture pack %s; draw distance %.0fx; field of view %d%%; render scale %d%%; "
         "%s; "
-        "steady frame rate %s; vsync %s; screen edge pieces %s; camera %s; snow look %s; "
+        "steady frame rate %s; vsync %s; screen edge pieces %s; camera %s; camera preset %s; snow "
+        "look %s; "
         "weather %s; snowfall %s; soft shadows %s (softness %d); title screen artwork %s; "
         "cinematic bars %s; unlock everything %s; stats %s; always TRICKY %s; always boost %s",
         options.borderless ? "borderless full screen" : "in a window",
@@ -485,6 +496,7 @@ void logSettingsInUse(const Options& options) {
         static_cast<double>(options.drawDistance), options.fieldOfView, options.renderScale,
         frameRate.c_str(), onOff(options.steadyFrameRate), onOff(options.verticalSync),
         onOff(options.showScreenEdge), options.firstPerson ? "first person" : "third person",
+        options.cameraPreset.empty() ? "none" : options.cameraPreset.c_str(),
         console(options.smoothSnow), console(options.clearWeather), snowfallName(options.snowfall),
         onOff(options.softShadows), options.shadowSoftness,
         options.titleArtwork.empty() ? "not chosen" : options.titleArtwork.c_str(),
@@ -695,6 +707,12 @@ int run(const Options& options) {
     controller_pictures::setFolders(retricky::input::iconsFolder(), options.gameData);
     controller_pictures::setProfile(options.controllerProfile);
     controller_sheets::prepareFirstScreen(options.gameData);
+
+    camera_presets::setFolder(settings::cameraPresetsFolder(options.userData));
+    camera_presets::setPreset(options.cameraPreset);
+    const auto cameraButton = settings::cameraButtonNamed(options.cameraButton);
+    camera_presets::setChangeButton(cameraButton);
+    shoulder_grabs::setModifierIsFree(cameraButton == settings::Control::kY);
 
     title_picture::setFolder(settings::titlePicturesFolder(options.userData));
     title_picture::setChoice(options.titleArtwork);

@@ -16,7 +16,8 @@ using retricky::settings::Setting;
 using retricky::settings::Tab;
 
 // Something to choose from for every setting that needs it.
-const PlayersFiles kFiles{{"Bl4ckH4nd", "Another pack"}, {"titlescreen.png", "two.png"}};
+const PlayersFiles kFiles{
+    {"Bl4ckH4nd", "Another pack"}, {"titlescreen.png", "two.png"}, {{"mine.toml", "My cameras"}}};
 
 // A setting whose default is not one of its choices would show a wrong value.
 void everyDefaultIsAChoice() {
@@ -188,8 +189,8 @@ void theCheatsShareOneHeading() {
     CHECK(headings == std::vector<std::string>(
                           {"display: Window Settings", "display: HUD Settings", "display: Other",
                            "graphics: Performance", "graphics: Texture Replacement",
-                           "graphics: Visuals/Environment", "graphics: Other", "gameplay: Cheats",
-                           "misc: Preferences", "misc: Folders"}));
+                           "graphics: Visuals/Environment", "graphics: Other", "gameplay: Camera",
+                           "gameplay: Cheats", "misc: Preferences", "misc: Folders"}));
     CHECK(cheats ==
           std::vector<std::string>({"Unlock everything", "Unlock full stats", "Unlock broken stats",
                                     "Always TRICKY", "Always Boost"}));
@@ -207,6 +208,68 @@ void texturePacksAreOfferedByName() {
     CHECK_EQUAL(packs.read(settings), std::string());
     settings.texturePack = "Taken away";
     CHECK_EQUAL(packs.read(settings), std::string());
+}
+
+void cameraPresetsAreOfferedByName() {
+    const Setting presets =
+        settingNamed(retricky::settings::describeSettings(kFiles), "Camera Presets");
+    CHECK_EQUAL(presets.tab, std::string("gameplay"));
+    CHECK_EQUAL(presets.choices.size(), std::size_t{2});
+    CHECK_EQUAL(presets.choices[0].label, std::string("SSX Tricky"));
+    CHECK_EQUAL(presets.choices[1].label, std::string("My cameras"));
+    CHECK(presets.canBeChanged(GameSettings{}));
+
+    GameSettings settings;
+    presets.write(settings, "mine.toml");
+    CHECK_EQUAL(settings.cameraPreset, std::string("mine.toml"));
+    settings.cameraPreset = "taken away.toml";
+    CHECK_EQUAL(presets.read(settings), std::string());
+
+    CHECK(!settingNamed(retricky::settings::describeSettings({}), "Camera Presets")
+               .canBeChanged(settings));
+}
+
+void theCameraButtonIsNamedAsOnTheController() {
+    using retricky::settings::Control;
+    const std::vector<Setting> list = retricky::settings::describeSettings(kFiles);
+    const auto swapBack = std::find_if(list.begin(), list.end(), [](const Setting& setting) {
+        return setting.name == "Swap menu back button";
+    });
+    CHECK(swapBack != list.end() && swapBack + 1 != list.end());
+    const Setting& button = *(swapBack + 1);
+    CHECK_EQUAL(button.name, std::string("Change camera button"));
+    CHECK_EQUAL(button.tab, std::string("controls"));
+    CHECK_EQUAL(button.choices.size(), retricky::settings::kCameraButtons.size() + 1);
+    for (std::size_t i = 1; i < button.choices.size(); ++i) {
+        CHECK(retricky::settings::cameraButtonNamed(button.choices[i].value) ==
+              retricky::settings::kCameraButtons[i - 1]);
+    }
+
+    GameSettings settings;
+    const auto shown = [&](std::size_t choice) {
+        return retricky::settings::labelOf(button.choices[choice], settings);
+    };
+    CHECK_EQUAL(shown(0), std::string("None"));
+    CHECK(!button.button(settings));
+    CHECK_EQUAL(shown(1), std::string("Y"));
+    CHECK_EQUAL(shown(2), std::string("B"));
+    settings.controllerProfile = "ps2";
+    CHECK_EQUAL(shown(0), std::string("None"));
+    CHECK_EQUAL(shown(1), std::string("Triangle"));
+    CHECK_EQUAL(shown(2), std::string("Circle"));
+    CHECK_EQUAL(shown(3), std::string("L Stick Click"));
+    CHECK_EQUAL(shown(4), std::string("R Stick Click"));
+    settings.controllerProfile = "gamecube";
+    CHECK_EQUAL(shown(1), std::string("Y"));
+    CHECK_EQUAL(shown(2), std::string("X"));
+    settings.controllerProfile = "switch";
+    CHECK_EQUAL(shown(1), std::string("X"));
+    CHECK_EQUAL(shown(2), std::string("A"));
+
+    button.write(settings, button.choices[1].value);
+    CHECK(button.button(settings) == Control::kY);
+    button.write(settings, button.choices[4].value);
+    CHECK(button.button(settings) == Control::kRightStickClick);
 }
 
 void withoutFilesThereIsNothingToChoose() {
@@ -262,6 +325,8 @@ int main() {
     RUN_TEST(cameraViewIsLeftOutUntilFirstPersonIsReady);
     RUN_TEST(theCheatsShareOneHeading);
     RUN_TEST(texturePacksAreOfferedByName);
+    RUN_TEST(cameraPresetsAreOfferedByName);
+    RUN_TEST(theCameraButtonIsNamedAsOnTheController);
     RUN_TEST(withoutFilesThereIsNothingToChoose);
     RUN_TEST(theTitleScreenShowsAPictureUntilThePlayerChooses);
     RUN_TEST(longNamesAreShortened);

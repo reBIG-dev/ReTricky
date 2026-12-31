@@ -27,6 +27,7 @@ void nothingIsFoundAtFirst() {
     const PlayersFiles files = findPlayersFiles(userData);
     CHECK(files.texturePacks.empty());
     CHECK(files.titlePictures.empty());
+    CHECK(files.cameraPresets.empty());
 }
 
 void findsPacksAndTitlePicturesInMods() {

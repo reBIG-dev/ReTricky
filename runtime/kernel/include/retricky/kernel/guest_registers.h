@@ -18,7 +18,7 @@ extern "C" {
 
 /* The registers a kernel call reads or writes: arguments arrive on the stack
  * (esp) or, for "fastcall" functions, in ecx and edx; results go back in eax,
- * and in edx too for 64-bit results. esi and edi are only read, by functions
+ * and in edx too for 64-bit results. The others are only read, by functions
  * that look at what the calling game code was working on. */
 typedef struct RetrickyRegisters {
     uint32_t eax;
@@ -27,6 +27,8 @@ typedef struct RetrickyRegisters {
     uint32_t esp;
     uint32_t esi;
     uint32_t edi;
+    uint32_t ebx;
+    uint32_t ebp;
 } RetrickyRegisters;
 
 void retricky_read_registers(RetrickyRegisters* registers);

@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -113,6 +114,15 @@ struct MenuButtons {
 // Those of a profile's controller. Going back is on Triangle for the PS2's and on the
 // button named B for the others; swapped, on Circle and on the button named Y.
 MenuButtons menuButtons(const std::string& profile, bool backSwapped);
+
+// The buttons that can change the camera in a race (see docs/game/camera-presets.md). The
+// races use none of them, but for Y: that is the modifier for late tricks while it does not
+// change the camera (docs/game/grabs.md).
+inline constexpr std::array kCameraButtons = {Control::kY, Control::kB, Control::kLeftStickClick,
+                                              Control::kRightStickClick};
+
+// The one of those with this name in the settings file, or none for any other text.
+std::optional<Control> cameraButtonNamed(const std::string& settingName);
 
 // The input each control has on one device.
 class Bindings {

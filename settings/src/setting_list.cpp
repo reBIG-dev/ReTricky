@@ -100,7 +100,47 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
         [](GameSettings& values, const std::string& value) { values.titleArtwork = value; });
 }
 
+// The cameras for races. A preset that was taken away shows SSX Tricky, but is remembered.
+Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
+    std::vector<Choice> choices = {{"", "SSX Tricky"}};
+    for (const CameraPresetFile& preset : presets) {
+        choices.push_back({preset.file, shortened(preset.name)});
+    }
+
+    Setting setting{
+        "gameplay",
+        "Camera Presets",
+        presets.empty()
+            ? "No camera presets found. Put a preset's file in the folder mods, ui, camera, and "
+              "open this screen again."
+            : "The cameras for races, from the folder mods, ui, camera. Can be switched while "
+              "racing. Choose between a preset's cameras in the pause menu, under 1P Camera.",
+        choices,
+        [choices](const GameSettings& values) {
+            const bool there = std::any_of(
+                choices.begin(), choices.end(),
+                [&](const Choice& choice) { return choice.value == values.cameraPreset; });
+            return there ? values.cameraPreset : std::string();
+        },
+        [](GameSettings& values, const std::string& value) { values.cameraPreset = value; }};
+    setting.heading = "Camera";
+    setting.experimental = true;
+    setting.matters = [anyPresets = !presets.empty()](const GameSettings&) { return anyPresets; };
+    return setting;
+}
+
 } // namespace
+
+std::string labelOf(const Choice& choice, const GameSettings& values) {
+    if (choice.button) {
+        for (const ShownControl& shown : shownControls(values.controllerProfile)) {
+            if (shown.control == *choice.button) {
+                return shown.name;
+            }
+        }
+    }
+    return choice.label;
+}
 
 std::vector<Setting> describeSettings(const PlayersFiles& files) {
     const std::vector<Choice> onOff = {{"on", "On"}, {"off", "Off"}};
@@ -348,6 +388,8 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
             {{"third", "Third person"}, {"first", "First person"}}, &GameSettings::camera)));
     }
 
+    list.push_back(cameraPresetSetting(files.cameraPresets));
+
     // The cheats go last, so nothing else seems to be one.
     auto cheat = [&under](Setting setting) { return under("Cheats", std::move(setting)); };
 
@@ -413,6 +455,25 @@ std::vector<Setting> describeSettings(const PlayersFiles& files) {
         return menuButtons(values.controllerProfile, values.swapMenuBack).back;
     };
     list.push_back(std::move(swapBack));
+
+    Setting cameraButton{
+        "controls",
+        "Change camera button",
+        "Goes to the next camera while you ride, like \"1P Camera\" in the pause menu. Each "
+        "player's button changes their own camera. With Triangle (Y on the Xbox), late tricks "
+        "are on the D-pad only, not on the left stick. Can be switched while racing.",
+        // The full names of the stick clicks do not fit on a row with their pictures.
+        {{"none", "None"},
+         {describe(Control::kY).settingName, "Y", Control::kY},
+         {describe(Control::kB).settingName, "B", Control::kB},
+         {describe(Control::kLeftStickClick).settingName, "L Stick Click"},
+         {describe(Control::kRightStickClick).settingName, "R Stick Click"}},
+        [](const GameSettings& values) { return values.cameraButton; },
+        [](GameSettings& values, const std::string& value) { values.cameraButton = value; }};
+    cameraButton.button = [](const GameSettings& values) {
+        return cameraButtonNamed(values.cameraButton);
+    };
+    list.push_back(std::move(cameraButton));
 
     // Misc: whatever fits nowhere else.
     const auto preference = [&under](Setting setting) {

@@ -218,6 +218,54 @@ void theLessonsUseTheNewButtonsOtherwise() {
     CHECK(gameMemory->read32(kLessons + kLessonsPressed + 4 * grabNumber(3)) == kL1);
 }
 
+// What the game finds pressed for an action while these buttons are held.
+bool isPressed(std::uint32_t action, std::uint32_t held) {
+    const std::uint32_t pressed = pressedFor(action);
+    return pressed != kNone && (pressed & held) != 0;
+}
+
+void triangleCanBeFreedAndPutBack() {
+    constexpr std::uint32_t kEyesViewAction = 0x1F;
+    constexpr std::uint32_t kEveryButton = 0x07FFFFFF;
+    // The first set of controls has late tricks on it, the second the view from the rider's eyes.
+    for (const std::uint32_t modifier : {kLateTrickAction, kEyesViewAction}) {
+        startRace(false);
+        const std::uint32_t other =
+            modifier == kLateTrickAction ? kEyesViewAction : kLateTrickAction;
+        gameMemory->write32(kButtons + kPressed + 4 * other, kNone);
+        gameMemory->write32(kButtons + kPressed + 4 * modifier, kR1);
+        shoulder_grabs::applyEachFrame();
+        CHECK(isPressed(modifier, kY));
+
+        std::array<std::uint32_t, 2 * kActions> before{};
+        for (std::uint32_t i = 0; i < before.size(); ++i) {
+            before[i] = gameMemory->read32(kButtons + kPressed + 4 * i);
+        }
+        for (int time = 0; time < 3; ++time) {
+            shoulder_grabs::setModifierIsFree(true);
+            shoulder_grabs::applyEachFrame();
+            shoulder_grabs::applyEachFrame();
+            CHECK(!isPressed(modifier, kEveryButton));
+            CHECK(!isPressed(other, kEveryButton));
+            CHECK(isPressed(kBoostAction, kX));
+            CHECK(combinationFor(kR1) == 1);
+
+            shoulder_grabs::setModifierIsFree(false);
+            shoulder_grabs::applyEachFrame();
+            for (std::uint32_t i = 0; i < before.size(); ++i) {
+                CHECK(gameMemory->read32(kButtons + kPressed + 4 * i) == before[i]);
+            }
+        }
+    }
+
+    // Also when it is free before the race.
+    shoulder_grabs::setModifierIsFree(true);
+    startRace(false);
+    shoulder_grabs::applyEachFrame();
+    CHECK(!isPressed(kLateTrickAction, kEveryButton));
+    shoulder_grabs::setModifierIsFree(false);
+}
+
 void ridersStillBeingSetUpAreLeftAlone() {
     startRace(false);
     gameMemory->write32(kRiders + 0x7C, 0);
@@ -245,6 +293,7 @@ int main() {
     RUN_TEST(demonstrationsUseTheNewButtons);
     RUN_TEST(oneBoostButtonHasOneText);
     RUN_TEST(theLessonsUseTheNewButtonsOtherwise);
+    RUN_TEST(triangleCanBeFreedAndPutBack);
     RUN_TEST(ridersStillBeingSetUpAreLeftAlone);
     RUN_TEST(nothingHappensOutsideRaces);
     return simple_test::finish();

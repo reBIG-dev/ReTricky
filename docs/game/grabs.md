@@ -32,6 +32,13 @@ and easyD is L1. Boost or tweak can be held with any of them.
 Black was the modifier for late tricks with the left stick, and Y a grab. The
 modifier is now Triangle (Y), which does nothing while riding in the PS2 version.
 
+The modifier only adds the left stick: the D-pad does late tricks with and without it. The
+function at 0x0001F5B0 starts one. With the modifier (bit 0x400 of what the rider is told to do) it
+takes the direction of the spin and flip, from the D-pad or the left stick, and without it that of
+`LateSpin` and `LateFlip`, which `btnmap0.dat` has on the D-pad only. So while Triangle is chosen
+to change the camera (docs/game/camera-presets.md), it is no modifier: what it did is then on a
+button number that no controller has, until another button is chosen.
+
 These are the default buttons; the Controls tab can put any of them elsewhere, and
 the keyboard follows.
 

@@ -1,0 +1,62 @@
+# SSX Tricky's own cameras, written out as a camera preset, to start your own from. There is
+# no need to install it: the choice "SSX Tricky" is the game itself. Angles are rounded to a
+# tenth of a degree. docs/game/camera-presets.md explains every line.
+
+[preset]
+name = "SSX Tricky copy"
+
+[camera1]
+name = "Near Cam"
+start_from = "near"
+distance = 150
+distance_with_boost = 0
+height = 0
+angle = 28.6
+direction = 0
+look_height = 0
+tilt = 15.5
+field_of_view = 60.2
+turn_smoothing = 6
+aim_smoothing = 4
+
+[camera2]
+name = "Medium Cam"
+start_from = "medium"
+distance = 180
+distance_with_boost = 30
+height = 35
+angle = 28.6
+direction = 0
+look_height = 100
+tilt = -9.2
+field_of_view = 82.7
+turn_smoothing = 16
+aim_smoothing = 5
+
+[camera3]
+name = "Far Cam"
+start_from = "far"
+distance = 500
+distance_with_boost = 0
+height = 0
+angle = 40.1
+direction = 0
+look_height = 100
+tilt = 1.7
+field_of_view = 82.7
+turn_smoothing = 15
+aim_smoothing = 5
+
+[camera4]
+name = "Overhead Cam"
+start_from = "overhead"
+distance = 1000
+distance_with_boost = 0
+height = 0
+angle = 48.7
+direction = 0
+look_height = 100
+tilt = 8.6
+field_of_view = 82.7
+turn_smoothing = 15
+aim_smoothing = 25

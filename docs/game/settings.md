@@ -50,9 +50,11 @@ playing, with F1 (docs/game/settings-menu.md).
 | `game.always_tricky` | `true` or `false` | `false` | `--always-tricky` |
 | `game.always_boost` | `true` or `false` | `false` | `--always-boost` |
 | `game.camera` | `"third"`; `"first"` (first person) is not ready and is ignored | `"third"` | `--first-person` |
+| `game.camera_preset` | The name of a file in `mods/ui/camera`, or `""` for the game's own cameras (see docs/game/camera-presets.md) | `""` | `--camera-preset` |
 | `game.skip_intro_videos` | `true` or `false` (straight to the title screen when the game starts) | `false` | `--skip-intro-videos` |
 | `game.discord` | `true` or `false` (show on Discord what you are playing; see docs/discord.md) | `false` | |
 | `game.swap_menu_back` | `true` or `false` (in the menus, swaps Triangle with Circle on a PS2 controller and B with Y on the others; see docs/game/menu-buttons.md) | `false` | |
+| `game.camera_button` | `"none"`, `"y"` or `"b"` (Triangle and Circle on a PS2 controller), `"left_stick_click"` or `"right_stick_click"`: goes to the next camera in a race (see docs/game/camera-presets.md) | `"none"` | |
 
 Settings keep their section in the file, whichever tab the settings screens show them on.
 
@@ -127,8 +129,8 @@ are ignored: the menus' pictures go with `display.menus`, and a texture pack is 
 
 A row is greyed out while another setting makes it useless: Shadow Softness
 without Soft Shadows, and the two stats cheats without Unlock everything
-(`Setting::matters` in setting_list.cpp). So is Texture Pack while there
-are no packs to choose from. Settings can share a heading, such as
+(`Setting::matters` in setting_list.cpp). So are Texture Pack and
+Camera Presets while there are none to choose from. Settings can share a heading, such as
 Cheats (`Setting::heading`). Discord Rich Presence is greyed out in a ReTricky
 without an application on Discord (docs/discord.md).
 

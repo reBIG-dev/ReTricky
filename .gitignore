@@ -15,6 +15,13 @@ user-data/
 assets/icons/*/basic_controls.png
 assets/icons/buttons/ps2_buttons/
 console-pictures/
+# Pictures of a D-pad that are not ReTricky's own and must never come back
+# (tools/ci/check_no_game_data.py finds them under any name)
+ps_dpad_down.png
+ps_dpad_full.png
+ps_dpad_left.png
+ps_dpad_right.png
+ps_dpad_up.png
 # Throwaway feasibility spike
 spike/
 # Build output

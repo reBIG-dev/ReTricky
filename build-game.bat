@@ -85,7 +85,8 @@ robocopy build\windows-msvc-release\launcher\launcher dist\launcher /E /NFL /NDL
 
 rem The pictures of controllers and their buttons. Some can come from your own
 rem game discs, so do not share the dist folder (see assets\icons\README.md).
-robocopy assets\icons dist\icons /E /NFL /NDL /NJH /NJS /NP >nul
+rem The five after /XF are not ReTricky's own and may be in no build.
+robocopy assets\icons dist\icons /E /XF ps_dpad_down.png ps_dpad_full.png ps_dpad_left.png ps_dpad_right.png ps_dpad_up.png /NFL /NDL /NJH /NJS /NP >nul
 
 rem ReTricky's own versions of the game's letters (assets\letters\README.md).
 robocopy assets\letters dist\mods\ui\letters\ReTricky *.png /NFL /NDL /NJH /NJS /NP >nul

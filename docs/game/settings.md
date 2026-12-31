@@ -30,7 +30,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.hud_timer` | `true` or `false` (the time of the race; only with `race_hud`) | `true` | `--no-hud-timer` |
 | `display.menus` | `"tv"` ("ReTricky" on the settings screen: larger menus, and your own pictures where there are any; see docs/graphics/own-pictures.md) or `"full"` ("Off") | `"tv"` | `--full-menus` |
 | `display.sun_glare` | `"xbox"`, `"ps2"` (half as strong) or `"off"` | `"xbox"` | `--sun-glare` |
-| `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), `"rotation"` (pictures take turns, see docs/game/mods.md), or the name of a picture in `mods/ui/title`. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |
+| `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), `"rotation"` (pictures take turns, see docs/game/mods.md), or the name of a picture in `mods/ui/title`, or its place in `mods/ui` if it is in a mod. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |
 | `display.cinematic_bars` | `true` or `false` (black bars during the look at the course before a race) | `true` | `--no-cinematic-bars` |
 | `display.sharper_textures` | `true` or `false` | `false` | `--sharper-textures` |
 | `display.show_frame_rate` | `true` or `false` (the number of pictures shown a second, in the window's top left corner and in the F1 menu) | `false` | |
@@ -50,7 +50,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `game.always_tricky` | `true` or `false` | `false` | `--always-tricky` |
 | `game.always_boost` | `true` or `false` | `false` | `--always-boost` |
 | `game.camera` | `"third"`; `"first"` (first person) is not ready and is ignored | `"third"` | `--first-person` |
-| `game.camera_preset` | The name of a file in `mods/ui/camera`, or `""` for the game's own cameras (see docs/game/camera-presets.md) | `""` | `--camera-preset` |
+| `game.camera_preset` | The name of a file in `mods/ui/camera`, its place in `mods/ui` if it is in a mod (such as `"my-mod/camera/mine.toml"`), or `""` for the game's own cameras (see docs/game/camera-presets.md) | `""` | `--camera-preset` |
 | `game.skip_intro_videos` | `true` or `false` (straight to the title screen when the game starts) | `false` | `--skip-intro-videos` |
 | `game.discord` | `true` or `false` (show on Discord what you are playing; see docs/discord.md) | `false` | |
 | `game.swap_menu_back` | `true` or `false` (in the menus, swaps Triangle with Circle on a PS2 controller and B with Y on the others; see docs/game/menu-buttons.md) | `false` | |

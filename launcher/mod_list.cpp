@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <map>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -48,11 +49,12 @@ constexpr std::array kTabs = {
              "Music support comes in a later version. You can add music and switch it on or off "
              "now, but it will not play in the game until then.",
              "No music yet. Put it in mods/music, in a folder of its own."},
-    TabTexts{kUi, "UI",
-             "Title screens and camera presets work now. Texture support for other UI mods comes "
-             "in v2.0, and they will not show in the game until then.",
-             "No UI mods yet. Put title screens (PNG pictures) in mods/ui/title, camera presets in "
-             "mods/ui/camera, and other UI mods in mods/ui, each in a folder of its own."},
+    TabTexts{
+        kUi, "UI",
+        "Title screens and camera presets work now. Texture support for other UI mods comes "
+        "in v2.0, and they will not show in the game until then.",
+        "No UI mods yet. Get one on the Community page. Your own title screens (PNG pictures) go "
+        "in mods/ui/title, and your own camera presets in mods/ui/camera."},
 };
 
 const TabTexts& textsOf(const std::string& tab) {
@@ -65,6 +67,28 @@ bool isPng(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     file.read(start.data(), static_cast<std::streamsize>(start.size()));
     return file && start == kStart;
+}
+
+// Of a file in a UI mod, such as "my-mod/camera/mine.toml": "my-mod/". "" for any other.
+std::string modOf(const std::string& name) {
+    return name.substr(0, name.find('/') + 1);
+}
+
+std::string fileOf(const std::string& name) {
+    return name.substr(name.rfind('/') + 1);
+}
+
+// Says where they are of those with the same title.
+void tellApart(std::vector<FoundMod>& mods) {
+    std::map<std::string, int> count;
+    for (const FoundMod& mod : mods) {
+        ++count[mod.title];
+    }
+    for (FoundMod& mod : mods) {
+        if (count[mod.title] > 1) {
+            mod.details += (mod.details.empty() ? "in " : ", in ") + mod.name;
+        }
+    }
 }
 
 // The name of a file without its .png or .toml.
@@ -95,6 +119,7 @@ std::size_t ModList::refresh(const settings::GameSettings& settings) {
     for (Part& part : parts_) {
         part.mods = !part.category                          ? findCameras()
                     : part.category == ModCategory::kTitles ? findTitles()
+                    : part.category == ModCategory::kUi     ? findPackages()
                                                             : findMods(mods_, *part.category);
         count += part.mods.size();
     }
@@ -108,39 +133,49 @@ std::size_t ModList::refresh(const settings::GameSettings& settings) {
 
 std::vector<FoundMod> ModList::findTitles() const {
     std::vector<FoundMod> found;
-    for (const std::string& name :
-         settings::titlePicturesIn(settings::titlePicturesFolder(userData_))) {
-        const std::filesystem::path path =
-            settings::titlePicturesFolder(userData_) / std::u8string(name.begin(), name.end());
-        const std::string problem = isPng(path) ? "" : "It is not a PNG picture.";
-        found.push_back({name, withoutExtension(name), "", "ui/title/" + name, problem});
+    const std::vector<std::string> names = settings::titlePicturesOf(userData_);
+    for (const std::string& name : names) {
+        const bool isUsable = isPng(settings::titlePictureFile(userData_, name));
+        const std::string inMods = modOf(name).empty() ? "ui/title/" + name : "ui/" + name;
+        const std::string label = settings::titlePictureLabel(name, names);
+        const bool isFile = label == fileOf(name);
+        found.push_back({name, isFile ? withoutExtension(label) : label, "", inMods,
+                         isUsable ? "" : "It is not a PNG picture."});
     }
+    tellApart(found);
     return found;
 }
 
 // Also those with a mistake, as whoever writes one wants to know what it is.
 std::vector<FoundMod> ModList::findCameras() const {
-    const std::filesystem::path folder = settings::cameraPresetsFolder(userData_);
     std::vector<FoundMod> found;
-    std::error_code error;
-    std::filesystem::directory_iterator files(folder, error);
-    for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
-        const std::string name = mod_texts::utf8(files->path().filename());
-        if (!settings::isFileName(name) || !mod_texts::inSmallLetters(name).ends_with(".toml")) {
-            continue;
-        }
-
-        const settings::CameraPresetResult result = settings::readCameraPreset(files->path());
+    for (const std::string& name : settings::cameraPresetFilesOf(userData_)) {
+        const settings::CameraPresetResult result =
+            settings::readCameraPreset(settings::cameraPresetFile(userData_, name));
         if (result.preset) {
             const std::string& author = result.preset->author;
             found.push_back(
                 {name, result.preset->name, author.empty() ? "" : "by " + author, "", ""});
         } else {
-            found.push_back({name, withoutExtension(name), "", "",
+            found.push_back({name, withoutExtension(fileOf(name)), "", "",
                              "It has a mistake: " + result.problem + "."});
         }
     }
-    std::ranges::sort(found, {}, &FoundMod::name);
+    tellApart(found);
+    return found;
+}
+
+// A mod with only title screens and camera presets is shown as those.
+std::vector<FoundMod> ModList::findPackages() const {
+    std::vector<FoundMod> found = findMods(mods_, ModCategory::kUi);
+    std::erase_if(found, [this](const FoundMod& mod) {
+        return !mod.problem.empty() && std::ranges::any_of(parts_, [&mod](const Part& part) {
+            return part.tab == kUi && part.category != ModCategory::kUi &&
+                   std::ranges::find(part.mods, mod.name + "/", [](const FoundMod& file) {
+                       return modOf(file.name);
+                   }) != part.mods.end();
+        });
+    });
     return found;
 }
 
@@ -316,6 +351,11 @@ void ModList::saveChoices() {
     fill();
 }
 
+std::string ModList::titleOf(const std::string& name) const {
+    const auto title = std::ranges::find(titles().mods, name, &FoundMod::name);
+    return title != titles().mods.end() ? title->title : "";
+}
+
 std::string ModList::describeUi() const {
     if (!highlighted_.empty()) {
         const std::string count = std::to_string(highlighted_.size()) + " highlighted";
@@ -326,13 +366,12 @@ std::string ModList::describeUi() const {
     if (isRotating()) {
         const mod_choices::Rotation takeTurns = rotation();
         text = std::to_string(takeTurns.mods.size()) + " title screens take turns";
-        text += takeTurns.isRandom ? " at random"
-                                   : ". Next: " + withoutExtension(nextInRotation(takeTurns));
+        text += takeTurns.isRandom ? " at random" : ". Next: " + titleOf(nextInRotation(takeTurns));
     } else {
         const std::string title = titleOn();
         const bool isOff = inSettings_.titleArtwork == settings::kTitleArtworkOff;
         text = "Title screen: ";
-        text += !title.empty() ? withoutExtension(title) : isOff ? "as on the Xbox" : "ReTricky";
+        text += !title.empty() ? titleOf(title) : isOff ? "as on the Xbox" : "ReTricky";
     }
 
     std::string camera = "SSX Tricky";

@@ -76,8 +76,12 @@ constexpr std::array<const char*, 5> kNames = {"chase board", "chase near", "cha
 constexpr std::array<std::uint32_t, 4> kModes = {2, 4, 5, 6};
 constexpr std::uint32_t kEntrySize = 0x200;
 
-std::filesystem::path folder() {
+std::filesystem::path game() {
     return std::filesystem::temp_directory_path() / "retricky-camera-preset-in-game-test";
+}
+
+std::filesystem::path folder() {
+    return game() / "mods/ui/camera";
 }
 
 std::uint32_t numbersOf(std::size_t which) {
@@ -173,7 +177,7 @@ void startAgain() {
     timesPlaced = 0;
     isPaused = false;
     gameMemory->write32(0x001E3C7C, 0);
-    camera_presets::setFolder(folder());
+    camera_presets::setUserData(game() / "user-data");
     camera_presets::setPreset("");
     camera_presets::setChangeButton(std::nullopt);
     camera_presets::showChange();
@@ -307,7 +311,7 @@ void theOptionGoesThroughAllCameras() {
 
 void aCameraThatIsNotThereBecomesTheFirst() {
     startAgain();
-    camera_presets::setPreset("single.toml");
+    camera_presets::setPreset("my-mod/camera/single.toml");
     choose(kCamera, 3);
     camera_presets::checkCamera(kCamera);
     CHECK_EQUAL(chosen(), std::uint32_t{0});
@@ -465,7 +469,7 @@ void aChangeGoesToACameraThatIsThere() {
     CHECK(near(seen(kCamera), 1000 + 0xCC / 4));
 
     choose(kCamera, 3);
-    camera_presets::setPreset("single.toml");
+    camera_presets::setPreset("my-mod/camera/single.toml");
     camera_presets::showChange();
     CHECK_EQUAL(chosen(), std::uint32_t{0});
     CHECK_EQUAL(gameMemory->read32(kCamera + 0x428), std::uint32_t{2});
@@ -615,7 +619,10 @@ void writePresets() {
            "[camera2]\nname = \"Two\"\n[camera3]\nname = \"Three\"\n[camera4]\nname = \"Four\"\n"
            "[camera5]\nname = \"Five\"\ndistance = 500\n"
            "[camera6]\nname = \"Six\"\ndistance = 600\n";
-    std::ofstream(folder() / "single.toml")
+    const std::filesystem::path mod =
+        game() / "mods/ui/my-mod/camera"; // As from the Community page.
+    std::filesystem::create_directories(mod);
+    std::ofstream(mod / "single.toml")
         << "[preset]\nname = \"Single\"\n[camera1]\nname = \"Only\"\n";
     std::ofstream(folder() / "broken.toml") << "[preset]\nname = \"Broken\"\n";
 }
@@ -664,6 +671,6 @@ int main() {
     RUN_TEST(eachPlayersButtonChangesTheirCamera);
     RUN_TEST(onlyTheChosenButtonChangesTheCamera);
     RUN_TEST(aPressDoesNothingWhileTheGameDirectsTheCamera);
-    std::filesystem::remove_all(folder());
+    std::filesystem::remove_all(game());
     return simple_test::finish();
 }

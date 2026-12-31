@@ -18,10 +18,10 @@ struct PlayersFiles {
     // The folders in mods/texturepacks that hold pictures ReTricky can use, by name.
     std::vector<std::string> texturePacks;
 
-    // The PNG files in mods/ui/title, by name. titlescreen.png comes first.
+    // The title pictures, by name (titlePicturesOf).
     std::vector<std::string> titlePictures;
 
-    // The camera presets in mods/ui/camera that can be used, by file name.
+    // The camera presets that can be used, by name (cameraPresetsOf).
     std::vector<CameraPresetFile> cameraPresets;
 
     // Whether some title pictures are set to take turns (retricky/modding/mod_choices.h).
@@ -37,8 +37,18 @@ std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData)
 // Looks for all of them.
 PlayersFiles findPlayersFiles(const std::filesystem::path& userData);
 
-// The PNG files in a folder, by name, with titlescreen.png first.
-std::vector<std::string> titlePicturesIn(const std::filesystem::path& folder);
+// The player's title pictures: the PNG files in mods/ui/title by their names, with
+// titlescreen.png first, and then those in UI mods by their place in mods/ui, such as
+// "my-mod/title/one.png" (retricky/modding/ui_mods.h).
+std::vector<std::string> titlePicturesOf(const std::filesystem::path& userData);
+
+// Where the one with this name is.
+std::filesystem::path titlePictureFile(const std::filesystem::path& userData,
+                                       const std::string& name);
+
+// What to call it on screen. The only one in a mod goes by the name of the mod's folder, as
+// many are called titlescreen.png.
+std::string titlePictureLabel(const std::string& name, const std::vector<std::string>& pictures);
 
 // The title picture to show for GameSettings::titleArtwork, given those there are.
 // Nothing if it is ReTricky's artwork, or off. A picture that is no longer there

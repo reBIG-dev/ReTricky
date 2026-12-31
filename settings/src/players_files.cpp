@@ -2,6 +2,7 @@
 
 #include "retricky/modding/mod_choices.h"
 #include "retricky/modding/mod_texts.h"
+#include "retricky/modding/ui_mods.h"
 #include "retricky/settings/game_settings.h"
 #include "retricky/textures/texture_pack.h"
 
@@ -24,6 +25,11 @@ bool isPng(const std::filesystem::path& file) {
     return extension == ".png";
 }
 
+// The mod's folder and "/", or "" for a file that is not in a mod.
+std::string_view modOf(std::string_view name) {
+    return name.substr(0, name.find('/') + 1);
+}
+
 } // namespace
 
 std::filesystem::path modsFolder(const std::filesystem::path& userData) {
@@ -42,18 +48,18 @@ PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {
     PlayersFiles found;
     found.texturePacks = textures::packsIn(texturePacksFolder(userData));
     std::erase_if(found.texturePacks, [](const std::string& name) { return !isFileName(name); });
-    found.titlePictures = titlePicturesIn(titlePicturesFolder(userData));
+    found.titlePictures = titlePicturesOf(userData);
     found.hasTitleRotation = !mod_choices::Choices(mod_choices::choicesFile(userData))
                                   .rotation(ModCategory::kTitles, found.titlePictures)
                                   .mods.empty();
-    found.cameraPresets = cameraPresetsIn(cameraPresetsFolder(userData));
+    found.cameraPresets = cameraPresetsOf(userData);
     return found;
 }
 
-std::vector<std::string> titlePicturesIn(const std::filesystem::path& folder) {
+std::vector<std::string> titlePicturesOf(const std::filesystem::path& userData) {
     std::vector<std::string> names;
     std::error_code error;
-    std::filesystem::directory_iterator files(folder, error);
+    std::filesystem::directory_iterator files(titlePicturesFolder(userData), error);
     for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
         const std::string name = utf8(files->path().filename());
         if (isPng(files->path()) && isFileName(name)) {
@@ -66,7 +72,28 @@ std::vector<std::string> titlePicturesIn(const std::filesystem::path& folder) {
     if (first != names.end()) {
         std::rotate(names.begin(), first, first + 1);
     }
+
+    for (const std::string& name : ui_mods::findIn(modsFolder(userData) / "ui").titlePictures) {
+        if (isFileInMods(name)) {
+            names.push_back(name);
+        }
+    }
     return names;
+}
+
+std::filesystem::path titlePictureFile(const std::filesystem::path& userData,
+                                       const std::string& name) {
+    const std::filesystem::path folder =
+        modOf(name).empty() ? titlePicturesFolder(userData) : modsFolder(userData) / "ui";
+    return folder / std::u8string(name.begin(), name.end());
+}
+
+std::string titlePictureLabel(const std::string& name, const std::vector<std::string>& pictures) {
+    const std::string_view mod = modOf(name);
+    const auto inSameMod = std::count_if(pictures.begin(), pictures.end(),
+                                         [mod](const auto& other) { return modOf(other) == mod; });
+    return mod.empty() || inSameMod > 1 ? name.substr(name.rfind('/') + 1)
+                                        : std::string(mod.substr(0, mod.size() - 1));
 }
 
 std::optional<std::string> titlePictureFor(std::string_view titleArtwork,

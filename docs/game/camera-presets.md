@@ -5,7 +5,8 @@ which you can write yourself and share.
 
 ## Using one
 
-1. Put the file, such as `my-cameras.toml`, in `mods\ui\camera`, beside `retricky.exe`.
+1. Download one on the launcher's Community page. Or put a preset's file, such as
+   `my-cameras.toml`, in `mods\ui\camera`, beside `retricky.exe`.
 2. In the launcher, or in the game with F1, open **Gameplay** and choose it under
    **Camera Presets**. It counts at once, also during a race.
 3. In the pause menu's options, **1P Camera** (and **2P Camera** in split screen) goes through
@@ -76,11 +77,13 @@ from -30 to 89`.
    file there: `mods\ui\camera\my-cameras.toml`.
 2. Zip the folder `mods`, and share the zip. It needs nothing else.
 
-Players unpack it into ReTricky's folder, where `retricky.exe` is, so that the file ends up in
-`mods\ui\camera`. The preset is then under **Camera Presets**.
+On TrickyHub, upload it as a UI mod. Players who download it on the launcher's Community page have it
+under **Camera Presets** at once (docs/game/mods.md says how it is found, and which other zips work).
+Others unpack it into ReTricky's folder, where `retricky.exe` is, so that the file ends up in
+`mods\ui\camera`.
 
-Give the file a name of its own, such as your name and the preset's: a file with the same name as
-one that is there already would take its place. Fill in `author`, so players see whose it is in the log.
+Give the file a name of its own, such as your name and the preset's: when unpacked by hand, a file with the
+same name as one that is there already would take its place. Fill in `author`, so players see whose it is in the log.
 
 ## How it works
 

@@ -80,9 +80,9 @@ struct GameSettings {
 
     // What the title screen shows: kTitleArtworkOff, kTitleArtworkReTricky (artwork
     // that fills the black around the game's picture on wide screens),
-    // kTitleArtworkInRotation, or the name of a picture in mods/ui/title. Empty while the player
-    // has not chosen: a picture of their own if there is one, or else ReTricky's artwork (see
-    // players_files.h).
+    // kTitleArtworkInRotation, or a picture of the player's own: its name in mods/ui/title, or its
+    // place in mods/ui if it is in a mod. Empty while the player has not chosen: a picture of
+    // their own if there is one, or else ReTricky's artwork (see players_files.h).
     std::string titleArtwork;
 
     // The black bars that close in above and below the picture during the
@@ -151,8 +151,8 @@ struct GameSettings {
     // rider's eyes.
     std::string camera = "third";
 
-    // The camera preset for races: the name of a file in mods/ui/camera. Empty: the
-    // game's own cameras.
+    // The camera preset for races: the name of a file in mods/ui/camera, or its place in
+    // mods/ui if it is in a mod. Empty: the game's own cameras.
     std::string cameraPreset;
 
     // The key for each of the Xbox controller's buttons.
@@ -265,6 +265,10 @@ inline constexpr int kHighestBrokenStats = 500;
 // Whether a text can be the name of a file or folder, and be kept in the settings
 // file. A name with a folder in it is not one.
 bool isFileName(std::string_view text);
+
+// Whether a text can be a file in a UI mod: such names with "/" between them, as in
+// "my-mod/camera/mine.toml". It cannot lead out of the mods. A name alone counts too.
+bool isFileInMods(std::string_view text);
 
 // The width divided by the height of a shape written as "16:9". Nothing if the
 // text is not a shape.

@@ -2,9 +2,9 @@
 
 #include "retricky/modding/json.h"
 #include "retricky/modding/mod_texts.h"
+#include "retricky/modding/ui_mods.h"
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -18,23 +18,9 @@ namespace {
 
 using mod_texts::inSmallLetters;
 using mod_texts::utf8;
+using ui_mods::isInside;
 
 constexpr std::uintmax_t kLargestText = std::uintmax_t{16} << 20;
-
-// The folders in mods/ui that are not a mod each.
-constexpr std::array<std::string_view, 3> kUiFolders = {"title", "camera", "letters"};
-
-// Whether the file or folder is really there, and not a link to another place.
-bool isInside(const std::filesystem::path& path, const std::filesystem::path& folder) {
-    std::error_code error;
-    const std::filesystem::path real = std::filesystem::canonical(path, error);
-    if (error) {
-        return false;
-    }
-    const std::filesystem::path realFolder = std::filesystem::canonical(folder, error);
-    const std::filesystem::path relative = real.lexically_relative(realFolder);
-    return !error && !relative.empty() && *relative.begin() != "..";
-}
 
 std::string readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
@@ -116,22 +102,6 @@ std::string problemOfMap(const std::filesystem::path& folder) {
     return isMap ? "" : "Its custom.big is damaged, or not a map for ReTricky.";
 }
 
-// A UI mod without texture.json can still hold what ReTricky reads from another folder.
-std::string hintForUi(const std::filesystem::path& folder) {
-    std::error_code error;
-    std::filesystem::directory_iterator files(folder, error);
-    for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
-        const std::string extension = inSmallLetters(utf8(files->path().extension()));
-        if (extension == ".toml") {
-            return "To use this camera preset, move its .toml file to mods/ui/camera.";
-        }
-        if (extension == ".png") {
-            return "To use this title screen, move its .png file to mods/ui/title.";
-        }
-    }
-    return "";
-}
-
 FoundMod readMod(const std::filesystem::path& folder, ModCategory category) {
     FoundMod mod;
     mod.name = utf8(folder.filename());
@@ -168,10 +138,6 @@ FoundMod readMod(const std::filesystem::path& folder, ModCategory category) {
         mod.problem = problemOfMap(folder); // It works without a description.
     } else if (!description.values) {
         mod.problem = description.problem;
-        if (const std::string hint = hintForUi(folder);
-            category == ModCategory::kUi && !hint.empty()) {
-            mod.problem = hint;
-        }
     } else if (description.values->listOf("items").empty() &&
                description.values->listOf("files").empty()) {
         mod.problem = "Its texture.json names no pictures.";
@@ -191,9 +157,9 @@ std::vector<FoundMod> findMods(const std::filesystem::path& mods, ModCategory ca
         if (!folders->is_directory(ignored) || name.empty() || name.starts_with(".")) {
             continue;
         }
-        const bool isOther =
-            category == ModCategory::kUi &&
-            std::ranges::find(kUiFolders, inSmallLetters(name)) != kUiFolders.end();
+        const bool isOther = category == ModCategory::kUi &&
+                             std::ranges::find(ui_mods::kOtherFolders, inSmallLetters(name)) !=
+                                 ui_mods::kOtherFolders.end();
         if (!isOther) {
             found.push_back(readMod(folders->path(), category));
         }

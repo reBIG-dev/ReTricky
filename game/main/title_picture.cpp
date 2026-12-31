@@ -188,7 +188,7 @@ struct FileVersion {
     bool operator==(const FileVersion&) const = default;
 };
 
-std::filesystem::path pictureFolder;
+std::filesystem::path userData;
 std::string turn; // The picture whose turn it is.
 std::mutex choiceMutex;
 std::string chosen;                // Set on the window's thread, read on the one that draws.
@@ -208,13 +208,12 @@ std::optional<FileVersion> findFile() {
         choice = turn;
     }
     const std::optional<std::string> name =
-        settings::titlePictureFor(choice, settings::titlePicturesIn(pictureFolder));
+        settings::titlePictureFor(choice, settings::titlePicturesOf(userData));
     if (!name) {
         return std::nullopt;
     }
 
-    const std::filesystem::path path =
-        pictureFolder / std::filesystem::path(std::u8string(name->begin(), name->end()));
+    const std::filesystem::path path = settings::titlePictureFile(userData, *name);
     std::error_code missing;
     const auto saved = std::filesystem::last_write_time(path, missing);
     if (missing) {
@@ -231,8 +230,8 @@ void startReading(const std::filesystem::path& file) {
 
 } // namespace
 
-void setFolder(const std::filesystem::path& folder) {
-    pictureFolder = folder;
+void setUserData(const std::filesystem::path& folder) {
+    userData = folder;
 }
 
 void setTurn(const std::string& picture) {

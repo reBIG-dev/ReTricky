@@ -25,6 +25,18 @@ std::string shortened(const std::string& name) {
     return name.substr(0, end) + "...";
 }
 
+// Adds a choice. Two mods can have the same name for something: the second then gets a 2.
+void addWithOwnLabel(std::vector<Choice>& choices, const std::string& value,
+                     const std::string& name) {
+    const std::string label = shortened(name);
+    std::string own = label;
+    const auto isTaken = [&choices, &own](const Choice& choice) { return choice.label == own; };
+    for (int number = 2; std::any_of(choices.begin(), choices.end(), isTaken); ++number) {
+        own = label + " " + std::to_string(number);
+    }
+    choices.push_back({value, own});
+}
+
 // Where the game's own pictures give way to others: ReTricky's or the player's.
 void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files) {
     const auto add = [&list](std::string name, std::string note, std::vector<Choice> choices,
@@ -83,7 +95,7 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
     std::vector<Choice> titleChoices = {{kTitleArtworkOff, "Off"},
                                         {kTitleArtworkReTricky, "ReTricky"}};
     for (const std::string& picture : pictures) {
-        titleChoices.push_back({picture, shortened(picture)});
+        addWithOwnLabel(titleChoices, picture, titlePictureLabel(picture, pictures));
     }
     if (files.hasTitleRotation) {
         titleChoices.push_back({kTitleArtworkInRotation, "In rotation"});
@@ -91,9 +103,9 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
 
     add(
         "Title Screen Artwork",
-        "Your own pictures from the folder mods, ui, title. The launcher's Mods screen can let "
-        "them take turns. ReTricky: the game's own picture, blended into a plain colour on wide "
-        "screens. Off: as on the Xbox.",
+        "Title screens from UI mods, and your own pictures from the folder mods, ui, title. The "
+        "launcher's Mods screen can let them take turns. ReTricky: the game's own picture, blended "
+        "into a plain colour on wide screens. Off: as on the Xbox.",
         titleChoices,
         [pictures, hasRotation = files.hasTitleRotation](const GameSettings& values) {
             const bool inRotation = hasRotation && values.titleArtwork == kTitleArtworkInRotation;
@@ -109,17 +121,18 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
 Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
     std::vector<Choice> choices = {{"", "SSX Tricky"}};
     for (const CameraPresetFile& preset : presets) {
-        choices.push_back({preset.file, shortened(preset.name)});
+        addWithOwnLabel(choices, preset.file, preset.name);
     }
 
     Setting setting{
         "gameplay",
         "Camera Presets",
         presets.empty()
-            ? "No camera presets found. Put a preset's file in the folder mods, ui, camera, and "
-              "open this screen again."
-            : "The cameras for races, from the folder mods, ui, camera. Can be switched while "
-              "racing. Choose between a preset's cameras in the pause menu, under 1P Camera.",
+            ? "No camera presets found. Get one on the launcher's Community page, or put its file "
+              "in the folder mods, ui, camera, and open this screen again."
+            : "The cameras for races, from UI mods and the folder mods, ui, camera. Can be "
+              "switched while racing. Choose between a preset's cameras in the pause menu, under "
+              "1P Camera.",
         choices,
         [choices](const GameSettings& values) {
             const bool there = std::any_of(

@@ -590,8 +590,7 @@ void addCpuDetails(std::string& report) {
 // on while they are shown.
 std::string titlePictureInTurn(const Options& options) {
     mod_choices::Choices choices(mod_choices::choicesFile(options.userData));
-    const std::vector<std::string> pictures =
-        settings::titlePicturesIn(settings::titlePicturesFolder(options.userData));
+    const std::vector<std::string> pictures = settings::titlePicturesOf(options.userData);
     if (options.titleArtwork != settings::kTitleArtworkInRotation || options.benchmark) {
         return choices.rotation(ModCategory::kTitles, pictures).last;
     }
@@ -726,13 +725,13 @@ int run(const Options& options) {
     controller_pictures::setProfile(options.controllerProfile);
     controller_sheets::prepareFirstScreen(options.gameData);
 
-    camera_presets::setFolder(settings::cameraPresetsFolder(options.userData));
+    camera_presets::setUserData(options.userData);
     camera_presets::setPreset(options.cameraPreset);
     const auto cameraButton = settings::cameraButtonNamed(options.cameraButton);
     camera_presets::setChangeButton(cameraButton);
     shoulder_grabs::setModifierIsFree(cameraButton == settings::Control::kY);
 
-    title_picture::setFolder(settings::titlePicturesFolder(options.userData));
+    title_picture::setUserData(options.userData);
     title_picture::setTurn(titlePictureInTurn(options));
     title_picture::setChoice(options.titleArtwork);
     title_filler::prepare(options.gameData);

@@ -11,10 +11,13 @@ The row **Title Screen Artwork** (on the Graphics tab in the launcher, or F1 in 
 - **Off:** the title screen as on the Xbox,
 - **ReTricky:** the game's own picture, blended into a plain colour on wide screens,
 - every PNG file in that folder, by its name, so you can have several and switch,
+- the title screens in UI mods, such as those from the launcher's Community page
+  (docs/game/mods.md says which pictures count),
 - **In rotation:** another picture each time the game starts, once you have set that on the
   launcher's Mods screen (docs/game/mods.md).
 
-Until you choose, your own picture is shown if there is one, `titlescreen.png` before others,
+Until you choose, your own picture is shown if there is one, `titlescreen.png` before others
+and those in UI mods last,
 and ReTricky's artwork if there is none.
 
 A picture in the shape of your screen, such as 1920 x 1080 for 16:9, fills the screen; a little

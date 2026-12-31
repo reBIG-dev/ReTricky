@@ -2,6 +2,8 @@
 
 #include "jpeg_picture.h"
 
+#include "retricky/settings/players_files.h"
+
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 
@@ -21,12 +23,11 @@
 namespace retricky::launcher {
 
 RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
-                               std::filesystem::path titlePictures, std::filesystem::path mods,
+                               std::filesystem::path userData, std::filesystem::path mods,
                                std::filesystem::path communityPictures,
                                std::filesystem::path playerPicture)
-    : renderer_(renderer), icons_(icons), titlePictures_(std::move(titlePictures)),
-      mods_(std::move(mods)), communityPictures_(std::move(communityPictures)),
-      playerPicture_(std::move(playerPicture)),
+    : renderer_(renderer), icons_(icons), userData_(std::move(userData)), mods_(std::move(mods)),
+      communityPictures_(std::move(communityPictures)), playerPicture_(std::move(playerPicture)),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -347,8 +348,7 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
     constexpr std::string_view kTitle = "title:";
     if (source.rfind(kTitle, 0) == 0) {
         const std::string name = source.substr(kTitle.size());
-        const std::u8string path =
-            (titlePictures_ / std::u8string(name.begin(), name.end())).u8string();
+        const std::u8string path = settings::titlePictureFile(userData_, name).u8string();
         SDL_Surface* picture = SDL_LoadSurface(std::string(path.begin(), path.end()).c_str());
         constexpr int kWidestTitle = 2048; // Beside the settings, on a 5120 x 1440 screen.
         return noWiderThan(kWidestTitle, withoutClearEdges(picture));

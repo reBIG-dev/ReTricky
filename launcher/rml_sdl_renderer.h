@@ -20,15 +20,15 @@ class RmlSdlRenderer : public Rml::RenderInterface {
   public:
     // icons: shown for pictures named "icon:<profile>/<name>", such as
     // "icon:ps2/left_trigger".
-    // titlePictures: the folder of those named "title:<file>", the player's own title
-    // pictures. They can be very large, so they are made smaller, and see-through edges
-    // are left out.
+    // userData: the folder that those named "title:<name>" are found from, the player's own
+    // title pictures (settings/players_files.h). They can be very large, so they are made
+    // smaller, and see-through edges are left out.
     // mods: the folder of those named "mod:<file>", such as "mod:maps/one/preview.png". Anyone
     // can have made them, and they are made small.
     // communityPictures: the folder of those named "community:<file>", from the web
     // (community_feed.h). They can be JPEGs too, and are made smaller.
     RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
-                   std::filesystem::path titlePictures, std::filesystem::path mods,
+                   std::filesystem::path userData, std::filesystem::path mods,
                    std::filesystem::path communityPictures, std::filesystem::path playerPicture);
 
     // Called before and after RmlUi draws a frame.
@@ -62,7 +62,7 @@ class RmlSdlRenderer : public Rml::RenderInterface {
 
     SDL_Renderer* renderer_;
     input::ButtonIcons& icons_;
-    std::filesystem::path titlePictures_;
+    std::filesystem::path userData_;
     std::filesystem::path mods_;
     std::filesystem::path communityPictures_;
     std::filesystem::path playerPicture_;

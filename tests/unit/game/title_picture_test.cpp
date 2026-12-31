@@ -92,8 +92,8 @@ void nothingIsPutAroundASeeThroughEdge() {
 }
 
 void thePictureInTheFolderIsShown() {
-    writePicture("mods", 64, 20, 20, 255);
-    setFolder(kFolder / "mods");
+    writePicture("mods/ui/title", 64, 20, 20, 255);
+    setUserData(kFolder / "user-data");
     const std::optional<Halves> picture = waitForCurrent();
     CHECK(picture.has_value());
     CHECK_EQUAL(picture->left->pixels.front(), 0xFF000014u);

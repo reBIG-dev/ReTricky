@@ -20,7 +20,7 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - Title screens in rotation: let your own title screens take turns, in order or at random, another one each time the game starts. Set it under Mods, UI
 - The Community tab is open: find mods on TrickyHub and download them into your mods folder, and see videos, Shorts and pictures from the community
 - Sign in to TrickyHub from the launcher, through your web browser
-- Camera Presets: race with other cameras, from files in mods/ui/camera. Choose one under Gameplay, also while racing. You can write your own and share them
+- Camera Presets: race with other cameras. Download one on the Community tab, or put its file in mods/ui/camera. Choose it under Gameplay, also while racing. You can write your own and share them
 - Change camera button: go to the next camera with Triangle, Circle or a stick click while you ride. Choose it under Controls
 
 [Fixes]

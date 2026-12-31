@@ -118,6 +118,15 @@ void mistakesKeepTheDefaults() {
     CHECK_EQUAL(result.messages.size(), std::size_t{18});
 }
 
+void filesInModsAreNamedByTheirPlace() {
+    using retricky::settings::isFileInMods;
+    CHECK(isFileInMods("mine.toml") && isFileInMods("my-mod/camera/mine.toml"));
+    for (const char* wrong : {"", "/", "/mine.toml", "mod/", "mod//mine.toml",
+                              "mod/../../mine.toml", "..", "C:/mine.toml", "mod\\mine.toml"}) {
+        CHECK(!isFileInMods(wrong));
+    }
+}
+
 void aFrameRateOf0IsNoLimit() {
     const ReadResult result =
         retricky::settings::gameSettingsFromText("[display]\nframe_rate = 0\n");
@@ -209,6 +218,7 @@ int main() {
     RUN_TEST(brokenStatsFromAnOlderFile);
     RUN_TEST(theDefaultFileHasNoMistakes);
     RUN_TEST(mistakesKeepTheDefaults);
+    RUN_TEST(filesInModsAreNamedByTheirPlace);
     RUN_TEST(aFrameRateOf0IsNoLimit);
     RUN_TEST(anOldLargeRenderScaleBecomesTheMostAllowed);
     RUN_TEST(settingsFromBeforeAreStillRead);

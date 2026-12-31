@@ -22,8 +22,9 @@ kind, the search looks in titles, authors, kinds and tags, and Sort puts them in
 `mods\boards\kaori-anette-board`. Its kind decides where: Maps go in `maps`, Outfits in `skins`, Boards in
 `boards`, Soundtracks in `music` and UI in `ui`. The folder that its uploader typed on TrickyHub is not used,
 as it could be anything. Of an archive with a folder for each game, only the one called ReTricky is kept.
-Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. ReTricky does
-not load these mods before v2.0, but the Mods screen lists them.
+Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. Camera
+presets and title screens in a UI mod can be used at once (docs/game/mods.md). ReTricky does not load the
+other mods before v2.0, but the Mods screen lists them.
 
 **Sign in / Register** opens TrickyHub in the player's browser and shows a code. There the player signs in,
 checks that the page shows the same code, and agrees. The launcher never sees a password. It gets a token,
@@ -66,8 +67,8 @@ v2.0:** until then, maps, outfits, boards and UI packages can be added and switc
 not show in the game. Music comes in a later version. Title screens and camera presets work now.
 
 - A click on a mod switches it on or off. Every change is saved at once.
-- **The UI tab** has the title screens in `mods/ui/title`, the camera presets in `mods/ui/camera` and
-  the UI packages in `mods/ui`. Only one of each can be on. For title screens and cameras that is the
+- **The UI tab** has the title screens in `mods/ui/title`, the camera presets in `mods/ui/camera`, those
+  inside UI mods, and the other UI mods in `mods/ui`. Only one of each can be on. For title screens and cameras that is the
   same choice as Title Screen Artwork and Camera Presets on the settings screen.
 - **Title screens can take turns.** With two or more, the box switches one on, and a click on the rest
   of the row **highlights** it. Highlight those you want, in their order, and press **Set Mods in
@@ -342,7 +343,7 @@ a picture of: point at a row or change it, and the picture on the right goes wit
 - **Race HUD Shape**, **Menus**, **Text**, **Sun Glare**, **Snow Look**, **Weather**,
   **Sharper Textures**, **Soft Shadows** and **Draw Distance** have a picture of every choice.
 - **Shadow Softness** and **Render Quality** show the picture closest to the percentage.
-- **Title Screen Artwork** shows the player's own picture, straight from `mods\ui\title`.
+- **Title Screen Artwork** shows the player's own picture, straight from `mods\ui\title` or a UI mod.
 
 The pictures are in `assets/previews`, which the build copies to `launcher\previews`. Its
 README says how to add one.

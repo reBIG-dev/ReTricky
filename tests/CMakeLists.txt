@@ -140,6 +140,19 @@ target_sources(launcher_hub_account_test PRIVATE
     "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
 target_include_directories(launcher_hub_account_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
+retricky_add_unit_test(launcher_mod_installer_test unit/launcher/mod_installer_test.cpp
+    LIBRARIES retricky::modding retricky::settings SDL3::SDL3)
+target_sources(launcher_mod_installer_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/mod_finder.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/mod_installer.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
+target_include_directories(launcher_mod_installer_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
 retricky_add_unit_test(launcher_jpeg_picture_test unit/launcher/jpeg_picture_test.cpp)
 target_sources(launcher_jpeg_picture_test PRIVATE
     "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp")

@@ -77,4 +77,9 @@ class ModInstaller {
     std::optional<Message> message_;
 };
 
+// Unpacks a mod's zip in the folder `unpacked`, which is there and empty, and moves the mod in it
+// to `target`. Returns "", or what went wrong. The installer does this after each download.
+std::string unpackMod(const std::filesystem::path& archive, const std::filesystem::path& unpacked,
+                      const std::filesystem::path& target, const std::atomic<bool>& stopping);
+
 } // namespace retricky::launcher

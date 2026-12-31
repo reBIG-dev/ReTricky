@@ -2,6 +2,8 @@
 
 #include "system_programs.h"
 
+#include "retricky/modding/mod_texts.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <system_error>
@@ -13,7 +15,8 @@ namespace {
 
 using State = ModInstaller::Progress::State;
 
-// If the folder holds just one folder and nothing else, that one, as most archives have.
+// If the folder holds just one folder and nothing else, that one, as most archives have. The
+// folders "title" and "camera" stay, as their names say what is in them.
 std::filesystem::path withoutWrapper(const std::filesystem::path& folder) {
     std::error_code problem;
     std::vector<std::filesystem::path> entries;
@@ -21,7 +24,9 @@ std::filesystem::path withoutWrapper(const std::filesystem::path& folder) {
         entries.push_back(entry.path());
     }
     const bool wrapper = entries.size() == 1 && std::filesystem::is_directory(entries[0], problem);
-    return wrapper ? entries[0] : folder;
+    const std::string name =
+        wrapper ? mod_texts::inSmallLetters(mod_texts::utf8(entries[0].filename())) : "";
+    return wrapper && name != "title" && name != "camera" ? entries[0] : folder;
 }
 
 // The folder in an unpacked archive that holds the mod. Many archives on TrickyHub have one
@@ -45,6 +50,26 @@ bool hasLinks(const std::filesystem::path& folder) {
 }
 
 } // namespace
+
+std::string unpackMod(const std::filesystem::path& archive, const std::filesystem::path& unpacked,
+                      const std::filesystem::path& target, const std::atomic<bool>& stopping) {
+    // Both programs keep what they unpack inside the folder, whatever the archive says.
+#if defined(_WIN32) || defined(__APPLE__)
+    const bool done = runToEnd(
+        {systemProgram("tar"), "-xf", archive.string(), "-C", unpacked.string()}, stopping);
+#else
+    const bool done = runToEnd(
+        {systemProgram("unzip"), "-q", "-o", archive.string(), "-d", unpacked.string()}, stopping);
+#endif
+    std::error_code problem;
+    if (!done || std::filesystem::is_empty(unpacked, problem) || hasLinks(unpacked)) {
+        return "it could not be unpacked. Details, View on TrickyHub has the file itself.";
+    }
+
+    std::filesystem::create_directories(target.parent_path(), problem);
+    std::filesystem::rename(modIn(unpacked), target, problem);
+    return problem ? "it could not be put in the mods folder." : "";
+}
 
 ModInstaller::ModInstaller(std::filesystem::path modsFolder, std::filesystem::path workFolder)
     : modsFolder_(std::move(modsFolder)), workFolder_(std::move(workFolder)) {}
@@ -174,23 +199,8 @@ std::string ModInstaller::installNow(const CommunityMod& mod) {
         return "it could not be downloaded.";
     }
 
-    // Both programs keep what they unpack inside the folder, whatever the archive says.
     show(mod.id, {State::kUnpacking, 100});
-#if defined(_WIN32) || defined(__APPLE__)
-    const bool done = runToEnd(
-        {systemProgram("tar"), "-xf", archive.string(), "-C", unpacked.string()}, stopping_);
-#else
-    const bool done = runToEnd(
-        {systemProgram("unzip"), "-q", "-o", archive.string(), "-d", unpacked.string()}, stopping_);
-#endif
-    if (!done || std::filesystem::is_empty(unpacked, problem) || hasLinks(unpacked)) {
-        return "it could not be unpacked. Details, View on TrickyHub has the file itself.";
-    }
-
-    const std::filesystem::path target = folderOf(mod);
-    std::filesystem::create_directories(target.parent_path(), problem);
-    std::filesystem::rename(modIn(unpacked), target, problem);
-    return problem ? "it could not be put in the mods folder." : "";
+    return unpackMod(archive, unpacked, folderOf(mod), stopping_);
 }
 
 } // namespace retricky::launcher

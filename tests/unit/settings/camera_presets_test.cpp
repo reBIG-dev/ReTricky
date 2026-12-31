@@ -121,10 +121,12 @@ void theExamplesWork() {
 }
 
 void onlyPresetsThatWorkAreListed() {
-    const std::filesystem::path folder =
+    const std::filesystem::path game =
         std::filesystem::temp_directory_path() / "retricky-camera-presets-test";
-    std::filesystem::remove_all(folder);
-    CHECK(retricky::settings::cameraPresetsIn(folder).empty());
+    const std::filesystem::path userData = game / "user-data";
+    const std::filesystem::path folder = game / "mods/ui/camera";
+    std::filesystem::remove_all(game);
+    CHECK(retricky::settings::cameraPresetsOf(userData).empty());
 
     std::filesystem::create_directories(folder);
     const std::string good = kNamed + "[camera1]\nname = \"One\"\n";
@@ -134,14 +136,14 @@ void onlyPresetsThatWorkAreListed() {
     std::ofstream(folder / "README.txt") << good;
     std::ofstream(folder / "large.toml") << good << std::string(1024 * 1024, '\n');
 
-    const auto presets = retricky::settings::cameraPresetsIn(folder);
+    const auto presets = retricky::settings::cameraPresetsOf(userData);
     CHECK_EQUAL(presets.size(), std::size_t{2});
     if (presets.size() == 2) {
         CHECK_EQUAL(presets[0].file, std::string("a.TOML"));
         CHECK_EQUAL(presets[1].file, std::string("b.toml"));
         CHECK_EQUAL(presets[1].name, std::string("Mine"));
     }
-    std::filesystem::remove_all(folder);
+    std::filesystem::remove_all(game);
 }
 
 } // namespace

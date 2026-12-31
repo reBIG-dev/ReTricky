@@ -817,7 +817,7 @@ void LauncherScreens::showPreview() {
             choice != settings::kTitleArtworkReTricky &&
             choice != settings::kTitleArtworkInRotation) {
             preview_ = "title:" + choice; // One of the player's own pictures.
-            previewCaption_ = choice;
+            previewCaption_ = choice.substr(choice.rfind('/') + 1);
         } else if (const SettingPreview* preview = previewFor(setting->name, choice)) {
             preview_ = "previews/" + std::string(preview->picture);
             previewCaption_ = preview->caption;

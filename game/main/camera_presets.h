@@ -16,10 +16,10 @@
 
 namespace camera_presets {
 
-// The folder with the presets. Call before the game starts.
-void setFolder(const std::filesystem::path& folder);
+// The user-data folder, which the presets are found from. Call before the game starts.
+void setUserData(const std::filesystem::path& folder);
 
-// The preset to use: the name of its file, or "" for the game's own cameras. Can be
+// The preset to use: as in GameSettings::cameraPreset, or "" for the game's own cameras. Can be
 // changed at any time, also during a race. A file that cannot be used counts as "".
 void setPreset(const std::string& file);
 

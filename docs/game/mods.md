@@ -8,7 +8,7 @@
 | `mods\ui\camera` | Camera presets: other cameras for races (docs/game/camera-presets.md) | Yes |
 | `mods\ui\letters\ReTricky` | ReTricky's own letters for the menus and the race HUD (assets/letters/README.md) | Yes |
 | `mods\texturepacks` | HD texture packs, each in a folder of its own (docs/graphics/hd-textures.md) | Yes |
-| `mods\ui` | Other packages for the menus and the race HUD, each in a folder of its own | From v2.0 |
+| `mods\ui` | UI mods, each in a folder of its own | Camera presets and title screens in them: yes. Other pictures for the menus and the race HUD: from v2.0 |
 | `mods\maps` | Maps | From v2.0 |
 | `mods\skins` | Outfits for the riders | From v2.0 |
 | `mods\boards` | Boards | From v2.0 |
@@ -38,6 +38,32 @@ the player switches it off, and of the UI packages only one can be on.
 
 Which mods are on, and which title screens take turns, is in `user-data/mods.json`. The launcher
 writes it, and the game notes there whose turn it was. The code is in `modding/src/mod_choices.cpp`.
+
+## Camera presets and title screens in a UI mod
+
+A UI mod from the Community page gets a folder of its own, `mods\ui\<mod>`. The camera presets and title
+screens in it are used from there: no file has to be moved. They are in the settings, in F1 and on the Mods
+screen's UI tab, beside those in `mods\ui\camera` and `mods\ui\title`. This works the same for a mod that
+the player unpacked there.
+
+It does not matter how the zip was made. The files can be straight in it, in a folder `camera` or
+`title`, or in `mods\ui\camera` and `mods\ui\title`, each also with a folder `ReTricky` or another one around
+it, and with a readme beside it. What counts as what:
+
+- **A camera preset** is a file that ends in `.toml`, in one of those places.
+- **A title screen** is a PNG picture in a folder `title`. If the mod has no folders and no camera
+  presets, PNG pictures straight in it count too.
+- **Never a title screen** are: any picture in a mod with a `texture.json`, as those are for the menus
+  and the race HUD; `preview.png`, which shows the mod; pictures named like those of HD texture packs; and
+  pictures beside a camera preset or in any other folder.
+
+The settings name such a file by its place in `mods\ui`, such as `my-mod/camera/mine.toml`, so two mods can
+have files with the same name. If two presets are called the same, the settings show the second with a 2
+behind its name, and the Mods screen says where each is.
+
+Each of them has its own switch on the Mods screen. A camera preset is off until it is chosen. Switched off, a preset
+leaves SSX Tricky's cameras, and so does one that is deleted. A mod with nothing else in it is not
+listed again under "Other UI mods". The code is in `modding/src/ui_mods.cpp`.
 
 ## What makes a mod
 

@@ -63,7 +63,8 @@ struct CameraPresetResult {
 CameraPresetResult cameraPresetFromText(std::string_view text);
 CameraPresetResult readCameraPreset(const std::filesystem::path& file);
 
-// A preset the player can choose: its file's name, and the name it goes by.
+// A preset the player can choose: its file, as cameraPresetFilesOf names it, and the name it
+// goes by.
 struct CameraPresetFile {
     std::string file;
     std::string name;
@@ -72,7 +73,16 @@ struct CameraPresetFile {
 // Where the presets are: mods/ui/camera, beside the user-data folder.
 std::filesystem::path cameraPresetsFolder(const std::filesystem::path& userData);
 
-// The presets in a folder that can be used, by file name.
-std::vector<CameraPresetFile> cameraPresetsIn(const std::filesystem::path& folder);
+// The player's preset files, also those that cannot be used: the ones in that folder by their
+// names, and then those in UI mods by their place in mods/ui, such as "my-mod/camera/mine.toml"
+// (retricky/modding/ui_mods.h).
+std::vector<std::string> cameraPresetFilesOf(const std::filesystem::path& userData);
+
+// Where the one with this name is.
+std::filesystem::path cameraPresetFile(const std::filesystem::path& userData,
+                                       const std::string& name);
+
+// The presets that can be used, in the same order.
+std::vector<CameraPresetFile> cameraPresetsOf(const std::filesystem::path& userData);
 
 } // namespace retricky::settings

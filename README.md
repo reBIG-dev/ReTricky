@@ -92,7 +92,7 @@ and a program made from them. Share the link to this page instead.
   not come with ReTricky. You can [make your own](docs/graphics/hd-textures.md) too
 - **Your own title screen:** save a picture as `mods\ui\title\titlescreen.png` (see
   [how to make one](docs/graphics/title-screen-picture.md)). With several, choose one
-  under Mods in the launcher, or let them take turns
+  under Mods in the launcher, or let them take turns. Those from the Community page work too
 - **A Mods page:** see your maps, outfits, boards and UI mods, and switch them on and off. Map
   support and texture support come in v2.0, so until then those do not show in the game
 - **PS2 grabs:** L1 and R1 grab as they do there, so all 15 grabs can be reached

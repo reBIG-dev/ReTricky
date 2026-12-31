@@ -131,14 +131,16 @@ void readOneOf(const core::SettingsFile& file, const std::string& name,
     messages.push_back(message);
 }
 
-// Reads a text setting that is the name of a file or folder, or empty.
+// Reads a text setting that is the name of a file or folder, or empty. With isAllowed =
+// isFileInMods it can also be the place of a file in a mod.
 void readFileName(const core::SettingsFile& file, const std::string& name, std::string& value,
-                  std::vector<std::string>& messages) {
+                  std::vector<std::string>& messages,
+                  bool (*isAllowed)(std::string_view) = isFileName) {
     const std::optional<std::string> text = file.text(name);
     if (!text) {
         return;
     }
-    if (text->empty() || isFileName(*text)) {
+    if (text->empty() || isAllowed(*text)) {
         value = *text;
     } else {
         messages.push_back(name + " should be the name of a file or folder, without its path");
@@ -306,7 +308,8 @@ std::string GameSettings::fileText() const {
     text += "# The title screen: \"off\" (as on the Xbox), \"retricky\" (artwork that fills the\n";
     text += "# black around the game's picture on wide screens), \"rotation\" (pictures take\n";
     text += "# turns, as set in the launcher under Mods), or the name of a picture in\n";
-    text += "# mods/ui/title. \"\": such a picture if there is one, or else \"retricky\".\n";
+    text += "# mods/ui/title, or its place in mods/ui if it is in a mod. \"\": such a picture if\n";
+    text += "# there is one, or else \"retricky\".\n";
     text += "title_artwork = \"" + titleArtwork + "\"\n";
 
     text += "# The black bars above and below the picture during the look at the course\n";
@@ -376,8 +379,8 @@ std::string GameSettings::fileText() const {
     text += "# \"third\": the camera behind the rider. \"first\": from the rider's eyes.\n";
     text += "camera = \"" + camera + "\"\n";
 
-    text += "# The camera preset for races: the name of its file in mods/ui/camera. \"\": the\n";
-    text += "# game's own cameras.\n";
+    text += "# The camera preset for races: the name of its file in mods/ui/camera, or its\n";
+    text += "# place in mods/ui if it is in a mod. \"\": the game's own cameras.\n";
     text += "camera_preset = \"" + cameraPreset + "\"\n";
 
     text +=
@@ -520,7 +523,7 @@ ReadResult gameSettingsFromText(std::string_view text) {
     }
     readOneOf(file, "game.camera_button", cameraButtons, settings.cameraButton, result.messages);
     readOneOf(file, "game.camera", {"third", "first"}, settings.camera, result.messages);
-    readFileName(file, "game.camera_preset", settings.cameraPreset, result.messages);
+    readFileName(file, "game.camera_preset", settings.cameraPreset, result.messages, isFileInMods);
 
     // Older files have true or false here.
     const std::string glare = file.text("display.sun_glare").value_or("");
@@ -535,7 +538,8 @@ ReadResult gameSettingsFromText(std::string_view text) {
     if (file.yesOrNo("display.title_filler") == false) {
         settings.titleArtwork = kTitleArtworkOff;
     }
-    readFileName(file, "display.title_artwork", settings.titleArtwork, result.messages);
+    readFileName(file, "display.title_artwork", settings.titleArtwork, result.messages,
+                 isFileInMods);
     readFileName(file, "display.texture_pack", settings.texturePack, result.messages);
 
     settings.raceHud = file.yesOrNo("display.race_hud").value_or(settings.raceHud);
@@ -661,6 +665,13 @@ bool isFileName(std::string_view text) {
                character == ':';
     });
     return plain && !text.empty() && text != "." && text != "..";
+}
+
+bool isFileInMods(std::string_view text) {
+    const std::size_t slash = text.find('/');
+    return slash == std::string_view::npos
+               ? isFileName(text)
+               : isFileName(text.substr(0, slash)) && isFileInMods(text.substr(slash + 1));
 }
 
 std::optional<float> widthOverHeight(std::string_view shape) {

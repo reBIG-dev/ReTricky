@@ -127,7 +127,7 @@ constexpr std::uint32_t kCopiedCameraName = 0x000D2340;
 
 // Set by the settings menu too, on the window's thread.
 std::mutex presetMutex;
-std::filesystem::path presetsFolder;
+std::filesystem::path userData;
 std::shared_ptr<const CameraPreset> chosenPreset;
 std::atomic<unsigned> timesChanged = 0;
 
@@ -365,22 +365,22 @@ void goToChosen(std::uint32_t camera) {
 
 } // namespace
 
-void setFolder(const std::filesystem::path& folder) {
+void setUserData(const std::filesystem::path& folder) {
     const std::lock_guard lock(presetMutex);
-    presetsFolder = folder;
+    userData = folder;
 }
 
 void setPreset(const std::string& file) {
     std::filesystem::path folder;
     {
         const std::lock_guard lock(presetMutex);
-        folder = presetsFolder;
+        folder = userData;
     }
 
     std::shared_ptr<const CameraPreset> read;
     if (!file.empty()) {
-        auto result =
-            retricky::settings::readCameraPreset(folder / std::u8string(file.begin(), file.end()));
+        auto result = retricky::settings::readCameraPreset(
+            retricky::settings::cameraPresetFile(folder, file));
         if (result.preset) {
             const std::string author =
                 result.preset->author.empty() ? "" : " by " + result.preset->author;

@@ -3,6 +3,7 @@
 #include "retricky/core/log.h"
 #include "retricky/core/settings_file.h"
 #include "retricky/modding/mod_texts.h"
+#include "retricky/modding/ui_mods.h"
 #include "retricky/settings/game_settings.h"
 
 #include <algorithm>
@@ -207,17 +208,38 @@ std::filesystem::path cameraPresetsFolder(const std::filesystem::path& userData)
     return userData.parent_path() / "mods" / "ui" / "camera";
 }
 
-std::vector<CameraPresetFile> cameraPresetsIn(const std::filesystem::path& folder) {
-    std::vector<CameraPresetFile> presets;
+std::vector<std::string> cameraPresetFilesOf(const std::filesystem::path& userData) {
+    std::vector<std::string> names;
     std::error_code error;
-    std::filesystem::directory_iterator files(folder, error);
+    std::filesystem::directory_iterator files(cameraPresetsFolder(userData), error);
     for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
         const std::string name = utf8(files->path().filename());
-        if (!isPresetFile(files->path()) || !isFileName(name)) {
-            continue;
+        if (isPresetFile(files->path()) && isFileName(name)) {
+            names.push_back(name);
         }
+    }
+    std::sort(names.begin(), names.end());
 
-        const CameraPresetResult result = readCameraPreset(files->path());
+    const std::filesystem::path ui = cameraPresetsFolder(userData).parent_path();
+    for (const std::string& name : ui_mods::findIn(ui).cameraPresets) {
+        if (isFileInMods(name)) {
+            names.push_back(name);
+        }
+    }
+    return names;
+}
+
+std::filesystem::path cameraPresetFile(const std::filesystem::path& userData,
+                                       const std::string& name) {
+    const std::filesystem::path folder = cameraPresetsFolder(userData);
+    const bool isInMod = name.find('/') != std::string::npos;
+    return (isInMod ? folder.parent_path() : folder) / std::u8string(name.begin(), name.end());
+}
+
+std::vector<CameraPresetFile> cameraPresetsOf(const std::filesystem::path& userData) {
+    std::vector<CameraPresetFile> presets;
+    for (const std::string& name : cameraPresetFilesOf(userData)) {
+        const CameraPresetResult result = readCameraPreset(cameraPresetFile(userData, name));
         if (result.preset) {
             presets.push_back({name, result.preset->name});
         } else {
@@ -225,9 +247,6 @@ std::vector<CameraPresetFile> cameraPresetsIn(const std::filesystem::path& folde
                              "The camera preset " + name + " is left out: " + result.problem);
         }
     }
-
-    std::sort(presets.begin(), presets.end(),
-              [](const CameraPresetFile& a, const CameraPresetFile& b) { return a.file < b.file; });
     return presets;
 }
 

@@ -1,7 +1,7 @@
 // A picture file to show on the title screen, in place of the game's own title
 // picture and the artwork around it.
 //
-// It is one PNG file in mods/ui/title for the whole view: the logo and riders in
+// It is one PNG file, in mods/ui/title or a UI mod, for the whole view: the logo and riders in
 // the middle and the sides of a wide screen (see
 // docs/graphics/title-screen-picture.md). Without one, title_filler paints the
 // sides itself.
@@ -31,10 +31,10 @@ struct Halves {
     std::shared_ptr<game_window::TextureImage> right;
 };
 
-// The folder to look in. Call before the game starts.
-void setFolder(const std::filesystem::path& folder);
+// The user-data folder, which the pictures are found from. Call before the game starts.
+void setUserData(const std::filesystem::path& folder);
 
-// Which picture in it to show, as in GameSettings::titleArtwork. Can be changed at any
+// Which picture to show, as in GameSettings::titleArtwork. Can be changed at any
 // time.
 void setChoice(const std::string& titleArtwork);
 

@@ -119,13 +119,14 @@ from the `logs` folder.
 Version 1.1 is for Windows.
 
 There is also a **Linux test version**, `ReTricky-1.0-linux-x64.zip`, on the
-[same page](https://github.com/reBIG-dev/ReTricky/releases/latest). Nobody has played it on
+[page of version 1.0](https://github.com/reBIG-dev/ReTricky/releases/tag/v1.0). Nobody has played it on
 a real Linux PC or a Steam Deck yet, so parts of it may not work.
 [Testing ReTricky on Linux](docs/testing/linux-testing.md) says what you need, how to
 install it and what to report.
 
-There is a **Mac test version** too, `ReTricky-1.0-macos.zip`, for Apple silicon and Intel
-Macs with macOS 13 or newer. It opens on both, but nobody has played the game itself on a
+There is a **Mac test version** too, `ReTricky-1.0-macos.zip`, on the
+[page of version 1.0](https://github.com/reBIG-dev/ReTricky/releases/tag/v1.0), for Apple
+silicon and Intel Macs with macOS 13 or newer. It opens on both, but nobody has played the game itself on a
 Mac yet. [Testing ReTricky on a Mac](docs/testing/mac-testing.md) says how to install it and
 what to report. Its code is on the
 [mac-release branch](https://github.com/reBIG-dev/ReTricky/tree/mac-release) for now.

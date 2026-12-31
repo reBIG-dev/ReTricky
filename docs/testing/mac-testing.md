@@ -11,7 +11,9 @@ have played it, so your report counts, also when everything works.
 
 ## Installing
 
-1. Unpack the zip and move ReTricky to your Applications folder. It can only update itself
+1. Download the Mac zip from the
+   [page of version 1.0](https://github.com/reBIG-dev/ReTricky/releases/tag/v1.0).
+   Unpack it and move ReTricky to your Applications folder. It can only update itself
    from there.
 2. Open it. macOS says that it could not check ReTricky, because it is not signed with a
    paid Apple account. Close that message.

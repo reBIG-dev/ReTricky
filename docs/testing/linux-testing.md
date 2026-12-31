@@ -16,7 +16,9 @@ graphics cards have played it, so your report counts, also when everything works
 
 ## Installing
 
-1. Unpack the zip into a folder of your own. On a Steam Deck, do this and the next steps
+1. Download the Linux zip from the
+   [page of version 1.0](https://github.com/reBIG-dev/ReTricky/releases/tag/v1.0).
+   Unpack it into a folder of your own. On a Steam Deck, do this and the next steps
    in Desktop Mode.
 2. Start `retricky-launcher`. If nothing happens, allow it to run: in the file's
    Properties, or with `chmod +x retricky-launcher retricky` in a terminal.

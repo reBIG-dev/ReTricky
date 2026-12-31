@@ -7,9 +7,11 @@ which you can write yourself and share.
 
 1. Download one on the launcher's Community page. Or put a preset's file, such as
    `my-cameras.toml`, in `mods\ui\camera`, beside `retricky.exe`.
-2. In the launcher, or in the game with F1, open **Gameplay** and choose it under
+2. It is switched on in the launcher, under **Mods**, **UI**. Any number of presets can be, and only those
+   are in the list of the next step.
+3. In the launcher, or in the game with F1, open **Gameplay** and choose it under
    **Camera Presets**. It counts at once, also during a race.
-3. In the pause menu's options, **1P Camera** (and **2P Camera** in split screen) goes through
+4. In the pause menu's options, **1P Camera** (and **2P Camera** in split screen) goes through
    the preset's cameras by name.
 
 **SSX Tricky** is the game's own four cameras. Replays, and shots the game directs itself, keep
@@ -67,7 +69,7 @@ Lengths are in the game's own units: its cameras are 150 (Near), 180 (Medium), 5
 (Overhead) from the rider. Angles are in degrees. The Field of View setting, under Display, still
 widens or narrows every camera.
 
-If a preset is not in the list, something in its file is wrong, such as a number out of range.
+If a preset is not in the list, it is switched off under Mods, UI, or something in its file is wrong, such as a number out of range.
 `logs\retricky.log` and the launcher's log say what, for example `camera2.angle should be a number
 from -30 to 89`.
 

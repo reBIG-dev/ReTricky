@@ -70,8 +70,9 @@ not show in the game. Music comes in a later version. Title screens and camera p
 
 - A click on a mod switches it on or off. Every change is saved at once.
 - **The UI tab** has the title screens in `mods/ui/title`, the camera presets in `mods/ui/camera`, those
-  inside UI mods, and the other UI mods in `mods/ui`. Only one of each can be on. For title screens and cameras that is the
-  same choice as Title Screen Artwork and Camera Presets on the settings screen.
+  inside UI mods, and the other UI mods in `mods/ui`. Any number can be on, but only one title screen, which
+  is the same choice as Title Screen Artwork on the settings screen. The camera presets that are on are
+  the ones to choose from there, under Gameplay, Camera Presets. The one chosen is marked **In use**.
 - **Title screens can take turns.** With two or more, the box switches one on, and a click on the rest
   of the row **highlights** it. Highlight those you want, in their order, and press **Set Mods in
   Rotation**. Then choose **In order 1 2 3** or **Random**. **Stop rotation** ends it. To add to a

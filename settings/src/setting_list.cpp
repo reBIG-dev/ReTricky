@@ -128,11 +128,11 @@ Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
         "gameplay",
         "Camera Presets",
         presets.empty()
-            ? "No camera presets found. Get one on the launcher's Community page, or put its file "
-              "in the folder mods, ui, camera, and open this screen again."
-            : "The cameras for races, from UI mods and the folder mods, ui, camera. Can be "
-              "switched while racing. Choose between a preset's cameras in the pause menu, under "
-              "1P Camera.",
+            ? "No camera presets to choose from. Get one on the launcher's Community page, or "
+              "switch yours on in the launcher, under Mods, UI."
+            : "The cameras for races: those that are switched on in the launcher, under Mods, UI. "
+              "Can be switched while racing. Choose between a preset's cameras in the pause menu, "
+              "under 1P Camera.",
         choices,
         [choices](const GameSettings& values) {
             const std::string& chosen = values.cameraPreset;

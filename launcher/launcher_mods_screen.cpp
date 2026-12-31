@@ -150,6 +150,8 @@ void LauncherScreens::pressOnMods(const std::string& name) {
 
     if (!(mods_.inSettings() == before)) {
         useSettingsOfMods();
+    } else {
+        findSettingsAgain(); // Which camera presets can be chosen may have changed.
     }
 
     // The buttons for a rotation come and go with what was pressed.
@@ -180,6 +182,10 @@ void LauncherScreens::useSettingsOfMods() {
         setStatus("Could not save the settings to " + settingsPath_.string());
     }
 
+    findSettingsAgain();
+}
+
+void LauncherScreens::findSettingsAgain() {
     settings_ = settings::describeSettings(settings::findPlayersFiles(settingsPath_.parent_path()));
     showChanges();
 }

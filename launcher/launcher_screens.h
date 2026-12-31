@@ -189,6 +189,7 @@ class LauncherScreens {
     void showMods();
     // Saves what was chosen there that is a setting.
     void useSettingsOfMods();
+    void findSettingsAgain(); // With the files the player has now.
 
     // What of mods_ is on the screen.
     struct ModsShown {

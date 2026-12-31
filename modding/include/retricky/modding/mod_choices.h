@@ -1,8 +1,9 @@
 // Which mods are on, and which title screens take turns. The launcher's Mods screen changes
 // this, and the game reads it when it starts. It is kept in user-data/mods.json.
 //
-// A mod is known by the name of its folder. "found" is always the folders there are in the
-// category, in the order that the player sees them.
+// A mod is known by the name of its folder, and a title screen or camera preset by that of its
+// file, as the settings have it. "found" is always the folders there are in the category, in the
+// order that the player sees them.
 //
 // See docs/game/mods.md.
 #pragma once
@@ -31,10 +32,9 @@ struct Rotation {
 // there is only one. "" if there are none.
 std::string nextInRotation(const Rotation& rotation);
 
-// Only one mod for the menus, and one title screen, can be on at a time. So these are the
-// ones that can take turns.
+// Only one title screen can be on at a time. So these are the ones that can take turns.
 constexpr bool onlyOneIsOn(ModCategory category) {
-    return category == ModCategory::kUi || category == ModCategory::kTitles;
+    return category == ModCategory::kTitles;
 }
 
 class Choices {
@@ -54,6 +54,9 @@ class Choices {
     // Where only one can be on, the others go off. A mod that is switched off no longer
     // takes turns either.
     void setOn(ModCategory category, const std::string& folder, bool on, const Folders& found);
+
+    // The mod has a new name, and is on or off as before.
+    void rename(ModCategory category, const std::string& from, const std::string& to);
 
     // The mods that take turns, as far as they are found. With fewer than two, none do. Only
     // where one can be on.

@@ -21,7 +21,7 @@ struct PlayersFiles {
     // The title pictures, by name (titlePicturesOf).
     std::vector<std::string> titlePictures;
 
-    // The camera presets that can be used, by name (cameraPresetsOf).
+    // The camera presets that can be chosen, by name (cameraPresetsOf).
     std::vector<CameraPresetFile> cameraPresets;
 
     // Whether some title pictures are set to take turns (retricky/modding/mod_choices.h).

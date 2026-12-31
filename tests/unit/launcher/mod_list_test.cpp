@@ -1,14 +1,21 @@
 #include "mod_list.h"
 
+#include "retricky/settings/camera_presets.h"
+#include "retricky/settings/players_files.h"
+#include "retricky/settings/setting_list.h"
+
 #include "simple_test.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <system_error>
+#include <vector>
 
 using namespace retricky::launcher;
 using retricky::settings::GameSettings;
+namespace settings = retricky::settings;
 
 namespace {
 
@@ -102,14 +109,16 @@ void switchesModsOnAndOff() {
     CHECK_EQUAL(again.summary(), std::string("0 of 1 music mod switched on"));
 }
 
-void onlyOneUiModIsOn() {
+void anyNumberOfUiModsIsOn() {
     addPackage("ui/one", "Alpha");
     addPackage("ui/two", "beta");
     ModList list = listOn("ui");
     CHECK_EQUAL(list.rows()[0].details, std::string("v1.2 by Me"));
-    CHECK(list.rows()[0].on && !list.rows()[1].on);
-    list.toggle(1);
+    CHECK(list.rows()[0].on && list.rows()[1].on);
+    list.toggle(0);
     CHECK(!list.rows()[0].on && list.rows()[1].on);
+    list.toggle(0);
+    CHECK(list.rows()[0].on && list.rows()[1].on);
     CHECK(!list.canRotate());
 }
 
@@ -180,19 +189,80 @@ void copesWithOddNames() {
     CHECK(listOn("ui").rows().empty());
 }
 
-void aCameraPresetIsASetting() {
+// What can be chosen under Camera Presets, in the launcher and with F1.
+std::vector<std::string> camerasToChooseFrom() {
+    std::vector<std::string> labels;
+    const auto list = settings::describeSettings(settings::findPlayersFiles(kUserData));
+    const auto cameras =
+        std::ranges::find(list, std::string("Camera Presets"), &settings::Setting::name);
+    for (const settings::Choice& choice : cameras->choices) {
+        labels.push_back(choice.label);
+    }
+    return labels;
+}
+
+using Labels = std::vector<std::string>;
+
+void anyNumberOfCameraPresetsIsOn() {
     addCameras();
-    GameSettings settings;
-    settings.cameraPreset = "two.toml";
-    ModList list = listOn("ui", settings);
+    addFile("ui/camera/cams/three.toml",
+            "[preset]\nname = \"Third\"\n[camera1]\nname = \"Close\"\n");
+    ModList list = listOn("ui");
+    CHECK_EQUAL(list.rows().size(), std::size_t{3});
     CHECK_EQUAL(list.rows()[0].heading, std::string("Camera presets"));
     CHECK_EQUAL(list.rows()[0].details, std::string("by Me"));
-    CHECK(!list.rows()[0].on && list.rows()[1].on);
-    list.toggle(0);
-    CHECK_EQUAL(list.inSettings().cameraPreset, std::string("one.toml"));
-    CHECK_EQUAL(list.summary(), std::string("Title screen: ReTricky. Cameras: First"));
-    list.toggle(0);
+    CHECK(list.rows()[0].on && list.rows()[1].on && list.rows()[2].on);
+    CHECK_EQUAL(list.summary(),
+                std::string("Title screen: ReTricky. Cameras: SSX Tricky, 3 to choose from"));
+    CHECK(camerasToChooseFrom() == Labels({"SSX Tricky", "First", "Second", "Third"}));
+
+    // Switching one changes no other, nor which one is in use.
+    list.toggle(1);
+    CHECK(list.rows()[0].on && !list.rows()[1].on && list.rows()[2].on);
     CHECK_EQUAL(list.inSettings().cameraPreset, std::string());
+    CHECK(camerasToChooseFrom() == Labels({"SSX Tricky", "First", "Third"}));
+
+    // It is kept, and one that is new is on.
+    addFile("ui/camera/four.toml", "[preset]\nname = \"Fourth\"\n[camera1]\nname = \"Close\"\n");
+    ModList again = listOn("ui");
+    CHECK_EQUAL(again.rows()[0].title, std::string("Fourth"));
+    CHECK(again.rows()[0].on && again.rows()[1].on && !again.rows()[2].on && again.rows()[3].on);
+
+    for (const int row : {0, 1, 3}) {
+        again.toggle(row);
+    }
+    CHECK_EQUAL(again.summary(), std::string("Title screen: ReTricky. Cameras: SSX Tricky"));
+    CHECK(camerasToChooseFrom() == Labels{"SSX Tricky"});
+    for (const int row : {0, 1, 2, 3}) {
+        again.toggle(row);
+    }
+    CHECK_EQUAL(camerasToChooseFrom().size(), std::size_t{5});
+}
+
+void theCameraPresetInUseIsASetting() {
+    addCameras();
+    GameSettings settings;
+    settings.cameraPreset = "two.toml"; // As from a version where only one could be on.
+    ModList list = listOn("ui", settings);
+    CHECK(list.rows()[0].on && list.rows()[1].on);
+    CHECK_EQUAL(list.rows()[0].turn, std::string());
+    CHECK_EQUAL(list.rows()[1].turn, std::string("In use"));
+    CHECK_EQUAL(list.summary(),
+                std::string("Title screen: ReTricky. Cameras: Second, 2 to choose from"));
+
+    list.toggle(0);
+    list.toggle(0);
+    CHECK_EQUAL(list.inSettings().cameraPreset, std::string("two.toml"));
+    CHECK(settings::isCameraPresetOn(kUserData, "two.toml"));
+
+    // Without it, the game's own cameras. Back on, it can be chosen again.
+    list.toggle(1);
+    CHECK_EQUAL(list.inSettings().cameraPreset, std::string());
+    CHECK_EQUAL(list.rows()[1].turn, std::string());
+    CHECK(!settings::isCameraPresetOn(kUserData, "two.toml"));
+    list.toggle(1);
+    CHECK_EQUAL(list.inSettings().cameraPreset, std::string());
+    CHECK(list.rows()[1].on);
 }
 
 void onlyOneTitleScreenIsOn() {
@@ -221,7 +291,8 @@ void setsTitleScreensInRotation() {
     CHECK(list.setRotation());
     CHECK(list.isRotating() && !list.isRandom() && !list.isHighlighting());
     CHECK_EQUAL(list.summary(),
-                std::string("2 title screens take turns. Next: gamma. Cameras: SSX Tricky"));
+                std::string("2 title screens take turns. Next: gamma. Cameras: SSX Tricky, 2 to "
+                            "choose from"));
     CHECK_EQUAL(list.inSettings().titleArtwork, std::string("rotation"));
 
     list.setRandom(true);
@@ -292,11 +363,12 @@ int main() {
     RUN_TEST([] { run(withoutModsItSaysWhereToPutThem); });
     RUN_TEST([] { run(saysWhatComesInVersion2); });
     RUN_TEST([] { run(switchesModsOnAndOff); });
-    RUN_TEST([] { run(onlyOneUiModIsOn); });
+    RUN_TEST([] { run(anyNumberOfUiModsIsOn); });
     RUN_TEST([] { run(saysWhatIsWrongWithAMod); });
     RUN_TEST([] { run(staysInTheModsFolder); });
     RUN_TEST([] { run(copesWithOddNames); });
-    RUN_TEST([] { run(aCameraPresetIsASetting); });
+    RUN_TEST([] { run(anyNumberOfCameraPresetsIsOn); });
+    RUN_TEST([] { run(theCameraPresetInUseIsASetting); });
     RUN_TEST([] { run(onlyOneTitleScreenIsOn); });
     RUN_TEST([] { run(setsTitleScreensInRotation); });
     RUN_TEST([] { run(theOneWhoseTurnItWasStaysOn); });

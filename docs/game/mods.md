@@ -24,8 +24,14 @@ show others, leave these as they are and put yours in `user-data\pictures\letter
 
 The launcher's **Mods** screen (docs/launcher.md) lists the mods and switches them on and off.
 
-**Title screens and camera presets** work now. One of each can be on, and that is a setting:
-`display.title_artwork` and `game.camera_preset` in `user-data/game.toml` (docs/game/settings.md).
+**Title screens and camera presets** work now.
+
+**Any number of camera presets can be on**, and a new one is on. Those are the ones to choose from under
+Camera Presets, in the launcher's settings and with F1. One of them is in use at a time, or the game's own
+cameras: `game.camera_preset` in `user-data/game.toml` (docs/game/settings.md). The Mods screen marks it
+**In use**. If it is switched off, the game's own cameras are used again.
+
+**One title screen can be on**, which is also a setting: `display.title_artwork`.
 
 **Title screens can take turns:** another one each time the game starts, by their numbers (1, 2, 3, and
 then 1 again) or at random, which never picks the same one twice running. `display.title_artwork` is
@@ -34,7 +40,7 @@ rotation.
 
 **Map support and texture support come in v2.0.** Until then the game does not read maps, outfits,
 boards and UI packages. They can be switched on and off already, for when it does. Every mod is on until
-the player switches it off, and of the UI packages only one can be on.
+the player switches it off.
 
 Which mods are on, and which title screens take turns, is in `user-data/mods.json`. The launcher
 writes it, and the game notes there whose turn it was. The code is in `modding/src/mod_choices.cpp`.
@@ -60,8 +66,8 @@ The settings name such a file by its place in `mods\ui`, such as `camera/my-came
 have files with the same name. If two presets are called the same, the settings show the second with a 2
 behind its name, and the Mods screen says where each is.
 
-Each of them has its own switch on the Mods screen. A camera preset is off until it is chosen. Switched off, a preset
-leaves SSX Tricky's cameras, and so does one that is deleted. A mod with nothing else in it is not
+Each of them has its own switch on the Mods screen. If the camera preset in use is deleted, the game has SSX
+Tricky's cameras. A mod with nothing else in it is not
 listed again under "Other UI mods". The code is in `modding/src/ui_mods.cpp`.
 
 **A preset's picture** on the Mods screen is the one that the `texture.json` in its folder gives as its

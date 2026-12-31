@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <fstream>
 #include <map>
 #include <string_view>
@@ -52,8 +53,8 @@ constexpr std::array kTabs = {
              "No music yet. Put it in mods/music, in a folder of its own."},
     TabTexts{
         kUi, "UI",
-        "Title screens and camera presets work now. Texture support for other UI mods comes "
-        "in v2.0, and they will not show in the game until then.",
+        "Title screens and camera presets work now. Choose between the camera presets that are "
+        "on under Settings, Gameplay. Other UI mods show in the game from v2.0.",
         "No UI mods yet. Get one on the Community page. Your own title screens (PNG pictures) go "
         "in mods/ui/title, and your own camera presets in mods/ui/camera."},
 };
@@ -107,7 +108,7 @@ ModList::ModList(const std::filesystem::path& userData)
               {"boards", "", "board", "boards", ModCategory::kBoards, {}},
               {"music", "", "music mod", "music mods", ModCategory::kMusic, {}},
               {kUi, "Title screens", "title screen", "title screens", ModCategory::kTitles, {}},
-              {kUi, "Camera presets", "camera preset", "camera presets", std::nullopt, {}},
+              {kUi, "Camera presets", "camera preset", "camera presets", ModCategory::kCameras, {}},
               {kUi, "Other UI mods (from v2.0)", "UI mod", "UI mods", ModCategory::kUi, {}}};
     fill();
 }
@@ -118,10 +119,10 @@ std::size_t ModList::refresh(const settings::GameSettings& settings) {
 
     std::size_t count = 0;
     for (Part& part : parts_) {
-        part.mods = !part.category                          ? findCameras()
+        part.mods = part.category == ModCategory::kCameras  ? findCameras()
                     : part.category == ModCategory::kTitles ? findTitles()
                     : part.category == ModCategory::kUi     ? findPackages()
-                                                            : findMods(mods_, *part.category);
+                                                            : findMods(mods_, part.category);
         count += part.mods.size();
     }
 
@@ -272,11 +273,8 @@ bool ModList::isOn(const Part& part, const FoundMod& mod) const {
     if (!mod.problem.empty()) {
         return false;
     }
-    if (!part.category) {
-        return inSettings_.cameraPreset == mod.name;
-    }
     if (part.category != ModCategory::kTitles) {
-        return choices_.isOn(*part.category, mod.name, usable(part));
+        return choices_.isOn(part.category, mod.name, usable(part));
     }
 
     if (isRotating()) {
@@ -284,6 +282,15 @@ bool ModList::isOn(const Part& part, const FoundMod& mod) const {
         return std::ranges::find(takeTurns, mod.name) != takeTurns.end();
     }
     return titleOn() == mod.name;
+}
+
+bool ModList::isInUse(const Part& part, const FoundMod& mod) const {
+    return part.category == ModCategory::kCameras && inSettings_.cameraPreset == mod.name &&
+           isOn(part, mod);
+}
+
+std::ptrdiff_t ModList::countOn(const Part& part) const {
+    return std::ranges::count_if(part.mods, [&](const FoundMod& mod) { return isOn(part, mod); });
 }
 
 void ModList::toggle(int row) {
@@ -294,15 +301,15 @@ void ModList::toggle(int row) {
 
     const auto& [part, mod] = *place;
     const bool on = !isOn(*part, *mod);
-    if (!part->category) {
-        inSettings_.cameraPreset = on ? mod->name : "";
-        fill();
-    } else if (part->category == ModCategory::kTitles) {
+    if (part->category == ModCategory::kTitles) {
         toggleTitle(mod->name);
-    } else {
-        choices_.setOn(*part->category, mod->name, on, usable(*part));
-        saveChoices();
+        return;
     }
+    if (part->category == ModCategory::kCameras && !on && inSettings_.cameraPreset == mod->name) {
+        inSettings_.cameraPreset = "";
+    }
+    choices_.setOn(part->category, mod->name, on, usable(*part));
+    saveChoices();
 }
 
 void ModList::toggleTitle(const std::string& name) {
@@ -400,14 +407,17 @@ std::string ModList::describeUi() const {
     }
 
     std::string camera = "SSX Tricky";
+    std::ptrdiff_t count = 0;
     for (const Part& part : parts_) {
-        for (const FoundMod& mod : part.mods) {
-            if (!part.category && isOn(part, mod)) {
-                camera = mod.title;
-            }
+        if (part.category == ModCategory::kCameras) {
+            count = countOn(part);
+            const auto used = std::ranges::find_if(
+                part.mods, [&](const FoundMod& mod) { return isInUse(part, mod); });
+            camera = used != part.mods.end() ? used->title : camera;
         }
     }
-    return text + ". Cameras: " + camera;
+    text += ". Cameras: " + camera;
+    return count == 0 ? text : text + ", " + std::to_string(count) + " to choose from";
 }
 
 std::string ModList::describe() const {
@@ -415,9 +425,7 @@ std::string ModList::describe() const {
         return describeUi();
     }
     const Part& part = *std::ranges::find(parts_, tab_, &Part::tab);
-    const auto on =
-        std::ranges::count_if(part.mods, [&](const FoundMod& mod) { return isOn(part, mod); });
-    return std::to_string(on) + " of " + std::to_string(part.mods.size()) + " " +
+    return std::to_string(countOn(part)) + " of " + std::to_string(part.mods.size()) + " " +
            (part.mods.size() == 1 ? part.one : part.many) + " switched on";
 }
 
@@ -447,6 +455,7 @@ void ModList::fill() {
             row.on = isOn(part, mod);
             row.broken = !mod.problem.empty();
             row.canTurn = part.category == ModCategory::kTitles && canRotate();
+            row.turn = isInUse(part, mod) ? "In use" : "";
 
             const auto turn = std::ranges::find(numbered, mod.name);
             if (row.canTurn && turn != numbered.end()) {

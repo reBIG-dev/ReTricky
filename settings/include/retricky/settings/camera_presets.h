@@ -82,7 +82,10 @@ std::vector<std::string> cameraPresetFilesOf(const std::filesystem::path& userDa
 std::filesystem::path cameraPresetFile(const std::filesystem::path& userData,
                                        const std::string& name);
 
-// The presets that can be used, in the same order.
+// Whether the player has it switched on, on the launcher's Mods screen. All are at first.
+bool isCameraPresetOn(const std::filesystem::path& userData, const std::string& name);
+
+// The presets that can be chosen, in the same order: those that work and are switched on.
 std::vector<CameraPresetFile> cameraPresetsOf(const std::filesystem::path& userData);
 
 } // namespace retricky::settings

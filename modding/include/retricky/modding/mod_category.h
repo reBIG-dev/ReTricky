@@ -11,11 +11,13 @@ enum class ModCategory {
     kMusic,
     kUi,     // Pictures for the menus and the race HUD.
     kTitles, // Pictures for the title screen. Which one is on is in the settings.
+    // Camera presets. Those that are on can be chosen in the settings, which say which one is used.
+    kCameras,
 };
 
 constexpr ModCategory kModCategories[] = {
     ModCategory::kMaps,  ModCategory::kSkins, ModCategory::kBoards, ModCategory::kPacks,
-    ModCategory::kMusic, ModCategory::kUi,    ModCategory::kTitles};
+    ModCategory::kMusic, ModCategory::kUi,    ModCategory::kTitles, ModCategory::kCameras};
 
 // The name of its folder in the mods folder.
 constexpr std::string_view modFolderName(ModCategory category) {
@@ -32,6 +34,8 @@ constexpr std::string_view modFolderName(ModCategory category) {
         return "music";
     case ModCategory::kTitles:
         return "ui/title";
+    case ModCategory::kCameras:
+        return "ui/camera";
     case ModCategory::kUi:
         break;
     }

@@ -282,8 +282,16 @@ void addStyle(Rml::ElementDocument& document, const std::string& rules) {
 // chosen stays chosen.
 void movePresets(const std::filesystem::path& userData, const std::filesystem::path& placesFile) {
     ModPlaces places(placesFile);
+    mod_choices::Choices choices(mod_choices::choicesFile(userData));
     for (const MovedPreset& moved : moveNestedPresets(settings::modsFolder(userData))) {
         places.set(moved.mod, {"ui/" + moved.to});
+        for (const std::string& name : settings::cameraPresetFilesOf(userData)) {
+            if (name.starts_with(moved.to + "/")) {
+                choices.rename(ModCategory::kCameras, moved.from + name.substr(moved.to.size()),
+                               name);
+                choices.write();
+            }
+        }
 
         const std::filesystem::path file = settings::gameSettingsPath(userData);
         settings::GameSettings values = settings::readGameSettings(file).settings;

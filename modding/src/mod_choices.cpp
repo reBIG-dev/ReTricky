@@ -3,7 +3,7 @@
 // The file, mods.json, has for each category what differs from every mod being on:
 //   {
 //     "maps": { "off": ["folder"] },
-//     "ui": { "on": "folder" },
+//     "ui/camera": { "off": ["one.toml", "camera/my-cameras/two.toml"] },
 //     "ui/title": { "rotation": ["one.png", "two.png"], "order": "random", "last": "one.png" }
 //   }
 
@@ -202,6 +202,13 @@ void Choices::setOn(ModCategory category, const std::string& folder, bool on,
         if (takeTurns.size() < 2) {
             endRotation(category); // One mod has nothing to take turns with.
         }
+    }
+}
+
+void Choices::rename(ModCategory category, const std::string& from, const std::string& to) {
+    std::set<std::string>& off = choices_[category].off;
+    if (off.erase(from) > 0) {
+        off.insert(to);
     }
 }
 

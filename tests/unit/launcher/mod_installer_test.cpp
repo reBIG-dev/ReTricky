@@ -196,10 +196,11 @@ void cameraPresetsAreFoundInEveryKindOfZip() {
         CHECK_EQUAL(mods.rows().size(), std::size_t{1});
         CHECK_EQUAL(mods.rows()[0].title, std::string("Mine"));
         CHECK_EQUAL(mods.rows()[0].details, std::string("by Me"));
+        CHECK(mods.rows()[0].on); // It can be chosen without another step.
         mods.toggle(0);
-        CHECK_EQUAL(mods.inSettings().cameraPreset, place);
+        CHECK(presetsFound().empty());
         mods.toggle(0);
-        CHECK_EQUAL(mods.inSettings().cameraPreset, std::string());
+        CHECK(presetsFound() == Names{place});
     }
 }
 
@@ -292,7 +293,8 @@ void theSameNamesInTwoModsAreBothThere() {
     mods.refresh(values);
     mods.chooseTab("ui");
     CHECK_EQUAL(mods.rows().size(), std::size_t{5});
-    CHECK(!mods.rows()[2].on && !mods.rows()[3].on && mods.rows()[4].on);
+    CHECK(mods.rows()[2].on && mods.rows()[3].on && mods.rows()[4].on);
+    CHECK_EQUAL(mods.rows()[4].turn, std::string("In use"));
     CHECK_EQUAL(mods.rows()[4].details, std::string("by Me, in camera/two/mine.toml"));
 
     // Title screens of two mods can take turns.
@@ -300,8 +302,9 @@ void theSameNamesInTwoModsAreBothThere() {
     mods.highlight(1);
     CHECK(mods.setRotation());
     CHECK(settings::findPlayersFiles(kUserData).hasTitleRotation);
-    CHECK_EQUAL(mods.summary(),
-                std::string("2 title screens take turns. Next: one. Cameras: Mine"));
+    CHECK_EQUAL(
+        mods.summary(),
+        std::string("2 title screens take turns. Next: one. Cameras: Mine, 3 to choose from"));
 }
 
 void aModThatIsTakenAwayLeavesTheGamesCameras() {

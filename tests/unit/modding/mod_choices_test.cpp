@@ -34,8 +34,8 @@ Used start(Choices& choices, ModCategory category, const Folders& found) {
 void everythingIsOnAtFirst() {
     Choices choices(kFile);
     CHECK(start(choices, ModCategory::kMaps, kFound) == Used(kFound.begin(), kFound.end()));
-    CHECK(start(choices, ModCategory::kUi, kFound) == Used{"a"});
-    CHECK(start(choices, ModCategory::kUi, {}).empty());
+    CHECK(start(choices, ModCategory::kTitles, kFound) == Used{"a"});
+    CHECK(start(choices, ModCategory::kTitles, {}).empty());
     CHECK(choices.startNext(ModCategory::kTitles, kFound).empty());
     CHECK(!std::filesystem::exists(kFile));
 }
@@ -53,40 +53,65 @@ void remembersWhatIsOff() {
     CHECK((start(again, ModCategory::kMaps, kFound) == Used{"a", "b", "c"}));
 }
 
-void onlyOneForTheMenusIsOn() {
+void onlyOneTitleScreenIsOn() {
     Choices choices(kFile);
-    choices.setOn(ModCategory::kUi, "c", true, kFound);
-    CHECK(start(choices, ModCategory::kUi, kFound) == Used{"c"});
-    choices.setOn(ModCategory::kUi, "c", false, kFound);
+    choices.setOn(ModCategory::kTitles, "c", true, kFound);
+    CHECK(start(choices, ModCategory::kTitles, kFound) == Used{"c"});
+    choices.setOn(ModCategory::kTitles, "c", false, kFound);
     CHECK(choices.write());
 
     Choices again(kFile);
-    CHECK(start(again, ModCategory::kUi, kFound).empty());
-    again.setOn(ModCategory::kUi, "c", true, kFound);
-    CHECK((start(again, ModCategory::kUi, {"a", "b"}) == Used{"a"})); // It was taken out.
+    CHECK(start(again, ModCategory::kTitles, kFound).empty());
+    again.setOn(ModCategory::kTitles, "c", true, kFound);
+    CHECK((start(again, ModCategory::kTitles, {"a", "b"}) == Used{"a"})); // It was taken out.
+}
+
+void anyNumberOfTheOthersIsOn() {
+    for (const ModCategory category : {ModCategory::kCameras, ModCategory::kUi}) {
+        Choices choices(kFile);
+        CHECK_EQUAL(start(choices, category, kFound).size(), kFound.size());
+        for (const std::string& folder : kFound) {
+            choices.setOn(category, folder, false, kFound);
+        }
+        CHECK(start(choices, category, kFound).empty());
+        choices.setOn(category, "a", true, kFound);
+        choices.setOn(category, "c", true, kFound);
+        CHECK(choices.write());
+        CHECK((start(choices, category, {"a", "b", "c", "new"}) == Used{"a", "c", "new"}));
+
+        Choices again(kFile);
+        again.rename(category, "b", "b2");
+        again.rename(category, "a", "a2");
+        CHECK((start(again, category, {"a2", "b2", "c"}) == Used{"a2", "c"}));
+    }
+
+    // Test versions of 1.1 kept only the one that was on.
+    std::ofstream(kFile) << R"({"ui": {"on": "a"}})";
+    Choices older(kFile);
+    CHECK_EQUAL(start(older, ModCategory::kUi, kFound).size(), kFound.size());
 }
 
 void takesTurnsInOrder() {
     Choices choices(kFile);
-    choices.setRotation(ModCategory::kUi, {"c", "a", "b"}, false);
+    choices.setRotation(ModCategory::kTitles, {"c", "a", "b"}, false);
     CHECK(choices.write());
     for (const char* expected : {"c", "a", "b", "c"}) {
         Choices nextStart(kFile);
-        CHECK(start(nextStart, ModCategory::kUi, kFound) == Used{expected});
+        CHECK(start(nextStart, ModCategory::kTitles, kFound) == Used{expected});
     }
 
     // One of them is taken out of the folder.
     Choices fewer(kFile);
-    CHECK((start(fewer, ModCategory::kUi, {"b", "c"}) == Used{"b"}));
+    CHECK((start(fewer, ModCategory::kTitles, {"b", "c"}) == Used{"b"}));
 }
 
 void takesTurnsAtRandom() {
     Choices choices(kFile);
-    choices.setRotation(ModCategory::kUi, {"a", "b", "c"}, true);
+    choices.setRotation(ModCategory::kTitles, {"a", "b", "c"}, true);
     Used seen;
     std::string last;
     for (int i = 0; i < 200; ++i) {
-        const Used used = start(choices, ModCategory::kUi, kFound);
+        const Used used = start(choices, ModCategory::kTitles, kFound);
         CHECK(used.size() == 1 && *used.begin() != last);
         last = *used.begin();
         seen.insert(last);
@@ -96,32 +121,32 @@ void takesTurnsAtRandom() {
 
 void switchingOffLeavesTheRotation() {
     Choices choices(kFile);
-    choices.setRotation(ModCategory::kUi, {"a", "b", "c"}, false);
-    CHECK(choices.isOn(ModCategory::kUi, "b", kFound));
-    CHECK(!choices.isOn(ModCategory::kUi, kFound[3], kFound));
+    choices.setRotation(ModCategory::kTitles, {"a", "b", "c"}, false);
+    CHECK(choices.isOn(ModCategory::kTitles, "b", kFound));
+    CHECK(!choices.isOn(ModCategory::kTitles, kFound[3], kFound));
 
-    choices.setOn(ModCategory::kUi, "a", false, kFound);
-    CHECK((choices.rotation(ModCategory::kUi, kFound).mods == Folders{"b", "c"}));
-    choices.setOn(ModCategory::kUi, "b", false, kFound);
-    CHECK(choices.rotation(ModCategory::kUi, kFound).mods.empty());
-    CHECK(start(choices, ModCategory::kUi, kFound) == Used{"c"});
+    choices.setOn(ModCategory::kTitles, "a", false, kFound);
+    CHECK((choices.rotation(ModCategory::kTitles, kFound).mods == Folders{"b", "c"}));
+    choices.setOn(ModCategory::kTitles, "b", false, kFound);
+    CHECK(choices.rotation(ModCategory::kTitles, kFound).mods.empty());
+    CHECK(start(choices, ModCategory::kTitles, kFound) == Used{"c"});
 
     // Choosing one that takes no turns ends it too: only one can be on.
-    choices.setRotation(ModCategory::kUi, {"a", "b"}, false);
-    choices.setOn(ModCategory::kUi, "c", true, kFound);
-    CHECK(start(choices, ModCategory::kUi, kFound) == Used{"c"});
+    choices.setRotation(ModCategory::kTitles, {"a", "b"}, false);
+    choices.setOn(ModCategory::kTitles, "c", true, kFound);
+    CHECK(start(choices, ModCategory::kTitles, kFound) == Used{"c"});
 }
 
 void endingItKeepsTheLastOne() {
     Choices choices(kFile);
-    choices.setRotation(ModCategory::kUi, {"a", "b"}, false);
-    start(choices, ModCategory::kUi, kFound);
-    start(choices, ModCategory::kUi, kFound);
-    choices.endRotation(ModCategory::kUi);
-    CHECK(start(choices, ModCategory::kUi, kFound) == Used{"b"});
+    choices.setRotation(ModCategory::kTitles, {"a", "b"}, false);
+    start(choices, ModCategory::kTitles, kFound);
+    start(choices, ModCategory::kTitles, kFound);
+    choices.endRotation(ModCategory::kTitles);
+    CHECK(start(choices, ModCategory::kTitles, kFound) == Used{"b"});
 }
 
-void onlyModsForTheMenusTakeTurns() {
+void onlyTitleScreensTakeTurns() {
     Choices choices(kFile);
     choices.setRotation(ModCategory::kSkins, {"a", "b"}, false);
     CHECK(choices.rotation(ModCategory::kSkins, kFound).mods.empty());
@@ -165,12 +190,13 @@ void run(void (*test)()) {
 int main() {
     RUN_TEST([] { run(everythingIsOnAtFirst); });
     RUN_TEST([] { run(remembersWhatIsOff); });
-    RUN_TEST([] { run(onlyOneForTheMenusIsOn); });
+    RUN_TEST([] { run(onlyOneTitleScreenIsOn); });
+    RUN_TEST([] { run(anyNumberOfTheOthersIsOn); });
     RUN_TEST([] { run(takesTurnsInOrder); });
     RUN_TEST([] { run(takesTurnsAtRandom); });
     RUN_TEST([] { run(switchingOffLeavesTheRotation); });
     RUN_TEST([] { run(endingItKeepsTheLastOne); });
-    RUN_TEST([] { run(onlyModsForTheMenusTakeTurns); });
+    RUN_TEST([] { run(onlyTitleScreensTakeTurns); });
     RUN_TEST([] { run(settingItAgainKeepsWhoseTurnItWas); });
     RUN_TEST([] { run(aDamagedFileCountsAsNone); });
     return simple_test::finish();

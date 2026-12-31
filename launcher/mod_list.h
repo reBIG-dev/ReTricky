@@ -1,10 +1,11 @@
 // What the Mods screen shows and does: the player's mods of each kind, which of them are on,
 // and which title screens take turns. Every change is saved at once.
 //
-// ReTricky uses title screens and camera presets. Which of those is on is a setting
-// (settings/game_settings.h), so the settings screen says the same. The other mods can only be
-// listed and switched so far, which is kept in user-data/mods.json for the versions that use
-// them (mod_choices.h). The screen says so.
+// ReTricky uses title screens and camera presets. Which title screen is on, and which camera preset
+// is in use, are settings (settings/game_settings.h), so the settings screen says the same. Which
+// camera presets can be chosen there, and which other mods are on, is kept in user-data/mods.json
+// (mod_choices.h). The other mods can only be listed and switched so far, for the versions that
+// use them. The screen says so.
 //
 // This part knows nothing of how the screen looks: launcher_mods_screen.cpp puts it in
 // ui/launcher.rml.
@@ -39,7 +40,8 @@ class ModList {
         bool broken = false;      // It cannot be switched on.
         bool canTurn = false;     // It can take turns with others.
         bool highlighted = false; // To be set in rotation.
-        // Its number among those highlighted or in rotation, "Random", or "".
+        // Its number among those highlighted or in rotation, or "Random". "In use" for the camera
+        // preset that the settings have. Otherwise "".
         std::string turn;
     };
 
@@ -85,8 +87,9 @@ class ModList {
         return emptyText_;
     }
 
-    // Switches a mod on or off. Of title screens, camera presets and UI mods only one can be
-    // on, so the others of its kind go off.
+    // Switches a mod on or off. Any number can be on, but only one title screen, so the others go
+    // off. The camera presets that are on can be chosen in the settings. If the one in use is
+    // switched off, the game's own cameras are used again.
     void toggle(int row);
 
     // Whether there are enough title screens on this tab to take turns.
@@ -124,7 +127,7 @@ class ModList {
         std::string heading;
         std::string one; // Such as "map".
         std::string many;
-        std::optional<ModCategory> category; // Nothing for camera presets.
+        ModCategory category;
         std::vector<FoundMod> mods;
     };
     struct Place {
@@ -144,6 +147,9 @@ class ModList {
     std::string titleOn() const;
     std::string titleOf(const std::string& name) const;
     bool isOn(const Part& part, const FoundMod& mod) const;
+    // Whether it is the camera preset that the settings have.
+    bool isInUse(const Part& part, const FoundMod& mod) const;
+    std::ptrdiff_t countOn(const Part& part) const;
     void toggleTitle(const std::string& name);
     void saveChoices();
     void fill();

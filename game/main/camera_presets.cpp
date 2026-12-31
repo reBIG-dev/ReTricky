@@ -378,7 +378,10 @@ void setPreset(const std::string& file) {
     }
 
     std::shared_ptr<const CameraPreset> read;
-    if (!file.empty()) {
+    if (!file.empty() && !retricky::settings::isCameraPresetOn(folder, file)) {
+        retricky::core::logInfo("camera", "The camera preset " + file +
+                                              " is switched off. The game's own cameras are used");
+    } else if (!file.empty()) {
         auto result = retricky::settings::readCameraPreset(
             retricky::settings::cameraPresetFile(folder, file));
         if (result.preset) {

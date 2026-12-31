@@ -2,6 +2,7 @@
 
 #include "retricky/core/log.h"
 #include "retricky/core/settings_file.h"
+#include "retricky/modding/mod_choices.h"
 #include "retricky/modding/mod_texts.h"
 #include "retricky/modding/ui_mods.h"
 #include "retricky/settings/game_settings.h"
@@ -236,9 +237,18 @@ std::filesystem::path cameraPresetFile(const std::filesystem::path& userData,
     return (isInMod ? folder.parent_path() : folder) / std::u8string(name.begin(), name.end());
 }
 
+bool isCameraPresetOn(const std::filesystem::path& userData, const std::string& name) {
+    return mod_choices::Choices(mod_choices::choicesFile(userData))
+        .isOn(ModCategory::kCameras, name, {});
+}
+
 std::vector<CameraPresetFile> cameraPresetsOf(const std::filesystem::path& userData) {
     std::vector<CameraPresetFile> presets;
+    const mod_choices::Choices choices(mod_choices::choicesFile(userData));
     for (const std::string& name : cameraPresetFilesOf(userData)) {
+        if (!choices.isOn(ModCategory::kCameras, name, {})) {
+            continue;
+        }
         const CameraPresetResult result = readCameraPreset(cameraPresetFile(userData, name));
         if (result.preset) {
             presets.push_back({name, result.preset->name});

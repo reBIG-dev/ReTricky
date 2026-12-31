@@ -25,11 +25,12 @@ ui/title       Your own title screen: put a PNG picture here, such as
                Those from the Community page get a folder of their own in here.
 
 ui/camera      Other cameras for races: put a preset's file here, such as
-               my-cameras.toml. Then choose it in the launcher, under Mods, UI, or in
-               the settings, under Gameplay, Camera Presets. A preset can also
-               have a folder of its own in here, with a preview.png that the
-               launcher shows. Those from the Community page do. To make one of
-               your own, see docs/game/camera-presets.md on ReTricky's GitHub page.
+               my-cameras.toml. Then choose it in the settings, under Gameplay,
+               Camera Presets. That list has those that are switched on in the
+               launcher, under Mods, UI. A preset can also have a folder of its
+               own in here, with a preview.png that the launcher shows. Those
+               from the Community page do. To make one of your own, see
+               docs/game/camera-presets.md on ReTricky's GitHub page.
 
 ui/letters     ReTricky's own letters for the menus and the race HUD, in the folder
                ReTricky. Updates replace them. To show others, put your large.png,

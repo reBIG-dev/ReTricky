@@ -566,7 +566,7 @@ documented.
 |---|---|---|
 | Windows x64 | Released from 1.0 on | The project |
 | Linux x64 / Steam Deck | Test version with 1.0, not played on a real PC yet | None yet |
-| macOS arm64 | Builds (CI) | None yet |
+| macOS, Apple silicon and Intel | Test version with 1.0, the game itself not played on a Mac yet | None yet |
 
 ## Game modes (original content)
 

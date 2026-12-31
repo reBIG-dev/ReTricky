@@ -124,8 +124,11 @@ a real Linux PC or a Steam Deck yet, so parts of it may not work.
 [Testing ReTricky on Linux](docs/testing/linux-testing.md) says what you need, how to
 install it and what to report.
 
-The code also builds on macOS, but nobody has tested the game there yet, so there is no
-download for it.
+There is a **Mac test version** too, `ReTricky-1.0-macos.zip`, for Apple silicon and Intel
+Macs with macOS 13 or newer. It opens on both, but nobody has played the game itself on a
+Mac yet. [Testing ReTricky on a Mac](docs/testing/mac-testing.md) says how to install it and
+what to report. Its code is on the
+[mac-release branch](https://github.com/reBIG-dev/ReTricky/tree/mac-release) for now.
 
 ## What comes next
 

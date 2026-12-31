@@ -14,14 +14,15 @@ What the status words mean:
 
 SSX Tricky is playable on Windows. The launcher checks the player's own disc image, copies
 its files and builds the game from them, and after that starts the game. Menus, videos,
-sound, saves and races work, and it is played on a real PC. Mods, the jukebox and
-Discord come after 1.0.
+sound, saves and races work, and it is played on a real PC. Version 1.1
+adds Discord, the Mods and Community pages and camera presets. Loading maps, outfits and
+boards, and the jukebox, come later.
 
 ## Known issues
 
 - **Aloha Ice Jam:** the roof above the start can glitch in replays. Pictures in between
   two cameras were one cause and are fixed (docs/graphics/3d-drawing.md), but a glitch
-  remains. Left for an update after 1.0.
+  remains. Left for a later update.
 
 ## Overview
 

@@ -76,6 +76,8 @@ the `licences` folder. THIRD_PARTY.md lists them.
 Before it writes the zip, the script stops if
 
 - a file has a type used on the game disc, or is a `game-code` library,
+- a picture is one of those that were removed because they are not ReTricky's own
+  (`tools/ci/check_no_game_data.py`),
 - a file is the same as one in your `game-data` folder,
 - a piece of the game's program is inside one of our programs,
 - the programs were not built for a release, or not from the same sources as the scripts,

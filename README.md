@@ -60,7 +60,7 @@ assets from EA are used in our launcher.
 
 ## Installing
 
-1. Download `ReTricky-1.0-windows-x64.zip` and unpack all of it into a folder of its own,
+1. Download `ReTricky-1.1-windows-x64.zip` and unpack all of it into a folder of its own,
    not into Program Files.
 2. Start `retricky-launcher.exe`. ReTricky is not signed, so Windows may show a blue
    "Windows protected your PC" window the first time: choose **More info**, then
@@ -114,7 +114,7 @@ from the `logs` folder.
 
 ## Windows, Linux and macOS
 
-Version 1.0 is for Windows.
+Version 1.1 is for Windows.
 
 There is also a **Linux test version**, `ReTricky-1.0-linux-x64.zip`, on the
 [same page](https://github.com/reBIG-dev/ReTricky/releases/latest). Nobody has played it on

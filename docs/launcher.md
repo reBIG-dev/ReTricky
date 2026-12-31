@@ -4,7 +4,6 @@
 
 A dark bar along the top is always there: the tabs (Home, Community, Mods, Settings)
 on the left, the ReTricky logo in the middle and the site buttons on the right.
-Community is greyed out and does nothing yet.
 
 The home screen shows the background picture with the What's New box, Start Game and
 Quit on the left.
@@ -12,6 +11,49 @@ Quit on the left.
 The settings screen changes the game's settings. Save writes them to the settings file,
 `user-data/game.toml` (see docs/game/settings.md), and Start Game saves them too before
 starting the game. The launcher hides until the game closes.
+
+## The Community screen
+
+The wide panel has TrickyHub's mods for ReTricky, up to the 100 newest. The buttons above them choose a
+kind, the search looks in titles, authors, kinds and tags, and Sort puts them in another order.
+**Details** shows one mod with all its text.
+
+**Download** puts a mod in a folder of its own in the mods folder, such as
+`mods\boards\kaori-anette-board`. Its kind decides where: Maps go in `maps`, Outfits in `skins`, Boards in
+`boards`, Soundtracks in `music` and UI in `ui`. The folder that its uploader typed on TrickyHub is not used,
+as it could be anything. Of an archive with a folder for each game, only the one called ReTricky is kept.
+Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. ReTricky does
+not load these mods yet.
+
+**Sign in / Register** opens TrickyHub in the player's browser and shows a code. There the player signs in,
+checks that the page shows the same code, and agrees. The launcher never sees a password. It gets a token,
+kept in `user-data\trickyhub`, that can only show who the player is. From then on their name and picture are
+in the button's place, with a menu: Upload a mod, My profile, My account, Review queue (only for those who may
+approve mods) and Sign out. All but the last open TrickyHub in the browser, where the player signs in as usual.
+
+The narrow panel is the Community Feed: videos and Shorts by creators on YouTube, and the pictures that
+members share in TrickyHub's gallery. While there are none, the mods' own pictures stand in. A click opens them
+in the player's browser, which is also where a picture can be liked.
+
+**Creators** are in `launcher\community.txt` (its source is `launcher/ui/community.txt`, which says how it is
+written): a name, the id of the YouTube channel, and a few videos to fall back on. To add one, add a part to
+that file.
+
+**Videos** are those with SSX, ReTricky or OpenTricky in their title, the newest first. They come from each
+channel's two public feeds, one of all videos and one of the Shorts, which have the last 15 each and need no
+account or key. The ones in the file come after them. Of a creator's videos with the same title, such as
+streams, only the newest shows. Emoji and tags at the end of a title are left out.
+
+**When it asks.** Nothing is asked before the player opens the screen for the first time after starting the
+launcher. Then `launcher/community_feed.cpp` asks YouTube and TrickyHub in the background, with the system's
+curl. The answers and pictures are kept in `user-data\community` and show at once the next time, also
+without a network. The very first time without a network, the videos in the file show without pictures, and
+a line says that TrickyHub could not be reached.
+
+While it shows, the background is one without riders, from `launcher\backgrounds\community`
+(`assets/backgrounds/community` in the repository). There is a blue and an orange one, and the
+launcher takes the one nearest in colour to the background of the other screens, also when that is a
+picture of the player's own. It starts below the top bar.
 
 ## The Mods screen
 
@@ -324,11 +366,16 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 ## How it is built
 
 - `launcher/main.cpp`: the window, the loop and the command line
-  (`--page settings` or `--page mods` opens on that screen, `--screenshot <file.bmp>`
+  (`--page settings`, `--page mods` or `--page community` opens on that screen, `--screenshot <file.bmp>`
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
 - `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
+- `launcher/community_screen.cpp`: the same for the Community screen, with
+  `launcher/community_feed.cpp` (gets the answers and pictures),
+  `launcher/mod_installer.cpp` (downloads mods), `launcher/hub_account.cpp` (signs in to TrickyHub),
+  `launcher/community_content.cpp` (reads them) and `launcher/jpeg_picture.cpp` (YouTube's
+  pictures are JPEGs, which SDL cannot read).
 - `launcher/setting_previews.cpp`: which picture goes with which choice.
 - `settings/src/setting_list.cpp`: each setting's name, note and choices. The
   settings menu in the game (docs/game/settings-menu.md) shows the same list.
@@ -359,4 +406,4 @@ Portions of this software are copyright © 2024 The FreeType Project
 
 ## Not done yet
 
-Still to come: an Audio tab, and the Community and Mods tabs (mods from TrickyHUB).
+Still to come: an Audio tab.

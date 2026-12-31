@@ -97,13 +97,6 @@ h2, .button {
     image-color: #ffb52e;
 }
 
-/* Tabs that are not made yet. */
-.nav-tab.off, .nav-tab.off:hover {
-    color: #d8d3d6;
-    opacity: 0.4;
-    cursor: arrow;
-}
-
 .link {
     flex: 0 0 auto;
     box-sizing: border-box;
@@ -433,12 +426,13 @@ h2, .button {
     background-color: #3b3340e0;
 }
 
-#rows scrollbarvertical, #news-points scrollbarvertical {
+#rows scrollbarvertical, #news-points scrollbarvertical, .panel-list scrollbarvertical {
     width: 6dp;
     margin-left: 6dp;
 }
 
-#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar {
+#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar,
+.panel-list scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
 }
@@ -647,6 +641,727 @@ h3 {
 .preset-button.asking {
     color: #ffb52e;
     border-color: #ffb52e;
+}
+
+/* The Community screen: two dark see-through panels that fill the window below the
+   top bar. In a wider window the left one grows. Each has a header, a darker bar with
+   buttons, and a list that scrolls. */
+.community-panel {
+    position: absolute;
+    top: 62dp;
+    bottom: 11dp;
+    background-color: #0a1a2cb4;
+    border-radius: 6dp;
+}
+
+#community-main {
+    left: 14dp;
+    right: 304dp;
+}
+
+#community-side {
+    right: 13dp;
+    width: 280dp;
+}
+
+.panel-header {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    background-color: #0a1a2c18;
+    border-radius: 6dp 6dp 0 0;
+}
+
+.panel-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 20dp;
+    background-color: #121a28d8;
+    border-top: 1dp #ffffff18;
+    border-bottom: 1dp #ffffff18;
+}
+
+.panel-list {
+    position: absolute;
+    left: 0;
+    right: 3dp;
+    bottom: 6dp;
+    overflow: hidden auto;
+}
+
+.pill {
+    box-sizing: border-box;
+    height: 25dp;
+    line-height: 23dp;
+    margin-right: 8dp;
+    padding: 0 10dp;
+    border: 1dp #ffffff30;
+    border-radius: 12dp;
+    background-color: #2a3547c0;
+    font-size: 11dp;
+    white-space: nowrap;
+    color: #ffffffd0;
+    cursor: pointer;
+}
+
+.pill:hover {
+    background-color: #3b4a62;
+}
+
+.pill.chosen {
+    background-color: #4a3818;
+    border-color: #ffb52e;
+    color: #ffd27a;
+    font-weight: bold;
+}
+
+.pill.focused, #sign-in.focused, #player.focused, #search-box.focused, #order.focused, .card-button.focused,
+.feed-card.focused {
+    border-color: #ffffff;
+}
+
+/* Things side by side: the first at the left, the last at the right. */
+.line {
+    display: flex;
+    align-items: center;
+}
+
+/* TrickyHub's header. */
+#hub-header {
+    height: 102dp;
+}
+
+#hub-logo {
+    position: absolute;
+    left: 20dp;
+    top: 21dp;
+    height: 32dp;
+    cursor: pointer;
+}
+
+#hub-flake {
+    position: absolute;
+    left: 0;
+    top: 1dp;
+    width: 31dp;
+    height: 31dp;
+}
+
+#hub-name {
+    position: absolute;
+    left: 43dp;
+    top: 4dp;
+    width: 207dp;
+    height: 25dp;
+}
+
+#hub-text {
+    position: absolute;
+    left: 20dp;
+    top: 63dp;
+    font-size: 12.5dp;
+    line-height: 18dp;
+    white-space: nowrap;
+    color: #ffffffd8;
+}
+
+#hub-text span {
+    font-weight: bold;
+    color: #ffffff;
+}
+
+#sign-in {
+    position: absolute;
+    right: 20dp;
+    top: 14dp;
+    box-sizing: border-box;
+    height: 28dp;
+    line-height: 26dp;
+    padding: 0 12dp;
+    border: 1dp #4d74c8;
+    border-radius: 6dp;
+    background-color: #0d3b8e;
+    font-size: 12dp;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#sign-in:hover {
+    background-color: #1a50b4;
+}
+
+#sign-in img {
+    width: 13dp;
+    height: 13dp;
+    margin-right: 7dp;
+    vertical-align: -2dp;
+}
+
+#sign-in-help {
+    position: absolute;
+    right: 20dp;
+    top: 46dp;
+    font-size: 10.5dp;
+    color: #ffffffb0;
+}
+
+/* The player, once signed in. */
+#player {
+    position: absolute;
+    right: 20dp;
+    top: 11dp;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 34dp;
+    padding: 0 14dp 0 4dp;
+    border: 1dp #ffb52e;
+    border-radius: 17dp;
+    background-color: #17181fd0;
+    font-size: 12.5dp;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#player:hover {
+    background-color: #2c2a2c;
+}
+
+#player img, #player .initial {
+    width: 26dp;
+    height: 26dp;
+    margin-right: 8dp;
+}
+
+#player .initial {
+    line-height: 26dp;
+    border-radius: 13dp;
+    font-size: 13dp;
+}
+
+/* The bar below it. */
+#community-main .panel-bar {
+    top: 102dp;
+    height: 51dp;
+}
+
+#search-box {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 260dp;
+    height: 32dp;
+    margin-left: auto;
+    padding: 0 10dp;
+    border: 1dp #ffffff30;
+    border-radius: 6dp;
+    background-color: #1c2838;
+}
+
+#search-box img {
+    width: 14dp;
+    height: 14dp;
+    margin-right: 8dp;
+}
+
+#hub-search {
+    flex: 1 1 0;
+    height: 18dp;
+    font-size: 11.5dp;
+    line-height: 18dp;
+    color: #ffffff;
+    cursor: text;
+}
+
+#hub-search:placeholder-shown {
+    color: #ffffff90;
+}
+
+#order {
+    flex: 0 0 auto;
+    position: relative;
+    box-sizing: border-box;
+    width: 142dp;
+    height: 32dp;
+    line-height: 30dp;
+    margin-left: 11dp;
+    padding: 0 10dp;
+    border: 1dp #ffffff30;
+    border-radius: 6dp;
+    background-color: #1c2838;
+    font-size: 10.5dp;
+    white-space: nowrap;
+    color: #ffffffa0;
+    cursor: pointer;
+}
+
+#order:hover {
+    background-color: #2a3a50;
+}
+
+#order span {
+    font-weight: bold;
+    color: #ffffff;
+}
+
+#order img {
+    position: absolute;
+    right: 9dp;
+    top: 11dp;
+    width: 9dp;
+    height: 9dp;
+}
+
+/* What opens under the sort button and the player's name. */
+.menu {
+    position: absolute;
+    z-index: 1;
+    right: 20dp;
+    box-sizing: border-box;
+    padding: 6dp;
+    border: 1dp #b9862c;
+    border-radius: 8dp;
+    background-color: #17181f;
+}
+
+.menu p {
+    box-sizing: border-box;
+    height: 28dp;
+    line-height: 24dp;
+    padding: 0 7dp;
+    border: 2dp transparent;
+    border-radius: 5dp;
+    font-size: 11.5dp;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.menu p:hover, .menu p.focused {
+    background-color: #ffffff20;
+}
+
+.menu p.focused {
+    border-color: #ffb52e;
+}
+
+.menu p.chosen {
+    color: #ffb52e;
+}
+
+#order-menu {
+    top: 147dp;
+    width: 142dp;
+}
+
+#account-menu {
+    top: 50dp;
+    width: 197dp;
+    padding: 9dp 8dp;
+}
+
+#account-menu p {
+    height: 34dp;
+    line-height: 30dp;
+    font-size: 12.5dp;
+}
+
+#account-menu .upload {
+    color: #4ade80;
+}
+
+#account-menu .sign-out {
+    color: #f87f7f;
+}
+
+/* The mods, as many beside each other as fit. */
+#hub-list {
+    top: 154dp;
+}
+
+#hub-empty {
+    margin: 20dp;
+    font-size: 13dp;
+    color: #ffffffb0;
+}
+
+#hub-cards {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 16dp 0 1dp 19dp;
+}
+
+.mod-card {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 293dp;
+    margin: 0 14dp 15dp 0;
+    border: 1dp #ffffff28;
+    border-radius: 8dp;
+    background-color: #182434f0;
+}
+
+.mod-picture {
+    position: relative;
+    height: 146dp;
+    border-radius: 7dp 7dp 0 0;
+    background-color: #0c1420;
+    cursor: pointer;
+}
+
+.mod-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 7dp 7dp 0 0;
+}
+
+.version, .tag {
+    position: absolute;
+    right: 8dp;
+    top: 8dp;
+    height: 18dp;
+    line-height: 18dp;
+    padding: 0 6dp;
+    border-radius: 4dp;
+    background-color: #0d1220e0;
+    font-size: 10dp;
+    font-weight: bold;
+}
+
+.mod-text {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 9dp 11dp 11dp 11dp;
+}
+
+.port {
+    height: 17dp;
+    line-height: 17dp;
+    margin-right: 6dp;
+    padding: 0 6dp;
+    border: 1dp;
+    border-radius: 4dp;
+    font-size: 9.5dp;
+    white-space: nowrap;
+}
+
+.port.open {
+    border-color: #2f7ea8;
+    background-color: #12405a;
+    color: #7fd4ff;
+}
+
+.port.re {
+    border-color: #a87a22;
+    background-color: #4a3818;
+    color: #ffc95c;
+}
+
+/* Cut off with dots when there is no room for all of it. */
+.kind {
+    flex: 1 1 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 9.5dp;
+    color: #ffffffa8;
+}
+
+.mod-title {
+    margin-top: 6dp;
+    font-size: 13.5dp;
+    line-height: 18dp;
+    font-weight: bold;
+}
+
+.author {
+    flex: 1 1 0;
+    font-size: 11dp;
+    line-height: 21dp;
+    color: #ffffffb0;
+}
+
+.author span {
+    color: #ffffff;
+}
+
+.counts {
+    font-size: 11dp;
+    color: #ffffffd0;
+}
+
+.counts img {
+    width: 12dp;
+    height: 12dp;
+    margin: 0 4dp 0 7dp;
+    vertical-align: -2dp;
+}
+
+/* Takes the room that is left, so that the buttons of a row are at one height. */
+.description {
+    flex: 1 1 auto;
+    min-height: 34dp;
+    font-size: 11dp;
+    line-height: 17dp;
+    color: #ffffffc0;
+}
+
+.numbers {
+    margin: 8dp 0 7dp 0;
+    padding-top: 6dp;
+    border-top: 1dp #ffffff20;
+    font-size: 10dp;
+    color: #ffffff98;
+}
+
+.numbers p {
+    flex: 1 1 0;
+    white-space: nowrap;
+}
+
+.downloads {
+    text-align: center;
+}
+
+.downloads img {
+    width: 9dp;
+    height: 9dp;
+    margin-right: 5dp;
+    image-color: #ffffff98;
+}
+
+.date {
+    text-align: right;
+}
+
+.card-button {
+    flex: 1 1 0;
+    box-sizing: border-box;
+    height: 27dp;
+    line-height: 25dp;
+    border: 1dp #ffffff30;
+    border-radius: 5dp;
+    background-color: #2c3848;
+    font-size: 11.5dp;
+    font-weight: bold;
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.card-button:hover {
+    background-color: #40506a;
+}
+
+.card-button + .card-button {
+    margin-left: 8dp;
+}
+
+.card-button.get {
+    border-color: #ffc64f;
+    color: #1c1206;
+    decorator: vertical-gradient(#ffb52e #f08a12);
+}
+
+.card-button.get:hover {
+    decorator: vertical-gradient(#ffd878 #ffa52e);
+}
+
+.card-button.get.focused {
+    border-color: #ffffff;
+}
+
+.card-button img {
+    width: 12dp;
+    height: 12dp;
+    margin-right: 7dp;
+    vertical-align: -2dp;
+}
+
+/* One mod's details, in place of the list. */
+#details-picture {
+    position: absolute;
+    left: 20dp;
+    top: 172dp;
+    width: 440dp;
+    height: 220dp;
+}
+
+#details-picture img {
+    width: 100%;
+    height: 100%;
+    border-radius: 8dp;
+}
+
+#details-text {
+    position: absolute;
+    left: 480dp;
+    right: 20dp;
+    top: 172dp;
+}
+
+#details-text .mod-title {
+    margin: 12dp 0 6dp 0;
+    font-size: 19dp;
+    line-height: 25dp;
+}
+
+#details-text .numbers {
+    margin: 12dp 0 14dp 0;
+    padding-top: 12dp;
+    font-size: 11dp;
+}
+
+#details-text .card-button {
+    height: 34dp;
+    line-height: 32dp;
+}
+
+#details-description {
+    top: 408dp;
+    font-size: 12.5dp;
+    line-height: 19dp;
+}
+
+#details-description p {
+    margin: 0 20dp 12dp 20dp;
+    white-space: pre-line;
+    color: #ffffffd8;
+}
+
+#details-description .tags {
+    font-size: 11dp;
+    color: #ffc95c;
+}
+
+/* The Community Feed. */
+#feed-header {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 50dp;
+    padding: 0 17dp;
+}
+
+#feed-header p {
+    flex: 1 1 auto;
+    margin-left: 9dp;
+    font-size: 14.5dp;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#feed-header img {
+    width: 17dp;
+    height: 17dp;
+}
+
+#feed-header .shortcut {
+    margin-left: 10dp;
+    cursor: pointer;
+}
+
+#feed-bar {
+    top: 50dp;
+    height: 43dp;
+    padding: 0 16dp;
+}
+
+#feed-list {
+    top: 94dp;
+}
+
+.feed-empty {
+    margin: 16dp;
+    font-size: 12dp;
+    color: #ffffffb0;
+}
+
+.feed-card {
+    box-sizing: border-box;
+    margin: 14dp 10dp 0 16dp;
+    padding-bottom: 10dp;
+    border: 1dp #ffffff28;
+    border-radius: 8dp;
+    background-color: #182434f0;
+    cursor: pointer;
+}
+
+.feed-picture {
+    position: relative;
+    height: 126dp;
+    border-radius: 7dp 7dp 0 0;
+    background-color: #0c1420;
+}
+
+.feed-picture .whole {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 7dp 7dp 0 0;
+}
+
+.feed-picture .youtube {
+    position: absolute;
+    left: 10dp;
+    top: 10dp;
+    width: 22dp;
+    height: 16dp;
+}
+
+.feed-picture .play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34dp;
+    height: 34dp;
+    margin: -17dp 0 0 -17dp;
+}
+
+.feed-title {
+    margin: 9dp 10dp 5dp 10dp;
+    font-size: 12dp;
+    line-height: 16dp;
+    font-weight: bold;
+}
+
+.feed-card .line {
+    margin: 0 10dp;
+}
+
+.initial {
+    width: 15dp;
+    height: 15dp;
+    line-height: 15dp;
+    margin-right: 6dp;
+    border-radius: 8dp;
+    background-color: #c8323c;
+    font-size: 9dp;
+    font-weight: bold;
+    text-align: center;
+}
+
+.maker {
+    flex: 1 1 0;
+    font-size: 10.5dp;
+    line-height: 16dp;
+    color: #ffffffa8;
+}
+
+.like {
+    width: 14dp;
+    height: 14dp;
 }
 
 /* The Mods screen. */

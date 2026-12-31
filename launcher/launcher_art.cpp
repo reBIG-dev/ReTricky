@@ -63,15 +63,52 @@ std::vector<std::filesystem::path> picturesIn(const std::filesystem::path& folde
     return pictures;
 }
 
+// How far apart two hues are on the colour wheel, in degrees.
+float hueDistance(float first, float second) {
+    const float apart = std::fabs(first - second);
+    return std::fmin(apart, 360 - apart);
+}
+
+// The picture in the folder whose colour is nearest to the given one, or null if
+// there is none.
+SDL_Texture* loadNearestInColour(SDL_Renderer* renderer, const std::filesystem::path& folder,
+                                 const MainColour& wanted) {
+    SDL_Texture* nearest = nullptr;
+    float nearestDistance = 0;
+
+    for (const std::filesystem::path& path : picturesIn(folder)) {
+        MainColour colour;
+        SDL_Texture* picture = loadPicture(renderer, path, &colour);
+        if (!picture) {
+            continue;
+        }
+
+        const float distance = hueDistance(colour.hue, wanted.hue);
+        if (nearest && distance >= nearestDistance) {
+            SDL_DestroyTexture(picture);
+            continue;
+        }
+
+        SDL_DestroyTexture(nearest);
+        nearest = picture;
+        nearestDistance = distance;
+    }
+
+    return nearest;
+}
+
 } // namespace
 
 LauncherArt::LauncherArt(SDL_Renderer* renderer, const std::filesystem::path& background,
+                         const std::filesystem::path& communityBackgrounds,
                          const std::filesystem::path& themeFolder)
     : renderer_(renderer), background_(loadPicture(renderer, background, &mainColour_)),
+      community_(loadNearestInColour(renderer, communityBackgrounds, mainColour_)),
       characters_(loadPicture(renderer, themeFolder / "characters.png")) {}
 
 LauncherArt::~LauncherArt() {
     SDL_DestroyTexture(background_);
+    SDL_DestroyTexture(community_);
     SDL_DestroyTexture(characters_);
 }
 
@@ -108,6 +145,23 @@ void LauncherArt::draw(float width, float height) {
                                  pictureWidth * scale, pictureHeight * scale};
         SDL_RenderTexture(renderer_, characters_, nullptr, &place);
     }
+}
+
+void LauncherArt::drawCommunity(float width, float height, float barHeight) {
+    if (!community_) {
+        draw(width, height);
+        return;
+    }
+
+    // Fill the space below the bar. The picture's dark top edge meets the bar; what
+    // does not fit is cut off at the bottom, or equally at both sides.
+    float pictureWidth = 0;
+    float pictureHeight = 0;
+    SDL_GetTextureSize(community_, &pictureWidth, &pictureHeight);
+    const float scale = std::fmax(width / pictureWidth, (height - barHeight) / pictureHeight);
+    const SDL_FRect place = {(width - pictureWidth * scale) / 2, barHeight, pictureWidth * scale,
+                             pictureHeight * scale};
+    SDL_RenderTexture(renderer_, community_, nullptr, &place);
 }
 
 // Deep orange at the top left to bright yellow-orange at the bottom right.

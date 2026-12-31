@@ -480,7 +480,7 @@ FreeType on SDL3's 2D renderer.
 
 - A window of 16:9, at most two thirds of the screen's height.
 - A dark bar along the top, in the colour of the background on show. It holds the tabs (Home,
-  Community and Mods, both greyed out for now, and Settings), the logo, and the site buttons with
+  Community, Mods and Settings), the logo, and the site buttons with
   icons.
 - The home screen, with the What's New box (the notes of the latest release on GitHub), Start Game and Quit.
 - The settings screen, on a dark see-through card over the background, with sliders, a Save button
@@ -496,7 +496,8 @@ FreeType on SDL3's 2D renderer.
 **What works: looks**
 
 - The background comes from ReTricky's own pictures (`assets/backgrounds`) or the player's, in
-  `user-data/theme/backgrounds`: a different one each time the launcher opens.
+  `user-data/theme/backgrounds`: a different one each time the launcher opens. The Community tab has its
+  own, without riders (`assets/backgrounds/community`).
 - Beside the settings it shows a picture of what the choice looks like (`assets/previews`).
 - The player's own characters, quotes and fonts are used from `user-data/theme` too. Fonts come from
   the computer; none are shipped.
@@ -507,7 +508,15 @@ FreeType on SDL3's 2D renderer.
 - One press of Update downloads it, checks its SHA-256, puts it in place and restarts. If that fails,
   everything is put back.
 
-**Still missing:** the Community and Mods tabs.
+**What works: the Community tab**
+
+- TrickyHub's mods for ReTricky, with search, kinds, sorting and details. Download puts one in its folder
+  in the mods folder.
+- The Community Feed: the creators' videos and Shorts about the game, and TrickyHub's gallery.
+- Signing in to TrickyHub through the web browser, with the player's name, picture and menu afterwards.
+- What was fetched is kept, so the tab also works without a network.
+
+**Still missing:** loading mods. Signing in and the gallery need the version of TrickyHub that has both.
 
 **Tested**
 

@@ -198,7 +198,8 @@ void addInPieces(const WhatsNew::Section& section, std::vector<WhatsNew::Section
     }
 }
 
-// "2026-12-28T23:06:22Z" as "28 December 2026", or "" if it is no such time.
+} // namespace
+
 std::string dateText(const std::string& time) {
     static constexpr const char* kMonths[] = {"January",   "February", "March",    "April",
                                               "May",       "June",     "July",     "August",
@@ -214,8 +215,6 @@ std::string dateText(const std::string& time) {
     }
     return std::to_string(day) + " " + kMonths[month - 1] + " " + time.substr(0, 4);
 }
-
-} // namespace
 
 std::vector<WhatsNew::Section> sectionsFromMarkdown(const std::string& markdown) {
     std::vector<WhatsNew::Section> parts(1); // What comes before the first heading.

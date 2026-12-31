@@ -28,7 +28,7 @@ constexpr const char* kNoController =
 LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
                                  std::string quote, Actions actions)
     : settingsPath_(std::move(settingsPath)), presets_(settingsPath_), icons_(icons),
-      actions_(std::move(actions)), quote_(std::move(quote)) {
+      actions_(std::move(actions)), community_(actions_.community), quote_(std::move(quote)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
     saved_ = values_;
     lookForFiles();
@@ -163,6 +163,7 @@ bool LauncherScreens::connect(Rml::Context& context) {
     }
     constructor.RegisterArray<std::vector<WhatsNew::Section>>();
 
+    community_.bind(constructor);
     bindMods(constructor);
     constructor.Bind("page", &page_);
     constructor.Bind("tab", &tab_);
@@ -347,6 +348,7 @@ void LauncherScreens::update(Rml::Context& context) {
         newsChanged_ = false;
     }
 
+    community_.update(context);
     context.Update();
     updating_ = false;
 }
@@ -805,7 +807,7 @@ void LauncherScreens::showPreview() {
 
 std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     std::vector<std::vector<std::string>> lines;
-    std::vector<std::string> topBar = {"home", "mods", "settings"};
+    std::vector<std::string> topBar = {"home", "community", "mods", "settings"};
     for (std::size_t i = 0; i < siteLinks_.size(); ++i) {
         topBar.push_back("link" + std::to_string(i));
     }
@@ -825,6 +827,13 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
             lines.back().push_back("update");
         }
 
+        return lines;
+    }
+
+    if (page_ == "community") {
+        for (std::vector<std::string>& line : community_.focusLines()) {
+            lines.push_back(std::move(line));
+        }
         return lines;
     }
 
@@ -863,7 +872,13 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
 }
 
 std::string LauncherScreens::firstFocus() const {
-    return page_ == "home" ? "play" : page_ == "mods" ? "mod-tabs" : "tabs";
+    if (page_ == "home") {
+        return "play";
+    }
+    if (page_ == "community") {
+        return community_.firstFocus();
+    }
+    return page_ == "mods" ? "mod-tabs" : "tabs";
 }
 
 void LauncherScreens::setFocus(const std::string& name) {
@@ -897,6 +912,12 @@ void LauncherScreens::press(Move move) {
                 place = static_cast<int>(j);
             }
         }
+    }
+
+    // Closes what is open, also when it was opened with the mouse.
+    if (move == Move::kBack && page_ == "community" && community_.goBack()) {
+        setFocus(firstFocus());
+        return;
     }
 
     // The first key only shows which button is chosen.
@@ -969,6 +990,9 @@ void LauncherScreens::press(Move move) {
         } else if (page_ == "mods") {
             nextModTab(move == Move::kPreviousTab ? -1 : 1);
             setFocus("mod-tabs");
+        } else if (page_ == "community") {
+            community_.nextTab(move == Move::kPreviousTab ? -1 : 1);
+            setFocus(community_.firstFocus());
         }
         break;
     }
@@ -979,8 +1003,10 @@ void LauncherScreens::pressFocused() {
         play();
     } else if (focus_ == "home") {
         showPage("home");
-    } else if (focus_ == "settings" || focus_ == "mods") {
+    } else if (focus_ == "settings" || focus_ == "mods" || focus_ == "community") {
         showPage(focus_);
+    } else if (page_ == "community" && community_.press(focus_)) {
+        return;
     } else if (focus_ == "mod-tabs") {
         nextModTab(1);
     } else if (focus_ == "open-mods") {

@@ -143,9 +143,9 @@ std::string matchingStyle(const MainColour& colour) {
            ".link { background-color: " + text(shade(0.6f, 0.09f), 176) + "; }\n" +
            ".link:hover { background-color: " + text(shade(0.6f, 0.36f)) +
            "; border-color: " + text(bright) + "; }\n" +
-           ".nav-tab.focused, .link.focused { border-color: " + text(bright) + "; }\n" +
-           "#news { decorator: vertical-gradient(" + frameTop + " " + frameBottom + "); }\n" +
-           "#news-inside { background-color: " + text(inside) + "; }\n" +
+           ".nav-tab.focused, .link.focused, .mod-card:hover, .feed-card:hover { border-color: " +
+           text(bright) + "; }\n" + "#news { decorator: vertical-gradient(" + frameTop + " " +
+           frameBottom + "); }\n" + "#news-inside { background-color: " + text(inside) + "; }\n" +
            "#news-fade { decorator: vertical-gradient(" + text(inside, 0) + " " + text(inside) +
            "); }\n" + "#news-date, .news-heading, .bullet { color: " + text(bright) + "; }\n" +
            "#news-more.focused, .news-section.focused { border-color: " + text(bright) + "; }\n";

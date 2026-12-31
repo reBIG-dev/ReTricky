@@ -16,8 +16,9 @@
         <div id="nav">
             <p class="nav-tab" data-class-chosen="page == 'home'" data-class-focused="focus == 'home'"
                data-event-click="show('home')"><img src="icons/home.png"/><span>HOME</span></p>
-            <!-- Not made yet: this one does nothing. -->
-            <p class="nav-tab off"><img src="icons/community.png"/><span>COMMUNITY</span></p>
+            <p class="nav-tab" data-class-chosen="page == 'community'"
+               data-class-focused="focus == 'community'"
+               data-event-click="show('community')"><img src="icons/community.png"/><span>COMMUNITY</span></p>
             <p class="nav-tab" data-class-chosen="page == 'mods'"
                data-class-focused="focus == 'mods'"
                data-event-click="show('mods')"><img src="icons/mods.png"/><span>MODS</span></p>
@@ -67,6 +68,175 @@
                data-event-click="play">{{play_label}}</p>
             <p id="quit" class="button" data-class-focused="focus == 'quit'"
                data-event-click="quit">Quit</p>
+        </div>
+    </div>
+
+    <!-- Community, over a background without riders (launcher/launcher_art.cpp): TrickyHub in
+         the wide panel, the Community Feed in the narrow one (community_screen.cpp). -->
+    <div id="community" data-if="page == 'community'">
+        <div id="community-main" class="community-panel">
+            <div id="hub-header" class="panel-header">
+                <div id="hub-logo" data-event-click="press_community('hub')"><img
+                    id="hub-flake" src="icons/trickyhub.png"/><img id="hub-name" src="icons/trickyhub-name.png"/></div>
+                <p id="hub-text">The main hub for custom outfits, boards, UI, maps and soundtracks for <span>SSX Tricky</span></p>
+                <p id="sign-in" data-if="player_name == ''" data-class-focused="focus == 'sign-in'"
+                   data-event-click="press_community('sign-in')"><img src="icons/person.png"/>{{sign_in_code == '' ? 'Sign in / Register' : 'Code: ' + sign_in_code}}</p>
+                <p id="sign-in-help" data-if="sign_in_code != ''">Finish in your browser</p>
+                <div id="player" data-if="player_name != ''" data-class-focused="focus == 'sign-in'"
+                     data-event-click="press_community('sign-in')"><img data-if="player_picture != ''"
+                     data-attr-src="player_picture"/><p class="initial" data-if="player_picture == ''">{{player_initial}}</p><p>{{player_name}}</p></div>
+            </div>
+
+            <div id="hub-bar" class="panel-bar" data-if="!hub_details_open">
+                <p class="pill" data-class-chosen="hub_tab == 'all'" data-class-focused="focus == 'hub-all'"
+                   data-event-click="press_community('hub-all')">All</p>
+                <p class="pill" data-class-chosen="hub_tab == 'maps'" data-class-focused="focus == 'hub-maps'"
+                   data-event-click="press_community('hub-maps')">Maps</p>
+                <p class="pill" data-class-chosen="hub_tab == 'skins'" data-class-focused="focus == 'hub-skins'"
+                   data-event-click="press_community('hub-skins')">Skins</p>
+                <p class="pill" data-class-chosen="hub_tab == 'boards'" data-class-focused="focus == 'hub-boards'"
+                   data-event-click="press_community('hub-boards')">Boards</p>
+                <p class="pill" data-class-chosen="hub_tab == 'music'" data-class-focused="focus == 'hub-music'"
+                   data-event-click="press_community('hub-music')">Music</p>
+                <p class="pill" data-class-chosen="hub_tab == 'ui'" data-class-focused="focus == 'hub-ui'"
+                   data-event-click="press_community('hub-ui')">UI</p>
+                <div id="search-box" data-class-focused="focus == 'search'"
+                     data-event-click="press_community('search')"><img src="icons/search.png"/><input
+                     id="hub-search" type="text" maxlength="60" placeholder="Search mods, authors, tags..."
+                     data-value="hub_search" data-event-change="search_mods"/></div>
+                <p id="order" data-class-focused="focus == 'order'"
+                   data-event-click="press_community('order')">SORT: <span>{{hub_order_name}}</span><img src="icons/down.png"/></p>
+            </div>
+
+            <div id="hub-list" class="panel-list" data-if="!hub_details_open">
+                <p id="hub-empty" data-if="hub_mods.size == 0">{{!hub_complete ? 'Looking for mods...' : (hub_search != '' ? 'Nothing found. Try another word.' : (hub_tab != 'all' ? 'There are none of these yet.' : 'TrickyHub could not be reached. Its mods show here when you are online.'))}}</p>
+                <div id="hub-cards">
+                    <div class="mod-card" data-for="mod : hub_mods">
+                        <div class="mod-picture" data-event-click="press_community('details' + it_index)"><img
+                            data-if="mod.picture != ''" data-attr-src="mod.picture"/><p class="version">{{mod.version}}</p></div>
+                        <div class="mod-text">
+                            <div class="line">
+                                <p class="port open" data-if="mod.open_tricky">OpenTricky</p>
+                                <p class="port re" data-if="mod.re_tricky">ReTricky</p>
+                                <p class="kind">{{mod.kind}}</p>
+                            </div>
+                            <p class="mod-title">{{mod.title}}</p>
+                            <div class="line">
+                                <p class="author">by <span>{{mod.author}}</span></p>
+                                <p class="counts"><img src="icons/fire.png"/>{{mod.likes}}<img src="icons/heart.png"/>{{mod.favourites}}</p>
+                            </div>
+                            <p class="description">{{mod.description}}</p>
+                            <div class="line numbers">
+                                <p class="size">{{mod.size}}</p>
+                                <p class="downloads"><img src="icons/arrow-down.png"/>{{mod.downloads}}</p>
+                                <p class="date">{{mod.date}}</p>
+                            </div>
+                            <div class="line">
+                                <p class="card-button" data-class-focused="focus == 'details' + it_index"
+                                   data-event-click="press_community('details' + it_index)">Details</p>
+                                <p class="card-button get" data-class-focused="focus == 'download' + it_index"
+                                   data-event-click="press_community('download' + it_index)"><img
+                                   data-if="mod.ready" src="icons/download.png"/>{{mod.button}}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="order-menu" class="menu" data-if="hub_order_menu">
+                <p data-class-chosen="hub_order == 'newest'" data-class-focused="focus == 'order-newest'"
+                   data-event-click="press_community('order-newest')">Newest</p>
+                <p data-class-chosen="hub_order == 'updated'" data-class-focused="focus == 'order-updated'"
+                   data-event-click="press_community('order-updated')">Updated</p>
+                <p data-class-chosen="hub_order == 'downloads'" data-class-focused="focus == 'order-downloads'"
+                   data-event-click="press_community('order-downloads')">Downloads</p>
+                <p data-class-chosen="hub_order == 'likes'" data-class-focused="focus == 'order-likes'"
+                   data-event-click="press_community('order-likes')">Likes</p>
+            </div>
+
+            <div id="account-menu" class="menu" data-if="account_menu">
+                <p class="upload" data-class-focused="focus == 'account-upload'"
+                   data-event-click="press_community('account-upload')">Upload a mod</p>
+                <p data-class-focused="focus == 'account-profile'"
+                   data-event-click="press_community('account-profile')">My profile</p>
+                <p data-class-focused="focus == 'account-settings'"
+                   data-event-click="press_community('account-settings')">My account</p>
+                <p data-if="player_admin" data-class-focused="focus == 'account-review'"
+                   data-event-click="press_community('account-review')">Review queue</p>
+                <p class="sign-out" data-class-focused="focus == 'account-sign-out'"
+                   data-event-click="press_community('account-sign-out')">Sign out</p>
+            </div>
+
+            <!-- One mod, after a click on Details. -->
+            <div id="hub-details" data-if="hub_details_open">
+                <div class="panel-bar">
+                    <p class="pill" data-class-focused="focus == 'back'"
+                       data-event-click="press_community('back')">Back to all mods</p>
+                </div>
+                <div id="details-picture"><img data-if="hub_details.picture != ''" data-attr-src="hub_details.picture"/></div>
+                <div id="details-text">
+                    <div class="line">
+                        <p class="port open" data-if="hub_details.open_tricky">OpenTricky</p>
+                        <p class="port re" data-if="hub_details.re_tricky">ReTricky</p>
+                        <p class="kind">{{hub_details.kind}}</p>
+                    </div>
+                    <p class="mod-title">{{hub_details.title}}</p>
+                    <div class="line">
+                        <p class="author">by <span>{{hub_details.author}}</span></p>
+                        <p class="counts"><img src="icons/fire.png"/>{{hub_details.likes}}<img src="icons/heart.png"/>{{hub_details.favourites}}</p>
+                    </div>
+                    <div class="line numbers">
+                        <p class="size">{{hub_details.size}}</p>
+                        <p class="downloads"><img src="icons/arrow-down.png"/>{{hub_details.downloads}}</p>
+                        <p class="date">{{hub_details.version}}, {{hub_details.date}}</p>
+                    </div>
+                    <div class="line">
+                        <p class="card-button get" data-class-focused="focus == 'get'"
+                           data-event-click="press_community('get')"><img
+                           data-if="hub_details.ready" src="icons/download.png"/>{{hub_details.button}}</p>
+                        <p class="card-button" data-class-focused="focus == 'page'"
+                           data-event-click="press_community('page')">View on TrickyHub</p>
+                    </div>
+                </div>
+                <div id="details-description" class="panel-list">
+                    <p>{{hub_details.description}}</p>
+                    <p class="tags">{{hub_details.tags}}</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="community-side" class="community-panel">
+            <div id="feed-header" class="panel-header">
+                <img src="icons/gallery.png"/><p>COMMUNITY FEED</p>
+                <img class="shortcut" src="icons/youtube.png" data-event-click="press_community('feed-shorts')"/>
+                <img class="shortcut" src="icons/camera.png" data-event-click="press_community('feed-gallery')"/>
+            </div>
+            <div id="feed-bar" class="panel-bar">
+                <p class="pill" data-class-chosen="feed_tab == 'all'" data-class-focused="focus == 'feed-all'"
+                   data-event-click="press_community('feed-all')">All</p>
+                <p class="pill" data-class-chosen="feed_tab == 'shorts'" data-class-focused="focus == 'feed-shorts'"
+                   data-event-click="press_community('feed-shorts')">Shorts</p>
+                <p class="pill" data-class-chosen="feed_tab == 'gallery'" data-class-focused="focus == 'feed-gallery'"
+                   data-event-click="press_community('feed-gallery')">Gallery</p>
+            </div>
+            <div id="feed-list" class="panel-list">
+                <p class="feed-empty" data-if="feed.size == 0">{{hub_complete ? 'Nothing to show without a network.' : 'Looking for the newest...'}}</p>
+                <div class="feed-card" data-for="card : feed" data-class-focused="focus == 'feed' + it_index"
+                     data-event-click="press_community('feed' + it_index)">
+                    <div class="feed-picture">
+                        <img class="whole" data-if="card.picture != ''" data-attr-src="card.picture"/>
+                        <img class="youtube" data-if="card.video" src="icons/youtube-red.png"/>
+                        <p class="tag" data-if="card.tag != ''">{{card.tag}}</p>
+                        <img class="play" data-if="card.video" src="icons/play.png"/>
+                    </div>
+                    <p class="feed-title">{{card.title}}</p>
+                    <div class="line">
+                        <p class="initial" data-if="card.video">{{card.initial}}</p>
+                        <p class="maker">{{card.maker}}</p>
+                        <img class="like" data-if="!card.video" src="icons/heart-outline.png"/>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

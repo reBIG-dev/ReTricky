@@ -5,11 +5,12 @@
 // and user-data, with its screens in the launcher folder beside it, as
 // build-game.bat lays out the dist folder.
 //
-// Usage: retricky-launcher [--page settings|mods] [--screenshot <file.bmp>]
-//   --page        Open on the settings or the Mods screen instead of the home screen
+// Usage: retricky-launcher [--page settings|mods|community] [--screenshot <file.bmp>]
+//   --page        Open on that screen instead of the home screen
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
 
+#include "community_feed.h"
 #include "disk_importer.h"
 #include "game_builder.h"
 #include "game_presence.h"
@@ -19,6 +20,7 @@
 #include "launcher_input.h"
 #include "launcher_screens.h"
 #include "mod_folders.h"
+#include "mod_installer.h"
 #include "release_info.h"
 #include "release_notes.h"
 #include "rml_sdl_renderer.h"
@@ -29,6 +31,7 @@
 #include "whats_new.h"
 
 #include "retricky/core/build_info.h"
+#include "retricky/input/open_folder.h"
 #include "retricky/settings/game_settings.h"
 
 #include <RmlUi/Core.h>
@@ -57,6 +60,9 @@ namespace {
 // smaller if the screen is small (see windowSize).
 constexpr int kLayoutWidth = 1280;
 constexpr int kLayoutHeight = 720;
+
+// How high the top bar is in that layout, as in launcher.rcss.
+constexpr float kBarHeight = 52.0f;
 
 // Said when something needs ReTricky's files while an update replaces them.
 constexpr const char* kWaitForUpdate = "ReTricky is updating. Please wait until it is done.";
@@ -113,7 +119,7 @@ bool parseArguments(int argc, char** argv, Options& options) {
             // Made absolute now, as the launcher moves to its own folder later.
             options.screenshot = std::filesystem::absolute(argv[++i]).string();
         } else {
-            std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods] "
+            std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods|community] "
                                  "[--screenshot <file.bmp>]\n");
             return false;
         }
@@ -271,6 +277,11 @@ void addStyle(Rml::ElementDocument& document, const std::string& rules) {
     }
 }
 
+// Opens a web address in the player's browser.
+void openAddress(const std::string& address) {
+    SDL_OpenURL(address.c_str());
+}
+
 // Says what went wrong in a message box (the launcher has no console).
 int fail(const std::string& message) {
     std::fprintf(stderr, "%s\n", message.c_str());
@@ -314,8 +325,10 @@ int main(int argc, char** argv) {
     }
 
     input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
-    RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData));
+    RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData),
+                               userData / "community", userData / "trickyhub" / "avatar.jpg");
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
+    rmlSystem.setWindow(window);
     Rml::SetRenderInterface(&rmlRenderer);
     Rml::SetSystemInterface(&rmlSystem);
     Rml::Initialise();
@@ -344,6 +357,8 @@ int main(int argc, char** argv) {
     PickedPath pickedImage;
     Updater updater(folder);
     updater.startChecking();
+    ModInstaller installer(folder / "mods", userData / "downloads");
+    HubAccount account(userData / "trickyhub", openAddress);
     LauncherScreens screens(
         settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),
         {[&]() -> std::string { return updater.replacingFiles() ? kWaitForUpdate : game.start(); },
@@ -371,7 +386,13 @@ int main(int argc, char** argv) {
              updater.openLauncherAgain();
              quit = true;
          },
-         [](const std::string& address) { SDL_OpenURL(address.c_str()); }});
+         openAddress,
+         {openAddress, [&](const CommunityMod& mod) { installer.install(mod); },
+          [&](const CommunityMod& mod) { return installer.progressOf(mod); },
+          [&](const CommunityMod& mod) {
+              screens.setStatus(input::openFolder(installer.folderOf(mod)));
+          },
+          [&] { account.signIn(); }, [&] { account.signOut(); }}});
     screens.setSiteLinks(readSiteLinks(folder / "launcher" / "links.txt"));
     screens.setWhatsNew(readWhatsNew(folder / "launcher" / "whats-new.txt"));
     showReleaseNotes(updater, screens); // From the last time, until GitHub answers.
@@ -403,8 +424,9 @@ int main(int argc, char** argv) {
     LauncherArt art(renderer,
                     nextBackground(themeFolder, folder / "launcher" / "backgrounds",
                                    userData / "launcher.toml"),
-                    themeFolder);
+                    folder / "launcher" / "backgrounds" / "community", themeFolder);
     addStyle(*document, matchingStyle(art.mainColour()));
+    CommunityFeed community(folder / "launcher" / "community.txt", userData / "community");
     bool gameWasRunning = false;
     LauncherInput input;
     TopBar topBar;
@@ -422,6 +444,8 @@ int main(int argc, char** argv) {
         while (haveEvent) {
             if (event.type == SDL_EVENT_QUIT) {
                 quit = true;
+            } else if (!gameWasRunning && passTextEvent(*context, event)) {
+                // It was for the search field.
             } else if (!gameWasRunning && input.handle(event, screens)) {
                 scrollToChosen = true;
             } else {
@@ -466,6 +490,27 @@ int main(int argc, char** argv) {
 
         wasInstalling = installation.working || (wasInstalling && !installation.ready);
         showUpdateState(updater, screens);
+
+        if (screens.page() == "community") {
+            community.open();
+            account.open();
+        }
+        if (std::optional<CommunityNews> news = community.takeNews()) {
+            screens.community().setNews(std::move(*news));
+        }
+        if (std::optional<HubPlayer> player = account.takePlayer()) {
+            screens.community().setPlayer(std::move(*player));
+        }
+        if (installer.takeChanged()) {
+            screens.community().showProgress();
+        }
+        if (const auto message = installer.takeMessage()) {
+            if (message->good) {
+                screens.showDone(message->text);
+            } else {
+                screens.setStatus(message->text);
+            }
+        }
 
         if (!checkedForRelease && updater.state() != Updater::State::kChecking) {
             showReleaseNotes(updater, screens);
@@ -529,14 +574,21 @@ int main(int argc, char** argv) {
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        art.draw(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight));
+        if (screens.page() == "community") {
+            art.drawCommunity(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight),
+                              kBarHeight * context->GetDensityIndependentPixelRatio());
+        } else {
+            art.draw(static_cast<float>(pixelWidth), static_cast<float>(pixelHeight));
+        }
         rmlRenderer.beginFrame();
         context->Render();
         rmlRenderer.endFrame();
 
         // A few frames first, so pictures and fonts have loaded and the top bar fits,
-        // and only once the release notes are there.
-        if (!options.screenshot.empty() && checkedForRelease && ++framesDrawn == 8) {
+        // and only once the release notes and the Community screen's videos are there.
+        const bool filled =
+            checkedForRelease && (screens.page() != "community" || community.finished());
+        if (!options.screenshot.empty() && filled && ++framesDrawn == 8) {
             saveScreenshot(renderer, options.screenshot);
             quit = true;
         }

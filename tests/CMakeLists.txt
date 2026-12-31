@@ -92,15 +92,47 @@ target_compile_definitions(launcher_setting_previews_test PRIVATE
 
 retricky_add_unit_test(launcher_release_info_test unit/launcher/release_info_test.cpp
     LIBRARIES retricky::core)
-target_sources(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp")
+target_sources(launcher_release_info_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp")
 target_include_directories(launcher_release_info_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
 retricky_add_unit_test(launcher_release_notes_test unit/launcher/release_notes_test.cpp
     LIBRARIES retricky::core)
 target_sources(launcher_release_notes_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
     "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
     "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp")
 target_include_directories(launcher_release_notes_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
+retricky_add_unit_test(launcher_community_content_test unit/launcher/community_content_test.cpp
+    LIBRARIES retricky::core)
+target_sources(launcher_community_content_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp")
+target_include_directories(launcher_community_content_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher")
+target_compile_definitions(launcher_community_content_test PRIVATE
+    CREATORS_FILE="${PROJECT_SOURCE_DIR}/launcher/ui/community.txt")
+
+retricky_add_unit_test(launcher_hub_account_test unit/launcher/hub_account_test.cpp
+    LIBRARIES retricky::core SDL3::SDL3)
+target_sources(launcher_hub_account_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/hub_account.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
+target_include_directories(launcher_hub_account_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
+retricky_add_unit_test(launcher_jpeg_picture_test unit/launcher/jpeg_picture_test.cpp)
+target_sources(launcher_jpeg_picture_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp")
+target_include_directories(launcher_jpeg_picture_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
 retricky_add_unit_test(launcher_mod_folders_test unit/launcher/mod_folders_test.cpp)
 target_sources(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_folders.cpp")

@@ -32,7 +32,7 @@ struct NumberSetting {
     const char* name;
     float least;
     float most;
-    std::optional<float> PresetCamera::* field;
+    std::optional<float> PresetCamera::*field;
 };
 
 constexpr std::array kNumbers = {

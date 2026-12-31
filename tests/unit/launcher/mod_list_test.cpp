@@ -164,16 +164,18 @@ void staysInTheModsFolder() {
 
 void copesWithOddNames() {
     addPackage("skins/caf\\u00e9", "A \\\"quoted\\\" <b> {{x}} \\ud800 title");
-    // Half of a character, which Windows allows in a name.
-    const std::filesystem::path odd = kWork / "mods/skins" / std::wstring(1, wchar_t{0xD800});
-    std::error_code ignored;
-    try {
-        std::filesystem::create_directories(odd, ignored);
-        std::ofstream(kWork / "mods/ui/title" /
-                      std::wstring{wchar_t{0xD800}, L'.', L'p', L'n', L'g'});
-    } catch (const std::system_error&) {
-        // Not possible on this system.
-    }
+    // Half of a character, which Windows allows in a name, and on Linux any bytes.
+#ifdef _WIN32
+    const std::wstring odd(1, wchar_t{0xD800});
+#else
+    const std::string odd = "\xFF";
+#endif
+    std::error_code ignored; // Not possible on every system.
+    std::filesystem::create_directories(kWork / "mods/skins" / odd, ignored);
+    std::filesystem::path picture = kWork / "mods/ui/title" / odd;
+    picture += ".png";
+    std::filesystem::create_directories(picture.parent_path());
+    std::ofstream(picture, std::ios::binary) << kPng;
     CHECK_EQUAL(listOn("skins").rows().size(), std::size_t{1});
     CHECK(listOn("ui").rows().empty());
 }

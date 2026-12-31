@@ -55,12 +55,18 @@ std::string textOf(const json::Value& values, std::string_view name) {
     return mod_texts::toUtf8(mod_texts::toGameLetters(values.textOf(name)));
 }
 
-// Such as "v1.2 by TeamTricky".
-std::string versionAndAuthor(const json::Value& values) {
+// Such as "v1.2".
+std::string versionOf(const json::Value& values) {
     std::string text = textOf(values, "version");
     if (!text.empty() && text.front() >= '0' && text.front() <= '9') {
         text.insert(0, "v");
     }
+    return text;
+}
+
+// Such as "v1.2 by TeamTricky".
+std::string versionAndAuthor(const json::Value& values) {
+    std::string text = versionOf(values);
     const std::string author = textOf(values, "author");
     if (!author.empty() && author != "Unknown") {
         text += (text.empty() ? "by " : " by ") + author;
@@ -83,6 +89,10 @@ std::string pictureOf(const std::filesystem::path& folder, const json::Value& va
         }
     }
     return "";
+}
+
+bool hasPictures(const json::Value& values) {
+    return !values.listOf("items").empty() || !values.listOf("files").empty();
 }
 
 // A map's archive starts like this, as the map converter makes it.
@@ -138,14 +148,24 @@ FoundMod readMod(const std::filesystem::path& folder, ModCategory category) {
         mod.problem = problemOfMap(folder); // It works without a description.
     } else if (!description.values) {
         mod.problem = description.problem;
-    } else if (description.values->listOf("items").empty() &&
-               description.values->listOf("files").empty()) {
+    } else if (!hasPictures(*description.values)) {
         mod.problem = "Its texture.json names no pictures.";
     }
     return mod;
 }
 
 } // namespace
+
+AboutFolder aboutFolder(const std::filesystem::path& folder) {
+    const Description description = readDescription(folder, "texture.json");
+    const json::Value values = description.values.value_or(json::Value{});
+    return {versionOf(values), pictureOf(folder, values)};
+}
+
+bool namesPictures(const std::filesystem::path& folder) {
+    const Description description = readDescription(folder, "texture.json");
+    return description.values && hasPictures(*description.values);
+}
 
 std::vector<FoundMod> findMods(const std::filesystem::path& mods, ModCategory category) {
     std::vector<FoundMod> found;

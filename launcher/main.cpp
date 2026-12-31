@@ -21,6 +21,7 @@
 #include "launcher_screens.h"
 #include "mod_folders.h"
 #include "mod_installer.h"
+#include "mod_places.h"
 #include "release_info.h"
 #include "release_notes.h"
 #include "rml_sdl_renderer.h"
@@ -277,6 +278,22 @@ void addStyle(Rml::ElementDocument& document, const std::string& rules) {
     }
 }
 
+// Puts camera presets that lie too deep in the mods folder where they belong. The one that is
+// chosen stays chosen.
+void movePresets(const std::filesystem::path& userData, const std::filesystem::path& placesFile) {
+    ModPlaces places(placesFile);
+    for (const MovedPreset& moved : moveNestedPresets(settings::modsFolder(userData))) {
+        places.set(moved.mod, {"ui/" + moved.to});
+
+        const std::filesystem::path file = settings::gameSettingsPath(userData);
+        settings::GameSettings values = settings::readGameSettings(file).settings;
+        if (values.cameraPreset.starts_with(moved.from + "/")) {
+            values.cameraPreset.replace(0, moved.from.size(), moved.to);
+            settings::writeGameSettings(values, file);
+        }
+    }
+}
+
 // Opens a web address in the player's browser.
 void openAddress(const std::string& address) {
     SDL_OpenURL(address.c_str());
@@ -303,7 +320,9 @@ int main(int argc, char** argv) {
     const std::filesystem::path folder = SDL_GetBasePath();
     const std::filesystem::path userData = folder / "user-data";
     const std::filesystem::path themeFolder = userData / "theme";
+    const std::filesystem::path modPlaces = userData / "community-mods.txt";
     makeModFolders(folder / "mods");
+    movePresets(userData, modPlaces);
 
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
@@ -357,7 +376,7 @@ int main(int argc, char** argv) {
     PickedPath pickedImage;
     Updater updater(folder);
     updater.startChecking();
-    ModInstaller installer(folder / "mods", userData / "downloads");
+    ModInstaller installer(folder / "mods", userData / "downloads", modPlaces);
     HubAccount account(userData / "trickyhub", openAddress);
     LauncherScreens screens(
         settings::gameSettingsPath(userData), icons, pickQuote(themeFolder),

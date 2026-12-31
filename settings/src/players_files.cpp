@@ -25,9 +25,18 @@ bool isPng(const std::filesystem::path& file) {
     return extension == ".png";
 }
 
-// The mod's folder and "/", or "" for a file that is not in a mod.
+// The mod's folder and "/", such as "my-mod/" or "title/my-mod/", or "" for a file that is not in a
+// mod.
 std::string_view modOf(std::string_view name) {
-    return name.substr(0, name.find('/') + 1);
+    const std::size_t first = name.find('/') + 1;
+    const bool isInTitle = mod_texts::isSame(name.substr(0, first), "title/");
+    return name.substr(0, isInTitle ? name.find('/', first) + 1 : first);
+}
+
+// Without the folder that all title screens are in.
+std::string_view nameOfMod(std::string_view mod) {
+    mod.remove_suffix(1);
+    return mod.substr(mod.rfind('/') + 1);
 }
 
 } // namespace
@@ -62,7 +71,8 @@ std::vector<std::string> titlePicturesOf(const std::filesystem::path& userData) 
     std::filesystem::directory_iterator files(titlePicturesFolder(userData), error);
     for (; !error && files != std::filesystem::directory_iterator(); files.increment(error)) {
         const std::string name = utf8(files->path().filename());
-        if (isPng(files->path()) && isFileName(name)) {
+        // preview.png shows a mod.
+        if (isPng(files->path()) && isFileName(name) && !mod_texts::isSame(name, "preview.png")) {
             names.push_back(name);
         }
     }
@@ -93,7 +103,7 @@ std::string titlePictureLabel(const std::string& name, const std::vector<std::st
     const auto inSameMod = std::count_if(pictures.begin(), pictures.end(),
                                          [mod](const auto& other) { return modOf(other) == mod; });
     return mod.empty() || inSameMod > 1 ? name.substr(name.rfind('/') + 1)
-                                        : std::string(mod.substr(0, mod.size() - 1));
+                                        : std::string(nameOfMod(mod));
 }
 
 std::optional<std::string> titlePictureFor(std::string_view titleArtwork,

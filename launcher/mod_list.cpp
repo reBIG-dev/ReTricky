@@ -17,6 +17,7 @@ namespace retricky::launcher {
 namespace {
 
 using mod_choices::Folders;
+using mod_texts::inSmallLetters;
 using settings::kTitleArtworkInRotation;
 
 constexpr const char* kUi = "ui";
@@ -146,18 +147,42 @@ std::vector<FoundMod> ModList::findTitles() const {
     return found;
 }
 
+// The folder of a preset can have a picture and a version, or else a folder around that one in the
+// same mod. Those straight in mods/ui/camera have no folder of their own.
+AboutFolder ModList::aboutPreset(const std::string& name) const {
+    std::string folder = name;
+    while (folder.find('/') != std::string::npos) {
+        folder.resize(folder.rfind('/'));
+        if (inSmallLetters(folder) == "camera") {
+            break;
+        }
+        AboutFolder about = aboutFolder(mods_ / kUi / std::u8string(folder.begin(), folder.end()));
+        if (!about.picture.empty()) {
+            about.picture.insert(0, std::string(kUi) + "/" + folder + "/");
+        }
+        if (!about.picture.empty() || !about.version.empty()) {
+            return about;
+        }
+    }
+    return {};
+}
+
 // Also those with a mistake, as whoever writes one wants to know what it is.
 std::vector<FoundMod> ModList::findCameras() const {
     std::vector<FoundMod> found;
     for (const std::string& name : settings::cameraPresetFilesOf(userData_)) {
         const settings::CameraPresetResult result =
             settings::readCameraPreset(settings::cameraPresetFile(userData_, name));
+        const AboutFolder about = aboutPreset(name);
         if (result.preset) {
             const std::string& author = result.preset->author;
-            found.push_back(
-                {name, result.preset->name, author.empty() ? "" : "by " + author, "", ""});
+            std::string details = about.version;
+            if (!author.empty()) {
+                details += (details.empty() ? "by " : " by ") + author;
+            }
+            found.push_back({name, result.preset->name, details, about.picture, ""});
         } else {
-            found.push_back({name, withoutExtension(fileOf(name)), "", "",
+            found.push_back({name, withoutExtension(fileOf(name)), "", about.picture,
                              "It has a mistake: " + result.problem + "."});
         }
     }

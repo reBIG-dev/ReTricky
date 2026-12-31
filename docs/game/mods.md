@@ -41,29 +41,58 @@ writes it, and the game notes there whose turn it was. The code is in `modding/s
 
 ## Camera presets and title screens in a UI mod
 
-A UI mod from the Community page gets a folder of its own, `mods\ui\<mod>`. The camera presets and title
-screens in it are used from there: no file has to be moved. They are in the settings, in F1 and on the Mods
-screen's UI tab, beside those in `mods\ui\camera` and `mods\ui\title`. This works the same for a mod that
-the player unpacked there.
+Those from the Community page get a folder of their own in `mods\ui\camera` or `mods\ui\title`, such as
+`mods\ui\camera\my-cameras` (see "Where a download goes"). They are used from there, and so are those in a
+folder that the player put there: no file has to be moved. They are in the settings, in F1 and on the Mods
+screen's UI tab, beside the files straight in `mods\ui\camera` and `mods\ui\title`.
 
-It does not matter how the zip was made. The files can be straight in it, in a folder `camera` or
-`title`, or in `mods\ui\camera` and `mods\ui\title`, each also with a folder `ReTricky` or another one around
-it, and with a readme beside it. What counts as what:
+They are also found in the other mods in `mods\ui`: straight in the mod's folder, in a folder `camera` or
+`title` in it, or in `mods\ui\camera` and `mods\ui\title` in it. What counts as what:
 
 - **A camera preset** is a file that ends in `.toml`, in one of those places.
 - **A title screen** is a PNG picture in a folder `title`. If the mod has no folders and no camera
   presets, PNG pictures straight in it count too.
-- **Never a title screen** are: any picture in a mod with a `texture.json`, as those are for the menus
-  and the race HUD; `preview.png`, which shows the mod; pictures named like those of HD texture packs; and
+- **Never a title screen** are: any picture in a mod in `mods\ui` with a `texture.json`, as those are for
+  the menus and the race HUD; `preview.png`, which shows the mod; pictures named like those of HD texture packs; and
   pictures beside a camera preset or in any other folder.
 
-The settings name such a file by its place in `mods\ui`, such as `my-mod/camera/mine.toml`, so two mods can
+The settings name such a file by its place in `mods\ui`, such as `camera/my-cameras/mine.toml`, so two mods can
 have files with the same name. If two presets are called the same, the settings show the second with a 2
 behind its name, and the Mods screen says where each is.
 
 Each of them has its own switch on the Mods screen. A camera preset is off until it is chosen. Switched off, a preset
 leaves SSX Tricky's cameras, and so does one that is deleted. A mod with nothing else in it is not
 listed again under "Other UI mods". The code is in `modding/src/ui_mods.cpp`.
+
+**A preset's picture** on the Mods screen is the one that the `texture.json` in its folder gives as its
+`preview`, or else `preview.png`. If that file has a `version`, it is shown too. A preset that lies
+straight in `mods\ui\camera` has no picture. Name and author are always those in the preset itself.
+
+## Where a download goes
+
+People pack their mods in many ways. The folder that holds a mod's own files, such as the preset, its
+`preview.png` and its `texture.json`, goes where ReTricky looks for its kind:
+
+| In the archive | In ReTricky's folder |
+|---|---|
+| `mods\ui\camera\my-cameras\`, also in other folders | `mods\ui\camera\my-cameras\` |
+| `camera\my-cameras\` or `ui\camera\my-cameras\` | `mods\ui\camera\my-cameras\` |
+| Only a preset `mine.toml`, with or without a folder around it | `mods\ui\camera\mine\` |
+| `mods\ui\title\snow.png` | `mods\ui\title\<mod>\snow.png` |
+| `mods\boards\one\` and `mods\skins\two\` | The same two |
+| A texture package or a map | `mods\<kind>\<mod>\` |
+
+`<mod>` is the mod's id on TrickyHub, and it is also the name wherever the archive has none. Small and capital
+letters make no difference. A `preview.png`, `texture.json` or readme on the way to the mod goes along with it.
+Whatever fits none of this stays together, in `mods\<kind>\<mod>`.
+
+Nothing that is there already is ever replaced: if a name is taken, the new mod gets another one. Where each
+mod went is in `user-data\community-mods.txt`, so the Community page knows which ones are there. To remove a
+mod, delete its folder.
+
+Test versions of 1.1 put some camera presets too deep, such as in `mods\ui\my-mod\camera\my-cameras`. When it
+opens, the launcher moves those to `mods\ui\camera\my-cameras`, if that name is free. One that was
+chosen stays chosen. The code is in `launcher/mod_places.cpp`.
 
 ## What makes a mod
 

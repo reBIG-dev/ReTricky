@@ -1,9 +1,11 @@
 // Downloads mods from TrickyHub into the mods folder, in the background, one after another.
 //
-// Each mod gets a folder of its own, named after its id: mods/boards/kaori-anette-board.
+// Each mod gets a folder of its own where its kind belongs, such as mods/boards/kaori-anette-board
+// or mods/ui/camera/my-cameras (mod_places.h).
 #pragma once
 
 #include "community_content.h"
+#include "mod_places.h"
 
 #include <atomic>
 #include <filesystem>
@@ -31,7 +33,9 @@ class ModInstaller {
 
     // modsFolder: where the mods go.
     // workFolder: for unfinished downloads. It is emptied after each.
-    ModInstaller(std::filesystem::path modsFolder, std::filesystem::path workFolder);
+    // placesFile: remembers where each mod went.
+    ModInstaller(std::filesystem::path modsFolder, std::filesystem::path workFolder,
+                 const std::filesystem::path& placesFile);
     // Stops a download that is not finished.
     ~ModInstaller();
 
@@ -44,7 +48,7 @@ class ModInstaller {
 
     Progress progressOf(const CommunityMod& mod) const;
 
-    // Where the mod is, once it is installed.
+    // Where the mod is, once it is installed. If it has several parts, the first.
     std::filesystem::path folderOf(const CommunityMod& mod) const;
 
     // Whether any mod's progress changed since the last call.
@@ -75,11 +79,14 @@ class ModInstaller {
     std::vector<Job> jobs_;   // All since the launcher started.
     bool working_ = false;
     std::optional<Message> message_;
+    ModPlaces places_;
 };
 
-// Unpacks a mod's zip in the folder `unpacked`, which is there and empty, and moves the mod in it
-// to `target`. Returns "", or what went wrong. The installer does this after each download.
+// Unpacks a mod's zip in the folder `unpacked`, which is there and empty, and moves its parts to
+// where they belong in the mods folder. Returns "", or what went wrong. The installer does this
+// after each download. kind: the folder for its kind, such as "ui".
 std::string unpackMod(const std::filesystem::path& archive, const std::filesystem::path& unpacked,
-                      const std::filesystem::path& target, const std::atomic<bool>& stopping);
+                      const std::filesystem::path& mods, const std::string& kind,
+                      const std::string& id, ModPlaces& places, const std::atomic<bool>& stopping);
 
 } // namespace retricky::launcher

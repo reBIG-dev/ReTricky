@@ -73,17 +73,18 @@ from -30 to 89`.
 
 ## Sharing one
 
-1. Make a folder `mods`, with a folder `ui` in it, and in that a folder `camera`. Put your preset's
-   file there: `mods\ui\camera\my-cameras.toml`.
-2. Zip the folder `mods`, and share the zip. It needs nothing else.
+1. Make the folders `mods\ui\camera\my-cameras`, one in the other, with a name of your own for the last.
+   Put your preset's file in it: `mods\ui\camera\my-cameras\my-cameras.toml`.
+2. If you like, put a picture beside it, `preview.png`. The launcher shows it on the Mods screen.
+3. Zip the folder `mods`, and share the zip. It needs nothing else.
 
 On TrickyHub, upload it as a UI mod. Players who download it on the launcher's Community page have it
 under **Camera Presets** at once (docs/game/mods.md says how it is found, and which other zips work).
 Others unpack it into ReTricky's folder, where `retricky.exe` is, so that the file ends up in
-`mods\ui\camera`.
+`mods\ui\camera\my-cameras`.
 
-Give the file a name of its own, such as your name and the preset's: when unpacked by hand, a file with the
-same name as one that is there already would take its place. Fill in `author`, so players see whose it is in the log.
+Give the folder and the file a name of their own, such as your name and the preset's: when unpacked by hand,
+files with the same names as those there already would take their place. Fill in `author`, so players see whose it is in the log.
 
 ## How it works
 

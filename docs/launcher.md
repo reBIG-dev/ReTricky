@@ -19,8 +19,10 @@ kind, the search looks in titles, authors, kinds and tags, and Sort puts them in
 **Details** shows one mod with all its text.
 
 **Download** puts a mod in a folder of its own in the mods folder, such as
-`mods\boards\kaori-anette-board`. Its kind decides where: Maps go in `maps`, Outfits in `skins`, Boards in
-`boards`, Soundtracks in `music` and UI in `ui`. The folder that its uploader typed on TrickyHub is not used,
+`mods\boards\kaori-anette-board`. If the archive has a folder `mods`, its parts go to the same places in
+ReTricky's. Otherwise its kind decides: Maps go in `maps`, Outfits in `skins`, Boards in
+`boards`, Soundtracks in `music` and UI in `ui`, with camera presets in `ui\camera`
+(docs/game/mods.md, "Where a download goes"). The folder that its uploader typed on TrickyHub is not used,
 as it could be anything. Of an archive with a folder for each game, only the one called ReTricky is kept.
 Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. Camera
 presets and title screens in a UI mod can be used at once (docs/game/mods.md). ReTricky does not load the
@@ -77,7 +79,7 @@ not show in the game. Music comes in a later version. Title screens and camera p
 - **Open Folder** opens the folder of the tab, and **Refresh** looks again what is in it. The launcher
   also does that when the player comes back to its window.
 
-Mods are only read: nothing in the mods folder is changed, and links that lead out of it are not
+This screen only reads mods: it changes nothing in the mods folder, and links that lead out of it are not
 followed. What is on is kept as docs/game/mods.md says.
 
 ## The settings screen

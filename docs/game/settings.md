@@ -50,7 +50,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `game.always_tricky` | `true` or `false` | `false` | `--always-tricky` |
 | `game.always_boost` | `true` or `false` | `false` | `--always-boost` |
 | `game.camera` | `"third"`; `"first"` (first person) is not ready and is ignored | `"third"` | `--first-person` |
-| `game.camera_preset` | The name of a file in `mods/ui/camera`, its place in `mods/ui` if it is in a mod (such as `"my-mod/camera/mine.toml"`), or `""` for the game's own cameras (see docs/game/camera-presets.md) | `""` | `--camera-preset` |
+| `game.camera_preset` | The name of a file in `mods/ui/camera`, its place in `mods/ui` if it is in a mod (such as `"camera/my-cameras/mine.toml"`), or `""` for the game's own cameras (see docs/game/camera-presets.md) | `""` | `--camera-preset` |
 | `game.skip_intro_videos` | `true` or `false` (straight to the title screen when the game starts) | `false` | `--skip-intro-videos` |
 | `game.discord` | `true` or `false` (show on Discord what you are playing; see docs/discord.md) | `false` | |
 | `game.swap_menu_back` | `true` or `false` (in the menus, swaps Triangle with Circle on a PS2 controller and B with Y on the others; see docs/game/menu-buttons.md) | `false` | |

@@ -29,6 +29,7 @@ add_executable(retricky-launcher
     mod_folders.cpp
     mod_installer.cpp
     mod_list.cpp
+    mod_places.cpp
     release_info.cpp
     release_notes.cpp
     rml_sdl_renderer.cpp

@@ -134,6 +134,7 @@ class ModList {
 
     std::vector<FoundMod> findTitles() const;
     std::vector<FoundMod> findCameras() const;
+    AboutFolder aboutPreset(const std::string& name) const;
     std::vector<FoundMod> findPackages() const; // Once those two are found.
     const Part& titles() const;
     static mod_choices::Folders usable(const Part& part);

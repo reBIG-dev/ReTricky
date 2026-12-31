@@ -170,6 +170,7 @@ if(TARGET retricky_input)
         "${PROJECT_SOURCE_DIR}/launcher/mod_finder.cpp"
         "${PROJECT_SOURCE_DIR}/launcher/mod_installer.cpp"
         "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/mod_places.cpp"
         "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
         "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
         "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")

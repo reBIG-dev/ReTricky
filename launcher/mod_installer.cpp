@@ -1,8 +1,7 @@
 #include "mod_installer.h"
 
+#include "mod_places.h"
 #include "system_programs.h"
-
-#include "retricky/modding/mod_texts.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -14,29 +13,6 @@ namespace retricky::launcher {
 namespace {
 
 using State = ModInstaller::Progress::State;
-
-// If the folder holds just one folder and nothing else, that one, as most archives have. The
-// folders "title" and "camera" stay, as their names say what is in them.
-std::filesystem::path withoutWrapper(const std::filesystem::path& folder) {
-    std::error_code problem;
-    std::vector<std::filesystem::path> entries;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, problem)) {
-        entries.push_back(entry.path());
-    }
-    const bool wrapper = entries.size() == 1 && std::filesystem::is_directory(entries[0], problem);
-    const std::string name =
-        wrapper ? mod_texts::inSmallLetters(mod_texts::utf8(entries[0].filename())) : "";
-    return wrapper && name != "title" && name != "camera" ? entries[0] : folder;
-}
-
-// The folder in an unpacked archive that holds the mod. Many archives on TrickyHub have one
-// folder for OpenTricky and one for ReTricky: then only ReTricky's counts.
-std::filesystem::path modIn(const std::filesystem::path& unpacked) {
-    const std::filesystem::path folder = withoutWrapper(unpacked);
-    std::error_code problem;
-    const bool forEachGame = std::filesystem::is_directory(folder / "ReTricky", problem);
-    return withoutWrapper(forEachGame ? folder / "ReTricky" : folder);
-}
 
 // A link in an archive could lead anywhere on the PC. No mod needs one.
 bool hasLinks(const std::filesystem::path& folder) {
@@ -52,7 +28,8 @@ bool hasLinks(const std::filesystem::path& folder) {
 } // namespace
 
 std::string unpackMod(const std::filesystem::path& archive, const std::filesystem::path& unpacked,
-                      const std::filesystem::path& target, const std::atomic<bool>& stopping) {
+                      const std::filesystem::path& mods, const std::string& kind,
+                      const std::string& id, ModPlaces& places, const std::atomic<bool>& stopping) {
     // Both programs keep what they unpack inside the folder, whatever the archive says.
 #if defined(_WIN32) || defined(__APPLE__)
     const bool done = runToEnd(
@@ -66,13 +43,22 @@ std::string unpackMod(const std::filesystem::path& archive, const std::filesyste
         return "it could not be unpacked. Details, View on TrickyHub has the file itself.";
     }
 
-    std::filesystem::create_directories(target.parent_path(), problem);
-    std::filesystem::rename(modIn(unpacked), target, problem);
-    return problem ? "it could not be put in the mods folder." : "";
+    std::vector<std::string> itsPlaces;
+    bool isComplete = true;
+    for (const ModPart& part : partsOfMod(unpacked, kind, id)) {
+        if (std::optional<std::string> place = putInMods(part, mods, id)) {
+            itsPlaces.push_back(std::move(*place));
+        } else {
+            isComplete = false;
+        }
+    }
+    const bool isKept = itsPlaces.empty() || places.set(id, itsPlaces);
+    return isComplete && isKept ? "" : "it could not be put in the mods folder.";
 }
 
-ModInstaller::ModInstaller(std::filesystem::path modsFolder, std::filesystem::path workFolder)
-    : modsFolder_(std::move(modsFolder)), workFolder_(std::move(workFolder)) {}
+ModInstaller::ModInstaller(std::filesystem::path modsFolder, std::filesystem::path workFolder,
+                           const std::filesystem::path& placesFile)
+    : modsFolder_(std::move(modsFolder)), workFolder_(std::move(workFolder)), places_(placesFile) {}
 
 ModInstaller::~ModInstaller() {
     stopping_ = true;
@@ -82,7 +68,10 @@ ModInstaller::~ModInstaller() {
 }
 
 std::filesystem::path ModInstaller::folderOf(const CommunityMod& mod) const {
-    return modsFolder_ / mod.folder() / mod.id;
+    const std::lock_guard<std::mutex> guard(lock_);
+    const std::string place = places_.find(mod.id, modsFolder_);
+    return place.empty() ? modsFolder_ / mod.folder() / mod.id
+                         : modsFolder_ / std::u8string(place.begin(), place.end());
 }
 
 ModInstaller::Progress ModInstaller::progressOf(const CommunityMod& mod) const {
@@ -159,7 +148,8 @@ void ModInstaller::work() {
 
         show(mod.id, {problem.empty() ? State::kInstalled : State::kFailed, 0});
         const std::lock_guard<std::mutex> guard(lock_);
-        message_ = problem.empty() ? Message{mod.title + " is in mods/" + mod.folder() + ".", true}
+        const std::string place = places_.find(mod.id, modsFolder_);
+        message_ = problem.empty() ? Message{mod.title + " is in mods/" + place + ".", true}
                                    : Message{mod.title + ": " + problem, false};
     }
 }
@@ -200,7 +190,15 @@ std::string ModInstaller::installNow(const CommunityMod& mod) {
     }
 
     show(mod.id, {State::kUnpacking, 100});
-    return unpackMod(archive, unpacked, folderOf(mod), stopping_);
+    ModPlaces places = [this] {
+        const std::lock_guard<std::mutex> guard(lock_);
+        return places_;
+    }();
+    const std::string failure =
+        unpackMod(archive, unpacked, modsFolder_, mod.folder(), mod.id, places, stopping_);
+    const std::lock_guard<std::mutex> guard(lock_);
+    places_ = std::move(places);
+    return failure;
 }
 
 } // namespace retricky::launcher

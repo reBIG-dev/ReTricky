@@ -19,6 +19,17 @@ struct FoundMod {
     std::string problem; // Why it cannot be used, or "".
 };
 
+// What a folder says about the mod in it.
+struct AboutFolder {
+    std::string version; // Such as "v1.2", or "".
+    std::string picture; // Its place in the folder: the one its texture.json names, or
+                         // preview.png. "" if there is none.
+};
+AboutFolder aboutFolder(const std::filesystem::path& folder);
+
+// Whether the folder has a texture.json that says which pictures of the game it is for.
+bool namesPictures(const std::filesystem::path& folder);
+
 // Those in the category's folder, sorted by title.
 std::vector<FoundMod> findMods(const std::filesystem::path& mods, ModCategory category);
 

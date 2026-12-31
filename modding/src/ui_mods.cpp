@@ -88,7 +88,32 @@ class Search {
         lookInFolders(contents, 1);
     }
 
+    // In mods/ui/camera and mods/ui/title, each folder is a mod. The files straight in them are the
+    // player's own, which the settings find.
+    void lookInOwnFolder(const std::filesystem::path& folder) {
+        const bool isCamera = isOneOf(folder, std::array{kCamera});
+        for (const std::filesystem::path& mod : contentsOf(folder).folders) {
+            addAllIn(mod, isCamera, 1);
+        }
+    }
+
   private:
+    // Also those in folders in it, such as camera/my-cameras/mine.toml.
+    void addAllIn(const std::filesystem::path& folder, bool isCamera, int depth) {
+        if (depth > kDeepest || !isInside(folder, ui_)) {
+            return;
+        }
+        const Contents contents = contentsOf(folder);
+        if (isCamera) {
+            add(contents.presets, files_.cameraPresets);
+        } else {
+            add(contents.pictures, files_.titlePictures);
+        }
+        for (const std::filesystem::path& inner : contents.folders) {
+            addAllIn(inner, isCamera, depth + 1);
+        }
+    }
+
     static bool isKnown(const std::filesystem::path& folder) {
         return isOneOf(folder, kOnTheWay) || isOneOf(folder, std::array{kCamera, kTitle});
     }
@@ -98,13 +123,11 @@ class Search {
             if (depth > kDeepest || !isKnown(folder) || !isInside(folder, ui_)) {
                 continue;
             }
-            const Contents inFolder = contentsOf(folder);
+            const bool isCamera = isOneOf(folder, std::array{kCamera});
             if (isOneOf(folder, kOnTheWay)) {
-                lookInFolders(inFolder, depth + 1);
-            } else if (isOneOf(folder, std::array{kCamera})) {
-                add(inFolder.presets, files_.cameraPresets);
-            } else if (!isTexturePackage_) {
-                add(inFolder.pictures, files_.titlePictures);
+                lookInFolders(contentsOf(folder), depth + 1);
+            } else if (isCamera || !isTexturePackage_) {
+                addAllIn(folder, isCamera, depth);
             }
         }
     }
@@ -140,7 +163,9 @@ Files findIn(const std::filesystem::path& ui) {
     Files files;
     Search search(files, ui);
     for (const std::filesystem::path& mod : contentsOf(ui).folders) {
-        if (!isOneOf(mod, kOtherFolders) && isInside(mod, ui)) {
+        if (isOneOf(mod, std::array{kCamera, kTitle})) {
+            search.lookInOwnFolder(mod);
+        } else if (!isOneOf(mod, kOtherFolders) && isInside(mod, ui)) {
             search.lookInMod(mod);
         }
     }

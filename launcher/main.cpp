@@ -6,15 +6,20 @@
 // build-game.bat lays out the dist folder.
 //
 // Usage: retricky-launcher [--page settings|mods|community] [--screenshot <file.bmp>]
+//        retricky-launcher --install [--disc=<image>]
 //   --page        Open on that screen instead of the home screen
 //   --screenshot  Draw the screen once, save it as a BMP picture and close
 //                 (for checking the look)
+//   --install     Install the game without a window, say how far it is, and close
+//                 (install_only.h)
+//   --disc        The disc image to install from
 
 #include "community_feed.h"
 #include "disk_importer.h"
 #include "game_builder.h"
 #include "game_presence.h"
 #include "game_starter.h"
+#include "install_only.h"
 #include "launcher_art.h"
 #include "launcher_fonts.h"
 #include "launcher_input.h"
@@ -44,6 +49,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -109,9 +115,12 @@ std::string pickQuote(const std::filesystem::path& themeFolder) {
 struct Options {
     std::string page = "home";
     std::string screenshot; // Empty: run normally.
+    bool install = false;   // Only install the game.
+    std::filesystem::path disc;
 };
 
 bool parseArguments(int argc, char** argv, Options& options) {
+    constexpr std::string_view kDisc = "--disc=";
     for (int i = 1; i < argc; ++i) {
         const std::string_view argument = argv[i];
         if (argument == "--page" && i + 1 < argc) {
@@ -119,9 +128,14 @@ bool parseArguments(int argc, char** argv, Options& options) {
         } else if (argument == "--screenshot" && i + 1 < argc) {
             // Made absolute now, as the launcher moves to its own folder later.
             options.screenshot = std::filesystem::absolute(argv[++i]).string();
+        } else if (argument == "--install") {
+            options.install = true;
+        } else if (argument.starts_with(kDisc)) {
+            options.disc = std::filesystem::path(argument.substr(kDisc.size()));
         } else {
             std::fprintf(stderr, "Usage: retricky-launcher [--page settings|mods|community] "
-                                 "[--screenshot <file.bmp>]\n");
+                                 "[--screenshot <file.bmp>]\n"
+                                 "       retricky-launcher --install [--disc=<image>]\n");
             return false;
         }
     }
@@ -320,6 +334,9 @@ int main(int argc, char** argv) {
     Options options;
     if (!parseArguments(argc, argv, options)) {
         return 2;
+    }
+    if (options.install) {
+        return installOnly(SDL_GetBasePath(), options.disc, std::cout);
     }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         return fail(std::string("Could not start SDL: ") + SDL_GetError());

@@ -162,6 +162,14 @@ if(TARGET retricky_input)
         "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
     target_include_directories(launcher_hub_account_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
+    retricky_add_unit_test(launcher_install_only_test unit/launcher/install_only_test.cpp
+        LIBRARIES retricky::iso SDL3::SDL3)
+    target_sources(launcher_install_only_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/launcher/disk_importer.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/game_builder.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/install_only.cpp")
+    target_include_directories(launcher_install_only_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
     retricky_add_unit_test(launcher_mod_installer_test unit/launcher/mod_installer_test.cpp
         LIBRARIES retricky::modding retricky::settings SDL3::SDL3)
     target_sources(launcher_mod_installer_test PRIVATE

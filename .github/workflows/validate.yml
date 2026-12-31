@@ -1,4 +1,4 @@
-# Quick checks that need no compiler: code style and no game data.
+# Quick checks that need no compiler: code style, no game data and recomplauncher.json.
 name: Validate
 
 on:
@@ -15,6 +15,9 @@ jobs:
 
       - name: No game data in the repository
         run: python3 tools/ci/check_no_game_data.py
+
+      - name: recomplauncher.json
+        run: python3 tools/ci/check_recomplauncher_file.py
 
       # clang-format is pinned to version 18 so CI and every developer format
       # code the same way (newer versions change a few rules).

@@ -87,6 +87,31 @@ Controller pictures that Git ignores, as they come from a game disc, are left ou
 
 The three sheets of letters in `assets\letters` are packed in `mods\ui\letters\ReTricky`.
 
+## RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com) installs games like ReTricky from their releases. It reads
+`recomplauncher.json` at the top of the zip, beside the launcher. Without that file it cannot set
+ReTricky up.
+
+The file is in the top folder of the repository, and `pack_release.py` puts it in every zip. It is the
+same for Windows and Linux: RecompLauncher takes the program made for the player's system. Packing
+stops if the file is missing or wrong (`tools/ci/check_recomplauncher_file.py`, which GitHub runs for
+every change too). It says
+
+- which disc image to ask the player for,
+- how to install the game from it: `retricky-launcher --install` (docs/launcher.md, "Without the
+  window"),
+- that Play opens ReTricky's launcher,
+- where saves, settings, presets, logs and mods are.
+
+After changing it, check it against the [schema](https://recomplauncher.com/schema/recomplauncher.json)
+and read the [guide](https://recomplauncher.com/sdk-files/guide.md). Keep the places under `saves` in
+their order: RecompLauncher matches a player's older copies by it. `user-data/trickyhub` must
+never be one of them, because it holds the player's sign-in.
+
+RecompLauncher unpacks a new version over the old one and leaves the files that were not in the old
+zip, so nothing of the player's may ever be in a zip.
+
 ## Before publishing
 
 - Install it from the zip on a PC without Visual Studio, and play a race.

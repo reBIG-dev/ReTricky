@@ -221,6 +221,14 @@ A developer build has no `installer` folder and skips this, as its code is in
 Once the game is installed the home screen shows Start Game, and the Misc tab
 its settings.
 
+### Without the window
+
+`retricky-launcher --install --disc=<image>` does the same without a window, for programs that set
+ReTricky up for the player. It writes how far it is as `progress 0.35 Compiling...` and ends with
+code 0 once the game is installed. If the disc image is not the right one, it writes
+`wrong-input game` and why. What is done already is not done again: after an update, `--install` alone
+builds the game's code again if that is needed. RecompLauncher uses this (docs/building/releases.md).
+
 ## Updates
 
 When the launcher opens it asks GitHub for ReTricky's latest release
@@ -255,6 +263,9 @@ while something is being imported, an update cannot start.
 
 If GitHub answers and there is nothing newer, "Game is up to date." shows for a
 while. Without a network or with no release, nothing shows, as nothing was checked.
+
+With RecompLauncher (it sets `RECOMPLAUNCHER=1`), the launcher does not look for updates: that
+program installs every release itself. What's New then shows `launcher\whats-new.txt`.
 
 ### Versions
 
@@ -404,6 +415,7 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
 - `launcher/game_starter.cpp`: starts the game and notices when it closes.
 - `launcher/disk_importer.cpp`: checks and copies the disc image.
 - `launcher/game_builder.cpp`: builds the game's code from it, in a release.
+- `launcher/install_only.cpp`: does both without a window.
 - `launcher/updater.cpp`: finds, downloads and installs updates, with
   `launcher/release_info.cpp` (versions and GitHub's answer),
   `launcher/release_notes.cpp` (its notes) and

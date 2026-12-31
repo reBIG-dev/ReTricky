@@ -11,6 +11,9 @@
 // with Windows 10 and later, macOS and Linux (unzip on Linux), so no network
 // library is built in.
 //
+// Started by RecompLauncher, ReTricky leaves updating to it: it brings every release
+// itself and has to know which files are there.
+//
 // All of this is only in builds made with RETRICKY_SELF_UPDATE (published
 // releases). Other builds use updater_none.cpp, which never finds an update.
 #pragma once

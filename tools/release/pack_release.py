@@ -37,6 +37,7 @@ ON_LINUX = sys.platform.startswith("linux")
 sys.path.insert(0, str(ROOT / "tools" / "lifter"))
 sys.path.insert(0, str(ROOT / "tools" / "ci"))
 import build_game_code  # noqa: E402
+import check_recomplauncher_file  # noqa: E402
 import lift  # noqa: E402
 from check_no_game_data import FORBIDDEN_EXTENSIONS, is_removed_picture  # noqa: E402
 
@@ -254,6 +255,9 @@ def add_programs(build: Path, target: Path) -> None:
     (target / "README.txt").write_text(LINUX_README if ON_LINUX else WINDOWS_README,
                                        encoding="utf-8", newline="\n" if ON_LINUX else "\r\n")
 
+    # For RecompLauncher, which looks for it beside the launcher.
+    copy(ROOT / check_recomplauncher_file.FILE_NAME, target / check_recomplauncher_file.FILE_NAME)
+
     licences = target / "licences"
     copy(ROOT / "LICENSE", licences / "ReTricky.txt")
     copy(ROOT / "THIRD_PARTY.md", licences / "THIRD_PARTY.md")
@@ -405,6 +409,15 @@ def check_for_build_folder(target: Path) -> None:
                         + "\nSee cmake/HideBuildFolder.cmake.")
 
 
+def check_recomplauncher(target: Path) -> None:
+    """Stops if RecompLauncher could not set this release up."""
+    problems = check_recomplauncher_file.problems_of(target / check_recomplauncher_file.FILE_NAME)
+    if not (target / program_name("retricky-launcher")).is_file():
+        problems.append("The launcher that it starts is missing")
+    if problems:
+        raise PackError("RecompLauncher could not use this:\n  " + "\n  ".join(problems))
+
+
 def write_zip(folder: Path, path: Path) -> None:
     unfinished = path.with_name(path.name + ".part")
     with zipfile.ZipFile(unfinished, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -443,6 +456,7 @@ def main() -> int:
         print("Checking that nothing comes from the disc...", flush=True)
         check_for_game_data(folder, arguments.game_data, build_game_code.game_code_version())
         check_for_build_folder(folder)
+        check_recomplauncher(folder)
         print("Writing the zip...", flush=True)
         archive = arguments.output / f"{name}.zip"
         write_zip(folder, archive)

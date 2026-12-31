@@ -75,6 +75,12 @@ std::filesystem::path contentsOf(const std::filesystem::path& unpacked) {
     return singleFolder ? entries[0] : unpacked;
 }
 
+// Whether RecompLauncher started this launcher. It installs ReTricky's updates itself.
+bool updatedByRecompLauncher() {
+    const char* value = SDL_getenv("RECOMPLAUNCHER");
+    return value != nullptr && std::string(value) == "1";
+}
+
 } // namespace
 
 Updater::Updater(std::filesystem::path folder) : folder_(std::move(folder)) {}
@@ -184,6 +190,11 @@ void Updater::check() {
     // A download that was stopped is of no more use.
     std::error_code ignored;
     std::filesystem::remove_all(updatesFolder(folder_), ignored);
+
+    if (updatedByRecompLauncher()) {
+        state_ = State::kUnknown;
+        return;
+    }
 
     // No answer means offline, or no release published yet.
     const std::optional<std::string> answer =

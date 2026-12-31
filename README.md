@@ -135,7 +135,6 @@ what to report. Its code is on the
 - Mod support: in-game map, outfits and board selector accessible from the home menu
 - Jukebox Editor: in-game menu track selector
 - [TrickyHub](https://trickyhub.rebig-info.workers.dev/) integration: direct mod support
-- Discord Rich Presence: live status updating while you play
 
 ## Community
 

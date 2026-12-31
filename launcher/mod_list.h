@@ -139,8 +139,9 @@ class ModList {
     static mod_choices::Folders usable(const Part& part);
     std::optional<Place> placeOf(int row) const; // Nothing if it is broken.
     mod_choices::Rotation rotation() const;
-    std::string titleOn() const; // Its file's name, or "".
-    std::string titleOf(const std::string& name) const; // What the screen calls it.
+    // The name of its file, or "", and what the screen calls one.
+    std::string titleOn() const;
+    std::string titleOf(const std::string& name) const;
     bool isOn(const Part& part, const FoundMod& mod) const;
     void toggleTitle(const std::string& name);
     void saveChoices();

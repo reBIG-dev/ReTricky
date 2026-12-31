@@ -30,7 +30,7 @@ void addWithOwnLabel(std::vector<Choice>& choices, const std::string& value,
                      const std::string& name) {
     const std::string label = shortened(name);
     std::string own = label;
-    const auto isTaken = [&choices, &own](const Choice& choice) { return choice.label == own; };
+    const auto isTaken = [&own](const Choice& choice) { return choice.label == own; };
     for (int number = 2; std::any_of(choices.begin(), choices.end(), isTaken); ++number) {
         own = label + " " + std::to_string(number);
     }
@@ -135,10 +135,10 @@ Setting cameraPresetSetting(const std::vector<CameraPresetFile>& presets) {
               "1P Camera.",
         choices,
         [choices](const GameSettings& values) {
-            const bool there = std::any_of(
-                choices.begin(), choices.end(),
-                [&](const Choice& choice) { return choice.value == values.cameraPreset; });
-            return there ? values.cameraPreset : std::string();
+            const std::string& chosen = values.cameraPreset;
+            const auto isChosen = [&](const Choice& choice) { return choice.value == chosen; };
+            const bool there = std::any_of(choices.begin(), choices.end(), isChosen);
+            return there ? chosen : std::string();
         },
         [](GameSettings& values, const std::string& value) { values.cameraPreset = value; }};
     setting.heading = "Camera";

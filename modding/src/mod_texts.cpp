@@ -29,6 +29,28 @@ std::uint32_t readUtf8(std::string_view text, std::size_t& position) {
     return character;
 }
 
+// Whether the bytes are whole characters. Linux allows any bytes in the name of a file.
+bool isUtf8(std::string_view text) {
+    for (std::size_t i = 0; i < text.size();) {
+        const std::size_t start = i;
+        const auto first = static_cast<std::uint8_t>(text[start]);
+        const std::uint32_t character = readUtf8(text, i);
+
+        // The lowest character for each number of bytes: a lower one is written with fewer.
+        const std::size_t bytes = first < 0x80 ? 1 : first < 0xE0 ? 2 : first < 0xF0 ? 3 : 4;
+        const std::uint32_t lowest = bytes == 1   ? 0
+                                     : bytes == 2 ? 0x80
+                                     : bytes == 3 ? 0x800
+                                                  : 0x10000;
+        const bool isHalf = character >= 0xD800 && character <= 0xDFFF;
+        if (i - start != bytes || (first >= 0x80 && first < 0xC0) || first >= 0xF8 ||
+            character < lowest || character > 0x10FFFF || isHalf) {
+            return false;
+        }
+    }
+    return true;
+}
+
 char toSmall(char character) {
     return character >= 'A' && character <= 'Z' ? static_cast<char>(character - 'A' + 'a')
                                                 : character;
@@ -68,7 +90,8 @@ std::string toUtf8(std::string_view gameLetters) {
 std::string utf8(const std::filesystem::path& path) {
     try {
         const std::u8string text = path.u8string();
-        return {text.begin(), text.end()};
+        const std::string name(text.begin(), text.end());
+        return isUtf8(name) ? name : "";
     } catch (const std::system_error&) {
         return "";
     }

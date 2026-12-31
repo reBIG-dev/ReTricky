@@ -53,8 +53,8 @@ inline int finish() {
 // Fails the test if the two values differ.
 #define CHECK_EQUAL(actual, expected)                                                              \
     do {                                                                                           \
-        const auto& actualValue = (actual);                                                        \
-        const auto& expectedValue = (expected);                                                    \
+        const auto actualValue = (actual);                                                         \
+        const auto expectedValue = (expected);                                                     \
         if (!(actualValue == expectedValue)) {                                                     \
             simple_test::reportFailure(__FILE__, __LINE__, std::string(#actual " == " #expected)); \
         }                                                                                          \

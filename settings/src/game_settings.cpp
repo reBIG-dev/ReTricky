@@ -401,7 +401,8 @@ std::string GameSettings::fileText() const {
     text += "swap_menu_back = " + trueOrFalse(swapMenuBack) + "\n";
 
     text += "# The button that goes to the next camera in a race: \"none\", \"y\" or \"b\"\n";
-    text += "# (Triangle and Circle on the PS2's), \"left_stick_click\" or \"right_stick_click\".\n";
+    text += "# (Triangle and Circle on the PS2's), \"left_stick_click\" or\n";
+    text += "# \"right_stick_click\".\n";
     text += "camera_button = \"" + cameraButton + "\"\n";
 
     text += "# Which defaults the controls below started from. Leave this as it is.\n";

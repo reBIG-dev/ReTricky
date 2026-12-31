@@ -16,7 +16,8 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 
 [New]
 - Discord Rich Presence: show your friends the event, the track and your rider. Turn it on under Misc
-- The Mods tab is open: it shows where maps, skins, boards, music and UI mods will go. Loading them comes in a later version
+- The Mods tab is open: see your maps, skins, boards, music and UI mods, and switch them on and off. Title screens and camera presets work now. Map support and texture support come in v2.0, so maps, skins and boards do not show in the game yet
+- Title screens in rotation: let your own title screens take turns, in order or at random, another one each time the game starts. Set it under Mods, UI
 - The Community tab is open: find mods on TrickyHub and download them into your mods folder, and see videos, Shorts and pictures from the community
 - Sign in to TrickyHub from the launcher, through your web browser
 - Camera Presets: race with other cameras, from files in mods/ui/camera. Choose one under Gameplay, also while racing. You can write your own and share them
@@ -30,6 +31,6 @@ Notes = https://github.com/reBIG-dev/ReTricky/releases
 - Aloha Ice Jam: the roof above the start can glitch in replays. A later update will fix it
 
 [Planned]
-- Mod support: in-game map, outfits and board selector accessible from the home menu
+- v2.0: map support and texture support, with an in-game map, outfits and board selector accessible from the home menu
 - Jukebox Editor: in-game menu track selector
 - TrickyHub integration: direct mod support

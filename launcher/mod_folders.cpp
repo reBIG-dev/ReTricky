@@ -21,23 +21,27 @@ texturepacks   HD texture packs. Unzip a pack and put its folder in here, such a
 ui/title       Your own title screen: put a PNG picture here, such as
                titlescreen.png. A picture in the shape of your screen fills it,
                such as 1920 x 1080 on a 16:9 screen. If there are several, choose
-               one under Graphics, Title Screen Artwork.
+               one in the launcher, under Mods, UI, or let them take turns.
 
 ui/camera      Other cameras for races: put a preset's file here, such as
-               my-cameras.toml. Then choose it in the settings, under Gameplay,
-               Camera Presets. To make one of your own, see
+               my-cameras.toml. Then choose it in the launcher, under Mods, UI, or in
+               the settings, under Gameplay, Camera Presets. To make one of your own, see
                docs/game/camera-presets.md on ReTricky's GitHub page.
 
 ui/letters     ReTricky's own letters for the menus and the race HUD, in the folder
                ReTricky. Updates replace them. To show others, put your large.png,
                medium.png and small.png in user-data/pictures/letters instead.
 
-These are for later versions of ReTricky, which does not read them yet:
+Map support and texture support come in v2.0. You can put these in now, each in a folder
+of its own, and switch them on and off in the launcher, under Mods. They will not show in
+the game until then:
 
 maps           Maps
 skins          Outfits for the riders
 boards         Boards
-music          Music
+ui             Other mods for the menus and the race HUD
+
+music          Music. For a later version too.
 
 Updates of ReTricky leave your own mods alone.
 )";

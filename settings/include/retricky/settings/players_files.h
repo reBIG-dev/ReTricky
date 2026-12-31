@@ -23,10 +23,14 @@ struct PlayersFiles {
 
     // The camera presets in mods/ui/camera that can be used, by file name.
     std::vector<CameraPresetFile> cameraPresets;
+
+    // Whether some title pictures are set to take turns (retricky/modding/mod_choices.h).
+    bool hasTitleRotation = false;
 };
 
-// Where the texture packs and the title pictures are. The mods folder is beside
-// the user-data folder.
+// The mods folder is beside the user-data folder. In it are the texture packs and the
+// title pictures.
+std::filesystem::path modsFolder(const std::filesystem::path& userData);
 std::filesystem::path texturePacksFolder(const std::filesystem::path& userData);
 std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData);
 
@@ -38,7 +42,7 @@ std::vector<std::string> titlePicturesIn(const std::filesystem::path& folder);
 
 // The title picture to show for GameSettings::titleArtwork, given those there are.
 // Nothing if it is ReTricky's artwork, or off. A picture that is no longer there
-// counts as no choice.
+// counts as no choice, and so does kTitleArtworkInRotation: whose turn it is comes first.
 std::optional<std::string> titlePictureFor(std::string_view titleArtwork,
                                            const std::vector<std::string>& pictures);
 

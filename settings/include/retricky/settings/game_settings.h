@@ -19,10 +19,12 @@ namespace retricky::settings {
 // GameSettings::brokenStats for no broken stats.
 inline constexpr int kBrokenStatsOff = 0;
 
-// GameSettings::titleArtwork for the title screen as on the Xbox, and for artwork
-// painted around the game's own title picture.
+// GameSettings::titleArtwork for the title screen as on the Xbox, for artwork painted
+// around the game's own title picture, and for the player's own pictures taking turns
+// (retricky/modding/mod_choices.h).
 inline constexpr const char* kTitleArtworkOff = "off";
 inline constexpr const char* kTitleArtworkReTricky = "retricky";
+inline constexpr const char* kTitleArtworkInRotation = "rotation";
 
 struct GameSettings {
     // "windowed", or "borderless": the whole screen, without a border.
@@ -77,9 +79,10 @@ struct GameSettings {
     std::string sunGlare = "xbox";
 
     // What the title screen shows: kTitleArtworkOff, kTitleArtworkReTricky (artwork
-    // that fills the black around the game's picture on wide screens), or the name of
-    // a picture in mods/ui/title. Empty while the player has not chosen: a picture of
-    // their own if there is one, or else ReTricky's artwork (see players_files.h).
+    // that fills the black around the game's picture on wide screens),
+    // kTitleArtworkInRotation, or the name of a picture in mods/ui/title. Empty while the player
+    // has not chosen: a picture of their own if there is one, or else ReTricky's artwork (see
+    // players_files.h).
     std::string titleArtwork;
 
     // The black bars that close in above and below the picture during the

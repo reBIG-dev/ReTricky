@@ -47,6 +47,7 @@ ReTricky is a game project first, a launcher second and a modding platform third
 | **Game layer** | `game/` | Game-specific glue: function patches, PC improvements, state probes, mod hook points | Runtime, mod loader, GameLink |
 | **Mod core** | `modding/core/` | Manifests, validation, dependencies, conflicts, load order, the load plan | Used by launcher (to manage) and game (to load) |
 | **Mod types** | `modding/types/` | Models, textures, JUKEBOX music, maps: each a plugin to mod core | Mod core |
+| **Mod choices** | `modding/` | Which mods are on, and which title screens take turns; reads JSON files | Settings, launcher, game |
 | **Textures** | `textures/` | Find and read HD texture packs; read and write BC7 pictures | Settings (finds), game (reads) |
 | **Settings** | `settings/` | One schema for every option; read, validate, migrate | Launcher (edits), game (reads) |
 | **Input names** | `input/` | Names and texts for keys and controller buttons; waiting for the player to press one | Launcher, game |

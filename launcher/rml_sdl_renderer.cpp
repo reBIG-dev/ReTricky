@@ -6,6 +6,7 @@
 #include <RmlUi/Core/FileInterface.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,16 +15,18 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace retricky::launcher {
 
 RmlSdlRenderer::RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
-                               std::filesystem::path titlePictures,
+                               std::filesystem::path titlePictures, std::filesystem::path mods,
                                std::filesystem::path communityPictures,
                                std::filesystem::path playerPicture)
     : renderer_(renderer), icons_(icons), titlePictures_(std::move(titlePictures)),
-      communityPictures_(std::move(communityPictures)), playerPicture_(std::move(playerPicture)),
+      mods_(std::move(mods)), communityPictures_(std::move(communityPictures)),
+      playerPicture_(std::move(playerPicture)),
       premultipliedBlend_(SDL_ComposeCustomBlendMode(
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
           SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD)) {}
@@ -293,6 +296,45 @@ static SDL_Surface* loadFromWeb(const std::filesystem::path& path) {
     return SDL_LoadSurface_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true);
 }
 
+// Whether a file is a picture that can be read without filling the memory: a PNG says at its
+// start how large it is, and a JPEG's size is checked by readJpeg.
+static bool isReasonablePicture(const std::filesystem::path& path) {
+    constexpr std::uintmax_t kLargestFile = std::uintmax_t{64} << 20;
+    constexpr std::uint64_t kMostPixels = 40'000'000;
+    constexpr std::array<std::uint8_t, 8> kPng = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    constexpr std::array<std::uint8_t, 2> kJpeg = {0xFF, 0xD8};
+
+    std::error_code error;
+    const std::uintmax_t size = std::filesystem::file_size(path, error);
+    std::array<std::uint8_t, 24> start{};
+    std::ifstream file(path, std::ios::binary);
+    file.read(reinterpret_cast<char*>(start.data()), start.size());
+    if (error || size > kLargestFile || !file) {
+        return false;
+    }
+    if (std::equal(kJpeg.begin(), kJpeg.end(), start.begin())) {
+        return true;
+    }
+
+    const auto number = [&start](std::size_t at) {
+        return std::uint64_t{start[at]} << 24 | std::uint64_t{start[at + 1]} << 16 |
+               std::uint64_t{start[at + 2]} << 8 | std::uint64_t{start[at + 3]};
+    };
+    return std::equal(kPng.begin(), kPng.end(), start.begin()) &&
+           number(16) * number(20) <= kMostPixels;
+}
+
+// The middle of a mod's picture, small. One that cannot be read is see-through.
+static SDL_Surface* thumbnailOf(const std::filesystem::path& path) {
+    constexpr int kWidest = 240;
+    constexpr float kShape = 16.0f / 9.0f;
+    SDL_Surface* picture = isReasonablePicture(path) ? loadFromWeb(path) : nullptr;
+    if (picture == nullptr) {
+        return SDL_CreateSurface(16, 9, SDL_PIXELFORMAT_RGBA32);
+    }
+    return noWiderThan(kWidest, middleOf(picture, kShape));
+}
+
 SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
     constexpr std::string_view kIcon = "icon:";
     const std::size_t slash = source.find('/');
@@ -310,6 +352,12 @@ SDL_Surface* RmlSdlRenderer::loadPicture(const Rml::String& source) {
         SDL_Surface* picture = SDL_LoadSurface(std::string(path.begin(), path.end()).c_str());
         constexpr int kWidestTitle = 2048; // Beside the settings, on a 5120 x 1440 screen.
         return noWiderThan(kWidestTitle, withoutClearEdges(picture));
+    }
+
+    constexpr std::string_view kMod = "mod:";
+    if (source.rfind(kMod, 0) == 0) {
+        const std::string name = source.substr(kMod.size());
+        return thumbnailOf(mods_ / std::u8string(name.begin(), name.end()));
     }
 
     if (source.rfind("avatar:", 0) == 0) {

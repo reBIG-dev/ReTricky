@@ -25,8 +25,10 @@ add_executable(retricky-launcher
     launcher_mods_screen.cpp
     launcher_screens.cpp
     main.cpp
+    mod_finder.cpp
     mod_folders.cpp
     mod_installer.cpp
+    mod_list.cpp
     release_info.cpp
     release_notes.cpp
     rml_sdl_renderer.cpp
@@ -63,7 +65,8 @@ if(MSVC)
 endif()
 
 target_link_libraries(retricky-launcher PRIVATE
-    retricky::discord retricky::input retricky::ipc retricky::iso retricky::settings
+    retricky::discord retricky::input retricky::ipc retricky::iso retricky::modding
+    retricky::settings
     RmlUi::RmlUi Freetype::Freetype SDL3::SDL3-static)
 retricky_set_warnings(retricky-launcher)
 

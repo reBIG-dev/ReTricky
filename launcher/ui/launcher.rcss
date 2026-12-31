@@ -426,12 +426,13 @@ h2, .button {
     background-color: #3b3340e0;
 }
 
-#rows scrollbarvertical, #news-points scrollbarvertical, .panel-list scrollbarvertical {
+#rows scrollbarvertical, #mod-rows scrollbarvertical, #news-points scrollbarvertical, .panel-list scrollbarvertical {
     width: 6dp;
     margin-left: 6dp;
 }
 
-#rows scrollbarvertical sliderbar, #news-points scrollbarvertical sliderbar,
+#rows scrollbarvertical sliderbar, #mod-rows scrollbarvertical sliderbar,
+#news-points scrollbarvertical sliderbar,
 .panel-list scrollbarvertical sliderbar {
     background-color: #ffffff40;
     border-radius: 3dp;
@@ -1398,22 +1399,230 @@ h3 {
     color: #ffb52e;
 }
 
-#mod-text {
-    margin-top: 22dp;
-    padding: 0 4dp;
-    line-height: 24dp;
-    white-space: pre-line;
+/* What the game does with these mods, such as nothing before v2.0. */
+#mods-note {
+    margin-top: 12dp;
+    height: 38dp;
+    padding: 7dp 12dp;
+    border-left: 3dp #ffb52e;
+    border-radius: 4dp;
+    background-color: #ffb52e1c;
+    line-height: 19dp;
+    font-size: 13.5dp;
+}
+
+#mod-rows {
+    position: absolute;
+    left: 28dp;
+    width: 560dp;
+    top: 137dp;
+    bottom: 118dp;
+    overflow: hidden auto;
+}
+
+.mod {
+    position: relative;
+    box-sizing: border-box;
+    height: 54dp;
+    margin-right: 12dp;
+    margin-bottom: 8dp;
+    border: 2dp #00000000;
+    border-radius: 9dp;
+    background-color: #ffffff0f;
+    cursor: pointer;
+}
+
+.mod:hover {
+    background-color: #ffffff1c;
+}
+
+.mod.broken, .mod.broken:hover {
+    background-color: #ffffff08;
+    cursor: arrow;
+}
+
+/* Chosen for the rotation, but not set yet. */
+.mod.highlighted {
+    border-color: #ff9d1c;
+    background-color: #ff9d1c30;
+}
+
+.mod-box {
+    position: absolute;
+    left: 14dp;
+    top: 13dp;
+    box-sizing: border-box;
+    width: 24dp;
+    height: 24dp;
+    border: 2dp #ffffff70;
+    border-radius: 5dp;
+    cursor: pointer;
+}
+
+.mod-box:hover {
+    border-color: #ffb52e;
+}
+
+.mod-box.on {
+    border-color: #ff8a1c;
+    background-color: #ff8a1c;
+}
+
+.mod-box img {
+    display: block;
+    width: 20dp;
+    height: 20dp;
+}
+
+.mod-thumbnail {
+    position: absolute;
+    left: 52dp;
+    top: 5dp;
+    width: 71dp;
+    height: 40dp;
+    background-color: #ffffff14;
+}
+
+.mod-names {
+    position: absolute;
+    left: 52dp;
+    right: 12dp;
+    top: 5dp;
+    height: 40dp;
+}
+
+.mod-names.beside {
+    left: 135dp;
+}
+
+.mod-names.short {
+    right: 90dp;
+}
+
+.mod-name, .mod-details {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mod-name {
+    height: 22dp;
+    line-height: 22dp;
+    font-size: 16dp;
+    font-weight: bold;
+}
+
+/* In the middle, without details below it. */
+.mod-name.alone {
+    height: 40dp;
+    line-height: 40dp;
+}
+
+.mod-details {
+    height: 18dp;
+    line-height: 18dp;
+    font-size: 13dp;
     color: #c9d3e6;
 }
 
-#mod-folder {
+.mod.broken .mod-name {
+    color: #9aa5ba;
+}
+
+.mod.broken .mod-details {
+    color: #ffb52e;
+}
+
+/* A mod's number in the rotation. */
+.mod-turn {
     position: absolute;
-    left: 32dp;
+    right: 12dp;
+    top: 12dp;
+    min-width: 26dp;
+    box-sizing: border-box;
+    height: 26dp;
+    line-height: 26dp;
+    padding: 0 8dp;
+    border-radius: 13dp;
+    background-color: #ffb52e;
+    color: #1d1300;
+    font-size: 13dp;
+    font-weight: bold;
+    text-align: center;
+}
+
+#no-mods {
+    padding: 12dp 4dp;
+    line-height: 24dp;
+    color: #c9d3e6;
+}
+
+#mods-summary {
+    position: absolute;
+    left: 28dp;
+    width: 560dp;
     bottom: 86dp;
     height: 20dp;
     line-height: 20dp;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 14dp;
     font-weight: bold;
+}
+
+/* Room for the buttons of a rotation. */
+#mods-card.rotates #mod-rows {
+    bottom: 160dp;
+}
+
+#mods-card.rotates #mods-summary {
+    bottom: 128dp;
+}
+
+#rotation {
+    position: absolute;
+    left: 28dp;
+    width: 560dp;
+    bottom: 86dp;
+    height: 34dp;
+    display: flex;
+}
+
+.rotation-button {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 34dp;
+    line-height: 30dp;
+    margin-right: 10dp;
+    padding: 0 14dp;
+    border: 2dp #ffffff33;
+    border-radius: 9dp;
+    background-color: #00000059;
+    font-size: 14dp;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.rotation-button:hover {
+    background-color: #ffffff24;
+}
+
+.rotation-button.ready {
+    border-color: #ffd27a;
+    background-color: #ffb52e;
+    color: #1d1300;
+}
+
+.rotation-button.ready:hover {
+    background-color: #ffc85c;
+}
+
+.rotation-button.chosen {
+    border-color: #ff9d1c;
+    background-color: #ff9d1c30;
+    color: #ffb52e;
 }
 
 #mods-buttons {
@@ -1440,8 +1649,12 @@ h3 {
     width: 186dp;
 }
 
+#refresh.button {
+    width: 106dp;
+}
+
 #mods-buttons .button.main {
-    width: 362dp;
+    width: 244dp;
     margin-right: 0;
     border-color: #ffd27a;
     font-size: 24dp;
@@ -1612,7 +1825,7 @@ input.range sliderarrowdec, input.range sliderarrowinc {
 
 /* The button chosen with keys or a controller. */
 .focused, .button.focused, .row.focused, .cell.focused, #profile.focused, .nav-tab.focused,
-.link.focused, #mods-buttons .button.focused, #quit.button.focused, #news-more.focused, .news-section.focused, .preset-button.focused {
+.link.focused, .mod.focused, .mod-box.focused, .rotation-button.focused, #mods-buttons .button.focused, #quit.button.focused, #news-more.focused, .news-section.focused, .preset-button.focused {
     border: 2dp #ffb52e;
 }
 

@@ -91,8 +91,10 @@ and a program made from them. Share the link to this page instead.
   [PS2 texture pack by Bl4ckH4nd](https://www.patreon.com/cw/Bl4ckH4nd/posts), which does
   not come with ReTricky. You can [make your own](docs/graphics/hd-textures.md) too
 - **Your own title screen:** save a picture as `mods\ui\title\titlescreen.png` (see
-  [how to make one](docs/graphics/title-screen-picture.md)). The other `mods` folders are
-  for later updates
+  [how to make one](docs/graphics/title-screen-picture.md)). With several, choose one
+  under Mods in the launcher, or let them take turns
+- **A Mods page:** see your maps, outfits, boards and UI mods, and switch them on and off. Map
+  support and texture support come in v2.0, so until then those do not show in the game
 - **PS2 grabs:** L1 and R1 grab as they do there, so all 15 grabs can be reached
 - **Your controls:** change every key and button, with the right button pictures in the game
   for Xbox, Xbox 360, PS2, GameCube and Switch controllers

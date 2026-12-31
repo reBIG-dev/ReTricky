@@ -10,7 +10,9 @@ The row **Title Screen Artwork** (on the Graphics tab in the launcher, or F1 in 
 
 - **Off:** the title screen as on the Xbox,
 - **ReTricky:** the game's own picture, blended into a plain colour on wide screens,
-- every PNG file in that folder, by its name, so you can have several and switch.
+- every PNG file in that folder, by its name, so you can have several and switch,
+- **In rotation:** another picture each time the game starts, once you have set that on the
+  launcher's Mods screen (docs/game/mods.md).
 
 Until you choose, your own picture is shown if there is one, `titlescreen.png` before others,
 and ReTricky's artwork if there is none.

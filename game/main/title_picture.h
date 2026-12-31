@@ -38,6 +38,9 @@ void setFolder(const std::filesystem::path& folder);
 // time.
 void setChoice(const std::string& titleArtwork);
 
+// The picture whose turn it is, for when pictures take turns. Call before the game starts.
+void setTurn(const std::string& picture);
+
 // The picture to show, or nothing while there is none. Looks at the files at
 // most once a second and reads them on a thread of its own, so a picture that
 // is saved again while the title screen shows appears there a moment later.

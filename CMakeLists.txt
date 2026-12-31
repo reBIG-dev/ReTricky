@@ -37,6 +37,7 @@ if(RETRICKY_BUILD_RELEASE_GAME)
 endif()
 
 add_subdirectory(runtime)
+add_subdirectory(modding)
 add_subdirectory(settings)
 add_subdirectory(ipc)
 add_subdirectory(integrations/discord)

@@ -304,6 +304,21 @@ void theTitleScreenShowsAPictureUntilThePlayerChooses() {
     CHECK_EQUAL(without.read(GameSettings{}), std::string("retricky"));
 }
 
+void titleScreensInRotationAreAChoice() {
+    GameSettings settings;
+    settings.titleArtwork = "rotation";
+    PlayersFiles files = kFiles;
+    const Setting without =
+        settingNamed(retricky::settings::describeSettings(files), "Title Screen Artwork");
+    CHECK_EQUAL(without.read(settings), std::string("titlescreen.png"));
+
+    files.hasTitleRotation = true;
+    const Setting title =
+        settingNamed(retricky::settings::describeSettings(files), "Title Screen Artwork");
+    CHECK_EQUAL(title.read(settings), std::string("rotation"));
+    CHECK_EQUAL(title.choices.back().label, std::string("In rotation"));
+}
+
 void longNamesAreShortened() {
     PlayersFiles files;
     files.texturePacks = {"A name that is much too long for a row"};
@@ -329,6 +344,7 @@ int main() {
     RUN_TEST(theCameraButtonIsNamedAsOnTheController);
     RUN_TEST(withoutFilesThereIsNothingToChoose);
     RUN_TEST(theTitleScreenShowsAPictureUntilThePlayerChooses);
+    RUN_TEST(titleScreensInRotationAreAChoice);
     RUN_TEST(longNamesAreShortened);
     return simple_test::finish();
 }

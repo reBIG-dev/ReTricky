@@ -28,20 +28,22 @@ constexpr const char* kNoController =
 LauncherScreens::LauncherScreens(std::filesystem::path settingsPath, input::ButtonIcons& icons,
                                  std::string quote, Actions actions)
     : settingsPath_(std::move(settingsPath)), presets_(settingsPath_), icons_(icons),
-      actions_(std::move(actions)), community_(actions_.community), quote_(std::move(quote)) {
+      actions_(std::move(actions)), community_(actions_.community),
+      mods_(settingsPath_.parent_path()), quote_(std::move(quote)) {
     values_ = settings::readGameSettings(settingsPath_).settings;
     saved_ = values_;
     lookForFiles();
     fillControls();
     fillPresets();
-    chooseModTab("maps");
 }
 
 void LauncherScreens::lookForFiles() {
     settings_ = settings::describeSettings(settings::findPlayersFiles(settingsPath_.parent_path()));
     fillRows();
+    mods_.refresh(values_);
     if (model_) {
         model_.DirtyVariable("rows");
+        showMods();
     }
 }
 
@@ -348,6 +350,15 @@ void LauncherScreens::update(Rml::Context& context) {
         newsChanged_ = false;
     }
 
+    if (modTabChanged_) {
+        if (Rml::ElementDocument* document = context.GetDocument(0)) {
+            if (Rml::Element* rows = document->GetElementById("mod-rows")) {
+                rows->SetScrollTop(0);
+            }
+        }
+        modTabChanged_ = false;
+    }
+
     community_.update(context);
     context.Update();
     updating_ = false;
@@ -404,6 +415,11 @@ void LauncherScreens::showPage(const std::string& page) {
     pointedAt_.clear();
     showPreview();
     stopAsking();
+    if (page_ == "mods") {
+        mods_.clearHighlights();
+        mods_.refresh(values_);
+        showMods();
+    }
 
     if (!focus_.empty()) {
         focus_ = firstFocus();
@@ -622,6 +638,7 @@ void LauncherScreens::gameClosed() {
     if (!unsaved_) {
         values_ = saved_;
     }
+    lookForFiles(); // The game noted which title screen had its turn.
     showChanges();
 }
 
@@ -797,7 +814,8 @@ void LauncherScreens::showPreview() {
 
         const std::string choice = setting->read(values_);
         if (setting->name == "Title Screen Artwork" && choice != settings::kTitleArtworkOff &&
-            choice != settings::kTitleArtworkReTricky) {
+            choice != settings::kTitleArtworkReTricky &&
+            choice != settings::kTitleArtworkInRotation) {
             preview_ = "title:" + choice; // One of the player's own pictures.
             previewCaption_ = choice;
         } else if (const SettingPreview* preview = previewFor(setting->name, choice)) {
@@ -843,8 +861,9 @@ std::vector<std::vector<std::string>> LauncherScreens::focusLines() const {
     }
 
     if (page_ == "mods") {
-        lines.push_back({"mod-tabs"});
-        lines.push_back({"open-mods", "play"});
+        for (std::vector<std::string>& line : focusLinesOfMods()) {
+            lines.push_back(std::move(line));
+        }
         return lines;
     }
 
@@ -978,7 +997,10 @@ void LauncherScreens::press(Move move) {
         pressFocused();
         break;
     case Move::kBack:
-        if (page_ != "home") {
+        if (page_ == "mods" && mods_.isHighlighting()) {
+            mods_.clearHighlights();
+            showMods();
+        } else if (page_ != "home") {
             showPage("home");
         }
         break;
@@ -1012,10 +1034,6 @@ void LauncherScreens::pressFocused() {
         showPage(focus_);
     } else if (page_ == "community" && community_.press(focus_)) {
         return;
-    } else if (focus_ == "mod-tabs") {
-        nextModTab(1);
-    } else if (focus_ == "open-mods") {
-        openModsFolder();
     } else if (focus_ == "full-notes") {
         openFullNotes();
     } else if (focus_ == "update") {
@@ -1047,6 +1065,8 @@ void LauncherScreens::pressFocused() {
         useDefaults();
     } else if (focus_ == "save") {
         save();
+    } else {
+        pressOnMods(focus_);
     }
 }
 

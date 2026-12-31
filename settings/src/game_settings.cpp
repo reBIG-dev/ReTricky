@@ -304,7 +304,8 @@ std::string GameSettings::fileText() const {
     text += "sun_glare = \"" + sunGlare + "\"\n";
 
     text += "# The title screen: \"off\" (as on the Xbox), \"retricky\" (artwork that fills the\n";
-    text += "# black around the game's picture on wide screens), or the name of a picture in\n";
+    text += "# black around the game's picture on wide screens), \"rotation\" (pictures take\n";
+    text += "# turns, as set in the launcher under Mods), or the name of a picture in\n";
     text += "# mods/ui/title. \"\": such a picture if there is one, or else \"retricky\".\n";
     text += "title_artwork = \"" + titleArtwork + "\"\n";
 

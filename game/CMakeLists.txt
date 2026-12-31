@@ -145,7 +145,8 @@ else()
 endif()
 
 target_link_libraries(retricky PRIVATE
-    retricky::input retricky::ipc retricky::kernel retricky::settings retricky::textures
+    retricky::input retricky::ipc retricky::kernel retricky::modding retricky::settings
+    retricky::textures
     SDL3::SDL3-static)
 target_include_directories(retricky PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 retricky_set_warnings(retricky)

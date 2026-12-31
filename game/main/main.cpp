@@ -121,6 +121,7 @@
 #include "retricky/kernel/guest_registers.h"
 #include "retricky/kernel/kernel.h"
 #include "retricky/kernel/xbe_loader.h"
+#include "retricky/modding/mod_choices.h"
 #include "retricky/settings/game_settings.h"
 #include "retricky/settings/players_files.h"
 #include "retricky/xbe/xbe_file.h"
@@ -585,6 +586,23 @@ void addCpuDetails(std::string& report) {
     }
 }
 
+// Whose turn it is of the title pictures that the player has set in rotation. They only move
+// on while they are shown.
+std::string titlePictureInTurn(const Options& options) {
+    mod_choices::Choices choices(mod_choices::choicesFile(options.userData));
+    const std::vector<std::string> pictures =
+        settings::titlePicturesIn(settings::titlePicturesFolder(options.userData));
+    if (options.titleArtwork != settings::kTitleArtworkInRotation || options.benchmark) {
+        return choices.rotation(ModCategory::kTitles, pictures).last;
+    }
+
+    const std::string picture = choices.startNext(ModCategory::kTitles, pictures);
+    if (!picture.empty()) {
+        core::logInfo("title", "In rotation, this time: " + picture);
+    }
+    return picture;
+}
+
 int run(const Options& options) {
     if (const std::string problem = game_code::load(); !problem.empty()) {
         throw std::runtime_error(problem);
@@ -715,6 +733,7 @@ int run(const Options& options) {
     shoulder_grabs::setModifierIsFree(cameraButton == settings::Control::kY);
 
     title_picture::setFolder(settings::titlePicturesFolder(options.userData));
+    title_picture::setTurn(titlePictureInTurn(options));
     title_picture::setChoice(options.titleArtwork);
     title_filler::prepare(options.gameData);
     retricky_set_guest_layout(memory.hostBase(), image.codeStart, image.codeEnd);

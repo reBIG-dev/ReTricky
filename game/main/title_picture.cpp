@@ -5,6 +5,7 @@
 #include "texture_decoder.h"
 
 #include "retricky/core/log.h"
+#include "retricky/settings/game_settings.h"
 #include "retricky/settings/players_files.h"
 
 #include <SDL3/SDL.h>
@@ -188,6 +189,7 @@ struct FileVersion {
 };
 
 std::filesystem::path pictureFolder;
+std::string turn; // The picture whose turn it is.
 std::mutex choiceMutex;
 std::string chosen;                // Set on the window's thread, read on the one that draws.
 std::optional<FileVersion> newest; // The last version whose reading was started.
@@ -201,6 +203,9 @@ std::optional<FileVersion> findFile() {
     {
         std::lock_guard lock(choiceMutex);
         choice = chosen;
+    }
+    if (choice == settings::kTitleArtworkInRotation) {
+        choice = turn;
     }
     const std::optional<std::string> name =
         settings::titlePictureFor(choice, settings::titlePicturesIn(pictureFolder));
@@ -228,6 +233,10 @@ void startReading(const std::filesystem::path& file) {
 
 void setFolder(const std::filesystem::path& folder) {
     pictureFolder = folder;
+}
+
+void setTurn(const std::string& picture) {
+    turn = picture;
 }
 
 void setChoice(const std::string& titleArtwork) {

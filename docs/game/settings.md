@@ -30,7 +30,7 @@ playing, with F1 (docs/game/settings-menu.md).
 | `display.hud_timer` | `true` or `false` (the time of the race; only with `race_hud`) | `true` | `--no-hud-timer` |
 | `display.menus` | `"tv"` ("ReTricky" on the settings screen: larger menus, and your own pictures where there are any; see docs/graphics/own-pictures.md) or `"full"` ("Off") | `"tv"` | `--full-menus` |
 | `display.sun_glare` | `"xbox"`, `"ps2"` (half as strong) or `"off"` | `"xbox"` | `--sun-glare` |
-| `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), or the name of a picture in `mods/ui/title`. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |
+| `display.title_artwork` | `"off"`, `"retricky"` (artwork around the game's picture on wide screens), `"rotation"` (pictures take turns, see docs/game/mods.md), or the name of a picture in `mods/ui/title`. `""` is not chosen yet: such a picture if there is one, or else `"retricky"` (see docs/graphics/title-screen-picture.md) | `""` | `--title-artwork` |
 | `display.cinematic_bars` | `true` or `false` (black bars during the look at the course before a race) | `true` | `--no-cinematic-bars` |
 | `display.sharper_textures` | `true` or `false` | `false` | `--sharper-textures` |
 | `display.show_frame_rate` | `true` or `false` (the number of pictures shown a second, in the window's top left corner and in the F1 menu) | `false` | |

@@ -326,7 +326,8 @@ int main(int argc, char** argv) {
 
     input::ButtonIcons icons(folder / "game-data", input::iconsFolder());
     RmlSdlRenderer rmlRenderer(renderer, icons, settings::titlePicturesFolder(userData),
-                               userData / "community", userData / "trickyhub" / "avatar.jpg");
+                               settings::modsFolder(userData), userData / "community",
+                               userData / "trickyhub" / "avatar.jpg");
     RmlSdlSystem rmlSystem(folder / "logs" / "launcher.log");
     rmlSystem.setWindow(window);
     Rml::SetRenderInterface(&rmlRenderer);

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "community_screen.h"
+#include "mod_list.h"
 #include "site_links.h"
 #include "whats_new.h"
 
@@ -177,9 +178,31 @@ class LauncherScreens {
 
     // The Mods screen (launcher_mods_screen.cpp).
     void bindMods(Rml::DataModelConstructor& constructor);
-    void chooseModTab(const std::string& name);
     void nextModTab(int step);
     void openModsFolder();
+    void refreshMods();
+    void setModsInRotation();
+    void pressOnMods(const std::string& name);
+    std::vector<std::vector<std::string>> focusLinesOfMods() const;
+
+    // Shows the Mods screen as it is after a change, and says so if that was not saved.
+    void showMods();
+    // Saves what was chosen there that is a setting.
+    void useSettingsOfMods();
+
+    // What of mods_ is on the screen.
+    struct ModsShown {
+        std::string tab;
+        std::vector<ModList::Tab> tabs;
+        std::vector<ModList::Row> rows;
+        std::string note;
+        std::string summary;
+        std::string emptyText;
+        bool canRotate = false;
+        bool isHighlighting = false;
+        bool isRotating = false;
+        bool isRandom = false;
+    };
 
     // One message at the bottom right.
     struct Notice {
@@ -265,9 +288,10 @@ class LauncherScreens {
     std::vector<ControlRow> controls_;
     std::vector<PresetRow> presetRows_;
     CommunityScreen community_;
-    std::string modTab_; // The chosen tab of the Mods screen, and its text.
-    std::string modText_;
-    std::string profile_; // The controller profile's name.
+    ModList mods_;
+    ModsShown modsShown_;
+    bool modTabChanged_ = false; // Since the last update().
+    std::string profile_;        // The controller profile's name.
     input::BindingCapture capture_;
     std::string waitingCell_; // The cell a key or button is waited for, or "".
     int secondsLeft_ = 0;     // Of that wait.

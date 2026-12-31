@@ -2,6 +2,7 @@
 
 #include "retricky/core/log.h"
 #include "retricky/core/settings_file.h"
+#include "retricky/modding/mod_texts.h"
 #include "retricky/settings/game_settings.h"
 
 #include <algorithm>
@@ -16,6 +17,8 @@
 namespace retricky::settings {
 
 namespace {
+
+using mod_texts::utf8;
 
 constexpr std::size_t kLongestPresetName = 40;
 constexpr std::string_view kCameraSection = "camera";
@@ -46,11 +49,6 @@ constexpr std::array kNumbers = {
 
 constexpr std::array<const char*, kGameCameras> kGameCameraNames = {"near", "medium", "far",
                                                                     "overhead"};
-
-std::string utf8(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {text.begin(), text.end()};
-}
 
 bool isPresetFile(const std::filesystem::path& file) {
     std::string extension = utf8(file.extension());

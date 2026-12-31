@@ -61,6 +61,12 @@ retricky_add_unit_test(settings_controls_test unit/settings/controls_test.cpp
 retricky_add_unit_test(textures_texture_pack_test unit/textures/texture_pack_test.cpp
     LIBRARIES retricky::textures)
 
+retricky_add_unit_test(modding_json_test unit/modding/json_test.cpp
+    LIBRARIES retricky::modding)
+
+retricky_add_unit_test(modding_mod_choices_test unit/modding/mod_choices_test.cpp
+    LIBRARIES retricky::modding)
+
 retricky_add_unit_test(ipc_now_playing_test unit/ipc/now_playing_test.cpp
     LIBRARIES retricky::ipc)
 
@@ -142,6 +148,13 @@ target_include_directories(launcher_jpeg_picture_test PRIVATE "${PROJECT_SOURCE_
 retricky_add_unit_test(launcher_mod_folders_test unit/launcher/mod_folders_test.cpp)
 target_sources(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/mod_folders.cpp")
 target_include_directories(launcher_mod_folders_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
+retricky_add_unit_test(launcher_mod_list_test unit/launcher/mod_list_test.cpp
+    LIBRARIES retricky::modding retricky::settings)
+target_sources(launcher_mod_list_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/launcher/mod_finder.cpp"
+    "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp")
+target_include_directories(launcher_mod_list_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
 
 retricky_add_unit_test(launcher_update_files_test unit/launcher/update_files_test.cpp)
 target_sources(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher/update_files.cpp")

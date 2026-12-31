@@ -142,9 +142,14 @@ void colourSeeThroughPixels(Picture& picture) {
 
 // ---- The player's files ----
 
+// "" for a name that is not whole Unicode, which Windows allows.
 std::string utf8(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {text.begin(), text.end()};
+    try {
+        const std::u8string text = path.u8string();
+        return {text.begin(), text.end()};
+    } catch (const std::system_error&) {
+        return "";
+    }
 }
 
 std::string extensionOf(const std::filesystem::path& file) {

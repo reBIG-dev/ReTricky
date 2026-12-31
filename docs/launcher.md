@@ -23,7 +23,7 @@ kind, the search looks in titles, authors, kinds and tags, and Sort puts them in
 `boards`, Soundtracks in `music` and UI in `ui`. The folder that its uploader typed on TrickyHub is not used,
 as it could be anything. Of an archive with a folder for each game, only the one called ReTricky is kept.
 Afterwards the button opens the folder. Other kinds, such as tools, open their page instead. ReTricky does
-not load these mods yet.
+not load these mods before v2.0, but the Mods screen lists them.
 
 **Sign in / Register** opens TrickyHub in the player's browser and shows a code. There the player signs in,
 checks that the page shows the same code, and agrees. The launcher never sees a password. It gets a token,
@@ -57,11 +57,27 @@ picture of the player's own. It starts below the top bar.
 
 ## The Mods screen
 
-The Mods screen has a tab for each kind of mod: Maps, Skins, Boards, Music and UI. Each says what goes
-in its folder, and **Open Folder** opens that folder, such as `mods/maps` (docs/game/mods.md).
+The Mods screen lists the player's mods, with a tab for each kind: Maps, Skins, Boards, Music and UI.
+A mod shows its name, version, author and picture, as far as it has them. One that cannot be used, such
+as one with a damaged file, says why.
 
-So far that is all it does. ReTricky does not load these mods yet, so there is nothing to switch on or
-off. What it does load, title pictures and texture packs, is chosen on the settings screen.
+A note on each tab says what the game does with these mods. **Map support and texture support come in
+v2.0:** until then, maps, outfits, boards and UI packages can be added and switched on and off, but do
+not show in the game. Music comes in a later version. Title screens and camera presets work now.
+
+- A click on a mod switches it on or off. Every change is saved at once.
+- **The UI tab** has the title screens in `mods/ui/title`, the camera presets in `mods/ui/camera` and
+  the UI packages in `mods/ui`. Only one of each can be on. For title screens and cameras that is the
+  same choice as Title Screen Artwork and Camera Presets on the settings screen.
+- **Title screens can take turns.** With two or more, the box switches one on, and a click on the rest
+  of the row **highlights** it. Highlight those you want, in their order, and press **Set Mods in
+  Rotation**. Then choose **In order 1 2 3** or **Random**. **Stop rotation** ends it. To add to a
+  rotation or take from it, click another row: those in the rotation are highlighted with it.
+- **Open Folder** opens the folder of the tab, and **Refresh** looks again what is in it. The launcher
+  also does that when the player comes back to its window.
+
+Mods are only read: nothing in the mods folder is changed, and links that lead out of it are not
+followed. What is on is kept as docs/game/mods.md says.
 
 ## The settings screen
 
@@ -93,7 +109,7 @@ The launcher works without a mouse:
 |----------|------------|------|
 | Arrow keys | D-pad or left stick | Move between buttons and rows; left and right change a setting |
 | Enter, Space | A, Start | Press the chosen button |
-| Escape, Backspace | B, Y | Back to the home screen |
+| Escape, Backspace | B, Y | Back to the home screen. On the Mods screen, first ends highlighting |
 | Delete | X | On the Controls tab: leave the chosen control without a key or button |
 | Page Up / Page Down, Tab | Left / right shoulder | Previous / next tab of the settings or the mods |
 
@@ -315,6 +331,7 @@ only in the dist folder shows at once, but the next build replaces it.
 |------|-------|
 | `trickyhub.png`, `openslope.png`, `discord.png`, `github.png` | The site buttons, in their own colours |
 | `home.png`, `community.png`, `mods.png`, `settings.png` | The tabs. Draw them in white: the launcher colours them |
+| `check.png` | A mod that is on |
 | `done.png`, `note.png` | The notices |
 
 ## Pictures of the choices
@@ -370,7 +387,8 @@ own, `assets/branding/retricky-game-icon.ico`, through `game/retricky.rc`.
   saves one frame and closes, for checking the look).
 - `launcher/launcher_screens.cpp`: what the screens show and what their
   clicks do.
-- `launcher/launcher_mods_screen.cpp`: the same for the Mods screen.
+- `launcher/launcher_mods_screen.cpp`: the same for the Mods screen. `launcher/mod_finder.cpp` finds the
+  mods, and `launcher/mod_list.cpp` has the list and what can be done with it.
 - `launcher/community_screen.cpp`: the same for the Community screen, with
   `launcher/community_feed.cpp` (gets the answers and pictures),
   `launcher/mod_installer.cpp` (downloads mods), `launcher/hub_account.cpp` (signs in to TrickyHub),

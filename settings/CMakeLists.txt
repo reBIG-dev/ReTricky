@@ -12,6 +12,6 @@ add_library(retricky_settings
 add_library(retricky::settings ALIAS retricky_settings)
 
 target_include_directories(retricky_settings PUBLIC include)
-target_link_libraries(retricky_settings PUBLIC retricky::core PRIVATE retricky::textures)
+target_link_libraries(retricky_settings PUBLIC retricky::core PRIVATE retricky::modding retricky::textures)
 
 retricky_set_warnings(retricky_settings)

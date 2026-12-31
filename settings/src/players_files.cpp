@@ -1,7 +1,8 @@
 #include "retricky/settings/players_files.h"
 
+#include "retricky/modding/mod_choices.h"
+#include "retricky/modding/mod_texts.h"
 #include "retricky/settings/game_settings.h"
-
 #include "retricky/textures/texture_pack.h"
 
 #include <algorithm>
@@ -12,12 +13,9 @@ namespace retricky::settings {
 
 namespace {
 
-constexpr const char* kFirstTitlePicture = "titlescreen.png";
+using mod_texts::utf8;
 
-std::string utf8(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {text.begin(), text.end()};
-}
+constexpr const char* kFirstTitlePicture = "titlescreen.png";
 
 bool isPng(const std::filesystem::path& file) {
     std::string extension = utf8(file.extension());
@@ -28,12 +26,16 @@ bool isPng(const std::filesystem::path& file) {
 
 } // namespace
 
+std::filesystem::path modsFolder(const std::filesystem::path& userData) {
+    return userData.parent_path() / "mods";
+}
+
 std::filesystem::path texturePacksFolder(const std::filesystem::path& userData) {
-    return userData.parent_path() / "mods" / "texturepacks";
+    return modsFolder(userData) / "texturepacks";
 }
 
 std::filesystem::path titlePicturesFolder(const std::filesystem::path& userData) {
-    return userData.parent_path() / "mods" / "ui" / "title";
+    return modsFolder(userData) / "ui" / "title";
 }
 
 PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {
@@ -41,6 +43,9 @@ PlayersFiles findPlayersFiles(const std::filesystem::path& userData) {
     found.texturePacks = textures::packsIn(texturePacksFolder(userData));
     std::erase_if(found.texturePacks, [](const std::string& name) { return !isFileName(name); });
     found.titlePictures = titlePicturesIn(titlePicturesFolder(userData));
+    found.hasTitleRotation = !mod_choices::Choices(mod_choices::choicesFile(userData))
+                                  .rotation(ModCategory::kTitles, found.titlePictures)
+                                  .mods.empty();
     found.cameraPresets = cameraPresetsIn(cameraPresetsFolder(userData));
     return found;
 }

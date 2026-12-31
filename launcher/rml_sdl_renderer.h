@@ -23,11 +23,13 @@ class RmlSdlRenderer : public Rml::RenderInterface {
     // titlePictures: the folder of those named "title:<file>", the player's own title
     // pictures. They can be very large, so they are made smaller, and see-through edges
     // are left out.
+    // mods: the folder of those named "mod:<file>", such as "mod:maps/one/preview.png". Anyone
+    // can have made them, and they are made small.
     // communityPictures: the folder of those named "community:<file>", from the web
     // (community_feed.h). They can be JPEGs too, and are made smaller.
     RmlSdlRenderer(SDL_Renderer* renderer, input::ButtonIcons& icons,
-                   std::filesystem::path titlePictures, std::filesystem::path communityPictures,
-                   std::filesystem::path playerPicture);
+                   std::filesystem::path titlePictures, std::filesystem::path mods,
+                   std::filesystem::path communityPictures, std::filesystem::path playerPicture);
 
     // Called before and after RmlUi draws a frame.
     void beginFrame();
@@ -61,6 +63,7 @@ class RmlSdlRenderer : public Rml::RenderInterface {
     SDL_Renderer* renderer_;
     input::ButtonIcons& icons_;
     std::filesystem::path titlePictures_;
+    std::filesystem::path mods_;
     std::filesystem::path communityPictures_;
     std::filesystem::path playerPicture_;
     // RmlUi's colours have their alpha already multiplied in.

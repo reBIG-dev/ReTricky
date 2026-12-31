@@ -16,7 +16,7 @@ SSX Tricky is playable on Windows. The launcher checks the player's own disc ima
 its files and builds the game from them, and after that starts the game. Menus, videos,
 sound, saves and races work, and it is played on a real PC. Version 1.1
 adds Discord, the Mods and Community pages and camera presets. Loading maps, outfits and
-boards, and the jukebox, come later.
+boards comes in v2.0, and the jukebox later.
 
 ## Known issues
 
@@ -517,7 +517,7 @@ FreeType on SDL3's 2D renderer.
 - Signing in to TrickyHub through the web browser, with the player's name, picture and menu afterwards.
 - What was fetched is kept, so the tab also works without a network.
 
-**Still missing:** loading mods. Signing in and the gallery need the version of TrickyHub that has both.
+**Still missing:** loading maps, outfits and boards (v2.0). Signing in and the gallery need the version of TrickyHub that has both.
 
 **Tested**
 
@@ -533,7 +533,7 @@ FreeType on SDL3's 2D renderer.
 | Part | Status | Notes |
 |---|---|---|
 | Mods folder | Working | See below |
-| Mods screen in the launcher | Only the page | Tabs and folders. It loads nothing yet |
+| Mods screen in the launcher | Working | Lists mods and switches them on and off. Title screens (also in rotation) and camera presets work in the game. Maps, outfits, boards and UI packages do from v2.0 |
 | Mod core | Designed | — |
 | Textures | Designed | Texture format unverified |
 | Models | Designed | Model format unverified |
@@ -546,7 +546,7 @@ FreeType on SDL3's 2D renderer.
 **Mods folder:** `mods`, beside the game, is made by the launcher and left alone by updates
 ([docs/game/mods.md](docs/game/mods.md)). `ui/title/titlescreen.png` in it replaces the title screen,
 and `ui/letters/ReTricky` holds ReTricky's own letters, which updates do replace.
-The other folders are not read yet.
+`ui/camera` holds camera presets. The other folders are only listed on the Mods screen, until v2.0.
 
 **GameBanana downloads:** browse, download and update mods from GameBanana in the Mod Manager
 (planned since 2026-12-15).

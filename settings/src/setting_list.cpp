@@ -85,14 +85,19 @@ void addTextureReplacement(std::vector<Setting>& list, const PlayersFiles& files
     for (const std::string& picture : pictures) {
         titleChoices.push_back({picture, shortened(picture)});
     }
+    if (files.hasTitleRotation) {
+        titleChoices.push_back({kTitleArtworkInRotation, "In rotation"});
+    }
 
     add(
         "Title Screen Artwork",
-        "Your own pictures from the folder mods, ui, title. ReTricky: the game's own picture, "
-        "blended into a plain colour on wide screens. Off: as on the Xbox.",
+        "Your own pictures from the folder mods, ui, title. The launcher's Mods screen can let "
+        "them take turns. ReTricky: the game's own picture, blended into a plain colour on wide "
+        "screens. Off: as on the Xbox.",
         titleChoices,
-        [pictures](const GameSettings& values) {
-            return values.titleArtwork == kTitleArtworkOff
+        [pictures, hasRotation = files.hasTitleRotation](const GameSettings& values) {
+            const bool inRotation = hasRotation && values.titleArtwork == kTitleArtworkInRotation;
+            return inRotation || values.titleArtwork == kTitleArtworkOff
                        ? values.titleArtwork
                        : titlePictureFor(values.titleArtwork, pictures)
                              .value_or(kTitleArtworkReTricky);

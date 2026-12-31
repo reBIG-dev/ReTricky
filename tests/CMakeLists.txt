@@ -128,31 +128,6 @@ target_include_directories(launcher_community_content_test PRIVATE
 target_compile_definitions(launcher_community_content_test PRIVATE
     CREATORS_FILE="${PROJECT_SOURCE_DIR}/launcher/ui/community.txt")
 
-retricky_add_unit_test(launcher_hub_account_test unit/launcher/hub_account_test.cpp
-    LIBRARIES retricky::core SDL3::SDL3)
-target_sources(launcher_hub_account_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/hub_account.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
-target_include_directories(launcher_hub_account_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
-
-retricky_add_unit_test(launcher_mod_installer_test unit/launcher/mod_installer_test.cpp
-    LIBRARIES retricky::modding retricky::settings SDL3::SDL3)
-target_sources(launcher_mod_installer_test PRIVATE
-    "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/mod_finder.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/mod_installer.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
-    "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
-target_include_directories(launcher_mod_installer_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
-
 retricky_add_unit_test(launcher_jpeg_picture_test unit/launcher/jpeg_picture_test.cpp)
 target_sources(launcher_jpeg_picture_test PRIVATE
     "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp")
@@ -175,6 +150,31 @@ target_include_directories(launcher_update_files_test PRIVATE "${PROJECT_SOURCE_
 
 # These use SDL, which only comes with the game and the launcher.
 if(TARGET retricky_input)
+    retricky_add_unit_test(launcher_hub_account_test unit/launcher/hub_account_test.cpp
+        LIBRARIES retricky::core SDL3::SDL3)
+    target_sources(launcher_hub_account_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/hub_account.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/jpeg_picture.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
+    target_include_directories(launcher_hub_account_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
+    retricky_add_unit_test(launcher_mod_installer_test unit/launcher/mod_installer_test.cpp
+        LIBRARIES retricky::modding retricky::settings SDL3::SDL3)
+    target_sources(launcher_mod_installer_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/launcher/community_content.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/json_value.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/mod_finder.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/mod_installer.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/mod_list.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/release_info.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/release_notes.cpp"
+        "${PROJECT_SOURCE_DIR}/launcher/system_programs.cpp")
+    target_include_directories(launcher_mod_installer_test PRIVATE "${PROJECT_SOURCE_DIR}/launcher")
+
     retricky_add_unit_test(input_input_names_test unit/input/input_names_test.cpp
         LIBRARIES retricky::input)
 
